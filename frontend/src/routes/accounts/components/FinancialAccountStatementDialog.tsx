@@ -175,11 +175,9 @@ export function FinancialAccountStatementDialog({
 					<DialogTitle>Extrato · {displayName}</DialogTitle>
 					<DialogDescription>Movimentações que compõem saldo desta conta.</DialogDescription>
 					{account.assets.length > 0 && (
-						<div className="border-border bg-muted/40 mt-1 flex items-center justify-between gap-3 rounded-xl border px-4 py-3">
-							<span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-								Saldo atual
-							</span>
-							<span className="text-lg font-semibold">
+						<div className="bg-muted/60 flex w-fit items-center gap-2 rounded-full px-3 py-1 text-sm">
+							<span className="text-muted-foreground">Saldo atual</span>
+							<span className="font-semibold">
 								<PreferredMoneyAmount
 									highlightNegative
 									values={account.assets.map(({ assetCode, balance }) => ({
