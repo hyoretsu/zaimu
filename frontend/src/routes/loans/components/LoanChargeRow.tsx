@@ -1,7 +1,7 @@
 import type { LoanCharge } from "@zaimu/finance/loan-contract";
 import { LuTrash2 } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
-import { CheckboxField } from "@/components/ui/CheckboxField";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Input } from "@/components/ui/Input";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
@@ -41,24 +41,20 @@ export function LoanChargeRow({
 				onValueChange={v => onChange({ ...value, amount: Number(v) })}
 				value={String(value.amount)}
 			/>
-			<CheckboxField
-				checkboxProps={{
-					checked: value.financed,
-					disabled: value.recurring,
-					onCheckedChange: c => onChange({ ...value, financed: c === true }),
-				}}
-			>
-				Financiado no principal
-			</CheckboxField>
-			<CheckboxField
-				checkboxProps={{
-					checked: value.recurring,
-					disabled: value.financed,
-					onCheckedChange: c => onChange({ ...value, recurring: c === true }),
-				}}
-			>
-				Cobrado em cada parcela
-			</CheckboxField>
+			<CustomSelect
+				label="Cobrança"
+				onValueChange={mode =>
+					onChange({ ...value, financed: mode === "financed", recurring: mode === "recurring" })
+				}
+				options={[
+					{ label: "Pago na contratação", value: "upfront" },
+					{ label: "Financiado no principal", value: "financed" },
+					{ label: "Cobrado em cada parcela", value: "recurring" },
+				]}
+				placeholder="Escolha a cobrança"
+				sortOptions={false}
+				value={value.financed ? "financed" : value.recurring ? "recurring" : "upfront"}
+			/>
 			<Button onClick={onRemove} type="button" variant="outline">
 				<LuTrash2 />
 				Remover encargo
