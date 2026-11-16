@@ -146,10 +146,9 @@ export function ImportTransactionsDialog({
 			);
 		},
 	});
-	// A preset account already carries its institution, so the pickers only show when it can't be resolved.
-	const accountPreset =
-		!!defaultFinancialAccountId &&
-		(accounts.isPending || institutions.isPending || (!!financialAccountId && !!provider));
+	// A preset account is fixed; its institution is filled in too, and only asked for when it has no import provider.
+	const accountPreset = !!defaultFinancialAccountId;
+	const institutionResolved = accounts.isPending || institutions.isPending || !!provider;
 	const selectableAccounts = getSelectableImportAccounts(
 		accounts.data ?? [],
 		institutions.data ?? [],
@@ -179,49 +178,49 @@ export function ImportTransactionsDialog({
 					}}
 				>
 					<DialogBody>
+						{(!accountPreset || !institutionResolved) && (
+							<CustomSelect
+								disabled={createImport.isPending}
+								isLoading={accounts.isPending || institutions.isPending}
+								label="Instituição"
+								onValueChange={value => {
+									setInstitutionId(value);
+									if (
+										!accountPreset &&
+										accounts.data?.find(account => account.id === financialAccountId)
+											?.institution?.id !== value
+									) {
+										setFinancialAccountId("");
+									}
+								}}
+								options={(institutions.data ?? [])
+									.filter(institution => getTransactionImportProvider(institution))
+									.map(institutionOption)}
+								placeholder="Selecione a instituição"
+								required
+								searchable
+								value={institutionId}
+							/>
+						)}
 						{!accountPreset && (
-							<>
-								<CustomSelect
-									disabled={createImport.isPending}
-									isLoading={accounts.isPending || institutions.isPending}
-									label="Instituição"
-									onValueChange={value => {
-										setInstitutionId(value);
-										if (
-											financialAccountId !== defaultFinancialAccountId &&
-											accounts.data?.find(account => account.id === financialAccountId)
-												?.institution?.id !== value
-										) {
-											setFinancialAccountId("");
-										}
-									}}
-									options={(institutions.data ?? [])
-										.filter(institution => getTransactionImportProvider(institution))
-										.map(institutionOption)}
-									placeholder="Selecione a instituição"
-									required
-									searchable
-									value={institutionId}
-								/>
-								<CustomSelect
-									disabled={createImport.isPending}
-									isLoading={accounts.isPending || institutions.isPending}
-									label="Conta que receberá as transações"
-									onValueChange={value => {
-										setFinancialAccountId(value);
-										const account = accounts.data?.find(account => account.id === value);
-										if (account?.institution) setInstitutionId(account.institution.id);
-									}}
-									options={selectableAccounts.map(account => ({
-										label: getFinancialAccountOptionLabel(account),
-										value: account.id,
-									}))}
-									placeholder="Selecione a conta"
-									required
-									searchable
-									value={financialAccountId}
-								/>
-							</>
+							<CustomSelect
+								disabled={createImport.isPending}
+								isLoading={accounts.isPending || institutions.isPending}
+								label="Conta que receberá as transações"
+								onValueChange={value => {
+									setFinancialAccountId(value);
+									const account = accounts.data?.find(account => account.id === value);
+									if (account?.institution) setInstitutionId(account.institution.id);
+								}}
+								options={selectableAccounts.map(account => ({
+									label: getFinancialAccountOptionLabel(account),
+									value: account.id,
+								}))}
+								placeholder="Selecione a conta"
+								required
+								searchable
+								value={financialAccountId}
+							/>
 						)}
 						{createImport.isPending && (
 							<p className="text-muted-foreground text-sm" role="status">
