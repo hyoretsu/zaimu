@@ -162,10 +162,30 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			response: t.Object({ success: t.Literal(true) }),
 		},
 	)
-	.get("/primary", async ({ request }) => getPrimaryAccount(await requireUserId(request)), {
-		detail: { operationId: "getFinancialAccountsPrimary" },
-		response: t.Object({ financialAccountId: t.Nullable(Id) }),
-	})
+	.get(
+		"/primary",
+		async ({ request, set }) => {
+			const userId = await requireUserId(request);
+			// Primary flag, visibility and type changes all invalidate `accounts:list`.
+			const cached = await distributedCache.remember(
+				userId,
+				"accounts:list",
+				{ view: "primary-v1" },
+				() => getPrimaryAccount(userId),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			if (request.headers.get("if-none-match") === cached.etag) {
+				set.status = 304;
+				return null;
+			}
+			return cached.value;
+		},
+		{
+			detail: { operationId: "getFinancialAccountsPrimary" },
+			response: { 200: t.Object({ financialAccountId: t.Nullable(Id) }), 304: t.Null() },
+		},
+	)
 	.put(
 		"/primary",
 		async ({ body, request }) => setPrimaryAccount(await requireUserId(request), body.financialAccountId),
@@ -224,21 +244,22 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					card: Record<string, unknown> | null;
 					rewards: Record<string, unknown> | null;
 				}>(financialAccountContextSql, [userId]);
-				const policies = await getFinancialInstitutionYieldPolicies([
-					...new Set(rows.flatMap(row => (row.institution ? [row.institution.id] : []))),
-				]);
 				const accounts = rows.map(row => row.account);
-				const profileContext = await getInstitutionProfileContext(
-					accounts.map(account => account.id),
-				);
-				const balances = await getFinancialAccountBalances(
-					rows.filter(row => row.rewards?.kind === "POINTS").map(row => row.account.id),
-					businessNow(),
-					accounts.filter(account =>
-						rows.some(row => row.account.id === account.id && row.rewards?.kind === "POINTS"),
+				// Independent reads: issue them together instead of one after another.
+				const [policies, profileContext, balances, holdings] = await Promise.all([
+					getFinancialInstitutionYieldPolicies([
+						...new Set(rows.flatMap(row => (row.institution ? [row.institution.id] : []))),
+					]),
+					getInstitutionProfileContext(accounts.map(account => account.id)),
+					getFinancialAccountBalances(
+						rows.filter(row => row.rewards?.kind === "POINTS").map(row => row.account.id),
+						businessNow(),
+						accounts.filter(account =>
+							rows.some(row => row.account.id === account.id && row.rewards?.kind === "POINTS"),
+						),
 					),
-				);
-				const holdings = await accountHoldingsByAccount(userId);
+					accountHoldingsByAccount(userId),
+				]);
 				return Promise.all(
 					rows.map(async ({ account, institution, card, rewards }) => ({
 						...account,
@@ -321,75 +342,91 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						throw new HttpException("FinancialAccount not found", 404);
 					}
 
-					const institution = account.institutionId
-						? await visibleInstitution(userId, account.institutionId)
-						: null;
-					const institutionWithYieldPolicies = institution
-						? {
-								...withInstitutionAlias(
-									institution,
-									(account as { institutionAlias?: string | null }).institutionAlias,
-								),
-								yieldPolicies:
-									(await getFinancialInstitutionYieldPolicies([institution.id])).get(
-										institution.id,
-									) ?? [],
-							}
-						: null;
-
-					// If it's a credit card, get the credit card details
-
-					const balance = null;
-					const yieldRateHistories = await queryRows(
-						db.sql.public.FinancialAccountYieldRateHistory.select(
-							"effectiveDate",
-							"yieldFixedRate",
-							"yieldPeriod",
-							"yieldReferencePercentage",
-							"yieldReferenceType",
-							"yieldTaxIds",
-							"yieldTaxRate",
-							"yieldTaxMode",
-							"yieldTaxModes",
-						)
-							.where((fields, functions) => functions.eq(fields.financialAccountId, account.id))
-							.orderBy("effectiveDate", { direction: "asc" })
-							.build(),
-					);
-					if (account.type === "CREDIT_CARD") {
-						const creditCard = await queryFirst(
-							db.sql.public.CreditCard.select(
-								"currency",
-								"paymentAccountId",
-								"paymentSuggestionsEnabled",
-								"cashbackAccountId",
-								"cashbackRate",
-								"cashbackYieldPeriod",
-								"cashbackYieldReferencePercentage",
-								"cashbackYieldReferenceRate",
-								"id",
-								"financialAccountId",
-								"creditLimit",
-								"securityDeposit",
-								"excludeFromTotals",
-								"calendarHistory",
-								"statementDay",
-								"dueDay",
-								"workingDueDate",
-								"createdAt",
-								"updatedAt",
+					const loadInstitution = async () => {
+						const institution = account.institutionId
+							? await visibleInstitution(userId, account.institutionId)
+							: null;
+						return institution
+							? {
+									...withInstitutionAlias(
+										institution,
+										(account as { institutionAlias?: string | null }).institutionAlias,
+									),
+									yieldPolicies:
+										(await getFinancialInstitutionYieldPolicies([institution.id])).get(
+											institution.id,
+										) ?? [],
+								}
+							: null;
+					};
+					const loadYieldRateHistories = () =>
+						queryRows(
+							db.sql.public.FinancialAccountYieldRateHistory.select(
+								"effectiveDate",
+								"yieldFixedRate",
+								"yieldPeriod",
+								"yieldReferencePercentage",
+								"yieldReferenceType",
+								"yieldTaxIds",
+								"yieldTaxRate",
+								"yieldTaxMode",
+								"yieldTaxModes",
 							)
 								.where((fields, functions) =>
 									functions.eq(fields.financialAccountId, account.id),
 								)
-								.limit(1)
+								.orderBy("effectiveDate", { direction: "asc" })
 								.build(),
 						);
 
+					// The reads below are independent: issue them together instead of one after another.
+					const balance = null;
+					if (account.type === "CREDIT_CARD") {
+						const [
+							institutionWithYieldPolicies,
+							yieldRateHistories,
+							assets,
+							profileContext,
+							creditCard,
+						] = await Promise.all([
+							loadInstitution(),
+							loadYieldRateHistories(),
+							accountHoldings(userId, account.id),
+							getInstitutionProfileContext([account.id]),
+							queryFirst(
+								db.sql.public.CreditCard.select(
+									"currency",
+									"paymentAccountId",
+									"paymentSuggestionsEnabled",
+									"cashbackAccountId",
+									"cashbackRate",
+									"cashbackYieldPeriod",
+									"cashbackYieldReferencePercentage",
+									"cashbackYieldReferenceRate",
+									"id",
+									"financialAccountId",
+									"creditLimit",
+									"securityDeposit",
+									"excludeFromTotals",
+									"calendarHistory",
+									"statementDay",
+									"dueDay",
+									"workingDueDate",
+									"createdAt",
+									"updatedAt",
+								)
+									.where((fields, functions) =>
+										functions.eq(fields.financialAccountId, account.id),
+									)
+									.limit(1)
+									.build(),
+							),
+						]);
+
 						return {
 							...account,
-							assets: await accountHoldings(userId, account.id),
-							...(await getInstitutionProfileContext([account.id])).get(account.id),
+							assets,
+							...profileContext.get(account.id),
 							balance,
 							creditCard,
 							institution: institutionWithYieldPolicies,
@@ -397,26 +434,32 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						};
 					}
 					if (account.type === "REWARDS") {
-						const rewardsAccount = await queryFirst(
-							db.sql.public.RewardsAccount.select(
-								"id",
-								"financialAccountId",
-								"kind",
-								"initialBalance",
-								"conversionPoints",
-								"conversionAmount",
-								"createdAt",
-								"updatedAt",
-							)
-								.where((fields, functions) =>
-									functions.eq(fields.financialAccountId, account.id),
-								)
-								.limit(1)
-								.build(),
-						);
+						const [institutionWithYieldPolicies, yieldRateHistories, assets, rewardsAccount] =
+							await Promise.all([
+								loadInstitution(),
+								loadYieldRateHistories(),
+								accountHoldings(userId, account.id),
+								queryFirst(
+									db.sql.public.RewardsAccount.select(
+										"id",
+										"financialAccountId",
+										"kind",
+										"initialBalance",
+										"conversionPoints",
+										"conversionAmount",
+										"createdAt",
+										"updatedAt",
+									)
+										.where((fields, functions) =>
+											functions.eq(fields.financialAccountId, account.id),
+										)
+										.limit(1)
+										.build(),
+								),
+							]);
 						return {
 							...account,
-							assets: await accountHoldings(userId, account.id),
+							assets,
 							balance:
 								rewardsAccount?.kind === "POINTS"
 									? ((await getFinancialAccountBalances([account.id])).get(account.id) ?? 0)
@@ -427,9 +470,14 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						};
 					}
 
+					const [institutionWithYieldPolicies, yieldRateHistories, assets] = await Promise.all([
+						loadInstitution(),
+						loadYieldRateHistories(),
+						accountHoldings(userId, account.id),
+					]);
 					return {
 						...account,
-						assets: await accountHoldings(userId, account.id),
+						assets,
 						balance,
 						institution: institutionWithYieldPolicies,
 						yieldRateHistories,

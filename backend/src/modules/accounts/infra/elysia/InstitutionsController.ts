@@ -229,11 +229,16 @@ export const InstitutionsController = new Elysia({ prefix: "/financial-instituti
 	.get(
 		"/:id/profiles",
 		async ({ params, request }) => {
-			await visibleInstitution(await requireUserId(request), params.id);
-			return queryRaw(
-				`SELECT * FROM "FinancialInstitutionProfile" WHERE "institutionId"=$1 ORDER BY "isDefault" DESC,"name"`,
-				[params.id],
-			);
+			const userId = await requireUserId(request);
+			// The visibility check and the profile list are independent reads: run them together.
+			const [, profiles] = await Promise.all([
+				visibleInstitution(userId, params.id),
+				queryRaw<typeof ProfileReturn.static>(
+					`SELECT * FROM "FinancialInstitutionProfile" WHERE "institutionId"=$1 ORDER BY "isDefault" DESC,"name"`,
+					[params.id],
+				),
+			]);
+			return profiles;
 		},
 		{
 			detail: { operationId: "getFinancialInstitutionsByIdProfiles" },
