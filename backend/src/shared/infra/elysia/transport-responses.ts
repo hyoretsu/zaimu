@@ -58,7 +58,7 @@ export const transportResponses = {
 		updatedAt: t.String(),
 		userId: t.String(),
 	}),
-	"get /categories/lookup": t.Array(contracts.CategoryReturn),
+	"get /categories/lookup": t.Array(contracts.CategoryPageItemReturn),
 	"get /credit-card-imports": t.Array(contracts.CreditCardImportSummaryReturn),
 	"get /credit-card-imports/{}": contracts.CreditCardImportReturn,
 	"get /credit-card-imports/{}/refund-sources": t.Array(

@@ -396,9 +396,19 @@ export const CategoryReturn = t.Object({
 });
 export type CategoryReturn = typeof CategoryReturn.static;
 
+// Catalog pages only feed pickers; parentId is never read by the client (userId stays: pages are typed as Category).
+export const CategoryPageItemReturn = t.Object({
+	color: t.Optional(t.Union([t.Null(), t.String()])),
+	icon: t.Optional(t.Union([t.Null(), t.String()])),
+	id: t.String(),
+	name: t.String(),
+	userId: t.String(),
+});
+export type CategoryPageItemReturn = typeof CategoryPageItemReturn.static;
+
 export const CategoryPageReturn = t.Object({
 	hasMore: t.Boolean(),
-	items: t.Array(CategoryReturn),
+	items: t.Array(CategoryPageItemReturn),
 	nextCursor: t.Union([t.Null(), t.String()]),
 });
 export type CategoryPageReturn = typeof CategoryPageReturn.static;
@@ -1193,9 +1203,15 @@ export const StoreReturn = t.Object({
 });
 export type StoreReturn = typeof StoreReturn.static;
 
+export const StorePageItemReturn = t.Object({
+	id: t.String(),
+	name: t.String(),
+});
+export type StorePageItemReturn = typeof StorePageItemReturn.static;
+
 export const StorePageReturn = t.Object({
 	hasMore: t.Boolean(),
-	items: t.Array(StoreReturn),
+	items: t.Array(StorePageItemReturn),
 	nextCursor: t.Union([t.Null(), t.String()]),
 });
 export type StorePageReturn = typeof StorePageReturn.static;

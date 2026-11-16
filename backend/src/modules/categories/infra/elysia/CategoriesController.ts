@@ -9,7 +9,8 @@ import { CategoryPageReturn, CategorySummaryReturn } from "./CategoriesDTO";
 
 const textCodec = "pg/text@1";
 const boolCodec = "pg/bool@1";
-const categoryColumns = ["id", "name", "userId", "color", "icon", "parentId"] as const;
+// The catalog only feeds pickers: the unused parentId is not selected.
+const categoryColumns = ["id", "name", "userId", "color", "icon"] as const;
 
 /**
  * Category catalog page rows for one user. Ownership, projection and limit use the typed builder; only the
@@ -78,7 +79,7 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:list",
-				{ cursor: query.cursor, limit, search, version: 2 },
+				{ cursor: query.cursor, limit, search, version: 3 },
 				async () => {
 					const rows = await listCategoryRows(userId, search, cursor ?? undefined, limit + 1);
 					return catalogPage(rows, limit, hash);
@@ -110,7 +111,7 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:detail",
-				{ ids, version: 1 },
+				{ ids, version: 2 },
 				async () => {
 					if (!ids.length) return [];
 					return queryRows(

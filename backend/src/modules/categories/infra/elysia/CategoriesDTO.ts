@@ -5,7 +5,6 @@ export const CategorySummaryReturn = t.Object({
 	icon: t.Union([t.String(), t.Null()]),
 	id: t.String(),
 	name: t.String(),
-	parentId: t.Union([t.String(), t.Null()]),
 	userId: t.String(),
 });
 export const CategoryPageReturn = t.Object({
