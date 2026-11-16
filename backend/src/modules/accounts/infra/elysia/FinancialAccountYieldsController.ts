@@ -189,7 +189,13 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 					const balances = (
 						await Promise.all(
 							[...new Set(selected.map(row => row.ownerId))].map(ownerId =>
-								getAccountBalancesAtDates(ownerId, selectedDates),
+								getAccountBalancesAtDates(
+									ownerId,
+									selectedDates,
+									selected
+										.filter(row => row.ownerId === ownerId)
+										.map(row => row.financialAccountId),
+								),
 							),
 						)
 					).flat();
