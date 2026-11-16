@@ -99,7 +99,7 @@ export function serializeYield(yieldEntry: {
 export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial-account-yields" })
 	.get(
 		"/",
-		async ({ query, request, set, status }) => {
+		async ({ query, request, set }) => {
 			const userId = await requireUserId(request);
 			const limit = Math.min(query.limit ?? 100, 100);
 			const filterHash = paginationFilterHash(userId, {
@@ -187,7 +187,8 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			if (request.headers.get("if-none-match") === cached.etag) {
-				return status(304, null);
+				set.status = 304;
+				return null;
 			}
 			return cached.value;
 		},
