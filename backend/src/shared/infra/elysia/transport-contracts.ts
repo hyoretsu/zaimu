@@ -1256,7 +1256,6 @@ export type StoredDebtEventReturn = typeof StoredDebtEventReturn.static;
 
 export const TransactionImportDuplicateReturn = t.Object({
 	amount: t.Number(),
-	createdAt: t.String(),
 	date: t.String(),
 	debtSplit: t.Optional(
 		t.Union([
@@ -1313,13 +1312,9 @@ export const TransactionImportDuplicateReturn = t.Object({
 	description: t.Optional(t.Union([t.Null(), t.String()])),
 	destinationFinancialAccountId: t.Optional(t.Union([t.Null(), t.String()])),
 	id: t.String(),
-	isHidden: t.Boolean(),
 	originFinancialAccountId: t.Optional(t.Union([t.Null(), t.String()])),
-	paymentCreditCardId: t.Optional(t.Union([t.Null(), t.String()])),
 	source: t.Union([t.Literal("TRANSACTION"), t.Literal("IMPORT_ITEM")]),
-	sourceImportId: t.Union([t.Null(), t.String()]),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Optional(t.Array(t.String())),
 	tags: t.Array(TagReturn),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	type: t.Union([

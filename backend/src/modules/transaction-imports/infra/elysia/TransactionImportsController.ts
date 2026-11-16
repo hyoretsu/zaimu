@@ -219,6 +219,69 @@ async function getTransferSuggestionPairs(userId: string, itemIds: string[]) {
 	return suggestions;
 }
 
+/** Item fields the schema marks optional: absent and null read the same on the client (`??`/truthiness). */
+const optionalItemKeys = [
+	"balanceAfter",
+	"creditCardName",
+	"creditCardStatementDate",
+	"debtSplit",
+	"destinationAmount",
+	"destinationFinancialAccountId",
+	"originFinancialAccountId",
+	"paymentCreditCardId",
+	"storeName",
+	"time",
+] as const;
+function omitNullKeys<Row extends Record<string, unknown>>(row: Row, keys: readonly string[]): Row {
+	const result: Record<string, unknown> = { ...row };
+	for (const key of keys) if (result[key] === null) delete result[key];
+	return result as Row;
+}
+
+/**
+ * Duplicate candidates are repeated on every item of the page (and can number in the hundreds), so they carry only
+ * what the resolution dialog reads: the candidate picker label and the field comparison.
+ */
+function duplicateReturn(candidate: {
+	amount: unknown;
+	date: Date;
+	debtSplit?: unknown;
+	description?: string | null;
+	destinationFinancialAccountId: string | null;
+	id: string;
+	originFinancialAccountId: string | null;
+	source: string;
+	storeName: string | null;
+	tags: unknown[];
+	time: string | null;
+	type: string;
+}) {
+	return omitNullKeys(
+		{
+			amount: candidate.amount,
+			date: candidate.date,
+			debtSplit: candidate.debtSplit,
+			description: candidate.description,
+			destinationFinancialAccountId: candidate.destinationFinancialAccountId,
+			id: candidate.id,
+			originFinancialAccountId: candidate.originFinancialAccountId,
+			source: candidate.source,
+			storeName: candidate.storeName,
+			tags: candidate.tags,
+			time: candidate.time,
+			type: candidate.type,
+		},
+		[
+			"debtSplit",
+			"description",
+			"destinationFinancialAccountId",
+			"originFinancialAccountId",
+			"storeName",
+			"time",
+		],
+	);
+}
+
 async function getImport(userId: string, importId: string) {
 	const transactionImport = await queryFirst(
 		db.sql.public.TransactionImport.select(
@@ -476,48 +539,49 @@ async function getImportReturn(
 			const creditCardStatement = item.paymentCreditCardId
 				? creditCardStatementsById.get(item.paymentCreditCardId)
 				: undefined;
-			return {
-				...visibleItem,
-				creditCardName: creditCardStatement?.creditCardName ?? null,
-				creditCardStatementDate: creditCardStatement?.statementDate ?? null,
-				debtSplit: debtSplitsByItem.get(item.id) ?? null,
-				destinationAmount:
-					item.destinationAmount === null || item.destinationAmount === undefined
-						? null
-						: Number(item.destinationAmount),
-				duplicateReason: duplicates.get(item.id)?.reason ?? null,
-				duplicates: duplicateCandidates.map(
-					({ externalIds: _, externalId: __, ...duplicate }) => duplicate,
-				),
-				fees: item.fees as FinancialFee[],
-				requiresPaymentCard: requiredPaymentItems.has(item.id),
-				tagIds: tags.map(tag => tag.id),
-				tags,
-				transferSuggestions: (duplicateCandidates.length
-					? []
-					: (transferSuggestions.get(item.id) ?? [])
-				).map(pair => {
-					const counterpart = pair.outgoing.id === item.id ? pair.incoming : pair.outgoing;
-					return {
-						amount: Number(counterpart.amount),
-						createdAt: counterpart.createdAt ?? item.createdAt,
-						date: counterpart.date,
-						debtSplit: counterpart.debtSplit,
-						description: counterpart.description,
-						destinationFinancialAccountId: counterpart.destinationFinancialAccountId,
-						financialAccountId: counterpart.financialAccountId,
-						id: counterpart.id,
-						isHidden: counterpart.isHidden ?? false,
-						originFinancialAccountId: counterpart.originFinancialAccountId,
-						source: counterpart.source,
-						storeName: counterpart.storeName,
-						tagIds: counterpart.tagIds ?? [],
-						tags: counterpart.tags ?? [],
-						time: counterpart.time,
-						type: counterpart.type,
-					};
-				}),
-			};
+			return omitNullKeys(
+				{
+					...visibleItem,
+					creditCardName: creditCardStatement?.creditCardName ?? null,
+					creditCardStatementDate: creditCardStatement?.statementDate ?? null,
+					debtSplit: debtSplitsByItem.get(item.id) ?? null,
+					destinationAmount:
+						item.destinationAmount === null || item.destinationAmount === undefined
+							? null
+							: Number(item.destinationAmount),
+					duplicateReason: duplicates.get(item.id)?.reason ?? null,
+					duplicates: duplicateCandidates.map(duplicateReturn),
+					fees: item.fees as FinancialFee[],
+					requiresPaymentCard: requiredPaymentItems.has(item.id),
+					tagIds: tags.map(tag => tag.id),
+					tags,
+					transferSuggestions: (duplicateCandidates.length
+						? []
+						: (transferSuggestions.get(item.id) ?? [])
+					).map(pair => {
+						const counterpart = pair.outgoing.id === item.id ? pair.incoming : pair.outgoing;
+						return {
+							amount: Number(counterpart.amount),
+							createdAt: counterpart.createdAt ?? item.createdAt,
+							date: counterpart.date,
+							debtSplit: counterpart.debtSplit,
+							description: counterpart.description,
+							destinationFinancialAccountId: counterpart.destinationFinancialAccountId,
+							financialAccountId: counterpart.financialAccountId,
+							id: counterpart.id,
+							isHidden: counterpart.isHidden ?? false,
+							originFinancialAccountId: counterpart.originFinancialAccountId,
+							source: counterpart.source,
+							storeName: counterpart.storeName,
+							tagIds: counterpart.tagIds ?? [],
+							tags: counterpart.tags ?? [],
+							time: counterpart.time,
+							type: counterpart.type,
+						};
+					}),
+				},
+				optionalItemKeys,
+			);
 		}),
 		nextCursor: (() => {
 			const last = pageRows.at(-1);
@@ -874,7 +938,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 			const cached = await distributedCache.remember(
 				userId,
 				`imports:detail:${params.id}`,
-				{ domain: "transaction-imports", ...query },
+				{ domain: "transaction-imports", format: 2, ...query },
 				() => getImportReturn(userId, params.id, query),
 			);
 			set.headers.etag = cached.etag;

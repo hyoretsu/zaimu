@@ -114,7 +114,8 @@ export function DuplicateResolutionDialog({
 		) ?? "BRL";
 	const value = (source: Source, field: Field) => {
 		const record = source === "imported" ? item : duplicate;
-		const selected = record[field];
+		// Candidates carry only the compared fields (no tagIds/isHidden): tags are read from `record.tags` below.
+		const selected = (record as Record<string, unknown>)[field];
 		if (field === "amount") return createCurrencyFormatter(currencyOf(record)).format(Number(selected));
 		if (field === "date") return formatDate(selected);
 		if (field === "debtSplit") {
