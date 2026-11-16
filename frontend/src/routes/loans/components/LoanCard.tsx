@@ -34,7 +34,9 @@ export function LoanCard({
 				<div className="flex min-w-0 flex-1 items-center gap-3">
 					<div
 						className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-							isPaid ? "bg-success-100 text-success-600" : "bg-accent-100 text-accent-600"
+							isPaid
+								? "bg-success-500/15 text-success-500 dark:text-success-400"
+								: "bg-primary/15 text-primary"
 						}`}
 					>
 						{isPaid ? <HiCheckCircle className="h-6 w-6" /> : <HiBanknotes className="h-6 w-6" />}
@@ -47,7 +49,7 @@ export function LoanCard({
 				{onPayments && (
 					<button
 						aria-label="Ver parcelas e pagamentos"
-						className="border-primary-200 bg-primary-100 text-primary-600 hover:bg-primary-200 cursor-pointer rounded-xl border p-2.5 transition-colors"
+						className="border-primary/30 bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer rounded-xl border p-2.5 transition-colors"
 						onClick={onPayments}
 					>
 						<LuListChecks className="h-5 w-5" />
