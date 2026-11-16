@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { propagation, ROOT_CONTEXT } from "@opentelemetry/api";
 import { captureContext, enabled, operation } from "@zaimu/observability";
 
@@ -32,26 +33,59 @@ const telemetryGraceMs = 1000;
 
 export interface OffloadOptions {
 	maxConcurrent?: number;
+	/** How long a call may wait for a free worker slot before being rejected as busy. */
+	queueMs?: number;
 	timeoutMs?: number;
 }
 
 let running = 0;
+const waiters: (() => void)[] = [];
+
+/** Reserves a worker slot, waiting up to `queueMs` for one to free up. */
+async function acquire(maxConcurrent: number, queueMs: number) {
+	if (running < maxConcurrent) {
+		running++;
+		return;
+	}
+	if (queueMs <= 0) throw new ComputeBusyError();
+	await new Promise<void>((resolve, reject) => {
+		const waiter = () => {
+			clearTimeout(timer);
+			resolve();
+		};
+		const timer = setTimeout(() => {
+			waiters.splice(waiters.indexOf(waiter), 1);
+			reject(new ComputeBusyError());
+		}, queueMs);
+		waiters.push(waiter);
+	});
+}
+
+// A released slot is handed straight to the next waiter, so `running` stays unchanged.
+function release() {
+	const next = waiters.shift();
+	if (next) next();
+	else running--;
+}
 
 /**
  * Runs CPU-bound work in a disposable worker thread so it can never block the API's event loop.
- * Work beyond `maxConcurrent` is rejected instead of queued, and a worker past its deadline is terminated.
+ * Work beyond `maxConcurrent` waits up to `queueMs` for a slot and is then rejected, and a worker past its
+ * deadline is terminated. By default one core stays free for the API's event loop.
  * `create` must instantiate the worker with a literal path so the bundler emits its entry.
  */
 export async function offload<Input, Output>(
 	create: () => Worker,
 	input: Input,
 	{
-		maxConcurrent = Number(process.env.HEAVY_COMPUTE_MAX_CONCURRENT ?? 2),
+		maxConcurrent = Number(
+			process.env.HEAVY_COMPUTE_MAX_CONCURRENT ?? Math.max(1, availableParallelism() - 1),
+		),
+		queueMs = Number(process.env.HEAVY_COMPUTE_QUEUE_MS ?? 5_000),
 		timeoutMs = Number(process.env.HEAVY_COMPUTE_TIMEOUT_MS ?? 90_000),
 	}: OffloadOptions = {},
 ): Promise<Output> {
-	if (running >= maxConcurrent) throw new ComputeBusyError();
-	running++;
+	await acquire(maxConcurrent, queueMs);
 	let worker: Worker | undefined;
 	let deferred = false;
 	let terminated = false;
@@ -60,7 +94,7 @@ export async function offload<Input, Output>(
 		if (terminated) return;
 		terminated = true;
 		if (flushTimer) clearTimeout(flushTimer);
-		running--;
+		release();
 		worker?.terminate();
 	};
 	try {

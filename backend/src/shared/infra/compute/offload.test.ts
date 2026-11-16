@@ -48,11 +48,11 @@ test("terminates a worker that exceeds its deadline", async () => {
 	expect(worker.terminated).toBe(true);
 });
 
-test("rejects instead of queueing beyond the concurrency limit, then recovers", async () => {
+test("rejects once the queue wait is exhausted, then recovers", async () => {
 	const hanging = new FakeWorker(() => undefined);
 	const first = rejection(offload(() => asWorker(hanging), null, { maxConcurrent: 1, timeoutMs: 50 }));
 	const rejected = await rejection(
-		offload(() => asWorker(new FakeWorker(() => undefined)), null, { maxConcurrent: 1 }),
+		offload(() => asWorker(new FakeWorker(() => undefined)), null, { maxConcurrent: 1, queueMs: 0 }),
 	);
 	expect(rejected).toBeInstanceOf(ComputeBusyError);
 	expect(await first).toBeInstanceOf(ComputeTimeoutError);
@@ -60,6 +60,26 @@ test("rejects instead of queueing beyond the concurrency limit, then recovers", 
 		queueMicrotask(() => self.onmessage?.({ data: { ok: true, result: 1 } })),
 	);
 	expect(await offload(() => asWorker(done), null, { maxConcurrent: 1 })).toBe(1);
+});
+
+test("waits for a free slot instead of rejecting when one frees up in time", async () => {
+	const hanging = new FakeWorker(() => undefined);
+	const first = rejection(offload(() => asWorker(hanging), null, { maxConcurrent: 1, timeoutMs: 30 }));
+	const done = new FakeWorker(self =>
+		queueMicrotask(() => self.onmessage?.({ data: { ok: true, result: 7 } })),
+	);
+	expect(await offload(() => asWorker(done), null, { maxConcurrent: 1, queueMs: 500 })).toBe(7);
+	expect(await first).toBeInstanceOf(ComputeTimeoutError);
+});
+
+test("rejects a waiting call that outlasts the queue wait", async () => {
+	const hanging = new FakeWorker(() => undefined);
+	const first = rejection(offload(() => asWorker(hanging), null, { maxConcurrent: 1, timeoutMs: 200 }));
+	const error = await rejection(
+		offload(() => asWorker(new FakeWorker(() => undefined)), null, { maxConcurrent: 1, queueMs: 20 }),
+	);
+	expect(error).toBeInstanceOf(ComputeBusyError);
+	expect(await first).toBeInstanceOf(ComputeTimeoutError);
 });
 
 test("surfaces worker crashes", async () => {
@@ -94,7 +114,9 @@ test("bounds telemetry grace and keeps its worker in the concurrency limit", asy
 	);
 	expect(await offload(() => asWorker(worker), null, { maxConcurrent: 1 })).toBe(42);
 	expect(
-		await rejection(offload(() => asWorker(new FakeWorker(() => undefined)), null, { maxConcurrent: 1 })),
+		await rejection(
+			offload(() => asWorker(new FakeWorker(() => undefined)), null, { maxConcurrent: 1, queueMs: 0 }),
+		),
 	).toBeInstanceOf(ComputeBusyError);
 	await new Promise(resolve => setTimeout(resolve, 1100));
 	expect(worker.terminated).toBe(true);
