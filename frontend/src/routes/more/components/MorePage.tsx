@@ -8,13 +8,13 @@ import {
 	HiUsers,
 	HiWrenchScrewdriver,
 } from "react-icons/hi2";
-import { mobileNavigation, primaryNavigation, utilityNavigation } from "@/components/layout/navigation";
+import { mobileNavigation, primaryNavigation, settingsNavigation } from "@/components/layout/navigation";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getAdminAccess } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
 
 const desktopNavigationPaths = new Set<string>(
-	[...primaryNavigation, ...utilityNavigation].map(item => item.to),
+	[...primaryNavigation, settingsNavigation].map(item => item.to),
 );
 const mobileNavigationPaths = new Set<string>(mobileNavigation.map(item => item.to));
 

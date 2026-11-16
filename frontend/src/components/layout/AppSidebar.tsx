@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores";
-import { primaryNavigation, utilityNavigation } from "./navigation";
+import { primaryNavigation, settingsNavigation } from "./navigation";
 
 const active = (pathname: string, to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
 
@@ -40,18 +40,8 @@ export function AppSidebar() {
 					</Link>
 				))}
 			</nav>
-			<div className="mt-auto grid gap-2">
-				{utilityNavigation.map(item => (
-					<Link
-						className="border-border hover:bg-muted flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium"
-						key={item.to}
-						to={item.to}
-					>
-						<item.icon className="size-5" />
-						{item.label}
-					</Link>
-				))}
-				<div className="border-border bg-muted/45 mt-2 rounded-2xl border p-3">
+			<div className="border-border bg-muted/45 mt-auto flex items-center gap-2 rounded-2xl border p-3">
+				<div className="min-w-0 flex-1">
 					<p className="truncate text-sm font-semibold">
 						{isGuestMode ? "Modo convidado" : user?.name}
 					</p>
@@ -59,9 +49,14 @@ export function AppSidebar() {
 						{isGuestMode ? "Dados salvos neste dispositivo" : user?.email}
 					</p>
 				</div>
+				<Button aria-label={settingsNavigation.label} asChild size="icon" variant="outline">
+					<Link to={settingsNavigation.to}>
+						<settingsNavigation.icon />
+					</Link>
+				</Button>
 				{!isGuestMode && (
-					<Button className="w-full justify-start" onClick={signOut} variant="outline">
-						<LuLogOut /> Sair
+					<Button aria-label="Sair" onClick={signOut} size="icon" variant="outline">
+						<LuLogOut />
 					</Button>
 				)}
 			</div>
