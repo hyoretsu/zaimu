@@ -88,6 +88,7 @@ export const cacheInvalidationMatrix: Record<string, NamespaceResolver> = {
 		...detail("imports:detail")(event),
 	],
 	currencyPreference: () => ["currencies:preferences", "dashboard"],
+	dataShare: () => syncCacheNamespaces,
 	debt: () => ["debts:events", "debts:invitations", "debts:overview", "dashboard", "transactions:list"],
 	financialAccount: () => [
 		"credit-cards:overview",

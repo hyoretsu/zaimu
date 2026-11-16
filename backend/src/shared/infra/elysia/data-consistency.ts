@@ -1,5 +1,6 @@
 import Elysia from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { shareAffectedUserIds } from "~/modules/sharing/application/data-shares";
 import { namespacesForEvent, paymentCardNamespaces } from "~/shared/application/cache-invalidation";
 import { createEventEnvelope } from "~/shared/application/events";
 import type { CacheNamespace } from "~/shared/infra/cache";
@@ -87,6 +88,7 @@ const aggregateForPath = (pathname: string) => {
 				"monthly-budgets": "monthlyBudget",
 				recurring: "schedule",
 				salaries: "schedule",
+				shares: "dataShare",
 				stores: "store",
 				subscriptions: "schedule",
 				sync: "sync",
@@ -158,7 +160,20 @@ export const DataConsistencyPlugin = new Elysia({ name: "DataConsistencyPlugin" 
 					  pathname.startsWith("/sync")
 					? await creditAffectedUserIds(userId)
 					: [];
-		const userIds = [...new Set([userId, ...affectedUserIds])];
+		const shareUsers = pathname.startsWith("/shares")
+			? await queryRaw<{ ownerId: string; recipientId: string }>(
+					`SELECT "ownerId","recipientId" FROM "DataShare" WHERE "id"=$1 AND ("ownerId"=$2 OR "recipientId"=$2)`,
+					[pathname.match(/^\/shares\/([^/]+)/)?.[1] ?? "", userId],
+				)
+			: [];
+		const userIds = [
+			...new Set([
+				userId,
+				...affectedUserIds,
+				...shareUsers.flatMap(row => [row.ownerId, row.recipientId]),
+				...(await shareAffectedUserIds(userId)),
+			]),
+		];
 		const tokens = await Promise.all(
 			userIds.map(affectedUserId => distributedCache.beginWrite(affectedUserId, namespaces)),
 		);

@@ -23,6 +23,7 @@ import { OpenFinanceController } from "./modules/open-finance/infra/OpenFinanceC
 import { RealtimeController } from "./modules/realtime/infra/RealtimeController";
 import { RecurringController } from "./modules/recurring/infra";
 import { ReferenceRateController } from "./modules/reference-rates/infra/ReferenceRateController";
+import { DataSharesController } from "./modules/sharing/infra/DataSharesController";
 import { StoresController } from "./modules/stores/infra";
 import { SyncController } from "./modules/sync";
 import { TaxesController } from "./modules/taxes/TaxesController";
@@ -34,6 +35,7 @@ import { app } from "./shared/infra/elysia";
 
 export const server = app.use([
 	AccountTransfersController,
+	DataSharesController,
 	NotificationsController,
 	MonthlyBudgetsController,
 	TaxesController,

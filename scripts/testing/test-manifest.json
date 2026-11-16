@@ -36,7 +36,8 @@
 		"backend/src/modules/categories/tests/categories-list.integration.test.ts",
 		"backend/src/modules/taxes/tests/taxes-admin.integration.test.ts",
 		"backend/src/modules/loans/tests/loan-contracts.integration.test.ts",
-		"backend/src/modules/reference-rates/tests/daily-account-yields.integration.test.ts"
+		"backend/src/modules/reference-rates/tests/daily-account-yields.integration.test.ts",
+		"backend/src/modules/sharing/tests/data-shares.integration.test.ts"
 	],
 	"backend:unit": [
 		"backend/src/shared/infra/compute/offload.test.ts",
@@ -211,7 +212,8 @@
 		"backend/src/modules/loans/infra/elysia/LoanContractDTO.test.ts",
 		"backend/src/modules/reference-rates/domain/yield-scheduler-clock.test.ts",
 		"backend/src/modules/currencies/application/asset-quotes.test.ts",
-		"backend/src/modules/currencies/application/coinbase-quotes.test.ts"
+		"backend/src/modules/currencies/application/coinbase-quotes.test.ts",
+		"backend/src/modules/sharing/domain/share-rules.test.ts"
 	],
 	"sql:e2e": [
 		"packages/sql/tests/migrate-transition.e2e.test.ts",

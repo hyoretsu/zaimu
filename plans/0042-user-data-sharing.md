@@ -149,3 +149,4 @@ Cada compartilhamento é revogável a qualquer momento, e a interface sempre dei
 ## Progresso
 
 - [x] 1. Schema, migration `20261116T1910_data_sharing`, funções SQL e trigger (teste `packages/sql/tests/data-sharing.integration.test.ts`).
+- [x] 2. Módulo `backend/src/modules/sharing` (convites, regras, aceite, recusa, revogação, notificações) e invalidação de cache para os envolvidos.
