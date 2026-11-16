@@ -97,3 +97,14 @@ Seed executa ANALYZE uma vez após preparar todas as identidades, incluindo tabe
 API e worker instalam somente o provider financeiro `businessNow()`; `Date`, `Date.now()`, autenticação, auditoria, cache e leases continuam no tempo real do host. O provider usa um símbolo compartilhado para alcançar o bundle da API; comparações em worker recebem explicitamente o instante financeiro no job. As conexões dedicadas recebem `options=-c zaimu.business_date=2026-10-04`. Consultas financeiras usam `businessDateSql`, que consulta essa opção e recai em CURRENT_DATE nas conexões normais. Nenhum relógio do host, Redis ou PostgreSQL é alterado.
 
 Preflight verifica igualdade da data financeira SQL com a fixture e registra separadamente CURRENT_DATE e clock_timestamp operacionais. Também exige avanço de clock_timestamp e proximidade com Date.now nativo. Isso remove a divergência criada pelo proxy global; não constitui aceite da matriz, nem revalida capturas antigas. Defaults de auditoria SQL continuam reais; o cursor inicial de recorrência é fornecido explicitamente pelos inserts da aplicação e seed. Não instale o provider por request concorrente: ele pertence ao processo dedicado, enquanto cada comparação usa um worker descartável.
+
+## Varredura diagnóstica de rotas
+
+`sweep.ts` chama, em modo somente leitura, toda rota GET do inventário (mais POSTs comprovadamente somente leitura, hoje apenas `/loans/:id/simulate`) contra a fixture semeada e registra, por rota, amostras frias (cache Redis limpo antes de cada amostra, `MISS`), quentes (`HIT`) e condicionais (`304`, quando há `ETag`): ms, status, bytes, consultas SQL totais/autenticação/negócio e estado do cache. Identificadores de caminho (`:id`, `:statementId`, ...) vêm de listagens reais da fixture (`routeParams` em `sweep-core.ts`). É diagnóstico: não grava em `coverage.json`, não aprova rotas e não constitui aceite.
+
+```bash
+PERFORMANCE_REPORT_PATH=/tmp/zaimu-sweep.json bun backend/performance/sweep.ts [--samples=5]
+SWEEP_ONLY='^GET /loans' bun backend/performance/sweep.ts   # filtra por "MÉTODO caminho"
+```
+
+Requer a API release da stack dedicada em execução e a fixture semeada (mesmas variáveis `PERFORMANCE_*` das seções acima). Mínimo de cinco amostras por modo. Pulados e listados com motivo no relatório (`skipped`): mutações, rotas administrativas, rede externa (Open Finance, cotações de ativos, e-mail) e rotas sem dado na fixture (por exemplo importações). O relatório traz `rankings` (maior p95 frio, mais consultas, maior payload, caminhos quentes com SQL > 0 ou p95 > 100 ms, erros) e `results` completo. Partes puras (classificação, resolução de caminhos, ranking) ficam em `sweep-core.ts` com testes em `sweep-core.test.ts`. A carga do host infla tempos: repita e compare medianas.
