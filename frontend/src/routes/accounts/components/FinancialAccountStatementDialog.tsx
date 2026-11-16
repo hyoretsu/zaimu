@@ -13,7 +13,11 @@ import {
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
+import {
+	ImportTransactionsDialog,
+	supportsTransactionImport,
+	TransactionImportReviewDialog,
+} from "@/components/transaction-imports";
 import { CreateTransactionDialog, EditTransactionDialog, TransactionsList } from "@/components/transactions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import {
@@ -289,6 +293,7 @@ export function FinancialAccountStatementDialog({
 							...(account.type !== "REWARDS"
 								? [
 										{
+											disabled: !supportsTransactionImport(account),
 											icon: LuFileUp,
 											label: "Importar extrato",
 											onClick: () => setImportOpen(true),

@@ -17,7 +17,11 @@ import {
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
+import {
+	ImportTransactionsDialog,
+	supportsTransactionImport,
+	TransactionImportReviewDialog,
+} from "@/components/transaction-imports";
 import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -87,6 +91,7 @@ export function FinancialAccountCard({
 		account.type !== "CREDIT_CARD" &&
 		(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK");
 	const canImport = account.type !== "CREDIT_CARD" && account.type !== "REWARDS";
+	const importSupported = supportsTransactionImport(account);
 	const accountHasCustomTitle = Boolean(account.name?.trim() && listName !== typeLabel);
 	return (
 		<article
@@ -161,7 +166,8 @@ export function FinancialAccountCard({
 							)}
 							{canImport && (
 								<Button
-									className="w-full cursor-pointer justify-start"
+									className="w-full cursor-pointer justify-start disabled:cursor-not-allowed"
+									disabled={!importSupported}
 									onClick={() => {
 										setMenuOpen(false);
 										setImportOpen(true);
