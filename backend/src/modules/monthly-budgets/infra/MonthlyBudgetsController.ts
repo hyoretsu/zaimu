@@ -1,6 +1,10 @@
+import { businessNow } from "@zaimu/finance/time-zone";
+import { startOfDay } from "date-fns";
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
 import { defaultCurrency } from "~/modules/currencies/application/currency-defaults";
+import { dateKey } from "~/modules/dashboard/application";
+import { distributedCache } from "~/shared/infra/cache";
 import { getMonthlyBudgetSummary } from "../application/monthly-budget-summary";
 import { deleteMonthlyBudget, listMonthlyBudgets, saveMonthlyBudget } from "../application/monthly-budgets";
 import {
@@ -18,18 +22,40 @@ export const MonthlyBudgetsController = new Elysia({ prefix: "/monthly-budgets" 
 	})
 	.get(
 		"/summary",
-		async ({ request, query }) => {
+		async ({ request, query, set }) => {
 			const userId = await requireUserId(request);
-			return getMonthlyBudgetSummary(
+			const locationCurrency = request.headers.get("X-Currency");
+			// The summary reads exactly what the dashboard loader reads, so it shares the "dashboard" namespace and
+			// every event that invalidates the dashboard also retires it. The business day is part of the key
+			// because the summary splits known and projected amounts at today.
+			const cached = await distributedCache.remember(
 				userId,
-				query.month,
-				await defaultCurrency(userId, request.headers.get("X-Currency")),
+				"dashboard",
+				{
+					day: dateKey(startOfDay(businessNow())),
+					locationCurrency,
+					month: query.month,
+					resource: "monthly-budget-summary",
+				},
+				async () =>
+					getMonthlyBudgetSummary(
+						userId,
+						query.month,
+						await defaultCurrency(userId, locationCurrency),
+					),
 			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			if (request.headers.get("if-none-match") === cached.etag) {
+				set.status = 304;
+				return null;
+			}
+			return cached.value;
 		},
 		{
 			detail: { operationId: "getMonthlyBudgetsSummary", tags: ["MonthlyBudgets"] },
 			query: MonthlyBudgetSummaryQuery,
-			response: MonthlyBudgetSummaryReturn,
+			response: { 200: MonthlyBudgetSummaryReturn, 304: t.Null() },
 		},
 	)
 	.post("/", async ({ request, body }) => saveMonthlyBudget(await requireUserId(request), body), {
