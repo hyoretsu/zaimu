@@ -62,7 +62,7 @@ export function LoanContractEditor({
 						(sum, row) => sum + row.principal,
 						0,
 					),
-					startDate: getLocalDateKey(),
+					startDate: restructure ? getLocalDateKey() : activeLoanVersion(book).terms.startDate,
 					totalInstallments: Math.max(1, outstandingLoanSchedule(book).length),
 				}
 			: initialTerms
