@@ -1,0 +1,796 @@
+{
+	"links": [
+		{
+			"targetBlank": true,
+			"title": "Trace waterfall and dependencies",
+			"url": "/explore?left=%7B%22datasource%22:%22tempo%22%7D"
+		}
+	],
+	"panels": [
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "reqps"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 5,
+				"w": 6,
+				"x": 0,
+				"y": 0
+			},
+			"id": 1,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval]))",
+					"legendFormat": "req/s",
+					"refId": "A"
+				}
+			],
+			"title": "Requests / s",
+			"type": "stat"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "percentunit"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 5,
+				"w": 6,
+				"x": 6,
+				"y": 0
+			},
+			"id": 2,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\",http_response_status_code=~\"5..\"}[$__rate_interval])) / sum(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval]))",
+					"legendFormat": "5xx",
+					"refId": "A"
+				}
+			],
+			"title": "Error rate (5xx)",
+			"type": "stat"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 5,
+				"w": 6,
+				"x": 12,
+				"y": 0
+			},
+			"id": 3,
+			"options": {},
+			"targets": [
+				{
+					"expr": "histogram_quantile(0.95,sum by(le)(rate(http_server_request_duration_seconds_bucket{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval])))",
+					"legendFormat": "p95",
+					"refId": "A"
+				}
+			],
+			"title": "p95 latency (all routes)",
+			"type": "stat"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 5,
+				"w": 6,
+				"x": 18,
+				"y": 0
+			},
+			"id": 4,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum(rate(http_server_request_duration_seconds_sum{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval])) / sum(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval]))",
+					"legendFormat": "mean",
+					"refId": "A"
+				}
+			],
+			"title": "Mean latency (all routes)",
+			"type": "stat"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"description": "Mean = increase(sum)/increase(count) over the dashboard time range. Routes with few requests are noisy; check the request count column.",
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": [
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "requests"
+						},
+						"properties": [
+							{
+								"id": "unit",
+								"value": "short"
+							},
+							{
+								"id": "decimals",
+								"value": 0
+							}
+						]
+					}
+				]
+			},
+			"gridPos": {
+				"h": 10,
+				"w": 12,
+				"x": 0,
+				"y": 5
+			},
+			"id": 5,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum by(http_route)(increase(http_server_request_duration_seconds_sum{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range])) / sum by(http_route)(increase(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range]))",
+					"format": "table",
+					"instant": true,
+					"legendFormat": "{{http_route}}",
+					"refId": "A"
+				},
+				{
+					"expr": "sum by(http_route)(increase(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range]))",
+					"format": "table",
+					"instant": true,
+					"refId": "B"
+				}
+			],
+			"title": "Slowest routes by mean latency (selected range)",
+			"transformations": [
+				{
+					"id": "merge",
+					"options": {}
+				},
+				{
+					"id": "organize",
+					"options": {
+						"excludeByName": {
+							"Time": true
+						},
+						"renameByName": {
+							"http_route": "route",
+							"Value #A": "mean (s)",
+							"Value #B": "requests"
+						}
+					}
+				},
+				{
+					"id": "sortBy",
+					"options": {
+						"sort": [
+							{
+								"desc": true,
+								"field": "mean (s)"
+							}
+						]
+					}
+				}
+			],
+			"type": "table"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"description": "Biggest cumulative cost: slow AND frequent. Start optimizing here.",
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 10,
+				"w": 12,
+				"x": 12,
+				"y": 5
+			},
+			"id": 6,
+			"options": {
+				"displayMode": "gradient",
+				"orientation": "horizontal"
+			},
+			"targets": [
+				{
+					"expr": "topk(10,sum by(http_route)(increase(http_server_request_duration_seconds_sum{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range])))",
+					"instant": true,
+					"legendFormat": "{{http_route}}",
+					"refId": "A"
+				}
+			],
+			"title": "Routes taking the most total time (selected range)",
+			"type": "bargauge"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 0,
+				"y": 15
+			},
+			"id": 7,
+			"options": {},
+			"targets": [
+				{
+					"expr": "topk(8,histogram_quantile(0.95,sum by(le,http_route)(rate(http_server_request_duration_seconds_bucket{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval]))))",
+					"legendFormat": "{{http_route}}",
+					"refId": "A"
+				}
+			],
+			"title": "p95 latency by route",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 12,
+				"y": 15
+			},
+			"id": 8,
+			"options": {},
+			"targets": [
+				{
+					"expr": "topk(8,sum by(http_route)(rate(http_server_request_duration_seconds_sum{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval])) / sum by(http_route)(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval])))",
+					"legendFormat": "{{http_route}}",
+					"refId": "A"
+				}
+			],
+			"title": "Mean latency by route",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "reqps"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 0,
+				"y": 23
+			},
+			"id": 9,
+			"options": {},
+			"targets": [
+				{
+					"expr": "topk(8,sum by(http_route)(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval])))",
+					"legendFormat": "{{http_route}}",
+					"refId": "A"
+				}
+			],
+			"title": "Throughput by route",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "reqps"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 12,
+				"y": 23
+			},
+			"id": 10,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum by(http_route)(rate(http_server_request_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\",http_response_status_code=~\"5..\"}[$__rate_interval]))",
+					"legendFormat": "{{http_route}}",
+					"refId": "A"
+				}
+			],
+			"title": "Errors by route (5xx / s)",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"description": "Instrumented backend functions/operations. Includes SQL-heavy code paths.",
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 9,
+				"w": 12,
+				"x": 0,
+				"y": 31
+			},
+			"id": 11,
+			"options": {},
+			"targets": [
+				{
+					"expr": "topk(15,sum by(operation)(increase(application_operation_duration_seconds_sum{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range])) / sum by(operation)(increase(application_operation_duration_seconds_count{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range])))",
+					"format": "table",
+					"instant": true,
+					"legendFormat": "{{operation}}",
+					"refId": "A"
+				}
+			],
+			"title": "Slowest functions by mean duration (selected range)",
+			"transformations": [
+				{
+					"id": "organize",
+					"options": {
+						"excludeByName": {
+							"Time": true
+						},
+						"renameByName": {
+							"Value": "mean (s)"
+						}
+					}
+				},
+				{
+					"id": "sortBy",
+					"options": {
+						"sort": [
+							{
+								"desc": true,
+								"field": "mean (s)"
+							}
+						]
+					}
+				}
+			],
+			"type": "table"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 9,
+				"w": 12,
+				"x": 12,
+				"y": 31
+			},
+			"id": 12,
+			"options": {
+				"displayMode": "gradient",
+				"orientation": "horizontal"
+			},
+			"targets": [
+				{
+					"expr": "topk(10,sum by(operation)(increase(application_operation_duration_seconds_sum{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__range])))",
+					"instant": true,
+					"legendFormat": "{{operation}}",
+					"refId": "A"
+				}
+			],
+			"title": "Functions with the most total time (selected range)",
+			"type": "bargauge"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 0,
+				"y": 40
+			},
+			"id": 13,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum by(result)(rate(cache_operations_total{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval]))",
+					"legendFormat": "{{result}}",
+					"refId": "A"
+				}
+			],
+			"title": "Cache results / s",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 8,
+				"y": 40
+			},
+			"id": 14,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum by(state)(db_client_connections{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"})",
+					"legendFormat": "{{state}}",
+					"refId": "A"
+				}
+			],
+			"title": "DB pool connections",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 16,
+				"y": 40
+			},
+			"id": 15,
+			"options": {},
+			"targets": [
+				{
+					"expr": "runtime_event_loop_delay_seconds{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}",
+					"legendFormat": "{{exported_job}}",
+					"refId": "A"
+				}
+			],
+			"title": "Event loop delay",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 0,
+				"y": 47
+			},
+			"id": 16,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum by(queue,outcome)(rate(worker_jobs_total{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}[$__rate_interval]))",
+					"legendFormat": "{{queue}} {{outcome}}",
+					"refId": "A"
+				}
+			],
+			"title": "Worker jobs / s by outcome",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 8,
+				"y": 47
+			},
+			"id": 17,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum(worker_outbox_backlog{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"})",
+					"legendFormat": "backlog",
+					"refId": "A"
+				}
+			],
+			"title": "Outbox backlog",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "bytes"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 7,
+				"w": 8,
+				"x": 16,
+				"y": 47
+			},
+			"id": 18,
+			"options": {},
+			"targets": [
+				{
+					"expr": "process_memory_usage_bytes{deployment_environment_name=~\"$environment\",exported_job=~\"$service\"}",
+					"legendFormat": "{{exported_job}} {{type}}",
+					"refId": "A"
+				}
+			],
+			"title": "Process memory",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"description": "LCP/FCP/TTFB are ms, INP ms, CLS unitless.",
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 0,
+				"y": 54
+			},
+			"id": 19,
+			"options": {},
+			"targets": [
+				{
+					"expr": "sum by(client_vital_name)(increase(client_vital_value_sum{deployment_environment_name=~\"$environment\"}[$__range])) / sum by(client_vital_name)(increase(client_vital_value_count{deployment_environment_name=~\"$environment\"}[$__range]))",
+					"format": "table",
+					"instant": true,
+					"legendFormat": "{{client_vital_name}}",
+					"refId": "A"
+				}
+			],
+			"title": "Web vitals (mean)",
+			"transformations": [
+				{
+					"id": "organize",
+					"options": {
+						"excludeByName": {
+							"Time": true
+						},
+						"renameByName": {
+							"Value": "mean"
+						}
+					}
+				}
+			],
+			"type": "table"
+		},
+		{
+			"datasource": {
+				"type": "prometheus",
+				"uid": "prometheus"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"unit": "s"
+				},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 8,
+				"w": 12,
+				"x": 12,
+				"y": 54
+			},
+			"id": 20,
+			"options": {},
+			"targets": [
+				{
+					"expr": "histogram_quantile(0.95,sum by(le,client_signal)(rate(client_signal_duration_seconds_bucket{deployment_environment_name=~\"$environment\"}[$__rate_interval])))",
+					"legendFormat": "{{client_signal}}",
+					"refId": "A"
+				}
+			],
+			"title": "Client navigation / fetch p95",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "tempo",
+				"uid": "tempo"
+			},
+			"description": "Screens are not a metric label (unbounded cardinality). Open a row to see the trace waterfall, including the backend requests it triggered.",
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 9,
+				"w": 24,
+				"x": 0,
+				"y": 62
+			},
+			"id": 21,
+			"options": {},
+			"targets": [
+				{
+					"limit": 30,
+					"query": "{ name = \"client.navigation\" && duration > 500ms }",
+					"queryType": "traceql",
+					"refId": "A",
+					"tableType": "traces"
+				}
+			],
+			"title": "Slowest screens (client.navigation traces, last 1h)",
+			"type": "table"
+		},
+		{
+			"datasource": {
+				"type": "tempo",
+				"uid": "tempo"
+			},
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 9,
+				"w": 24,
+				"x": 0,
+				"y": 71
+			},
+			"id": 22,
+			"options": {},
+			"targets": [
+				{
+					"limit": 30,
+					"query": "{ resource.service.name =~ \".*-api\" && span.http.route != \"\" && duration > 1s }",
+					"queryType": "traceql",
+					"refId": "A",
+					"tableType": "traces"
+				}
+			],
+			"title": "Slowest API requests (traces > 1s)",
+			"type": "table"
+		}
+	],
+	"refresh": "30s",
+	"schemaVersion": 41,
+	"tags": ["otel", "zaimu"],
+	"templating": {
+		"list": [
+			{
+				"allValue": ".*",
+				"current": {
+					"text": "All",
+					"value": "$__all"
+				},
+				"datasource": {
+					"type": "prometheus",
+					"uid": "prometheus"
+				},
+				"includeAll": true,
+				"multi": true,
+				"name": "environment",
+				"query": "label_values(target_info,deployment_environment_name)",
+				"refresh": 2,
+				"type": "query"
+			},
+			{
+				"allValue": ".*",
+				"current": {
+					"text": "All",
+					"value": "$__all"
+				},
+				"datasource": {
+					"type": "prometheus",
+					"uid": "prometheus"
+				},
+				"includeAll": true,
+				"multi": true,
+				"name": "service",
+				"query": "label_values(target_info,exported_job)",
+				"refresh": 2,
+				"type": "query"
+			}
+		]
+	},
+	"time": {
+		"from": "now-6h",
+		"to": "now"
+	},
+	"title": "zaimu - Performance",
+	"uid": "zaimu-performance",
+	"version": 1
+}

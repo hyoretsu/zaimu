@@ -53,7 +53,9 @@ Queues are bounded to 2048 records, export requests have a 3-second timeout and 
 
 SDKs export all spans. Collector retains development/test traces, errors, operations above two seconds and 10% of the rest. Metrics and logs have separate unsampled pipelines. Tail sampling buffers up to 10,000 traces for 30 seconds; it consumes memory and export bandwidth before discarding traces. Memory limiter: 512 MiB plus 128 MiB spike; container: 768 MiB. Queues/refusal/export failures are visible in pipeline metrics. Review long-running traces beyond the decision window and capacity before production enablement.
 
-Six dashboards provide environment/release comparison, requests/functions, dependencies, workers, clients and runtime/pipeline metrics. Prometheus evaluates alerts locally; no external contacts are configured. Log/trace links and metric exemplars are provisioned. Administrative PostgreSQL/Redis/RabbitMQ exporters remain optional and require separately supplied read-only endpoints; application instrumentation works independently.
+The `zaimu - Performance` dashboard answers "what is slow": slowest routes by mean latency and by total time, p95/mean/throughput/errors per route, slowest functions, cache, pool, event loop, workers and outbox backlog, web vitals, and trace tables for the slowest client navigations (screens) and API requests. Screens are not a metric label (unbounded cardinality), so they come from `client.navigation` traces. Prometheus labels are underscored: filter by `exported_job="zaimu/zaimu-api"` (not `service.name`), `http_route`, `deployment_environment_name`.
+
+Six other dashboards provide environment/release comparison, requests/functions, dependencies, workers, clients and runtime/pipeline metrics. Prometheus evaluates alerts locally; no external contacts are configured. Log/trace links and metric exemplars are provisioned. Administrative PostgreSQL/Redis/RabbitMQ exporters remain optional and require separately supplied read-only endpoints; application instrumentation works independently.
 
 ## Validation
 
