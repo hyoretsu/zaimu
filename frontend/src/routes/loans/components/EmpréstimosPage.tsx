@@ -6,6 +6,7 @@ import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormSection } from "@/components/ui/FormSection";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -68,6 +69,8 @@ export function EmpréstimosPage() {
 			?.filter(loan => !institution || loan.institutionId === institution)
 			.filter(loan => (paid ? remaining(loan) === 0 : remaining(loan) > 0))
 			.toSorted((a, b) => a.lender.localeCompare(b.lender, "pt-BR")) ?? [];
+	const institutionLabel =
+		loans.data?.find(loan => loan.institutionId === institution)?.lender ?? "Todas as instituições";
 	return (
 		<div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
 			<PageHeader
@@ -99,7 +102,7 @@ export function EmpréstimosPage() {
 			/>
 			{!loans.isPending && !(loans.isError && loans.data === undefined) && (
 				<div className="space-y-1">
-					<p className="text-muted-foreground text-sm">Total restante</p>
+					<p className="text-muted-foreground text-sm">Restante</p>
 					<div className="text-3xl font-bold">
 						<PreferredMoneyAmount
 							values={(loans.data ?? [])
@@ -113,38 +116,43 @@ export function EmpréstimosPage() {
 					</div>
 				</div>
 			)}
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				<CustomSelect
-					className="min-w-0"
-					label="Instituição"
-					onValueChange={setInstitution}
-					options={[
-						{ label: "Todas as instituições", special: true, value: "" },
-						...[
-							...new Map(
-								(loans.data ?? [])
-									.filter(row => row.institutionId)
-									.map(row => [row.institutionId!, row.lender]),
-							).entries(),
-						].map(([value, label]) => ({ label, value })),
-					]}
-					placeholder="Todas as instituições"
-					searchable
-					value={institution}
-				/>
-				<CustomSelect
-					className="min-w-0"
-					label="Situação"
-					onValueChange={value => setPaid(value === "paid")}
-					options={[
-						{ label: "Ativos", value: "active" },
-						{ label: "Quitados", value: "paid" },
-					]}
-					placeholder="Situação"
-					sortOptions={false}
-					value={paid ? "paid" : "active"}
-				/>
-			</div>
+			<FormSection
+				summary={[institutionLabel, paid ? "Quitados" : "Ativos"].join(" · ")}
+				title="Filtros"
+			>
+				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<CustomSelect
+						className="min-w-0"
+						label="Instituição"
+						onValueChange={setInstitution}
+						options={[
+							{ label: "Todas as instituições", special: true, value: "" },
+							...[
+								...new Map(
+									(loans.data ?? [])
+										.filter(row => row.institutionId)
+										.map(row => [row.institutionId!, row.lender]),
+								).entries(),
+							].map(([value, label]) => ({ label, value })),
+						]}
+						placeholder="Todas as instituições"
+						searchable
+						value={institution}
+					/>
+					<CustomSelect
+						className="min-w-0"
+						label="Situação"
+						onValueChange={value => setPaid(value === "paid")}
+						options={[
+							{ label: "Ativos", value: "active" },
+							{ label: "Quitados", value: "paid" },
+						]}
+						placeholder="Situação"
+						sortOptions={false}
+						value={paid ? "paid" : "active"}
+					/>
+				</div>
+			</FormSection>
 			<QueryRefreshStatus
 				error={loans.isError && loans.data !== undefined}
 				onRetry={() => loans.refetch()}
