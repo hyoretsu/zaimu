@@ -38,3 +38,23 @@ test("transformed functions retain closures, this, sync errors, promises and gen
 		await Bun.file(path).delete();
 	}
 }, 30000);
+
+test("pure leaf helpers, iteration callbacks and request plumbing stay uninstrumented", () => {
+	const source = `
+ export const label = (method: string) => (method === "POST" ? "created" : "updated");
+ export function total(rows: number[]) { return rows.map(row => row * 2).reduce((sum, row) => sum + row, 0); }
+ export async function load(id: string) { return fetch(id); }
+ export const read = async (rows: string[]) => Promise.all(rows.map(async row => fetch(row)));
+ `;
+	const output = transform(source, "/tmp/backend/src/example.ts", "/tmp/backend");
+	expect(output).not.toContain('"src/example.ts:label"');
+	expect(output).toContain('"src/example.ts:total"');
+	expect(output).toContain('"src/example.ts:load"');
+	// Synchronous map/reduce callbacks are skipped; the async one doing I/O keeps its span.
+	const plumbing = transform(
+		"export const wrap = (handle: () => Response) => () => handle();",
+		"/tmp/backend/src/shared/infra/elysia/data-consistency.ts",
+		"/tmp/backend",
+	);
+	expect(plumbing).not.toContain("functionCall");
+});

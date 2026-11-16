@@ -7,7 +7,10 @@ const signalDuration = metrics.getMeter("client").createHistogram("client.signal
 });
 const signalCount = metrics.getMeter("client").createCounter("client.signal.count");
 const vitalValue = metrics.getMeter("client").createHistogram("client.vital.value");
-const names = new Set(["client.fetch", "client.navigation", "client.error", "client.vital"]);
+const names = new Set(["client.navigation", "client.error", "client.vital"]);
+/** Fetch spans are named "METHOD /path/with/:id" by the browser SDK; the metric signal stays "client.fetch". */
+const fetchName = /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \/[A-Za-z0-9_:.\-/]{0,120}$/;
+const isFetchSpan = (name: string) => fetchName.test(name);
 const buckets = new Map<string, { count: number; until: number }>();
 const hex = (value: unknown, length: number): value is string =>
 	typeof value === "string" && new RegExp(`^[a-f0-9]{${length}}$`).test(value) && !/^0+$/.test(value);
@@ -94,7 +97,7 @@ export function clientGateway(project: string, origins: string[]) {
 					return scope.spans.map(span => {
 						if (
 							++count > 64 ||
-							!names.has(String(span.name)) ||
+							!(names.has(String(span.name)) || isFetchSpan(String(span.name))) ||
 							!hex(span.traceId, 32) ||
 							!hex(span.spanId, 16) ||
 							!nanos(span.startTimeUnixNano) ||
@@ -104,7 +107,12 @@ export function clientGateway(project: string, origins: string[]) {
 						const duration =
 							Number(BigInt(span.endTimeUnixNano) - BigInt(span.startTimeUnixNano)) / 1e9;
 						if (duration < 0 || duration > 3600) throw Error("duration");
-						const attrs = { "client.service": service, "client.signal": String(span.name) };
+						const attrs = {
+							"client.service": service,
+							"client.signal": isFetchSpan(String(span.name))
+								? "client.fetch"
+								: String(span.name),
+						};
 						signalCount.add(1, attrs);
 						signalDuration.record(duration, attrs);
 						const inputAttributes = Array.isArray(span.attributes)

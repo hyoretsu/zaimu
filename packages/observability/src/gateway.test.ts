@@ -71,7 +71,7 @@ test("client ingress preserves bounded resource identity and strips private attr
 												},
 											],
 											endTimeUnixNano: "1700000001000000000",
-											name: "client.fetch",
+											name: "GET /accounts/:id/statements",
 											spanId: "2".repeat(16),
 											startTimeUnixNano: "1700000000000000000",
 											traceId: "1".repeat(32),
@@ -90,6 +90,7 @@ test("client ingress preserves bounded resource identity and strips private attr
 		expect(response.status).toBe(200);
 		expect(forwarded).toContain(instance);
 		expect(forwarded).not.toContain("private-resource-secret");
+		expect(forwarded).toContain("GET /accounts/:id/statements");
 		expect(forwarded).not.toContain("private-request-secret");
 	} finally {
 		globalThis.fetch = original;

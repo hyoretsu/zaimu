@@ -3,6 +3,17 @@ import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { BatchSpanProcessor, type SpanExporter, TracerProvider } from "@opentelemetry/sdk-trace";
 import { onCLS, onFCP, onINP, onLCP, onTTFB } from "web-vitals";
+/** Stable, bounded name for a request: method plus the path with identifiers collapsed. */
+export function fetchSpanName(method: string, url: URL) {
+	const path = url.pathname
+		.split("/")
+		.map(segment =>
+			/^\d+$/.test(segment) || (segment.length >= 8 && /\d/.test(segment)) ? ":id" : segment,
+		)
+		.join("/")
+		.slice(0, 120);
+	return `${method.toUpperCase()} ${path}`;
+}
 export function initializeBrowser(config: {
 	enabled: boolean;
 	endpoint: string;
@@ -36,7 +47,9 @@ export function initializeBrowser(config: {
 		const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
 		if (url.origin !== config.apiOrigin || url.href.startsWith(endpoint.href))
 			return originalFetch(input, init);
-		const span = tracer.startSpan("client.fetch");
+		const span = tracer.startSpan(
+			fetchSpanName(init?.method ?? (input instanceof Request ? input.method : "GET"), url),
+		);
 		const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
 		const context = span.spanContext();
 		headers.set("traceparent", `00-${context.traceId}-${context.spanId}-01`);

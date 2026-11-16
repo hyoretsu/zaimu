@@ -1,5 +1,62 @@
 import { relative } from "node:path";
 import ts from "typescript";
+/** Request plumbing runs for every request; a span per call only adds noise. */
+const plumbing = /^src\/shared\/infra\/(elysia|performance)\//;
+/** Synchronous iteration helpers: a span per element drowns the trace and says nothing. */
+const iteration = new Set([
+	"every",
+	"filter",
+	"find",
+	"findIndex",
+	"findLast",
+	"findLastIndex",
+	"flatMap",
+	"forEach",
+	"map",
+	"reduce",
+	"reduceRight",
+	"some",
+	"sort",
+	"toSorted",
+]);
+/** A body with no calls, awaits, yields or loops cannot take time worth a span or hold child spans. */
+function hasWork(node: ts.Node): boolean {
+	let found = false;
+	const walk = (child: ts.Node) => {
+		if (found) return;
+		if (
+			ts.isCallExpression(child) ||
+			ts.isNewExpression(child) ||
+			ts.isTaggedTemplateExpression(child) ||
+			ts.isAwaitExpression(child) ||
+			ts.isYieldExpression(child) ||
+			ts.isForStatement(child) ||
+			ts.isForInStatement(child) ||
+			ts.isForOfStatement(child) ||
+			ts.isWhileStatement(child) ||
+			ts.isDoStatement(child)
+		) {
+			found = true;
+			return;
+		}
+		// Nested functions get their own decision.
+		if (ts.isFunctionLike(child) && child !== node) return;
+		ts.forEachChild(child, walk);
+	};
+	walk(node);
+	return found;
+}
+function isIterationCallback(node: ts.Node) {
+	if (!(ts.isArrowFunction(node) || ts.isFunctionExpression(node))) return false;
+	if (node.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.AsyncKeyword)) return false;
+	const parent = node.parent;
+	return (
+		ts.isCallExpression(parent) &&
+		parent.arguments.includes(node as ts.Expression) &&
+		ts.isPropertyAccessExpression(parent.expression) &&
+		iteration.has(parent.expression.name.text)
+	);
+}
 export function transform(source: string, filename: string, root: string) {
 	const path = relative(root, filename).replaceAll("\\", "/");
 	const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
@@ -21,6 +78,9 @@ export function transform(source: string, filename: string, root: string) {
 				return visited;
 			if (
 				!visited.body ||
+				plumbing.test(path) ||
+				isIterationCallback(node) ||
+				!hasWork(node) ||
 				source.slice(node.getFullStart(), node.getStart(file)).includes("@otel-ignore")
 			)
 				return visited;

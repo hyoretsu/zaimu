@@ -16,6 +16,7 @@ import {
 } from "./index";
 
 const routes = new WeakMap<object, string>();
+const methods = new WeakMap<object, string>();
 const tracer = trace.getTracer("http");
 const meter = metrics.getMeter("http");
 const latency = meter.createHistogram("http.server.request.duration", {
@@ -35,10 +36,11 @@ export function instrumentRequest(handle: (request: Request) => Response | Promi
 		}
 		const parent = propagation.extract(ROOT_CONTEXT, carrier);
 		const span = tracer.startSpan(
-			"HTTP request",
+			request.method,
 			{ attributes: { "http.request.method": request.method }, kind: SpanKind.SERVER },
 			parent,
 		);
+		methods.set(span, request.method);
 		const active = trace.setSpan(parent, span);
 		const run = bindOperationContext(span);
 		const started = performance.now();
@@ -57,6 +59,7 @@ export function instrumentRequest(handle: (request: Request) => Response | Promi
 				{ "http.response.status_code": status, "http.route": routes.get(span) ?? "unmatched" },
 				active,
 			);
+			if (!routes.has(span)) span.updateName(`${request.method} unmatched`);
 			inflight.add(-1);
 			span.end();
 		};
@@ -116,5 +119,5 @@ export function setHttpRoute(route: string) {
 		setOperationRoute(span, route);
 	}
 	span?.setAttribute("http.route", route);
-	span?.updateName(route);
+	if (span) span.updateName(methods.has(span) ? `${methods.get(span)} ${route}` : route);
 }
