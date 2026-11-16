@@ -16,6 +16,7 @@ import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { getFinancialAccountMoneyPositions } from "@/lib/financial-account";
 import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { FinancialAccountCard } from "./FinancialAccountCard";
+import { FinancialAccountStatementDialog } from "./FinancialAccountStatementDialog";
 import { InstitutionActions } from "./InstitutionActions";
 
 export function FinancialInstitutionGroup({
@@ -43,8 +44,16 @@ export function FinancialInstitutionGroup({
 	rewardAccounts: FinancialAccount[];
 }) {
 	const [openInstitutionId, setOpenInstitutionId] = useUrlModalSelection("institutionId");
+	const singleAccount = accounts.length === 1 ? accounts[0] : null;
+	const [statementAccountId, setStatementAccountId] = useUrlModalSelection("statementAccountId", [
+		`account.${singleAccount?.id}.transactions.groups`,
+	]);
+	const hasStatement =
+		singleAccount !== null &&
+		singleAccount.type !== "CREDIT_CARD" &&
+		(singleAccount.type !== "REWARDS" || singleAccount.rewardsAccount?.kind === "CASHBACK");
 	const groupId = institution?.id ?? "unassigned";
-	const listOpen = openInstitutionId === groupId;
+	const listOpen = openInstitutionId === groupId && !hasStatement;
 	const balances = accounts.flatMap(getFinancialAccountMoneyPositions);
 	const Icon = institution ? LuLandmark : LuWalletCards;
 	const title = institution?.name ?? "Sem instituição";
@@ -86,7 +95,9 @@ export function FinancialInstitutionGroup({
 				/>
 				<Button
 					className="w-full cursor-pointer"
-					onClick={() => setOpenInstitutionId(groupId)}
+					onClick={() =>
+						hasStatement ? setStatementAccountId(singleAccount.id) : setOpenInstitutionId(groupId)
+					}
 					size="sm"
 					variant="outline"
 				>
@@ -98,7 +109,7 @@ export function FinancialInstitutionGroup({
 				open={listOpen}
 				url={{ clear: [], parameter: "institutionId", value: groupId }}
 			>
-				<DialogContent className="gap-4 sm:max-w-5xl">
+				<DialogContent className="w-auto gap-4 sm:w-auto sm:max-w-5xl">
 					<DialogHeader>
 						<DialogTitle>{title}</DialogTitle>
 						<DialogDescription>
@@ -107,7 +118,7 @@ export function FinancialInstitutionGroup({
 						</DialogDescription>
 					</DialogHeader>
 					<DialogBody>
-						<div className="grid gap-4 pb-2 md:grid-cols-2 lg:grid-cols-3">
+						<div className="flex flex-wrap gap-4 pb-2 [&>article]:w-80 [&>article]:max-w-full">
 							{accounts.map(account => (
 								<FinancialAccountCard
 									account={account}
@@ -124,6 +135,13 @@ export function FinancialInstitutionGroup({
 					</DialogBody>
 				</DialogContent>
 			</Dialog>
+			{hasStatement && (
+				<FinancialAccountStatementDialog
+					account={singleAccount}
+					onOpenChange={open => setStatementAccountId(open ? singleAccount.id : null)}
+					open={statementAccountId === singleAccount.id}
+				/>
+			)}
 		</article>
 	);
 }
