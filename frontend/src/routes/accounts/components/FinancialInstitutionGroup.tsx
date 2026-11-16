@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { LuLandmark, LuList, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ActionGroup } from "@/components/ui/ActionGroup";
@@ -109,7 +110,7 @@ export function FinancialInstitutionGroup({
 				open={listOpen}
 				url={{ clear: [], parameter: "institutionId", value: groupId }}
 			>
-				<DialogContent className="w-auto gap-4 sm:w-auto sm:max-w-5xl">
+				<DialogContent className="w-max gap-4 sm:max-w-[calc(100%-2rem)]">
 					<DialogHeader>
 						<DialogTitle>{title}</DialogTitle>
 						<DialogDescription>
@@ -118,7 +119,10 @@ export function FinancialInstitutionGroup({
 						</DialogDescription>
 					</DialogHeader>
 					<DialogBody>
-						<div className="flex flex-wrap gap-4 pb-2 [&>article]:w-80 [&>article]:max-w-full">
+						<div
+							className="grid grid-cols-1 gap-4 pb-2 sm:[grid-template-columns:repeat(var(--columns),20rem)]"
+							style={{ "--columns": Math.min(accounts.length, 3) } as CSSProperties}
+						>
 							{accounts.map(account => (
 								<FinancialAccountCard
 									account={account}
