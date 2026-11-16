@@ -15,7 +15,7 @@ test("release navigation measures mount and settled required reads for every mai
 	page,
 	baseURL,
 }, testInfo) => {
-	const api = "http://127.0.0.1:3335";
+	const api = `http://127.0.0.1:${process.env.PERFORMANCE_API_PORT ?? 3335}`;
 	await page.route("**/*", route => {
 		const url = new URL(route.request().url());
 		if (url.origin === baseURL || url.origin === api) return route.continue();
@@ -39,7 +39,8 @@ test("release navigation measures mount and settled required reads for every mai
 			) {
 				requestAnimationFrame(() =>
 					requestAnimationFrame(() => {
-						if (!document.querySelector("main .animate-pulse")) metrics.usableAt ||= performance.now();
+						if (!document.querySelector("main .animate-pulse"))
+							metrics.usableAt ||= performance.now();
 					}),
 				);
 			}
@@ -48,8 +49,13 @@ test("release navigation measures mount and settled required reads for every mai
 	});
 	await page.clock.setFixedTime(new Date("2026-10-04T12:00:00-03:00"));
 	const diagnostic = process.env.PERFORMANCE_DIAGNOSTIC === "true";
-	const samples: { route: string; round: number; usableMs: number; requests: number; failures: number[] }[] =
-		[];
+	const samples: {
+		route: string;
+		round: number;
+		usableMs: number;
+		requests: number;
+		failures: number[];
+	}[] = [];
 	for (let round = 1; round <= (diagnostic ? 1 : 3); round++)
 		for (let iteration = 0; iteration < (diagnostic ? 1 : 25); iteration++)
 			for (const route of routes) {
@@ -64,15 +70,19 @@ test("release navigation measures mount and settled required reads for every mai
 				page.on("response", onResponse);
 				await page.goto(route, { waitUntil: "domcontentloaded" });
 				await expect(page.locator("h1").first()).toBeVisible({ timeout: 60000 });
-				await expect(page.locator(".animate-pulse")).toHaveCount(0);
+				await expect(page.locator(".animate-pulse")).toHaveCount(0, {
+					timeout: diagnostic ? 120000 : 5000,
+				});
 				await page.evaluate(
 					() =>
-						new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+						new Promise<void>(resolve =>
+							requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+						),
 				);
 				const usableMs = await page.evaluate(
 					() =>
-						(window as unknown as { performanceNavigation: { usableAt: number } }).performanceNavigation
-							.usableAt,
+						(window as unknown as { performanceNavigation: { usableAt: number } })
+							.performanceNavigation.usableAt,
 				);
 				expect(usableMs).toBeGreaterThan(0);
 				page.off("response", onResponse);
