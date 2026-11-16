@@ -1,5 +1,6 @@
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { distributedCache } from "~/shared/infra/cache";
 import {
 	createAccountTransfer,
 	listAccountTransfers,
@@ -19,8 +20,25 @@ import {
 export const AccountTransfersController = new Elysia({ prefix: "/account-transfers" })
 	.get(
 		"/related-accounts",
-		async ({ request, query }) =>
-			relatedTransferAccounts(await requireUserId(request), query.accountIds.split(",")),
+		async ({ request, query, set }) => {
+			const userId = await requireUserId(request);
+			const accountIds = query.accountIds.split(",");
+			// Edges come from accounts, cards, transactions, recurrences, purchases and pending imports;
+			// every mutation of those aggregates (and sync/transfers) invalidates "accounts:list".
+			const cached = await distributedCache.remember(
+				userId,
+				"accounts:list",
+				{ accountIds: [...new Set(accountIds)].sort(), view: "related-transfer-accounts-v1" },
+				() => relatedTransferAccounts(userId, accountIds),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			if (request.headers.get("if-none-match") === cached.etag) {
+				set.status = 304;
+				return undefined as never;
+			}
+			return cached.value;
+		},
 		{
 			detail: { operationId: "getAccountTransfersRelatedAccounts", tags: ["Account transfers"] },
 			query: RelatedTransferAccountsQuery,
