@@ -69,7 +69,14 @@ import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
+import { pickDeclared } from "~/shared/infra/elysia/pick-declared";
 import { rejectLegacyFinancialFields } from "~/shared/infra/elysia/strict-json-body";
+import {
+	CreditCardStatementDetailReturn,
+	CreditCardStatementReturn,
+	CreditPurchaseReturn,
+	TransactionReturn,
+} from "~/shared/infra/elysia/transport-contracts";
 import {
 	db,
 	executeStatement,
@@ -106,6 +113,32 @@ const toCents = (amount: number | string) => Math.round(Number(amount) * 100);
 function resolvePurchaseTime(value?: string | null) {
 	return value === undefined ? businessNow().toTimeString().slice(0, 5) : value;
 }
+/** The overview card shows the current invoice's balance and due date; the replayed statement carries many more fields. */
+const overviewStatement = (statement: {
+	balanceAmount: number;
+	calculatedTotalAmount: number;
+	chargesAmount: number;
+	creditCardId: string;
+	dueDate: string | Date;
+	id: string;
+	paidAmount: number;
+	statementDate: string | Date;
+	totalAmount: number;
+}) => ({
+	balanceAmount: statement.balanceAmount,
+	calculatedTotalAmount: statement.calculatedTotalAmount,
+	chargesAmount: statement.chargesAmount,
+	creditCardId: statement.creditCardId,
+	dueDate: statement.dueDate,
+	id: statement.id,
+	paidAmount: statement.paidAmount,
+	statementDate: statement.statementDate,
+	totalAmount: statement.totalAmount,
+});
+const pickStatement = pickDeclared(CreditCardStatementReturn);
+const pickStatementDetail = pickDeclared(CreditCardStatementDetailReturn);
+const pickStatementPayment = pickDeclared(TransactionReturn);
+const pickStatementPurchase = pickDeclared(CreditPurchaseReturn);
 const RefundPolicyDTO = t.Union([t.Literal("KEEP_INSTALLMENTS"), t.Literal("CANCEL_FUTURE_INSTALLMENTS")]);
 const PurchaseFields = {
 	currency: t.Optional(CurrencyDTO),
@@ -235,7 +268,6 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 							cashbackYieldReferencePercentage:
 								fields.CreditCard.cashbackYieldReferencePercentage,
 							cashbackYieldReferenceRate: fields.CreditCard.cashbackYieldReferenceRate,
-							createdAt: fields.CreditCard.createdAt,
 							creditLimit: fields.CreditCard.creditLimit,
 							currency: fields.CreditCard.currency,
 							dueDay: fields.CreditCard.dueDay,
@@ -291,7 +323,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 					return {
 						...normalizeCardCalendar(resolvedCard),
 						cashbackYieldPeriod: period,
-						currentStatement,
+						currentStatement: currentStatement && overviewStatement(currentStatement),
 						limit: creditLimitOverview(
 							Number(card.creditLimit),
 							card.currency,
@@ -608,7 +640,10 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				userId,
 				`credit-cards:${params.id}:statements`,
 				{ kind: "page", ...query },
-				() => readStatementPage(userId, params.id, query),
+				async () => {
+					const page = await readStatementPage(userId, params.id, query);
+					return { ...page, items: page.items.map(pickStatement) };
+				},
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -678,7 +713,14 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				userId,
 				`credit-cards:${params.id}:statements`,
 				{ kind: "detail", statementId: params.statementId },
-				() => readStatementDetail(userId, params.id, params.statementId),
+				async () => {
+					const detail = await readStatementDetail(userId, params.id, params.statementId);
+					return {
+						...pickStatementDetail(detail),
+						payments: detail.payments.map(pickStatementPayment),
+						purchases: detail.purchases.map(pickStatementPurchase),
+					};
+				},
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
