@@ -143,6 +143,38 @@ export interface CreditBook {
 	payments: { id: string; amount: number; date: string }[];
 }
 
+/** Purchase fields the plan and refund calculations read. */
+export type PlanBookPurchase = Pick<
+	BookPurchase,
+	| "bookingCurrency"
+	| "creditCardId"
+	| "id"
+	| "installmentAmountsCents"
+	| "installmentStatementDates"
+	| "purchaseDate"
+	| "totalAmountCents"
+>;
+/** Installment fields the plan reads to place a purchase on its statements. */
+export type PlanBookInstallment = Pick<
+	CreditInstallment,
+	"isSettled" | "number" | "purchaseId" | "settledByPurchaseId" | "statementId"
+>;
+export interface PlanBook {
+	card: CreditBook["card"];
+	installments: PlanBookInstallment[];
+	purchases: PlanBookPurchase[];
+	statements: BookStatement[];
+}
+/**
+ * The subset of a book that refund screens read: enough to plan installments and refund effects, without
+ * the purchase metadata, charges, payments or audit stamps the book carries for sync and replay.
+ */
+export interface CreditBookView extends PlanBook {
+	installments: (PlanBookInstallment & Pick<CreditInstallment, "amountCents" | "id">)[];
+	purchases: (PlanBookPurchase & Pick<BookPurchase, "description">)[];
+	refunds: Omit<BookRefund, "createdAt" | "externalId" | "time" | "updatedAt">[];
+}
+
 /** The only monetary conversion at the transport/database boundary. */
 export function moneyCents(amount: number, minimum = 0, currency = "BRL") {
 	return toMinorUnits(amount, currency, minimum);
@@ -287,7 +319,7 @@ export function creditBookConsumption(book: CreditBook) {
 }
 
 /** Resolve actual cutoffs before falling back to the card's nominal calendar. */
-function purchaseBookStatementDates(book: CreditBook, date: string) {
+function purchaseBookStatementDates(book: PlanBook, date: string) {
 	if (book.card.calendarHistory?.length) {
 		const end = `${Number(date.slice(0, 4)) + 2}-12-31`;
 		const cycles = new Map(calendarCycles(book.card, date, end).map(item => [item.statementDate, item]));
@@ -377,7 +409,7 @@ export function ensureBookStatement(
 }
 
 /** Confirmed installments anchor later forecasts, independent of calendar months. */
-function installmentBookDates(book: CreditBook, purchase: BookPurchase, index: number) {
+function installmentBookDates(book: PlanBook, purchase: PlanBookPurchase, index: number) {
 	const explicit = purchase.installmentStatementDates?.[index];
 	if (explicit) return explicit;
 	let anchorIndex = 0;
@@ -505,7 +537,7 @@ export function changeBookCalendar(
 }
 
 /** Complete invoice plan for calculations. Projections are never persisted as occurrences. */
-export function creditBookPlan(book: CreditBook) {
+export function creditBookPlan(book: PlanBook) {
 	for (const statement of book.statements)
 		assertStatementAmount(statement.manualTotalAmount ?? null, book.card.currency);
 	if (book.purchases.some(p => p.bookingCurrency && p.bookingCurrency !== (book.card.currency ?? "BRL")))
@@ -561,7 +593,11 @@ export function creditBookPlan(book: CreditBook) {
 	return { installments, statements };
 }
 
-export function creditBookEffects(book: CreditBook, asOf = currentDateKey(), plan = creditBookPlan(book)) {
+export function creditBookEffects(
+	book: PlanBook & Pick<CreditBookView, "refunds">,
+	asOf = currentDateKey(),
+	plan = creditBookPlan(book),
+) {
 	const calculate = createRefundCalculator(plan.statements);
 	const installments = Map.groupBy(plan.installments, item => item.purchaseId);
 	const refunds = Map.groupBy(

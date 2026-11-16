@@ -79,7 +79,7 @@ import {
 	withRawTransaction,
 	withTransaction,
 } from "~/shared/infra/sql";
-import { CreditBookDTO } from "./CreditBookDTO";
+import { CreditBookViewDTO } from "./CreditBookDTO";
 import { CreditCardOverviewReturn, CreditStatementPageReturn } from "./CreditCardReadReturn";
 import { CreditPurchaseEditReturn } from "./CreditPurchaseEditReturn";
 import {
@@ -562,17 +562,43 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 		"/:id/book",
 		async ({ params, request }) => {
 			const book = await readCreditBook(await requireUserId(request), params.id);
-			const response: CreditBookDTO = {
-				...book,
-				purchases: book.purchases.map(p => ({
-					...p,
-					installmentAmountsCents: [...p.installmentAmountsCents],
-					tagIds: [...p.tagIds],
+			const response: CreditBookViewDTO = {
+				card: book.card,
+				installments: book.installments.map(item => ({
+					amountCents: item.amountCents,
+					id: item.id,
+					isSettled: item.isSettled,
+					number: item.number,
+					purchaseId: item.purchaseId,
+					settledByPurchaseId: item.settledByPurchaseId,
+					statementId: item.statementId,
 				})),
+				purchases: book.purchases.map(purchase => ({
+					bookingCurrency: purchase.bookingCurrency,
+					creditCardId: purchase.creditCardId,
+					description: purchase.description,
+					id: purchase.id,
+					installmentAmountsCents: [...purchase.installmentAmountsCents],
+					installmentStatementDates: purchase.installmentStatementDates,
+					purchaseDate: purchase.purchaseDate,
+					totalAmountCents: purchase.totalAmountCents,
+				})),
+				refunds: book.refunds.map(refund => ({
+					amountCents: refund.amountCents,
+					canceledInstallmentNumbers: refund.canceledInstallmentNumbers,
+					cancellationEligible: refund.cancellationEligible,
+					creditDate: refund.creditDate,
+					creditStatementId: refund.creditStatementId,
+					deletedAt: refund.deletedAt,
+					id: refund.id,
+					policy: refund.policy,
+					purchaseId: refund.purchaseId,
+				})),
+				statements: book.statements,
 			};
 			return response;
 		},
-		{ detail: { operationId: "getCreditCardsByIdBook" }, response: CreditBookDTO },
+		{ detail: { operationId: "getCreditCardsByIdBook" }, response: CreditBookViewDTO },
 	)
 	.get(
 		"/:id/statements",

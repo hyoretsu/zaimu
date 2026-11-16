@@ -127,3 +127,38 @@ export const CreditBookDTO = t.Object({
 	),
 });
 export type CreditBookDTO = typeof CreditBookDTO.static;
+
+/**
+ * `GET /credit-cards/:id/book` serves the refund screens only, which plan installments and refund effects
+ * (`CreditBookView` in @zaimu/finance/credit-book). Purchase metadata, cashback, fees, debt splits, charges,
+ * payments, tombstones and audit stamps stay out; the sync contract keeps using the full `CreditBookDTO`.
+ */
+export const CreditBookViewDTO = t.Object({
+	card: CreditBookDTO.properties.card,
+	installments: t.Array(
+		t.Object({
+			amountCents: t.Integer({ minimum: 1 }),
+			id: Id,
+			isSettled: t.Optional(t.Boolean()),
+			number: t.Integer({ maximum: 48, minimum: 1 }),
+			purchaseId: Id,
+			settledByPurchaseId: NullableId,
+			statementId: Id,
+		}),
+	),
+	purchases: t.Array(
+		t.Object({
+			bookingCurrency: BookPurchaseDTO.properties.bookingCurrency,
+			creditCardId: Id,
+			description: t.String({ maxLength: 500 }),
+			id: Id,
+			installmentAmountsCents: BookPurchaseDTO.properties.installmentAmountsCents,
+			installmentStatementDates: BookPurchaseDTO.properties.installmentStatementDates,
+			purchaseDate: DateKey,
+			totalAmountCents: Cents,
+		}),
+	),
+	refunds: t.Array(t.Omit(BookRefundDTO, ["createdAt", "externalId", "time", "updatedAt"])),
+	statements: CreditBookDTO.properties.statements,
+});
+export type CreditBookViewDTO = typeof CreditBookViewDTO.static;

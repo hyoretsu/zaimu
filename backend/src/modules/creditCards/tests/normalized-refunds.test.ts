@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
 import { Client } from "pg";
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
-import type { CreditBookDTO } from "../infra/elysia/CreditBookDTO";
+import type { CreditBookViewDTO } from "../infra/elysia/CreditBookDTO";
 
 const testUrl = requireFixtureUrl("NORMALIZED_PURCHASE_TEST_URL");
 // SQL shapes only; parameters and financial values never enter failure diagnostics.
@@ -320,7 +320,7 @@ describe("normalized refund transactions", () => {
 		expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).not.toBeNull();
 		const initial = await request(`/credit-cards/${context.cardId}/book`);
 		expect(initial.status).toBe(200);
-		const initialBook = (await initial.json()) as CreditBookDTO;
+		const initialBook = (await initial.json()) as CreditBookViewDTO;
 		expect(initialBook.purchases.length).toBeGreaterThan(0);
 		const created = await request(`/credit-cards/${context.cardId}/purchases`, "POST", {
 			description: "HTTP compra",
@@ -330,7 +330,9 @@ describe("normalized refund transactions", () => {
 			totalAmount: 120,
 		});
 		expect(created.status).toBe(200);
-		const book = (await (await request(`/credit-cards/${context.cardId}/book`)).json()) as CreditBookDTO;
+		const book = (await (
+			await request(`/credit-cards/${context.cardId}/book`)
+		).json()) as CreditBookViewDTO;
 		const purchase = book.purchases.find((p: { description: string }) => p.description === "HTTP compra");
 		expect(purchase!.totalAmountCents).toBe(12000);
 		const originalInstallments = book.installments.filter(i => i.purchaseId === purchase!.id);
@@ -345,7 +347,7 @@ describe("normalized refund transactions", () => {
 		expect(converted.status).toBe(200);
 		const convertedBook = (await (
 			await request(`/credit-cards/${context.cardId}/book`)
-		).json()) as CreditBookDTO;
+		).json()) as CreditBookViewDTO;
 		const remainingInstallments = convertedBook.installments.filter(i => i.purchaseId === purchase!.id);
 		expect(remainingInstallments).toHaveLength(1);
 		expect(remainingInstallments[0]!.id).toBe(originalInstallments.find(i => i.number === 1)!.id);

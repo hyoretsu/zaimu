@@ -9,6 +9,7 @@ import {
 	creditBookConsumption,
 	creditBookEntries,
 	creditBookRewards,
+	type CreditBookView,
 	ensureBookStatement,
 	moneyCents,
 	newBookPurchase,
@@ -1886,7 +1887,7 @@ export const dataService = {
 			);
 			return cards;
 		},
-		async getBook(cardId: string): Promise<CreditBook> {
+		async getBook(cardId: string): Promise<CreditBookView> {
 			return isGuestMode()
 				? readLocalCreditBook(cardId)
 				: getCreditCardsByIdBook({ path: { id: cardId } }).then(result => result.data);

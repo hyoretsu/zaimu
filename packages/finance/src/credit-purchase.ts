@@ -58,7 +58,12 @@ export interface InstallmentProjection {
 	occurrenceDate: string;
 }
 
-export function assertPurchase(purchase: CreditPurchase) {
+export function assertPurchase<
+	T extends Pick<
+		CreditPurchase,
+		"creditCardId" | "id" | "installmentAmountsCents" | "purchaseDate" | "totalAmountCents"
+	>,
+>(purchase: T) {
 	assertDateKey(purchase.purchaseDate);
 	assertCents(purchase.totalAmountCents, 1);
 	if (
