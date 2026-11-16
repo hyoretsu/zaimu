@@ -10,7 +10,8 @@ export async function withWorkerCacheWrite<Result>(
 	transaction: (operation: () => Promise<Result>) => Promise<Result> = operation =>
 		withRawTransaction(operation),
 ) {
-	return withWorkerCacheFence(userIds, namespaces, () => transaction(operation), cache);
+	// A rolled-back transaction changed nothing and keeps the fence lease instead of advancing the generation.
+	return withWorkerCacheFence(userIds, namespaces, () => transaction(operation), cache, "retain");
 }
 
 /** Fence downloads without keeping a database transaction open across network requests. */
@@ -19,6 +20,7 @@ export async function withWorkerCacheFence<Result>(
 	namespaces: CacheNamespace[],
 	operation: () => Promise<Result>,
 	cache: Pick<DistributedCache, "beginWrite" | "finishWrite"> = distributedCache,
+	onFailure: "invalidate" | "retain" = "invalidate",
 ) {
 	const owners = [...new Set(userIds)];
 	const tokens = await Promise.all(owners.map(userId => cache.beginWrite(userId, namespaces)));
@@ -28,11 +30,27 @@ export async function withWorkerCacheFence<Result>(
 			owners.map((userId, index) => cache.beginWrite(userId, namespaces, tokens[index])),
 		).catch(error => console.error("Worker cache fence renewal failed", error));
 	}, 30_000);
+	const finish = () =>
+		Promise.all(owners.map((userId, index) => cache.finishWrite(userId, namespaces, tokens[index])));
 	try {
-		const result = await operation();
+		let result: Result;
+		try {
+			result = await operation();
+		} catch (error) {
+			clearInterval(renewal);
+			await pendingRenewal;
+			if (onFailure === "retain") throw error;
+			// The operation is not transactional, so a failure may have left partial effects: invalidate
+			// like a success and release the fence. Retaining it would make every reader of these users
+			// bypass the cache until the lease expires, on each retry of a failing command.
+			await finish().catch(finishError =>
+				console.error("Worker cache fence release failed", finishError),
+			);
+			throw error;
+		}
 		clearInterval(renewal);
 		await pendingRenewal;
-		await Promise.all(owners.map((userId, index) => cache.finishWrite(userId, namespaces, tokens[index])));
+		await finish();
 		return result;
 	} finally {
 		clearInterval(renewal);

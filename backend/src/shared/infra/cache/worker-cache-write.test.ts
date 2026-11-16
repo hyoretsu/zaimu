@@ -80,3 +80,25 @@ test("download fence stays active until adapter finishes", async () => {
 	expect(await pending).toBe(42);
 	expect(invalidated).toBe(true);
 });
+
+test("a failed download releases the fence and invalidates instead of leaving readers bypassing", async () => {
+	const steps: string[] = [];
+	await expect(
+		withWorkerCacheFence(
+			["user"],
+			["dashboard"],
+			async () => {
+				steps.push("effect");
+				throw new Error("provider down");
+			},
+			{
+				beginWrite: async () => "token",
+				finishWrite: async (_user, _namespaces, token) => {
+					expect(token).toBe("token");
+					steps.push("release");
+				},
+			},
+		),
+	).rejects.toThrow("provider down");
+	expect(steps).toEqual(["effect", "release"]);
+});
