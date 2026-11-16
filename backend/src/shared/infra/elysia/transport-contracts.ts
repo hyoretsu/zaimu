@@ -110,6 +110,7 @@ export type FinancialInstitutionYieldPolicyReturn = typeof FinancialInstitutionY
 export const FinancialInstitutionReturn = t.Object({
 	accountCurrenciesByCountry: t.Optional(t.Record(t.String(), t.Array(t.String()))),
 	aliases: t.Optional(t.Array(t.String())),
+	canonicalName: t.Optional(t.String()),
 	cardRulesProfiles: t.Optional(
 		t.Array(
 			t.Object({
@@ -325,6 +326,7 @@ export const FinancialAccountReturn = t.Object({
 	globalRulesFrom: t.Optional(t.Union([t.Null(), t.String()])),
 	id: t.String(),
 	institution: t.Optional(t.Union([t.Null(), FinancialInstitutionReturn])),
+	institutionAlias: t.Optional(t.Union([t.Null(), t.String()])),
 	institutionId: t.Optional(t.Union([t.Null(), t.String()])),
 	institutionProfileChanges: t.Optional(
 		t.Array(

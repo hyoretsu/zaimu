@@ -6,6 +6,10 @@ import Elysia, { t } from "elysia";
 import { getFinancialAccountBalances } from "~/modules/accounts/application/get-financial-account-balances";
 import { getFinancialInstitutionYieldPolicies } from "~/modules/accounts/application/get-financial-institution-yield-policies";
 import { getInstitutionProfileContext } from "~/modules/accounts/application/get-institution-profile-context";
+import {
+	resolveInstitutionAlias,
+	withInstitutionAlias,
+} from "~/modules/accounts/application/institution-alias";
 import { listFinancialAccountOptions } from "~/modules/accounts/application/list-financial-account-options";
 import {
 	getPrimaryAccount,
@@ -216,7 +220,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			const cached = await distributedCache.remember(userId, "accounts:list", {}, async () => {
 				const rows = await queryRaw<{
 					account: { id: string; userId: string; type: string; institutionId: string | null };
-					institution: { id: string; name: string } | null;
+					institution: { id: string; name: string; aliases?: string[] | null } | null;
 					card: Record<string, unknown> | null;
 					rewards: Record<string, unknown> | null;
 				}>(financialAccountContextSql, [userId]);
@@ -247,7 +251,13 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						...(account.type === "CREDIT_CARD" ? { creditCard: card } : {}),
 						...(account.type === "REWARDS" ? { rewardsAccount: rewards } : {}),
 						institution: institution
-							? { ...institution, yieldPolicies: policies.get(institution.id) ?? [] }
+							? {
+									...withInstitutionAlias(
+										institution,
+										(account as { institutionAlias?: string | null }).institutionAlias,
+									),
+									yieldPolicies: policies.get(institution.id) ?? [],
+								}
 							: null,
 					})),
 				);
@@ -283,6 +293,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"name",
 							"type",
 							"institutionId",
+							"institutionAlias",
 							"yieldCurrency",
 							"countryCode",
 							"yieldFixedRate",
@@ -315,7 +326,10 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						: null;
 					const institutionWithYieldPolicies = institution
 						? {
-								...institution,
+								...withInstitutionAlias(
+									institution,
+									(account as { institutionAlias?: string | null }).institutionAlias,
+								),
 								yieldPolicies:
 									(await getFinancialInstitutionYieldPolicies([institution.id])).get(
 										institution.id,
@@ -479,6 +493,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					? await visibleInstitution(userId, body.institutionId)
 					: await resolveFinancialInstitution(userId, body.institutionName);
 				if (institution) await ensureInstitutionLink(userId, institution.id);
+				const institutionAlias = resolveInstitutionAlias(institution, body.institutionAlias);
 				const [countryPreference] = await queryRaw<{ preferredCountry: string | null }>(
 					'SELECT "preferredCountry" FROM "user" WHERE "id"=$1',
 					[userId],
@@ -528,6 +543,9 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								institution
 									? functions.eq(fields.institutionId, institution.id)
 									: functions.raw`${fields.institutionId} IS NULL`.returns("pg/bool@1"),
+								institutionAlias === null
+									? functions.raw`${fields.institutionAlias} IS NULL`.returns("pg/bool@1")
+									: functions.eq(fields.institutionAlias, institutionAlias),
 							),
 						)
 						.limit(1)
@@ -541,6 +559,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				const account = await queryFirst(
 					db.sql.public.FinancialAccount.insert([
 						{
+							institutionAlias: (institutionAlias ?? undefined) as never,
 							institutionId: institution?.id,
 							// Prisma 8 currently omits null from nullable varchar write types.
 							name: name as never,
@@ -575,6 +594,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"name",
 							"type",
 							"institutionId",
+							"institutionAlias",
 							"yieldCurrency",
 							"countryCode",
 							"yieldFixedRate",
@@ -681,7 +701,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						assets: await accountHoldings(userId, account.id),
 						balance: null,
 						creditCard: { ...creditCard, ...cardRuleValues(await accountCardRules(account.id)) },
-						institution,
+						institution: withInstitutionAlias(institution, institutionAlias),
 					};
 				}
 				if (type === "REWARDS" && body.rewardsAccount) {
@@ -718,7 +738,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						assets: await accountHoldings(userId, account.id),
 						balance:
 							rewardsAccount.kind === "POINTS" ? Number(rewardsAccount.initialBalance) : null,
-						institution,
+						institution: withInstitutionAlias(institution, institutionAlias),
 						rewardsAccount,
 					};
 				}
@@ -727,7 +747,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					...account,
 					assets: await accountHoldings(userId, account.id),
 					balance: null,
-					institution,
+					institution: withInstitutionAlias(institution, institutionAlias),
 				};
 			}),
 		{
@@ -736,6 +756,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				countryCode: t.Optional(t.String({ pattern: "^[A-Z]{2}$" })),
 				creditCard: t.Optional(CreditCardCreate),
 				currency: t.Optional(CurrencyDTO),
+				institutionAlias: t.Optional(t.Nullable(t.String({ maxLength: 100 }))),
 				institutionId: t.Optional(t.Nullable(Id)),
 				institutionName: t.Optional(t.String({ maxLength: 100 })),
 				isDefaultForStatements: t.Optional(t.Boolean()),
@@ -784,6 +805,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					db.sql.public.FinancialAccount.select(
 						"id",
 						"institutionId",
+						"institutionAlias",
 						"name",
 						"type",
 						"userId",
@@ -875,12 +897,18 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								: null
 							: await resolveFinancialInstitution(userId, body.institutionName);
 				if (institution) await ensureInstitutionLink(userId, institution.id);
+				const institutionChanged =
+					body.institutionName !== undefined || body.institutionId !== undefined;
+				const institutionAlias = resolveInstitutionAlias(
+					institution,
+					body.institutionAlias !== undefined
+						? body.institutionAlias
+						: institutionChanged
+							? null
+							: (existing as { institutionAlias?: string | null }).institutionAlias,
+				);
 				const name = body.name === undefined ? existing.name : body.name?.trim() || null;
-				if (
-					body.name !== undefined ||
-					body.institutionName !== undefined ||
-					body.institutionId !== undefined
-				) {
+				if (body.name !== undefined || institutionChanged || body.institutionAlias !== undefined) {
 					const duplicate = await queryFirst(
 						db.sql.public.FinancialAccount.select("id")
 							.where((fields, functions) =>
@@ -893,6 +921,11 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 									institution
 										? functions.eq(fields.institutionId, institution.id)
 										: functions.raw`${fields.institutionId} IS NULL`.returns("pg/bool@1"),
+									institutionAlias === null
+										? functions.raw`${fields.institutionAlias} IS NULL`.returns(
+												"pg/bool@1",
+											)
+										: functions.eq(fields.institutionAlias, institutionAlias),
 									functions.raw`${fields.id} <> ${params.id}`.returns("pg/bool@1"),
 								),
 							)
@@ -913,8 +946,11 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						...(body.currency !== undefined && {
 							yieldCurrency: body.currency.toUpperCase() as never,
 						}),
-						...((body.institutionName !== undefined || body.institutionId !== undefined) && {
+						...(institutionChanged && {
 							institutionId: (institution?.id ?? null) as never,
+						}),
+						...((institutionChanged || body.institutionAlias !== undefined) && {
+							institutionAlias: institutionAlias as never,
 						}),
 						// Prisma 8 currently omits null from nullable varchar write types.
 						...(body.name !== undefined && { name: name as never }),
@@ -949,6 +985,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"name",
 							"type",
 							"institutionId",
+							"institutionAlias",
 							"yieldCurrency",
 							"countryCode",
 							"yieldFixedRate",
@@ -1178,7 +1215,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						assets: await accountHoldings(userId, account.id),
 						balance: null,
 						creditCard: { ...creditCard, ...cardRuleValues(await accountCardRules(account.id)) },
-						institution,
+						institution: withInstitutionAlias(institution, institutionAlias),
 					};
 				}
 				if (body.rewardsAccount && existing.type === "REWARDS") {
@@ -1250,7 +1287,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							rewardsAccount?.kind === "POINTS"
 								? ((await getFinancialAccountBalances([account.id])).get(account.id) ?? 0)
 								: null,
-						institution,
+						institution: withInstitutionAlias(institution, institutionAlias),
 						rewardsAccount,
 					};
 				}
@@ -1259,7 +1296,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					...account,
 					assets: await accountHoldings(userId, account.id),
 					balance: null,
-					institution,
+					institution: withInstitutionAlias(institution, institutionAlias),
 				};
 			}),
 		{
@@ -1287,6 +1324,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					}),
 				),
 				currency: t.Optional(CurrencyDTO),
+				institutionAlias: t.Optional(t.Nullable(t.String({ maxLength: 100 }))),
 				institutionId: t.Optional(t.Nullable(Id)),
 				institutionName: t.Optional(t.String({ maxLength: 100 })),
 				isDefaultForStatements: t.Optional(t.Boolean()),

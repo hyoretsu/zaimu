@@ -650,6 +650,7 @@ namespace public {
     isPrimary               Boolean                      @default(false)
     isDefaultForStatements  Boolean                      @default(false)
     institutionId           VarChar(36)?
+    institutionAlias        VarChar(100)?
     yieldReferenceType       pg.enum(ReferenceRateType)?
     yieldReferencePercentage Numeric(7, 4)?
     yieldFixedRate           Numeric(7, 4)?
