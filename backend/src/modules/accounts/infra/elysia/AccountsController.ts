@@ -139,6 +139,31 @@ async function assertRewardsAccountOwnership(accountId: string, userId: string) 
 	if (!account) throw new HttpException("Selecione uma conta de pontos ou cashback válida", 400);
 }
 
+/** Institution columns the frontend never reads: owner, audit stamps and the search key. */
+const INSTITUTION_HIDDEN_COLUMNS = [
+	"createdAt",
+	"creditRefundPolicy",
+	"normalizedName",
+	"updatedAt",
+	"userId",
+];
+function accountInstitutionPayload<T extends object>(institution: T): T {
+	const result = { ...institution } as Record<string, unknown>;
+	for (const column of INSTITUTION_HIDDEN_COLUMNS) delete result[column];
+	return result as T;
+}
+
+/** The per-account context row also carries internal keys (join id, transferred snapshot) the SDK never exposes. */
+function accountProfilePayload(context: object | undefined) {
+	if (!context) return undefined;
+	const {
+		accountId: _accountId,
+		transferredProfileContext: _transferred,
+		...rest
+	} = context as Record<string, unknown>;
+	return rest;
+}
+
 export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 	.onTransform(({ body }) => {
 		rejectLegacyFinancialFields(body);
@@ -264,7 +289,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					rows.map(async ({ account, institution, card, rewards }) => ({
 						...account,
 						assets: holdings.get(account.id) ?? [],
-						...profileContext.get(account.id),
+						...accountProfilePayload(profileContext.get(account.id)),
 						balance:
 							account.type === "REWARDS" && rewards?.kind === "POINTS"
 								? (balances.get(account.id) ?? 0)
@@ -349,7 +374,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						return institution
 							? {
 									...withInstitutionAlias(
-										institution,
+										accountInstitutionPayload(institution),
 										(account as { institutionAlias?: string | null }).institutionAlias,
 									),
 									yieldPolicies:
@@ -412,8 +437,6 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 									"statementDay",
 									"dueDay",
 									"workingDueDate",
-									"createdAt",
-									"updatedAt",
 								)
 									.where((fields, functions) =>
 										functions.eq(fields.financialAccountId, account.id),
@@ -426,7 +449,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						return {
 							...account,
 							assets,
-							...profileContext.get(account.id),
+							...accountProfilePayload(profileContext.get(account.id)),
 							balance,
 							creditCard,
 							institution: institutionWithYieldPolicies,
@@ -447,8 +470,6 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 										"initialBalance",
 										"conversionPoints",
 										"conversionAmount",
-										"createdAt",
-										"updatedAt",
 									)
 										.where((fields, functions) =>
 											functions.eq(fields.financialAccountId, account.id),
