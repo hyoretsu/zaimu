@@ -15,6 +15,10 @@ export type SweepParams = Record<string, string | undefined>;
 
 const skipRules: { match: RegExp; reason: string }[] = [
 	{ match: /^\/admin(\/|$)/, reason: "admin-only: needs an administrator identity and extra setup" },
+	{
+		match: /^\/financial-institutions\/(review\/|:id\/policies$)/,
+		reason: "privileged: returns 403 for a regular user (observed against the fixture)",
+	},
 	{ match: /^\/open-finance(\/|$)/, reason: "external network: Open Finance providers" },
 	{
 		match: /^\/currencies\/(asset-quote|convert-asset)$/,
@@ -272,3 +276,49 @@ export const formatRow = (result: RouteResult) =>
 		`hot p95 ${result.hot?.p95Ms ?? "-"}ms q ${result.hot?.queries ?? "-"}`,
 		`304 p95 ${result.notModified?.p95Ms ?? "-"}ms q ${result.notModified?.queries ?? "-"}`,
 	].join(" | ");
+
+const medianOf = (values: (number | null)[]) => {
+	const present = values.filter((value): value is number => value !== null);
+	return present.length === values.length ? round(quantile(present, 0.5)) : null;
+};
+
+function mergeModes(modes: (ModeSummary | null)[]): ModeSummary | null {
+	const present = modes.filter((mode): mode is ModeSummary => mode !== null);
+	if (!present.length) return null;
+	return {
+		authQueries: maxOrNull(present.map(mode => mode.authQueries)),
+		businessQueries: maxOrNull(present.map(mode => mode.businessQueries)),
+		bytes: Math.max(...present.map(mode => mode.bytes)),
+		caches: [...new Set(present.flatMap(mode => mode.caches))].sort(),
+		errors: [...new Set(present.flatMap(mode => mode.errors))],
+		maxMs: round(Math.max(...present.map(mode => mode.maxMs ?? 0))),
+		medianMs: medianOf(present.map(mode => mode.medianMs)),
+		p95Ms: medianOf(present.map(mode => mode.p95Ms)),
+		queries: maxOrNull(present.map(mode => mode.queries)),
+		samples: present.reduce((sum, mode) => sum + mode.samples, 0),
+		statuses: [...new Set(present.flatMap(mode => mode.statuses))].sort((a, b) => a - b),
+	};
+}
+
+/** Median across repeated runs of the same route (host load makes single runs noisy). */
+export function mergeRuns(runs: RouteResult[][]): (RouteResult & { runs: number })[] {
+	const byKey = new Map<string, RouteResult[]>();
+	for (const result of runs.flat()) {
+		const key = `${result.method} ${result.template}`;
+		byKey.set(key, [...(byKey.get(key) ?? []), result]);
+	}
+	return [...byKey.values()]
+		.map(group => {
+			const cold = mergeModes(group.map(item => item.cold))!;
+			const hot = mergeModes(group.map(item => item.hot));
+			return {
+				...group[0]!,
+				cold,
+				failure: group.find(item => item.failure)?.failure ?? failureOf(cold, hot),
+				hot,
+				notModified: mergeModes(group.map(item => item.notModified)),
+				runs: group.length,
+			};
+		})
+		.toSorted((a, b) => a.template.localeCompare(b.template));
+}

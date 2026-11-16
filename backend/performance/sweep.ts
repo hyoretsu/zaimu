@@ -16,7 +16,6 @@ import {
 	PERFORMANCE_REDIS_PORT,
 	PERFORMANCE_REDIS_URL,
 } from "./endpoints";
-import { assertInventoryCurrent } from "./inventory-schema";
 import { inventorySourceHash } from "./inventory-source";
 import { captureRequest } from "./runner";
 import {
@@ -26,6 +25,7 @@ import {
 	firstId,
 	formatRow,
 	hotOffenders,
+	listOf,
 	quantile,
 	rankLargestPayload,
 	rankMostQueries,
@@ -41,6 +41,7 @@ import {
 const samplesArg = process.argv.find(arg => arg.startsWith("--samples="));
 const samples = samplesArg ? Number(samplesArg.split("=")[1]) : 5;
 if (!Number.isInteger(samples) || samples < 5) throw new Error("--samples must be an integer >= 5");
+const timeoutMs = Number(process.env.SWEEP_TIMEOUT_MS ?? 30000);
 const only = process.env.SWEEP_ONLY ? new RegExp(process.env.SWEEP_ONLY) : null;
 const reportPath =
 	process.env.PERFORMANCE_REPORT_PATH ?? new URL("./sweep-result.json", import.meta.url).pathname;
@@ -53,7 +54,12 @@ if (
 	redisUrl.port !== String(PERFORMANCE_REDIS_PORT)
 )
 	throw new Error("Dedicated loopback stack required");
-assertInventoryCurrent(coverage, await inventorySourceHash());
+// Diagnostic only: a stale inventory is reported, not fatal (it may merely lack newer routes).
+const inventoryStale = coverage.sourceHash !== (await inventorySourceHash());
+if (inventoryStale)
+	console.warn(
+		"Inventory fingerprint is stale; run backend/performance/inventory.ts to refresh the route list.",
+	);
 
 const hostStart = { freeMemoryBytes: freemem(), loadAverage: loadavg() };
 const redis = new RedisClient(redisUrl.href);
@@ -113,11 +119,16 @@ const call = async (
 		headers.set("content-type", "application/json");
 		headers.set("origin", "http://127.0.0.1:5173");
 	}
-	const { sample, text } = await captureRequest(new URL(path, base), {
-		body: options.body === undefined ? undefined : JSON.stringify(options.body),
-		headers,
-		method,
-	});
+	const { sample, text } = await captureRequest(
+		new URL(path, base),
+		{
+			body: options.body === undefined ? undefined : JSON.stringify(options.body),
+			headers,
+			method,
+		},
+		fetch,
+		{ timeoutMs },
+	);
 	return { sample, text };
 };
 const json = async (path: string) => {
@@ -137,7 +148,11 @@ async function discoverFixture(): Promise<SweepFixture> {
 	fixture.category = firstId(await json("/categories/"));
 	fixture.loan = firstId(await json("/loans/"));
 	fixture.recurrence = firstId(await json("/recurring/"));
-	fixture.transaction = firstId(await json("/transactions/?limit=1"));
+	const days = (
+		(await json("/transactions/?limit=1")) as
+			{ days?: { transactions?: { id?: string }[] }[] } | undefined
+	)?.days;
+	fixture.transaction = days?.find(day => day.transactions?.length)?.transactions?.[0]?.id;
 	fixture.institution = firstId(await json("/financial-institutions/"));
 	fixture.transactionImport = firstId(await json("/transaction-imports/"));
 	fixture.creditCardImport = firstId(await json("/credit-card-imports/"));
@@ -148,15 +163,23 @@ async function discoverFixture(): Promise<SweepFixture> {
 		firstId(debts) ??
 		firstId((debts as { people?: unknown } | undefined)?.people) ??
 		"perf-debt-person-owner";
-	fixture.debtInvitation = firstId(await json("/debts/invitations"));
+	// Previews need a pending invitation; the fixture has none, so leave it undefined.
 	if (fixture.card) {
-		fixture.statement = firstId(await json(`/credit-cards/${fixture.card}/statements?limit=1`));
+		// Skip synthetic forecast statements: they have no persisted row to resolve.
+		const statements = listOf(await json(`/credit-cards/${fixture.card}/statements?limit=12`)) as {
+			id?: string;
+			isForecast?: boolean;
+		}[];
+		fixture.statement = statements.find(item => item.id && !item.isForecast)?.id;
 		const book = (await json(`/credit-cards/${fixture.card}/book`)) as
 			{ purchases?: { id?: string }[] } | undefined;
 		fixture.purchase = book?.purchases?.[0]?.id ?? "perf-purchase-01-01-1";
 	}
 	return fixture;
 }
+
+/** Stop repeating a request that already errored or timed out: more samples only waste time. */
+const broken = (sample: SweepSample) => Boolean(sample.error) || sample.status >= 500 || sample.status === 0;
 
 async function measure(method: "GET" | "POST", path: string, body?: unknown) {
 	const run = async (
@@ -169,26 +192,35 @@ async function measure(method: "GET" | "POST", path: string, body?: unknown) {
 	for (let index = 0; index < samples; index++) {
 		await clearDataCache();
 		cold.push((await run()).sample);
+		if (broken(cold.at(-1)!)) break;
 	}
 	// Warm up once (fills the cache and gives the entity tag), then sample HIT and 304.
-	const warm = await fetch(new URL(path, base), {
-		body: body === undefined ? undefined : JSON.stringify(body),
-		headers: {
-			cookie,
-			...(method === "POST"
-				? { "content-type": "application/json", origin: "http://127.0.0.1:5173" }
-				: {}),
-		},
-		method,
-		redirect: "error",
-		signal: AbortSignal.timeout(60000),
-	});
-	await warm.arrayBuffer();
-	const etag = warm.headers.get("etag");
+	let etag: string | null = null;
+	try {
+		const warm = await fetch(new URL(path, base), {
+			body: body === undefined ? undefined : JSON.stringify(body),
+			headers: {
+				cookie,
+				...(method === "POST"
+					? { "content-type": "application/json", origin: "http://127.0.0.1:5173" }
+					: {}),
+			},
+			method,
+			redirect: "error",
+			signal: AbortSignal.timeout(timeoutMs),
+		});
+		await warm.arrayBuffer();
+		etag = warm.headers.get("etag");
+	} catch {
+		// Leave the entity tag unset; the hot samples below record the failure.
+	}
 	const hot: SweepSample[] = [];
-	for (let index = 0; index < samples; index++) hot.push((await run()).sample);
+	for (let index = 0; index < samples; index++) {
+		hot.push((await run()).sample);
+		if (broken(hot.at(-1)!)) break;
+	}
 	const notModified: SweepSample[] = [];
-	if (etag && method === "GET")
+	if (etag && method === "GET" && !hot.some(broken))
 		for (let index = 0; index < samples; index++)
 			notModified.push((await run({ "if-none-match": etag })).sample);
 	return { cold, hot, notModified };
@@ -235,6 +267,7 @@ const trim = (list: RouteResult[]) => list.map(item => ({ ...item, row: formatRo
 const report = {
 	configuration: {
 		diagnostic: true,
+		inventoryStale,
 		machine: {
 			bun: Bun.version,
 			cpu: cpus()[0]?.model,

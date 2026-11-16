@@ -5,6 +5,7 @@ import {
 	failures,
 	firstId,
 	hotOffenders,
+	mergeRuns,
 	quantile,
 	rankLargestPayload,
 	rankMostQueries,
@@ -100,4 +101,14 @@ test("rankings sort descending, exclude failures and flag hot-path SQL", () => {
 	expect(rankLargestPayload(all)[0]?.template).toBe("/slow");
 	expect(hotOffenders(all).map(item => item.template)).toEqual(["/hot-sql"]);
 	expect(failures(all).map(item => item.template)).toEqual(["/broken"]);
+});
+
+test("merging runs takes medians per route and keeps worst-case query counts", () => {
+	const run = (cold: number, queries: number) => [
+		result("/a", cold, { cold: summarizeMode([sample(cold, { queries })]) }),
+	];
+	const [merged] = mergeRuns([run(100, 3), run(900, 5), run(200, 4)]);
+	expect(merged?.runs).toBe(3);
+	expect(merged?.cold.p95Ms).toBe(200);
+	expect(merged?.cold.queries).toBe(5);
 });
