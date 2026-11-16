@@ -358,21 +358,32 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 
 	.get(
 		"/:id/early-payoff",
-		async ({ params, query, request }) => {
+		async ({ params, query, request, set }) => {
 			const userId = await requireUserId(request);
-			await assertDirectOwnership("Loan", params.id, userId);
-			const loan = await queryFirst(
-				db.sql.public.Loan.select(...loanColumns)
-					.where((fields, functions) => functions.eq(fields.id, params.id))
-					.limit(1)
-					.build(),
+			// Only the stored inputs are cached (invalidated with every loan mutation); the payoff
+			// itself depends on the request date and is always computed.
+			const cached = await distributedCache.remember(
+				userId,
+				"loans:installments",
+				{ loanId: params.id, version: 1, view: "early-payoff-inputs" },
+				async () => {
+					await assertDirectOwnership("Loan", params.id, userId);
+					const loan = await queryFirst(
+						db.sql.public.Loan.select(...loanColumns)
+							.where((fields, functions) => functions.eq(fields.id, params.id))
+							.limit(1)
+							.build(),
+					);
+
+					if (!loan) {
+						throw new HttpException("Loan not found", 404);
+					}
+
+					return { loan, paidPaymentCount: await loanPaymentTotals(params.id) };
+				},
 			);
-
-			if (!loan) {
-				throw new HttpException("Loan not found", 404);
-			}
-
-			const paidPaymentCount = await loanPaymentTotals(params.id);
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			const { loan, paidPaymentCount } = cached.value;
 			const paidInstallments = Number(paidPaymentCount?.count ?? 0);
 
 			const targetDate = query.targetDate ? new Date(query.targetDate) : businessNow();
@@ -493,36 +504,50 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	)
 	.get(
 		"/:id/next-payment",
-		async ({ params, query, request }) => {
+		async ({ params, query, request, set }) => {
 			const userId = await requireUserId(request);
-			await assertDirectOwnership("Loan", params.id, userId);
-			const payment = await queryFirst(
-				db.sql.public.LoanPayment.select(...loanPaymentColumns)
-					.where((fields, functions) =>
-						functions.and(
-							functions.eq(fields.loanId, params.id),
-							functions.raw`${fields.paidDate} IS NULL`.returns("pg/bool@1"),
-						),
-					)
-					.orderBy("installmentNumber", {
-						direction: query.advanceType === "BACK" ? "desc" : "asc",
-					})
-					.limit(1)
-					.build(),
+			const cached = await distributedCache.remember(
+				userId,
+				"loans:installments",
+				{ advanceType: query.advanceType, loanId: params.id, version: 1, view: "next-payment" },
+				async () => {
+					await assertDirectOwnership("Loan", params.id, userId);
+					const payment = await queryFirst(
+						db.sql.public.LoanPayment.select(...loanPaymentColumns)
+							.where((fields, functions) =>
+								functions.and(
+									functions.eq(fields.loanId, params.id),
+									functions.raw`${fields.paidDate} IS NULL`.returns("pg/bool@1"),
+								),
+							)
+							.orderBy("installmentNumber", {
+								direction: query.advanceType === "BACK" ? "desc" : "asc",
+							})
+							.limit(1)
+							.build(),
+					);
+					if (!payment) return null;
+					return {
+						...payment,
+						accountAmount: payment.accountAmount === null ? null : Number(payment.accountAmount),
+						advanceType: payment.advanceType as "FRONT" | "BACK" | null,
+						createdAt: payment.createdAt.toISOString(),
+						dueDate: new Date(payment.dueDate).toISOString(),
+						interestPaid: Number(payment.interestPaid),
+						paidDate: payment.paidDate ? new Date(payment.paidDate).toISOString() : null,
+						principalPaid: Number(payment.principalPaid),
+						totalPaid: Number(payment.totalPaid),
+						updatedAt: payment.updatedAt.toISOString(),
+					};
+				},
 			);
-			if (!payment) return null;
-			return {
-				...payment,
-				accountAmount: payment.accountAmount === null ? null : Number(payment.accountAmount),
-				advanceType: payment.advanceType as "FRONT" | "BACK" | null,
-				createdAt: payment.createdAt.toISOString(),
-				dueDate: new Date(payment.dueDate).toISOString(),
-				interestPaid: Number(payment.interestPaid),
-				paidDate: payment.paidDate ? new Date(payment.paidDate).toISOString() : null,
-				principalPaid: Number(payment.principalPaid),
-				totalPaid: Number(payment.totalPaid),
-				updatedAt: payment.updatedAt.toISOString(),
-			};
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			if (request.headers.get("if-none-match") === cached.etag) {
+				set.status = 304;
+				return undefined as never;
+			}
+			return cached.value;
 		},
 		{
 			detail: { operationId: "getLoansByIdNextPayment" },

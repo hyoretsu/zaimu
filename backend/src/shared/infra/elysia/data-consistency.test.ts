@@ -33,6 +33,11 @@ describe("writeNamespaces", () => {
 			expect(writeNamespaces(path).length).toBeGreaterThan(0);
 	});
 
+	test("loan simulation is a read-only preview that leaves every cache intact", () => {
+		expect(writeNamespaces("/loans/loan-1/simulate")).toEqual([]);
+		expect(writeNamespaces("/loans/loan-1/execute")).toContain("loans:detail");
+	});
+
 	test("includes import summary and detail generations", () => {
 		expect(writeNamespaces("/transaction-imports/import-1/items/item-1/approve")).toContain(
 			"imports:detail:import-1",

@@ -44,7 +44,11 @@ async function creditAffectedUserIds(userId: string) {
 	return rows.map(row => row.userId);
 }
 
+/** POST endpoints that only compute a preview: they must neither fence nor invalidate caches. */
+const readOnlyWrites = [/^\/loans\/[^/]+\/simulate\/?$/];
+
 export const writeNamespaces = (pathname: string): CacheNamespace[] => {
+	if (readOnlyWrites.some(pattern => pattern.test(pathname))) return [];
 	const { aggregateId, aggregateType } = aggregateForPath(pathname);
 	const namespaces = namespacesForEvent(
 		createEventEnvelope({

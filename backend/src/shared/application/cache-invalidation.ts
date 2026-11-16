@@ -97,6 +97,9 @@ export const cacheInvalidationMatrix: Record<string, NamespaceResolver> = {
 		"accounts:rate-history",
 		"accounts:yields",
 		"dashboard",
+		// Deleting an account nulls LoanPayment.financialAccountId, which loan reads expose.
+		"loans:detail",
+		"loans:installments",
 		"transactions:list",
 	],
 	loan: () => [
