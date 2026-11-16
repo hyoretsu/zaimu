@@ -69,7 +69,6 @@ interface TransactionSummaryRow {
 	ownerId: string;
 	parentId: null | string;
 	recurrenceId: null | string;
-	recurrenceOccurrenceDate: Date | null;
 	refundOfPurchaseId: null | string;
 	source: "CREDIT_CARD" | "FINANCIAL_ACCOUNT";
 	sourceName: null | string;
@@ -177,7 +176,7 @@ const buildListSql = (view: ViewContext) => {
 	return `
 WITH combined AS (
   SELECT
-    t."id", t."amount"::numeric AS "amount", t."currency", t."bookingCurrency", t."destinationAmount", t."destinationCurrency", t."paymentAmount", t."paymentCurrency", t."conversionSource", t."originalAmount", t."fees", t."exchangeRate", t."bookingCurrency" AS "targetCurrency", t."date", t."time"::text AS "time",
+    t."id", t."amount"::numeric AS "amount", t."currency", t."bookingCurrency", t."destinationAmount", t."destinationCurrency", t."conversionSource", t."originalAmount", t."fees", t."exchangeRate", t."bookingCurrency" AS "targetCurrency", t."date", t."time"::text AS "time",
     t."description", t."storeName", t."isHidden", t."type"::text AS "type",
     t."createdAt", t."userId" AS "ownerId", ${access("t", "Transaction")} AS "access",
     t."originFinancialAccountId", t."destinationFinancialAccountId",
@@ -186,7 +185,7 @@ WITH combined AS (
     destination_rewards."kind"::text AS "destinationAccountRewardsKind",
     ${originName} AS "originName",
     ${destinationName} AS "destinationName",
-    t."recurrenceId", t."recurrenceOccurrenceDate", t."paymentCreditCardId",
+    t."recurrenceId", t."paymentCreditCardId",
     NULL::date AS "creditCardStatementDate",
     payment_card."id" AS "creditCardId",
     ${paymentName} AS "creditCardName",
@@ -234,7 +233,7 @@ WITH combined AS (
   UNION ALL
 
   SELECT
-    purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::numeric AS "paymentAmount", NULL::text AS "paymentCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", purchase_record."fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
+    purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", purchase_record."fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
     purchase."time"::text AS "time", purchase."description", purchase."storeName", false AS "isHidden",
     CASE WHEN purchase."isRefund" THEN 'REFUND' ELSE 'EXPENSE' END AS "type",
     purchase."createdAt", purchase."userId" AS "ownerId", ${access("purchase_record", "CreditPurchaseRecord")} AS "access",
@@ -242,7 +241,7 @@ WITH combined AS (
     'CREDIT_CARD' AS "originAccountType", NULL::text AS "destinationAccountType",
     NULL::text AS "originAccountRewardsKind", NULL::text AS "destinationAccountRewardsKind",
     ${purchaseAccountName} AS "originName",
-    NULL::text AS "destinationName", purchase."recurrenceId", purchase."recurrenceOccurrenceDate", NULL::text AS "paymentCreditCardId",
+    NULL::text AS "destinationName", purchase."recurrenceId", NULL::text AS "paymentCreditCardId",
     statement."statementDate" AS "creditCardStatementDate", card."id" AS "creditCardId",
     ${purchaseAccountName} AS "creditCardName",
     'CREDIT_CARD' AS "source", ${purchaseAccountName} AS "sourceName",
@@ -296,6 +295,16 @@ WHERE ($2::date IS NULL OR "date" >= $2::date)
 ORDER BY "date" DESC, "createdAt" DESC, "sourceRank" DESC, "id" DESC
 LIMIT $14`;
 };
+
+/**
+ * Rows mix transaction and credit-purchase columns, so most optional keys are NULL on any given row.
+ * The client reads every optional field through `??`/truthiness (local rows already omit them), hence null
+ * placeholders are not serialized.
+ */
+const omitNullish = <Row extends Record<string, unknown>>(row: Row) =>
+	Object.fromEntries(
+		Object.entries(row).filter(([, value]) => value !== null && value !== undefined),
+	) as Row;
 
 export async function listTransactionsPage(
 	userId: string,
@@ -447,11 +456,12 @@ export async function listTransactionsPage(
 			cursorCreatedAt: _cursorCreatedAt,
 			cursorDate: _cursorDate,
 			search_text: _searchText,
+			targetCurrency: _targetCurrency,
 			...row
 		}) => {
 			const tags = (sourceRank === 0 ? transactionTags : purchaseTags).get(row.id) ?? [];
 			const references = externalIds.get(row.id) ?? [];
-			return {
+			return omitNullish({
 				...row,
 				...(detachedKinds.has(row.id) ? { detachedKind: detachedKinds.get(row.id) } : {}),
 				...(sourceRank === 1 ? purchaseSyncStatus.get(row.id) : {}),
@@ -468,9 +478,8 @@ export async function listTransactionsPage(
 						: null;
 				})(),
 				isSynced: sourceRank === 0 ? references.length > 0 : purchaseSyncStatus.get(row.id)?.isSynced,
-				tagIds: tags.map(tag => tag.id),
 				tags,
-			};
+			});
 		},
 	);
 	const last = page.at(-1);
