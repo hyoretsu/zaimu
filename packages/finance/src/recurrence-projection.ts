@@ -99,15 +99,31 @@ export function projectRecurrenceCreditBook(
 	return projected;
 }
 
+function hasSameEntries(book: CreditBook, projected: CreditBook) {
+	return (
+		book.charges.length === projected.charges.length &&
+		book.installments.length === projected.installments.length &&
+		book.payments.length === projected.payments.length &&
+		book.purchases.length === projected.purchases.length &&
+		book.refunds.length === projected.refunds.length &&
+		book.statements.length === projected.statements.length
+	);
+}
+
 /** Listing visibility comes from existing purchases, never recurring forecasts alone. */
 export function listedRecurrenceStatements(book: CreditBook, projected: CreditBook, asOf?: string) {
-	const purchaseStatements = new Set(creditBookPlan(book).installments.map(row => row.statementId));
-	const actualStatements = new Map(replayCreditBook(book, asOf).statements.map(row => [row.id, row]));
+	const plan = creditBookPlan(book);
+	const purchaseStatements = new Set(plan.installments.map(row => row.statementId));
+	const actual = replayCreditBook(book, asOf, plan);
+	const actualStatements = new Map(actual.statements.map(row => [row.id, row]));
 	const outstandingStatements = new Set(
 		[...actualStatements.values()].filter(row => row.balanceAmount !== 0).map(row => row.id),
 	);
-	return replayCreditBook(projected, asOf)
-		.statements.filter(row => purchaseStatements.has(row.id) || outstandingStatements.has(row.id))
+	// Projection only appends to copies of the book arrays, so equal lengths mean no forecast entered
+	// the replay and a second identical pass would only repeat the same work.
+	const replayed = hasSameEntries(book, projected) ? actual : replayCreditBook(projected, asOf);
+	return replayed.statements
+		.filter(row => purchaseStatements.has(row.id) || outstandingStatements.has(row.id))
 		.map(row => ({
 			...row,
 			actualInvoiceAmount: actualStatements.get(row.id)?.invoiceAmount ?? 0,
