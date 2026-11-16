@@ -72,11 +72,12 @@ export function ImportTransactionsDialog({
 	useEffect(() => {
 		if (!open || !financialAccountId || !accounts.data || !institutions.data) return;
 		const account = accounts.data.find(account => account.id === financialAccountId);
-		if (account && getSelectableImportAccounts([account], institutions.data, "").length) {
-			setInstitutionId(account.institution!.id);
-		} else {
+		if (!account) {
 			setFinancialAccountId("");
+		} else if (getSelectableImportAccounts([account], institutions.data, "").length) {
+			setInstitutionId(account.institution!.id);
 		}
+		// A preset account stays selected even when its institution has no import provider; the user then picks the statement's institution.
 	}, [accounts.data, financialAccountId, institutions.data, open]);
 	const selectedInstitution = institutions.data?.find(institution => institution.id === institutionId);
 	const provider = getTransactionImportProvider(selectedInstitution) ?? "";
@@ -99,7 +100,8 @@ export function ImportTransactionsDialog({
 			const account = accounts.data?.find(account => account.id === financialAccountId);
 			if (
 				!account ||
-				!getSelectableImportAccounts([account], institutions.data ?? [], institutionId).length
+				(financialAccountId !== defaultFinancialAccountId &&
+					!getSelectableImportAccounts([account], institutions.data ?? [], institutionId).length)
 			) {
 				throw new Error("Selecione uma conta da instituição do extrato.");
 			}
@@ -152,7 +154,10 @@ export function ImportTransactionsDialog({
 		accounts.data ?? [],
 		institutions.data ?? [],
 		institutionId,
-	).toSorted(compareFinancialAccountsByOptionLabel);
+	);
+	const presetAccount = accounts.data?.find(account => account.id === defaultFinancialAccountId);
+	if (presetAccount && !selectableAccounts.includes(presetAccount)) selectableAccounts.push(presetAccount);
+	selectableAccounts.sort(compareFinancialAccountsByOptionLabel);
 
 	return (
 		<Dialog onOpenChange={handleOpenChange} open={open}>
@@ -183,6 +188,7 @@ export function ImportTransactionsDialog({
 									onValueChange={value => {
 										setInstitutionId(value);
 										if (
+											financialAccountId !== defaultFinancialAccountId &&
 											accounts.data?.find(account => account.id === financialAccountId)
 												?.institution?.id !== value
 										) {
