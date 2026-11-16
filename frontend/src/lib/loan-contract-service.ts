@@ -307,7 +307,6 @@ export const loanContractService = {
 		input: {
 			institutionId: string;
 			terms: LoanContractTerms;
-			effectiveDate: string;
 			expectedRevision: number;
 		},
 	) {
@@ -331,7 +330,7 @@ export const loanContractService = {
 		book.revision++;
 		book.institutionId = input.institutionId;
 		book.versions.push({
-			effectiveDate: input.effectiveDate,
+			effectiveDate: getLocalDateKey(),
 			reason: "EDIT",
 			revision: book.revision,
 			schedule: buildContractSchedule(input.terms, book.revision, reference),

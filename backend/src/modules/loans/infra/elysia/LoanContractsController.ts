@@ -282,7 +282,8 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 		"/:id/contract",
 		async ({ params, body, request }) => {
 			const userId = await requireUserId(request);
-			const context = await loanReferenceContext(body.effectiveDate);
+			const effectiveDate = businessNow().toISOString().slice(0, 10);
+			const context = await loanReferenceContext(effectiveDate);
 			return withRawTransaction(async () => {
 				const book = await loadLoanBook(userId, params.id, true);
 				if (book.revision !== body.expectedRevision)
@@ -295,13 +296,13 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 						"Edição deve preservar principal restante; use renegociação",
 						400,
 					);
-				civilDate(body.effectiveDate);
-				if (body.effectiveDate < activeLoanVersion(book).effectiveDate)
-					throw new HttpException("Vigência anterior ao histórico", 400);
+				civilDate(effectiveDate);
+				if (effectiveDate < activeLoanVersion(book).effectiveDate)
+					throw new HttpException("Alteração anterior ao histórico do contrato", 400);
 				book.institutionId = body.institutionId;
 				book.revision++;
 				book.versions.push({
-					effectiveDate: body.effectiveDate,
+					effectiveDate,
 					reason: "EDIT",
 					revision: book.revision,
 					schedule: buildContractSchedule(body.terms, book.revision, context.reference),
@@ -313,7 +314,6 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 		},
 		{
 			body: t.Object({
-				effectiveDate: t.String(),
 				expectedRevision: t.Integer(),
 				institutionId: t.String({ maxLength: 36, minLength: 1 }),
 				terms: LoanContractTermsDTO,

@@ -203,27 +203,6 @@ export function LoanContractDialog({
 										</div>
 									))}
 								</FormSection>
-								<FormSection
-									summary={`${book.data.versions.length} versões`}
-									title="Versões contratuais"
-								>
-									{book.data.versions.map(row => (
-										<p key={row.revision}>
-											Revisão {row.revision} - {row.effectiveDate} -{" "}
-											{row.reason === "CREATE"
-												? "Cadastro"
-												: row.reason === "ADVANCE"
-													? "Antecipação"
-													: row.reason === "REVERSAL"
-														? "Estorno"
-														: row.reason === "PORTABILITY"
-															? "Portabilidade"
-															: row.reason === "RENEGOTIATE"
-																? "Renegociação"
-																: "Atualização"}
-										</p>
-									))}
-								</FormSection>
 							</div>
 						) : null}
 					</DialogBody>

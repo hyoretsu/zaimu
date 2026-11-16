@@ -10,7 +10,6 @@ import {
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { DateField } from "@/components/ui/DateField";
 import {
 	Dialog,
 	DialogBody,
@@ -88,7 +87,6 @@ export function LoanContractEditor({
 					},
 	);
 	const [institutionId, setInstitutionId] = useState(book?.institutionId ?? "");
-	const [effectiveDate, setEffectiveDate] = useState(getLocalDateKey());
 	const [disbursementAccountId, setDisbursementAccountId] = useState("");
 	const [settlement, setSettlement] = useState("");
 	const [pending, setPending] = useState(false);
@@ -157,7 +155,6 @@ export function LoanContractEditor({
 								});
 							else if (book)
 								await loanContractService.update(book.loanId, {
-									effectiveDate,
 									expectedRevision: book.revision,
 									institutionId,
 									terms,
@@ -265,16 +262,6 @@ export function LoanContractEditor({
 								/>
 							)}
 							<LoanContractFields onChange={setDraft} value={draft} />
-							{book && (
-								<DateField
-									id="contract-effective"
-									label="Vigência da alteração"
-									name="contract-effective"
-									onValueChange={setEffectiveDate}
-									required
-									value={effectiveDate}
-								/>
-							)}
 							{error && (
 								<p className="text-destructive" role="alert">
 									{error}

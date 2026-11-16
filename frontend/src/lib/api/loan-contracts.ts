@@ -98,7 +98,6 @@ export const loanContractsApi = {
 			institutionId: string;
 			terms: LoanContractTerms;
 			expectedRevision: number;
-			effectiveDate: string;
 		},
 	) => request<LoanContractBook>("PATCH", `/loans/${encodeURIComponent(id)}/contract`, input),
 };
