@@ -61,10 +61,11 @@ export function LoanContractEditor({
 						: activeLoanVersion(book).terms.charges,
 					firstDueDate: outstandingLoanSchedule(book)[0]?.dueDate ?? getLocalDateKey(),
 					graceMonths: 0,
-					principalAmount: outstandingLoanSchedule(book).reduce(
-						(sum, row) => sum + row.principal,
-						0,
-					),
+					// Without payments the stored principal excludes financed charges, which the schedule adds itself.
+					principalAmount:
+						restructure || book.receipts.length
+							? outstandingLoanSchedule(book).reduce((sum, row) => sum + row.principal, 0)
+							: activeLoanVersion(book).terms.principalAmount,
 					startDate: restructure ? getLocalDateKey() : activeLoanVersion(book).terms.startDate,
 					totalInstallments: Math.max(1, outstandingLoanSchedule(book).length),
 				}
