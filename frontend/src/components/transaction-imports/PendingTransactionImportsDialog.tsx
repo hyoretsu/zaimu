@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { LuFileSearch, LuSearch } from "react-icons/lu";
+import { LuFileSearch } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import {
 	Dialog,
@@ -9,16 +8,9 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { Input } from "@/components/ui/Input";
 import type { TransactionImportSummary } from "@/lib/api";
 
 const formatDate = (value: string) => value.split("-").reverse().join("/");
-
-const normalize = (value: string) =>
-	value
-		.normalize("NFD")
-		.replace(/\p{Diacritic}/gu, "")
-		.toLowerCase();
 
 export function PendingTransactionImportsDialog({
 	imports,
@@ -31,11 +23,6 @@ export function PendingTransactionImportsDialog({
 	onReview: (importId: string) => void;
 	open: boolean;
 }) {
-	const [search, setSearch] = useState("");
-	const accounts = useMemo(() => {
-		const term = normalize(search.trim());
-		return term ? imports.filter(({ accountName }) => normalize(accountName).includes(term)) : imports;
-	}, [imports, search]);
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="sm:max-w-lg">
@@ -47,27 +34,7 @@ export function PendingTransactionImportsDialog({
 				</DialogHeader>
 				<DialogBody>
 					<div className="space-y-4">
-						<div className="relative">
-							<LuSearch
-								aria-hidden="true"
-								className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-							/>
-							<Input
-								aria-label="Pesquisar contas"
-								className="h-10 pl-9"
-								name="import-search"
-								onChange={event => setSearch(event.currentTarget.value)}
-								placeholder="Nome da conta..."
-								type="text"
-								value={search}
-							/>
-						</div>
-						{accounts.length === 0 ? (
-							<p className="text-muted-foreground py-6 text-center text-sm">
-								Nenhuma conta encontrada.
-							</p>
-						) : null}
-						{accounts.map(account => (
+						{imports.map(account => (
 							<Button
 								className="h-auto w-full max-w-full min-w-0 cursor-pointer justify-start gap-3 overflow-hidden px-4 py-3 text-left whitespace-normal"
 								key={account.id}
