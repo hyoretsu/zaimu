@@ -13,10 +13,10 @@ import {
 	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { FormSection } from "@/components/ui/FormSection";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { loanContractService } from "@/lib/loan-contract-service";
@@ -70,7 +70,7 @@ export function LoanContractDialog({
 							Parcelas, pagamentos e simulação de antecipação.
 						</DialogDescription>
 					</DialogHeader>
-					<DialogBody>
+					<DialogBody className="pb-16">
 						{book.isPending ? (
 							<div className="space-y-4">
 								<Skeleton className="h-28" />
@@ -88,30 +88,6 @@ export function LoanContractDialog({
 							</div>
 						) : book.data && version ? (
 							<div className="space-y-4">
-								<ActionGroup>
-									<Button onClick={() => setEdit(true)} variant="outline">
-										<LuPencil />
-										Editar contrato
-									</Button>
-									{rows.length > 0 && (
-										<>
-											<Button
-												onClick={() => setRestructure("RENEGOTIATE")}
-												variant="outline"
-											>
-												<LuArrowRightLeft />
-												Renegociar
-											</Button>
-											<Button
-												onClick={() => setRestructure("PORTABILITY")}
-												variant="outline"
-											>
-												<LuArrowRightLeft />
-												Portabilidade
-											</Button>
-										</>
-									)}
-								</ActionGroup>
 								<p>
 									{version.terms.amortization} | {version.terms.totalInstallments} parcelas
 									| Revisão {book.data.revision}
@@ -207,11 +183,33 @@ export function LoanContractDialog({
 							</div>
 						) : null}
 					</DialogBody>
-					<DialogFooter>
-						<Button onClick={onClose} variant="outline">
-							Fechar
-						</Button>
-					</DialogFooter>
+					{book.data && version && (
+						<ActionGroup className="absolute right-6 bottom-6 z-10">
+							<FloatingActionMenu
+								actions={[
+									{
+										icon: LuPencil,
+										label: "Editar contrato",
+										onClick: () => setEdit(true),
+									},
+									...(rows.length > 0
+										? [
+												{
+													icon: LuArrowRightLeft,
+													label: "Renegociar",
+													onClick: () => setRestructure("RENEGOTIATE"),
+												},
+												{
+													icon: LuArrowRightLeft,
+													label: "Portabilidade",
+													onClick: () => setRestructure("PORTABILITY"),
+												},
+											]
+										: []),
+								]}
+							/>
+						</ActionGroup>
+					)}
 				</DialogContent>
 			</Dialog>
 			{restructure === "PORTABILITY" && book.data && (
