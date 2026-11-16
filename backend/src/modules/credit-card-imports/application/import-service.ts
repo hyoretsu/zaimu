@@ -387,6 +387,13 @@ export async function combinePendingAnticipationRefunds(userId: string, importId
 	});
 }
 
+/** Optional fields (per the response schema) read identically when absent or null, so null is not serialized. */
+function omitNullKeys<Row extends Record<string, unknown>>(row: Row, keys: readonly string[]): Row {
+	const result: Record<string, unknown> = { ...row };
+	for (const key of keys) if (result[key] === null) delete result[key];
+	return result as Row;
+}
+
 export async function getImportReturn(
 	userId: string,
 	importId: string,
@@ -519,33 +526,48 @@ export async function getImportReturn(
 		...creditCardImport,
 		dueDate: dateKey(creditCardImport.dueDate),
 		hasMore: itemPage.length > limit,
-		items: items.map(item => ({
-			...item,
-			currentInstallment: item.currentInstallment,
-			debtSplit: itemDebtSplits.get(item.id) ?? null,
-			description: withoutPendingPurchase(item.description),
-			duplicates: (duplicates.get(item.id) ?? []).map(candidate => ({
-				...candidate,
-				debtSplit: duplicateDebtSplits.get(candidate.id) ?? null,
-				installmentAmount: Number(candidate.installmentAmount),
-				purchaseDate: dateKey(candidate.purchaseDate),
-				tagIds: (duplicateTags.get(candidate.id) ?? []).map(tag => tag.id),
-				tags: duplicateTags.get(candidate.id) ?? [],
-				totalAmount: Number(candidate.totalAmount),
-			})),
-			installmentAmount: Number(item.installmentAmount),
-			purchaseDate: dateKey(item.purchaseDate),
-			reconciledCreditPurchaseId:
-				item.reconciledCreditPurchaseId ??
-				(pendingPurchaseId(item.description)
-					? `pending:${pendingPurchaseId(item.description)}`
-					: null),
-			tagIds: (tags.get(item.id) ?? []).map(tag => tag.id),
-			tags: tags.get(item.id) ?? [],
-			taxes: readImportTaxes(item.taxes),
-			taxSourceExternalIds: item.taxSourceExternalIds as string[],
-			totalAmount: Number(item.totalAmount),
-		})),
+		items: items.map(({ externalId: _externalId, taxSourceExternalIds: _taxSources, ...item }) =>
+			omitNullKeys(
+				{
+					...item,
+					currentInstallment: item.currentInstallment,
+					debtSplit: itemDebtSplits.get(item.id) ?? null,
+					description: withoutPendingPurchase(item.description),
+					// Only the fields the reconciliation dialog compares; candidates repeat on every item.
+					duplicates: (duplicates.get(item.id) ?? []).map(candidate =>
+						omitNullKeys(
+							{
+								currentInstallment: candidate.currentInstallment,
+								debtSplit: duplicateDebtSplits.get(candidate.id) ?? null,
+								description: candidate.description,
+								existingInstallments: candidate.existingInstallments,
+								id: candidate.id,
+								installmentAmount: Number(candidate.installmentAmount),
+								installments: candidate.installments,
+								purchaseDate: dateKey(candidate.purchaseDate),
+								storeName: candidate.storeName,
+								tags: duplicateTags.get(candidate.id) ?? [],
+								time: candidate.time,
+								totalAmount: Number(candidate.totalAmount),
+							},
+							["debtSplit", "storeName", "time"],
+						),
+					),
+					installmentAmount: Number(item.installmentAmount),
+					purchaseDate: dateKey(item.purchaseDate),
+					reconciledCreditPurchaseId:
+						item.reconciledCreditPurchaseId ??
+						(pendingPurchaseId(item.description)
+							? `pending:${pendingPurchaseId(item.description)}`
+							: null),
+					tagIds: (tags.get(item.id) ?? []).map(tag => tag.id),
+					tags: tags.get(item.id) ?? [],
+					taxes: readImportTaxes(item.taxes),
+					totalAmount: Number(item.totalAmount),
+				},
+				["debtSplit", "reconciledCreditPurchaseId", "refundReview", "storeName", "time"],
+			),
+		),
 		nextCursor: (() => {
 			const last = pageRows.at(-1);
 			return itemPage.length > limit && last

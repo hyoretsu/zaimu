@@ -101,7 +101,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 			const cached = await distributedCache.remember(
 				userId,
 				`imports:detail:${params.id}`,
-				{ domain: "credit-card-imports", ...query },
+				{ domain: "credit-card-imports", format: 2, ...query },
 				() => getImportReturn(userId, params.id, query),
 			);
 			set.headers.etag = cached.etag;

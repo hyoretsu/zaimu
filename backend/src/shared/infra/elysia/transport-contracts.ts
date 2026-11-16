@@ -482,7 +482,6 @@ export const CreditCardImportPurchaseDuplicateReturn = t.Object({
 	installments: t.Number(),
 	purchaseDate: t.String(),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Array(t.String()),
 	tags: t.Array(TagReturn),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	totalAmount: t.Number(),
