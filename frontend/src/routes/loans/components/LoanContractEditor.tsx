@@ -55,7 +55,10 @@ export function LoanContractEditor({
 		book
 			? {
 					...structuredClone(activeLoanVersion(book).terms),
-					charges: activeLoanVersion(book).terms.charges.filter(row => row.recurring),
+					// A restructure replaces the contract, so one-off charges were already settled; plain edits keep them.
+					charges: restructure
+						? activeLoanVersion(book).terms.charges.filter(row => row.recurring)
+						: activeLoanVersion(book).terms.charges,
 					firstDueDate: outstandingLoanSchedule(book)[0]?.dueDate ?? getLocalDateKey(),
 					graceMonths: 0,
 					principalAmount: outstandingLoanSchedule(book).reduce(
