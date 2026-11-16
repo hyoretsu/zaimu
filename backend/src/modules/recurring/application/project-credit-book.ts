@@ -7,21 +7,36 @@ import { requestHistoryCollection } from "~/modules/financial-history/applicatio
 import { userFinancialDate } from "~/shared/application/financial-date";
 import { queryRaw } from "~/shared/infra/sql";
 import { normalizeRecurrence } from "./recurrences";
+/**
+ * Reads that depend only on the owner and card, so callers can overlap them with the book read.
+ * Occurrences and the owner's calendar only matter when the card has an active recurrence.
+ */
+export async function readRecurrenceProjectionInputs(userId: string, cardId: string) {
+	const rows = await queryRaw(
+		'SELECT * FROM "Recurrence" WHERE "userId"=$1 AND "creditCardId"=$2 AND "isActive"=true',
+		[userId, cardId],
+	);
+	if (!rows.length) return { occurrences: [], rows, today: null };
+	const [occurrences, today] = await Promise.all([
+		queryRaw<{ recurrenceId: string; date: string }>(
+			'SELECT occurrence."recurrenceId", occurrence."date"::text AS "date" FROM "RecurrenceOccurrence" occurrence JOIN "Recurrence" schedule ON schedule."id"=occurrence."recurrenceId" WHERE schedule."userId"=$1 AND schedule."creditCardId"=$2',
+			[userId, cardId],
+		),
+		userFinancialDate(userId),
+	]);
+	return { occurrences, rows, today };
+}
 export async function projectRecurringCreditBook(
 	book: CreditBook,
 	through = `${businessNow().getFullYear() + 2}-12-31`,
+	inputs?: Awaited<ReturnType<typeof readRecurrenceProjectionInputs>>,
 ) {
-	const rows = await queryRaw(
-		'SELECT * FROM "Recurrence" WHERE "userId"=$1 AND "creditCardId"=$2 AND "isActive"=true',
-		[book.card.userId, book.card.id],
-	);
-	const occurrences = await queryRaw<{ recurrenceId: string; date: string }>(
-		'SELECT occurrence."recurrenceId", occurrence."date"::text AS "date" FROM "RecurrenceOccurrence" occurrence JOIN "Recurrence" schedule ON schedule."id"=occurrence."recurrenceId" WHERE schedule."userId"=$1 AND schedule."creditCardId"=$2',
-		[book.card.userId, book.card.id],
-	);
+	const { occurrences, rows, today } =
+		inputs ?? (await readRecurrenceProjectionInputs(book.card.userId, book.card.id));
+	// Without an active recurrence the projection is an unchanged copy of the book.
+	if (today === null) return projectRecurrenceCreditBook(book, [], "", through);
 	const recurrences = rows.map(normalizeRecurrence);
 	const target = book.card.currency ?? "BRL";
-	const today = await userFinancialDate(book.card.userId);
 	const from = shiftRecurrenceDate(today, 1);
 	const processed = new Set(occurrences.map(row => `${row.recurrenceId}:${row.date}`));
 	const demanded = recurrences.filter(

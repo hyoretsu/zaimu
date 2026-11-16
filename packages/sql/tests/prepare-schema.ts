@@ -20,6 +20,7 @@ export async function prepareSchema(
 		file.endsWith("prisma8-runtime.integration.test.ts") ||
 		file.endsWith("prisma8-contract-parity.integration.test.ts") ||
 		file.endsWith("normalized-refunds.test.ts") ||
+		file.endsWith("statement-reads.integration.test.ts") ||
 		file.endsWith("import-purchase-taxes.integration.test.ts") ||
 		file.endsWith("src/tests/query-metrics.test.ts") ||
 		file.endsWith("RabbitMqBroker.integration.test.ts") ||

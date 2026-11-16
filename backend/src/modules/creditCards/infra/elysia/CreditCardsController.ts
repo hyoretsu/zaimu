@@ -7,7 +7,6 @@ import {
 	refinanceBookPurchase,
 	removeBookPurchase,
 	removeBookRefund,
-	replayCreditBook,
 	resizePurchaseCashback,
 	resolveBookInstallment,
 	setBookStatementAmount,
@@ -24,9 +23,7 @@ import {
 import { assertImportedPurchaseEdit } from "@zaimu/finance/credit-purchase";
 import { cardRuleValues } from "@zaimu/finance/institution-card-rules";
 import { convertFixedSplitAtDate, currencyScale } from "@zaimu/finance/money";
-import { listedRecurrenceStatements } from "@zaimu/finance/recurrence-projection";
 import { businessNow } from "@zaimu/finance/time-zone";
-import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import Elysia, { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { accountCardRules, cardRulesByAccount } from "~/modules/accounts/application/institution-card-rules";
@@ -58,12 +55,8 @@ import {
 	confirmSuggestedPayment,
 	getPaymentSuggestions,
 } from "~/modules/creditCards/application/payment-suggestions";
-import {
-	decodeStatementCursor,
-	encodeStatementCursor,
-	statementFilterKey,
-} from "~/modules/creditCards/application/statement-cursor";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
+import { readStatementDetail, readStatementPage } from "~/modules/creditCards/application/statement-reads";
 import {
 	creditCardCurrency,
 	CurrencyDTO,
@@ -73,7 +66,6 @@ import {
 import { ensureCurrencyRates } from "~/modules/currencies/infra/currency-exchange";
 import { getDebtSplitReturn, linkPurchaseToDebt } from "~/modules/debts/application";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
-import { projectRecurringCreditBook } from "~/modules/recurring/application/project-credit-book";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
@@ -590,39 +582,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				userId,
 				`credit-cards:${params.id}:statements`,
 				{ kind: "page", ...query },
-				async () => {
-					const existingBook = await readCreditBook(userId, params.id, false);
-					const book = await projectRecurringCreditBook(existingBook);
-					const cursor = query.cursor ? decodeStatementCursor(query.cursor, query.isPaid) : null;
-					const rows = listedRecurrenceStatements(existingBook, book)
-						.filter(s => query.isPaid === undefined || s.isPaid === query.isPaid)
-						.toSorted(
-							(a, b) =>
-								b.statementDate.localeCompare(a.statementDate) || b.id.localeCompare(a.id),
-						)
-						.filter(
-							s =>
-								!cursor ||
-								s.statementDate < cursor.statementDate.slice(0, 10) ||
-								(s.statementDate === cursor.statementDate.slice(0, 10) && s.id < cursor.id),
-						);
-					const limit = query.limit ?? 24;
-					const items = rows.slice(0, limit);
-					const last = items.at(-1);
-					const hasMore = rows.length > limit;
-					return {
-						hasMore,
-						items,
-						nextCursor:
-							hasMore && last
-								? encodeStatementCursor({
-										filter: statementFilterKey(query.isPaid),
-										id: last.id,
-										statementDate: last.statementDate,
-									})
-								: null,
-					};
-				},
+				() => readStatementPage(userId, params.id, query),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -692,51 +652,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				userId,
 				`credit-cards:${params.id}:statements`,
 				{ kind: "detail", statementId: params.statementId },
-				async () => {
-					const book = await projectRecurringCreditBook(
-						await readCreditBook(userId, params.id, false),
-					);
-					const statements = replayCreditBook(book).statements;
-					const statement = statements.find(s => s.id === params.statementId);
-					if (!statement) throw new HttpException("Fatura não encontrada", 404);
-					const paymentIds = book.payments
-						.filter(
-							payment =>
-								paymentStatement(statements, new Date(payment.date))?.id === statement.id,
-						)
-						.map(payment => payment.id);
-					const paymentRows = paymentIds.length
-						? await queryRaw<{
-								id: string;
-								amount: number;
-								date: Date;
-								time: string | null;
-								description: string | null;
-								bookingCurrency: string | null;
-								conversionSource: string | null;
-								paymentAmount: number | null;
-							}>(
-								`SELECT "id","amount","date","time","description","bookingCurrency","conversionSource","paymentAmount" FROM "Transaction" WHERE "paymentCreditCardId"=$1 AND "userId"=$2 AND "id"=ANY($3::varchar[])`,
-								[params.id, book.card.userId, paymentIds],
-							)
-						: [];
-					return {
-						...statement,
-						payments: paymentRows
-							.filter(p => paymentStatement(statements, p.date)?.id === statement.id)
-							.map(p => ({
-								...p,
-								amount: Number(p.amount),
-								// Show the payment in the card's currency, as the statement counts it.
-								destinationAmount: String(cardPaymentAmount(p, book.card.currency)),
-								destinationCurrency: book.card.currency ?? "BRL",
-								paymentCreditCardId: params.id,
-								type: "EXPENSE",
-							})),
-						purchases: await presentCreditBook(book, statement.id),
-						totalAmount: Number(statement.totalAmount) + statement.chargesAmount,
-					};
-				},
+				() => readStatementDetail(userId, params.id, params.statementId),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
