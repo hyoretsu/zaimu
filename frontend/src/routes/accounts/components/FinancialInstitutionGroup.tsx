@@ -4,14 +4,7 @@ import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
-import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { getFinancialAccountMoneyPositions } from "@/lib/financial-account";
@@ -113,10 +106,6 @@ export function FinancialInstitutionGroup({
 				<DialogContent className="w-max gap-4 sm:max-w-[calc(100%-2rem)]">
 					<DialogHeader>
 						<DialogTitle>{title}</DialogTitle>
-						<DialogDescription>
-							{accounts.length} {accounts.length === 1 ? "conta" : "contas"}. Abra uma conta
-							para ver o extrato.
-						</DialogDescription>
 					</DialogHeader>
 					<DialogBody>
 						<div
