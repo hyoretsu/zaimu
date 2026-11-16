@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
+import { requireEditableOwner, resolveAccess } from "~/modules/auth/ownership";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { closeDatabase, queryRaw } from "~/shared/infra/sql";
 import { installContractFixture } from "../../../../../packages/sql/tests/contract-fixture";
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
@@ -12,6 +14,7 @@ import {
 	revokeDataShare,
 	shareAffectedUserIds,
 } from "../application/data-shares";
+import { accessSql, accountScopeSql, movementScopeSql, scopeValues } from "../application/shared-scope";
 
 const url = requireFixtureUrl("DATABASE_URL");
 const owner = "share-owner",
@@ -143,5 +146,57 @@ describe("data shares", () => {
 			rules: [{ permission: "VIEW", scope: "ALL" }],
 		});
 		expect((await removeDataShareRule(owner, last.id, last.rules[0]!.id)).status).toBe("REVOKED");
+	});
+
+	test("scopes reads to the view and resolves access per row", async () => {
+		await queryRaw(
+			`INSERT INTO "FinancialAccount" ("id","userId","name","type") VALUES ('scope-checking',$1,'Corrente','CHECKING'),('scope-own',$2,'Minha','CHECKING')`,
+			[owner, recipient],
+		);
+		await queryRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","type","originFinancialAccountId") VALUES ('scope-hidden',$1,5,'2026-01-01','EXPENSE','scope-checking'),('scope-visible',$1,5,'2026-01-01','EXPENSE','share-savings')`,
+			[owner],
+		);
+		const share = await createDataShare(owner, {
+			recipientEmail: `${recipient}@example.test`,
+			rules: [
+				{
+					entityId: "share-savings",
+					entityType: "FINANCIAL_ACCOUNT",
+					permission: "EDIT",
+					scope: "ENTITY",
+				},
+			],
+		});
+		await respondDataShare(recipient, share.id, "ACCEPTED");
+		const params = { actor: "$1", owners: "$2" };
+		const shared: ViewContext = {
+			actorId: recipient,
+			includeShared: true,
+			key: `view:${owner}`,
+			ownerIds: [recipient, owner],
+		};
+		const accounts = (view: ViewContext) =>
+			queryRaw<{ id: string; access: string }>(
+				`SELECT account."id",${accessSql("account", "FinancialAccount", params)} AS "access" FROM "FinancialAccount" account WHERE ${accountScopeSql(view, "account", params)} ORDER BY account."id"`,
+				[...scopeValues(view)],
+			);
+		expect(await accounts(ownView(recipient))).toEqual([{ access: "OWNER", id: "scope-own" }]);
+		expect(await accounts(shared)).toEqual([
+			{ access: "OWNER", id: "scope-own" },
+			{ access: "EDIT", id: "share-savings" },
+		]);
+		const movements = await queryRaw<{ id: string }>(
+			`SELECT t."id" FROM "Transaction" t WHERE ${movementScopeSql(shared, "t", params)} ORDER BY t."id"`,
+			[...scopeValues(shared)],
+		);
+		expect(movements.map(row => row.id)).toEqual(["scope-visible"]);
+		expect(await resolveAccess("Transaction", "scope-hidden", recipient)).toBeNull();
+		expect(await requireEditableOwner("FinancialAccount", "share-savings", recipient)).toBe(owner);
+		await revokeDataShare(owner, share.id);
+		expect(await accounts(shared)).toEqual([{ access: "OWNER", id: "scope-own" }]);
+		await expect(requireEditableOwner("FinancialAccount", "share-savings", recipient)).rejects.toThrow(
+			"Recurso não encontrado",
+		);
 	});
 });

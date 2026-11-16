@@ -1,5 +1,60 @@
 import { HttpException } from "~/shared/errors";
-import { db, queryFirst } from "~/shared/infra/sql";
+import { db, queryFirst, queryRaw } from "~/shared/infra/sql";
+
+/** Physical tables whose rows can be reached through data sharing rules. */
+export type SharedEntity =
+	| "Category"
+	| "CreditCard"
+	| "CreditPurchaseRecord"
+	| "FinancialAccount"
+	| "Loan"
+	| "MonthlyBudget"
+	| "Recurrence"
+	| "Transaction";
+export type DataAccess = "OWNER" | "EDIT" | "VIEW";
+
+/** Owner and access level of a row for the actor; null when the row is missing or not visible. */
+export const resolveAccess = async (entity: SharedEntity, id: string, actorId: string) => {
+	const row = (
+		await queryRaw<{ ownerId: string | null; shared: boolean | null }>(
+			`SELECT public.zaimu_record_owner($1,to_jsonb(target)) AS "ownerId",public.zaimu_shared_access($3,$1,to_jsonb(target)) AS "shared" FROM public."${entity}" target WHERE target."id"=$2`,
+			[entity, id, actorId],
+		)
+	)[0];
+	if (!row?.ownerId) return null;
+	if (row.ownerId === actorId) return { access: "OWNER" as DataAccess, ownerId: row.ownerId };
+	if (row.shared === null) return null;
+	return { access: (row.shared ? "EDIT" : "VIEW") as DataAccess, ownerId: row.ownerId };
+};
+
+/** Owner of a row the actor may change (own or shared with EDIT); 404 otherwise. */
+export const requireEditableOwner = async (
+	entity: SharedEntity,
+	id: string,
+	actorId: string,
+	message = "Recurso não encontrado",
+) => {
+	const access = await resolveAccess(entity, id, actorId);
+	if (!access) throw new HttpException(message, 404);
+	if (access.access === "VIEW")
+		throw new HttpException("Você tem acesso somente de leitura a este item compartilhado.", 403);
+	return access.ownerId;
+};
+
+/** Owner of a row the actor may read (own or shared); 404 otherwise. */
+export const requireVisibleOwner = async (
+	entity: SharedEntity,
+	id: string,
+	actorId: string,
+	message = "Recurso não encontrado",
+) => {
+	const access = await resolveAccess(entity, id, actorId);
+	if (!access) throw new HttpException(message, 404);
+	return access;
+};
+
+const canEditShared = async (entity: SharedEntity, id: string, actorId: string) =>
+	(await resolveAccess(entity, id, actorId))?.access === "EDIT";
 
 type DirectlyOwnedTable = "Category" | "FinancialAccount" | "Loan" | "Recurrence";
 
@@ -30,7 +85,8 @@ export const assertDirectOwnership = async (table: DirectlyOwnedTable, id: strin
 			break;
 	}
 
-	if (!resource) throw new HttpException("Recurso não encontrado", 404);
+	if (!resource && !(await canEditShared(table, id, userId)))
+		throw new HttpException("Recurso não encontrado", 404);
 };
 
 export const assertCreditCardOwnership = async (creditCardId: string, userId: string) => {
@@ -49,7 +105,8 @@ export const assertCreditCardOwnership = async (creditCardId: string, userId: st
 			.build(),
 	);
 
-	if (!card) throw new HttpException("Cartão não encontrado", 404);
+	if (!card && !(await canEditShared("CreditCard", creditCardId, userId)))
+		throw new HttpException("Cartão não encontrado", 404);
 };
 
 export const assertBalanceAccountOwnership = async (
@@ -58,15 +115,17 @@ export const assertBalanceAccountOwnership = async (
 	{ allowCashback = false, allowPoints = false }: { allowCashback?: boolean; allowPoints?: boolean } = {},
 ) => {
 	const account = await queryFirst(
-		db.sql.public.FinancialAccount.select("id", "type")
-			.where((fields, functions) =>
-				functions.and(functions.eq(fields.id, accountId), functions.eq(fields.userId, userId)),
-			)
+		db.sql.public.FinancialAccount.select("id", "type", "userId")
+			.where((fields, functions) => functions.eq(fields.id, accountId))
 			.limit(1)
 			.build(),
 	);
 
-	if (!account) throw new HttpException("Conta financeira não encontrada", 404);
+	if (
+		!account ||
+		(account.userId !== userId && !(await canEditShared("FinancialAccount", accountId, userId)))
+	)
+		throw new HttpException("Conta financeira não encontrada", 404);
 	if (account.type === "CREDIT_CARD")
 		throw new HttpException("Cartão de crédito não possui saldo próprio", 400);
 	if (account.type === "REWARDS") {
@@ -85,11 +144,10 @@ export const assertBalanceAccountOwnership = async (
 
 export const assertCheckingOrCashAccountOwnership = async (accountId: string, userId: string) => {
 	const account = await queryFirst(
-		db.sql.public.FinancialAccount.select("id")
+		db.sql.public.FinancialAccount.select("id", "userId")
 			.where((fields, functions) =>
 				functions.and(
 					functions.eq(fields.id, accountId),
-					functions.eq(fields.userId, userId),
 					functions.or(
 						functions.eq(fields.type, "CHECKING"),
 						functions.eq(fields.type, "SAVINGS"),
@@ -101,7 +159,11 @@ export const assertCheckingOrCashAccountOwnership = async (accountId: string, us
 			.build(),
 	);
 
-	if (!account) throw new HttpException("Selecione uma conta corrente, poupança ou Dinheiro", 400);
+	if (
+		!account ||
+		(account.userId !== userId && !(await canEditShared("FinancialAccount", accountId, userId)))
+	)
+		throw new HttpException("Selecione uma conta corrente, poupança ou Dinheiro", 400);
 };
 
 export const assertPaymentAccountOwnership = async (
@@ -110,15 +172,17 @@ export const assertPaymentAccountOwnership = async (
 	userId: string,
 ) => {
 	const account = await queryFirst(
-		db.sql.public.FinancialAccount.select("id", "type")
-			.where((fields, functions) =>
-				functions.and(functions.eq(fields.id, accountId), functions.eq(fields.userId, userId)),
-			)
+		db.sql.public.FinancialAccount.select("id", "type", "userId")
+			.where((fields, functions) => functions.eq(fields.id, accountId))
 			.limit(1)
 			.build(),
 	);
 
-	if (!account) throw new HttpException("Conta financeira não encontrada", 404);
+	if (
+		!account ||
+		(account.userId !== userId && !(await canEditShared("FinancialAccount", accountId, userId)))
+	)
+		throw new HttpException("Conta financeira não encontrada", 404);
 	if (paymentMethod === "CREDIT" && account.type !== "CREDIT_CARD")
 		throw new HttpException("Selecione um cartão de crédito", 400);
 	if (
@@ -158,7 +222,8 @@ export const assertTransactionOwnership = async (transactionId: string, userId: 
 			.build(),
 	);
 
-	if (!transaction) throw new HttpException("Transação não encontrada", 404);
+	if (!transaction && !(await canEditShared("Transaction", transactionId, userId)))
+		throw new HttpException("Transação não encontrada", 404);
 };
 
 export const isPointsAccount = async (accountId?: null | string) => {
