@@ -86,6 +86,10 @@ export class DistributedCache {
 		private readonly cache: CachePort,
 		private readonly now: () => number = Date.now,
 	) {}
+	/** Opens the underlying connection ahead of traffic when the port supports it. */
+	async connect() {
+		await this.cache.connect?.();
+	}
 	private decode<Value>(raw: string): CacheEntry<Value> | undefined {
 		try {
 			const entry = JSON.parse(raw) as CacheEntry<Value>;

@@ -96,6 +96,9 @@ export class RedisCache implements CachePort {
 		this.scheduleCleanup();
 		return accepted;
 	}
+	async connect() {
+		if (this.url) await this.client.connect();
+	}
 	private redisClient?: RedisClient;
 	constructor(private readonly url = process.env.REDIS_URL) {}
 	get client(): RedisClient {

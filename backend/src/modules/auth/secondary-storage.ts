@@ -32,6 +32,10 @@ export class AuthSecondaryStorage {
 			this.redisClient = createRecoveringRedisClient(this.url, { connectionTimeout: 2_000 });
 		return this.redisClient;
 	}
+	/** Opens the connection ahead of traffic; failures are retried by the first commands. */
+	async connect() {
+		if (this.url) await this.client.connect();
+	}
 	private key(key: string) {
 		const secret = process.env.BETTER_AUTH_SECRET;
 		if (!secret) throw new Error("BETTER_AUTH_SECRET required for auth cache key protection");

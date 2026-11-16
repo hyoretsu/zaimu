@@ -7,6 +7,7 @@ export interface CacheGuard {
 }
 
 export interface CachePort {
+	connect?(): Promise<void>;
 	readState?(
 		epochKey: string,
 		guards: Array<{ generationKey: string; fenceKey: string }>,
