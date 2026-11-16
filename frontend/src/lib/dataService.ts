@@ -505,7 +505,10 @@ export const dataService = {
 						})),
 					createdAt: now.toISOString(),
 					id: crypto.randomUUID(),
-					institution,
+					institution:
+						institution && data.institutionAlias
+							? { ...institution, canonicalName: institution.name, name: data.institutionAlias }
+							: institution,
 					institutionId: data.institutionId ?? institution?.id ?? null,
 					updatedAt: now.toISOString(),
 					userId,

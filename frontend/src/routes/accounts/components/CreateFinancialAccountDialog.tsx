@@ -36,6 +36,11 @@ import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { runDialogSave } from "@/lib/dialog-save";
+import {
+	institutionChoiceOptions,
+	institutionChoiceValue,
+	parseInstitutionChoice,
+} from "@/lib/financial-institution";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
@@ -111,6 +116,9 @@ export function CreateFinancialAccountDialog({
 	const isGuestMode = useAuthStore(state => state.isGuestMode);
 	const open = controlledOpen ?? internalOpen;
 	const [institutionId, setInstitutionId] = useState<string | undefined>(initialInstitution);
+	const [institutionAlias, setInstitutionAlias] = useState<string | null>(
+		account?.institutionAlias ?? null,
+	);
 	const institution = institutions.find(item => item.id === institutionId);
 	const availableCountries = institution
 		? [
@@ -218,6 +226,7 @@ export function CreateFinancialAccountDialog({
 		setValidationError(null);
 		setCountry(account?.countryCode ?? undefined);
 		setInstitutionId(initialInstitution());
+		setInstitutionAlias(account?.institutionAlias ?? null);
 		setName(account?.name ?? "");
 		setType(account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")));
 		setCreditLimit(String(account?.creditCard?.creditLimit ?? ""));
@@ -307,6 +316,7 @@ export function CreateFinancialAccountDialog({
 								workingDueDate: false,
 							}
 						: undefined,
+				institutionAlias,
 				institutionId,
 				name: name.trim() || null,
 				rewardsAccount:
@@ -450,19 +460,16 @@ export function CreateFinancialAccountDialog({
 							label="Instituição"
 							onRetry={() => void catalog.refetch()}
 							onValueChange={value => {
-								setInstitutionId(value);
+								const choice = parseInstitutionChoice(value);
+								setInstitutionId(choice.institutionId);
+								setInstitutionAlias(choice.alias);
 								setCountry(undefined);
 							}}
-							options={[
-								...institutions.map(institution => ({
-									label: institution.name,
-									value: institution.id,
-								})),
-							]}
+							options={institutionChoiceOptions(institutions)}
 							placeholder="Selecione uma instituição"
 							required
 							searchable
-							value={institutionId}
+							value={institutionChoiceValue({ alias: institutionAlias, institutionId })}
 						/>
 						<div className="grid gap-5 sm:grid-cols-2">
 							<CustomSelect
