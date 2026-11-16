@@ -1,6 +1,17 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { LuDownload, LuFileUp, LuPlus, LuRefreshCw, LuScale } from "react-icons/lu";
+import {
+	LuDownload,
+	LuEye,
+	LuEyeOff,
+	LuFileUp,
+	LuPlus,
+	LuRefreshCw,
+	LuScale,
+	LuSend,
+	LuTrash2,
+} from "react-icons/lu";
+import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
 import { CreateTransactionDialog, EditTransactionDialog, TransactionsList } from "@/components/transactions";
@@ -30,10 +41,14 @@ import { useRecalculateAccountYield } from "./RecalculateAccountYieldButton";
 
 export function FinancialAccountStatementDialog({
 	account,
+	onDelete,
+	onHide,
 	onOpenChange,
 	open,
 }: {
 	account: FinancialAccount;
+	onDelete?: () => void | Promise<void>;
+	onHide?: () => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
@@ -80,6 +95,7 @@ export function FinancialAccountStatementDialog({
 	const [adjustingBalance, setAdjustingBalance] = useState(false);
 	const [importOpen, setImportOpen] = useState(false);
 	const [exportOpen, setExportOpen] = useState(false);
+	const [transferOpen, setTransferOpen] = useState(false);
 	const [reviewingImportId, setReviewingImportId] = useState<string | null>(null);
 	const [editingYield, setEditingYield] = useState<FinancialAccountYieldEntry | null>(null);
 	const yields = useInfiniteQuery<
@@ -255,6 +271,11 @@ export function FinancialAccountStatementDialog({
 				<ActionGroup className="absolute right-6 bottom-6 z-10">
 					<FloatingActionMenu
 						actions={[
+							{
+								icon: LuSend,
+								label: "Transferir conta",
+								onClick: () => setTransferOpen(true),
+							},
 							...(account.type !== "CREDIT_CARD" &&
 							(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK")
 								? [
@@ -294,6 +315,28 @@ export function FinancialAccountStatementDialog({
 								label: "Nova transação",
 								onClick: () => setCreatingTransaction(true),
 							},
+							...(onHide
+								? [
+										{
+											icon: account.isHidden ? LuEye : LuEyeOff,
+											label: account.isHidden ? "Mostrar conta" : "Esconder conta",
+											onClick: onHide,
+										},
+									]
+								: []),
+							...(onDelete
+								? [
+										{
+											confirmation: `Excluir ${displayName} permanentemente?`,
+											icon: LuTrash2,
+											label: "Excluir conta",
+											onClick: () => {
+												onOpenChange(false);
+												void onDelete();
+											},
+										},
+									]
+								: []),
 						]}
 					/>
 				</ActionGroup>
@@ -312,6 +355,12 @@ export function FinancialAccountStatementDialog({
 						/>
 					</>
 				)}
+				<AccountTransferDialog
+					accountId={account.id}
+					hideTrigger
+					onOpenChange={setTransferOpen}
+					open={transferOpen}
+				/>
 				<ExportStatementDialog account={account} onOpenChange={setExportOpen} open={exportOpen} />
 				<BalanceAdjustmentsDialog
 					account={account}

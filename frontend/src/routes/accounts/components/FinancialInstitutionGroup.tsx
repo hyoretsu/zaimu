@@ -142,6 +142,8 @@ export function FinancialInstitutionGroup({
 			{hasStatement && (
 				<FinancialAccountStatementDialog
 					account={singleAccount}
+					onDelete={() => onDelete(singleAccount)}
+					onHide={() => onHide(singleAccount)}
 					onOpenChange={open => setStatementAccountId(open ? singleAccount.id : null)}
 					open={statementAccountId === singleAccount.id}
 				/>

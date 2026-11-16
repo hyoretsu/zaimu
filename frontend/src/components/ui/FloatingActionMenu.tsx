@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import { LuMenu } from "react-icons/lu";
 import { Button } from "./Button";
+import { ConfirmActionButton } from "./ConfirmActionButton";
 import { FloatingActionButton } from "./FloatingActionButton";
-import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import type { PageAction } from "./page-action";
+import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { ScrollArea } from "./ScrollArea";
 
 export function FloatingActionMenu({ actions }: { actions: PageAction[] }) {
@@ -50,22 +51,44 @@ export function FloatingActionMenu({ actions }: { actions: PageAction[] }) {
 					}}
 				>
 					<div className="grid gap-2 p-3">
-						{actions.map(item => (
-							<Button
-								className="h-11 w-full cursor-pointer justify-start disabled:cursor-not-allowed"
-								disabled={item.disabled}
-								key={item.label}
-								onClick={() => {
-									actionSelected.current = true;
-									setOpen(false);
-									item.onClick();
-								}}
-								type="button"
-								variant="outline"
-							>
-								<item.icon aria-hidden="true" /> {item.label}
-							</Button>
-						))}
+						{actions.map(item => {
+							const content = (
+								<>
+									<item.icon aria-hidden="true" /> {item.label}
+								</>
+							);
+							const select = () => {
+								actionSelected.current = true;
+								setOpen(false);
+								item.onClick();
+							};
+							const className =
+								"h-11 w-full cursor-pointer justify-start disabled:cursor-not-allowed";
+							return item.confirmation ? (
+								<ConfirmActionButton
+									className={className}
+									confirmation={item.confirmation}
+									disabled={item.disabled}
+									key={item.label}
+									onConfirm={select}
+									type="button"
+									variant={item.variant ?? "destructive"}
+								>
+									{content}
+								</ConfirmActionButton>
+							) : (
+								<Button
+									className={className}
+									disabled={item.disabled}
+									key={item.label}
+									onClick={select}
+									type="button"
+									variant="outline"
+								>
+									{content}
+								</Button>
+							);
+						})}
 					</div>
 				</ScrollArea>
 			</PopoverContent>

@@ -299,6 +299,8 @@ export function FinancialAccountCard({
 				{account.type !== "CREDIT_CARD" && (
 					<FinancialAccountStatementDialog
 						account={account}
+						onDelete={onDelete}
+						onHide={onHide}
 						onOpenChange={setStatementOpen}
 						open={statementOpen}
 					/>
