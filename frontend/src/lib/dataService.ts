@@ -966,7 +966,10 @@ export const dataService = {
 			throw new Error("Feriados são gerenciados por administradores");
 		},
 		async getAll(): Promise<FinancialAccountYieldHoliday[]> {
-			return cachedYieldCalendar().holidays;
+			return cachedYieldCalendar().holidays.map(({ countryCode, date }) => ({
+				date,
+				id: `${countryCode}:${date}`,
+			}));
 		},
 	},
 	accountYields: {

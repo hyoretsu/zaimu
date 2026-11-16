@@ -100,17 +100,24 @@ export const YieldCalendarController = new Elysia()
 		},
 		{ response: Result },
 	)
-	.get("/yield-calendar", () => loadYieldCalendar(), {
-		response: t.Object({
-			countries: t.Array(
-				t.Object({
-					...Country.properties,
-					holidays: t.Array(t.Object({ ...Holiday.properties, id: t.String() })),
-				}),
-			),
-			coverage: t.Array(t.Object({ countryCode: t.String(), status: t.String(), year: t.Number() })),
-		}),
-	})
+	.get(
+		"/yield-calendar",
+		// The clients only need the holiday dates: names and row ids are neither read nor sent.
+		() => loadYieldCalendar(),
+		{
+			response: t.Object({
+				countries: t.Array(
+					t.Object({
+						...Country.properties,
+						holidays: t.Array(t.Object({ date: Holiday.properties.date })),
+					}),
+				),
+				coverage: t.Array(
+					t.Object({ countryCode: t.String(), status: t.String(), year: t.Number() }),
+				),
+			}),
+		},
+	)
 	.put(
 		"/admin/yield-calendar/countries/:code",
 		async ({ request, params, body }) => {

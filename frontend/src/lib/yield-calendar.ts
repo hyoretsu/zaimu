@@ -3,7 +3,7 @@ export interface YieldCalendar {
 	coverage?: { countryCode: string; year: number; status: string }[];
 	countries: { code: string; name: string }[];
 	currencyCountries: { currency: string; countryCode: string }[];
-	holidays: { id: string; countryCode: string; date: string; name: string }[];
+	holidays: { countryCode: string; date: string }[];
 }
 const cacheKey = "zaimu-yield-calendar-v1";
 export function cachedYieldCalendar(): YieldCalendar {

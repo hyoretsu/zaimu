@@ -2,7 +2,7 @@ export interface YieldCalendarCountry {
 	code: string;
 	name: string;
 	currencies: string[];
-	holidays: { id: string; date: string; name: string }[];
+	holidays: { date: string }[];
 }
 
 export function currencyHolidayDates(countries: YieldCalendarCountry[], currency: string): Set<string> {
