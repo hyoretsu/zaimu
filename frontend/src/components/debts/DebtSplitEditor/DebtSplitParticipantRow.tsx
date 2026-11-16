@@ -7,6 +7,7 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { FormField } from "@/components/ui/FormField";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { DebtSplitInput } from "@/lib/api";
 import { createCurrencyFormatter } from "@/lib/format-currency";
@@ -106,16 +107,25 @@ export function DebtSplitParticipantRow({
 							required={!isRemainderRecipient}
 							value={numericValue}
 						/>
-					) : (
-						<NumericField
-							decimalScale={mode === "PERCENTAGE" ? 2 : 0}
+					) : mode === "PERCENTAGE" ? (
+						<PercentageField
 							disabled={disabled || isRemainderRecipient}
 							id={`debt-split-${index}`}
-							label={mode === "SHARES" ? "Cotas" : "Porcentagem"}
+							label="Porcentagem"
 							onValueChange={value => onValueChange(Number(value))}
-							placeholder={mode === "SHARES" ? "Ex: 1" : "Ex: 25%"}
+							placeholder="Ex: 25,00%"
 							required={!isRemainderRecipient}
-							suffix={mode === "PERCENTAGE" ? "%" : undefined}
+							value={numericValue}
+						/>
+					) : (
+						<NumericField
+							decimalScale={0}
+							disabled={disabled || isRemainderRecipient}
+							id={`debt-split-${index}`}
+							label="Cotas"
+							onValueChange={value => onValueChange(Number(value))}
+							placeholder="Ex: 1"
+							required={!isRemainderRecipient}
 							value={numericValue}
 						/>
 					)}

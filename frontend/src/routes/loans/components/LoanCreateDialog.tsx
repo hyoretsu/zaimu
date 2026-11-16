@@ -14,6 +14,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { Input } from "@/components/ui/Input";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { Loan } from "@/lib/api";
@@ -45,6 +46,9 @@ export function LoanCreateDialog({
 	const enteredCurrency = useRef<string | null>(null);
 	const currency = selectedCurrency ?? enteredCurrency.current ?? effectiveCurrency;
 	const client = useQueryClient();
+	const [interestRate, setInterestRate] = useState(
+		initialDraft ? String(Math.round(initialDraft.interestRate * 10000) / 100) : "",
+	);
 	const [lender, setLender] = useState(initialDraft?.lender ?? "");
 	const [localLender, setLocalLender] = useDebouncedInput(lender, setLender);
 	const [firstDueDate, setFirstDueDate] = useState(initialDraft?.firstDueDate ?? getLocalDateKey);
@@ -147,11 +151,13 @@ export function LoanCreateDialog({
 								money
 								name="principalAmount"
 							/>
-							<LoanNumericField
-								initialValue={initialDraft ? String(initialDraft.interestRate * 100) : ""}
+							<PercentageField
+								id="interestRate"
 								label="Juros mensais"
-								name="interestRate"
-								percentage
+								onValueChange={setInterestRate}
+								placeholder="Ex: 1,50%"
+								required
+								value={interestRate}
 							/>
 							<LoanNumericField
 								initialValue={initialDraft ? String(initialDraft.totalInstallments) : ""}

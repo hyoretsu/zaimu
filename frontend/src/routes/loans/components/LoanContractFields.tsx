@@ -9,6 +9,7 @@ import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { FormSection } from "@/components/ui/FormSection";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { showToast } from "@/stores";
 import { LoanChargeRow } from "./LoanChargeRow";
 import { LoanManualRow } from "./LoanManualRow";
@@ -111,20 +112,18 @@ export function LoanContractFields({
 						placeholder="Ex: Pagar juros"
 						value={value.graceInterest}
 					/>
-					<NumericField
+					<PercentageField
 						id={`${idPrefix}loan-late-fine`}
 						label="Multa por atraso"
 						onValueChange={v => set("lateFinePercent", Number(v))}
 						placeholder="Ex: 2%"
-						suffix="%"
 						value={String(value.lateFinePercent)}
 					/>
-					<NumericField
+					<PercentageField
 						id={`${idPrefix}loan-late-rate`}
 						label="Juros mensais por atraso"
 						onValueChange={v => set("lateMonthlyPercent", Number(v))}
 						placeholder="Ex: 1%"
-						suffix="%"
 						value={String(value.lateMonthlyPercent)}
 					/>
 				</FormFieldRow>

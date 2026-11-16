@@ -3,6 +3,7 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 export function LoanRateFields({
 	value,
 	onChange,
@@ -33,23 +34,21 @@ export function LoanRateFields({
 					value={value.indicator ?? "FIXED"}
 				/>
 				{value.indicator && (
-					<NumericField
+					<PercentageField
 						id={`${idPrefix}loan-reference-percent`}
 						label="Percentual do indicador"
 						onValueChange={v => onChange({ ...value, percentage: Number(v) })}
 						placeholder="Ex: 100%"
 						required
-						suffix="%"
 						value={String(value.percentage ?? 100)}
 					/>
 				)}
-				<NumericField
+				<PercentageField
 					id={`${idPrefix}loan-fixed-rate`}
 					label="Taxa fixa"
 					onValueChange={v => onChange({ ...value, fixedRate: Number(v) })}
 					placeholder="Ex: 1,5%"
 					required
-					suffix="%"
 					value={String(value.fixedRate ?? 0)}
 				/>
 				<CustomSelect

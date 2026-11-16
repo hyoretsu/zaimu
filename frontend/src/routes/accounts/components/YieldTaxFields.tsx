@@ -13,7 +13,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { cachedTaxCatalog, fetchTaxCatalog } from "@/lib/tax-catalog";
 
 const modeOptions: { label: string; value: YieldTaxMode }[] = [
@@ -84,13 +84,11 @@ export function YieldTaxFields({
 				values={values}
 			/>
 			{fixed && (
-				<NumericField
-					decimalScale={2}
+				<PercentageField
 					id={id}
 					label="Alíquota fixa"
 					onValueChange={onTaxRateChange}
 					placeholder="Ex: 15%"
-					suffix="%"
 					value={taxRate}
 				/>
 			)}

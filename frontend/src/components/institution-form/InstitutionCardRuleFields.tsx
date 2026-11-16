@@ -4,6 +4,7 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 
 export function InstitutionCardRuleFields({
 	value,
@@ -117,19 +118,25 @@ export function InstitutionCardRuleFields({
 							</p>
 						</div>
 					)}
-					<NumericField
-						id="institution-reward-rate"
-						label={
-							reward.kind === "POINTS"
-								? "Pontos a cada 100 unidades da moeda do cartão gastas"
-								: "Cashback"
-						}
-						onValueChange={rate => setReward({ rate: Number(rate) })}
-						placeholder={reward.kind === "CASHBACK" ? "Ex: 1,5%" : "Ex: 100"}
-						required
-						suffix={reward.kind === "CASHBACK" ? "%" : undefined}
-						value={String(reward.rate || "")}
-					/>
+					{reward.kind === "CASHBACK" ? (
+						<PercentageField
+							id="institution-reward-rate"
+							label="Cashback"
+							onValueChange={rate => setReward({ rate: Number(rate) })}
+							placeholder="Ex: 1,50%"
+							required
+							value={String(reward.rate || "")}
+						/>
+					) : (
+						<NumericField
+							id="institution-reward-rate"
+							label="Pontos a cada 100 unidades da moeda do cartão gastas"
+							onValueChange={rate => setReward({ rate: Number(rate) })}
+							placeholder="Ex: 100"
+							required
+							value={String(reward.rate || "")}
+						/>
+					)}
 					{reward.kind === "POINTS" && (
 						<>
 							<CheckboxField
@@ -186,16 +193,15 @@ export function InstitutionCardRuleFields({
 					{reward.yieldPeriod !== null && (
 						<div className="space-y-4">
 							<FormFieldRow className="sm:grid-cols-2">
-								<NumericField
+								<PercentageField
 									id="institution-reward-yield-rate"
 									label="Taxa de referência"
 									onValueChange={rate => setReward({ yieldReferenceRate: Number(rate) })}
 									placeholder="Ex: 10%"
 									required
-									suffix="%"
 									value={String(reward.yieldReferenceRate || "")}
 								/>
-								<NumericField
+								<PercentageField
 									id="institution-reward-yield-percentage"
 									label="Percentual da referência"
 									onValueChange={percentage =>
@@ -203,7 +209,6 @@ export function InstitutionCardRuleFields({
 									}
 									placeholder="Ex: 100%"
 									required
-									suffix="%"
 									value={String(reward.yieldReferencePercentage || "")}
 								/>
 							</FormFieldRow>

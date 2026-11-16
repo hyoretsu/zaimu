@@ -10,6 +10,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { NumericField } from "@/components/ui/NumericField";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import {
@@ -205,7 +206,7 @@ export function LoanComparisonPage() {
 					}
 					value={currency}
 				/>
-				<NumericField
+				<PercentageField
 					description={
 						draft.opportunityRate != null
 							? "Deixe vazio para usar o CDI projetado."
@@ -219,7 +220,6 @@ export function LoanComparisonPage() {
 						setDraft(current => ({ ...current, opportunityRate: value ? Number(value) : null }))
 					}
 					placeholder="Ex: 0,9%"
-					suffix="%"
 					value={draft.opportunityRate == null ? "" : String(draft.opportunityRate)}
 				/>
 			</FormFieldRow>

@@ -10,14 +10,12 @@ export function LoanNumericField({
 	label,
 	currencyCode = "BRL",
 	money = false,
-	percentage = false,
 	initialValue = "",
 }: {
 	name: string;
 	label: string;
 	currencyCode?: string;
 	money?: boolean;
-	percentage?: boolean;
 	initialValue?: string;
 }) {
 	const [value, setValue] = useState(initialValue);
@@ -30,18 +28,15 @@ export function LoanNumericField({
 			<NumericFormat
 				allowNegative={false}
 				customInput={Input}
-				decimalScale={money ? currencyDigits(currencyCode) : percentage ? 4 : 0}
+				decimalScale={money ? currencyDigits(currencyCode) : 0}
 				decimalSeparator=","
 				id={name}
-				inputMode={money || percentage ? "decimal" : "numeric"}
+				inputMode={money ? "decimal" : "numeric"}
 				name={name}
 				onValueChange={values => setLocal(values.value)}
-				placeholder={
-					money ? createCurrencyFormatter(currencyCode).format(10000) : percentage ? "1,50%" : "24"
-				}
+				placeholder={money ? createCurrencyFormatter(currencyCode).format(10000) : "24"}
 				prefix={money ? `${currencyCode} ` : undefined}
 				required
-				suffix={percentage ? "%" : undefined}
 				thousandSeparator="."
 				type="text"
 				value={local}

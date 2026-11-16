@@ -4,6 +4,7 @@ import { DateField } from "@/components/ui/DateField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { OfferCardShell } from "./OfferCardShell";
 
 type Pricing = "RATE" | "INSTALLMENT" | "TOTAL";
@@ -93,13 +94,12 @@ export function PixCreditOfferCard({
 					value={pricing}
 				/>
 				{pricing === "RATE" && (
-					<NumericField
+					<PercentageField
 						id={`${offer.id}-pix-rate`}
 						label="Taxa mensal"
 						onValueChange={value => set("monthlyRate", Number(value || 0))}
 						placeholder="Ex: 4,99%"
 						required
-						suffix="%"
 						value={String(offer.monthlyRate ?? "")}
 					/>
 				)}

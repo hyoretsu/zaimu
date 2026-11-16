@@ -2,7 +2,7 @@ import { LuTrash2 } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { MoneyField } from "@/components/ui/MoneyField";
-import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { showToast } from "@/stores";
@@ -75,12 +75,11 @@ export function InstitutionYieldRuleRow({
 						value={upToBalance}
 					/>
 				)}
-				<NumericField
+				<PercentageField
 					id={`institution-yield-fixed-${rule.id}`}
 					label="Taxa fixa"
 					onValueChange={setFixedRate}
 					placeholder="Ex: 1,00%"
-					suffix="%"
 					value={fixedRate}
 				/>
 				<CustomSelect
@@ -97,13 +96,12 @@ export function InstitutionYieldRuleRow({
 					placeholder="Selecione indicador"
 					value={rule.referenceType}
 				/>
-				<NumericField
+				<PercentageField
 					id={`institution-yield-percentage-${rule.id}`}
 					label="Percentual da referência"
 					onValueChange={setReferencePercentage}
 					placeholder="Ex: 100,00%"
 					required={Boolean(rule.referenceType)}
-					suffix="%"
 					value={referencePercentage}
 				/>
 			</div>

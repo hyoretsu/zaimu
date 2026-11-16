@@ -1,6 +1,6 @@
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { NumericField } from "@/components/ui/NumericField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { YieldTaxFields } from "./YieldTaxFields";
 
 export function AccountYieldFields({
@@ -82,24 +82,20 @@ export function AccountYieldFields({
 							/>
 						)}
 						{allowReference && (
-							<NumericField
-								decimalScale={4}
+							<PercentageField
 								id="account-yield-reference-percentage"
 								label="Percentual da referência"
 								onValueChange={onReferencePercentageChange}
 								placeholder="Ex: 105%"
 								required={hasReference}
-								suffix="%"
 								value={referencePercentage}
 							/>
 						)}
-						<NumericField
-							decimalScale={4}
+						<PercentageField
 							id="account-yield-fixed-rate"
 							label="Taxa fixa"
 							onValueChange={onFixedRateChange}
 							placeholder="Ex: 0,5%"
-							suffix="%"
 							value={fixedRate}
 						/>
 						<YieldTaxFields
