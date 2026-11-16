@@ -599,10 +599,11 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				installments: book.installments.map(item => ({
 					amountCents: item.amountCents,
 					id: item.id,
-					isSettled: item.isSettled,
+					// Unsettled is the default the plan assumes, so only settled installments say so.
+					...(item.isSettled ? { isSettled: true as const } : {}),
 					number: item.number,
 					purchaseId: item.purchaseId,
-					settledByPurchaseId: item.settledByPurchaseId,
+					...(item.settledByPurchaseId ? { settledByPurchaseId: item.settledByPurchaseId } : {}),
 					statementId: item.statementId,
 				})),
 				purchases: book.purchases.map(purchase => ({

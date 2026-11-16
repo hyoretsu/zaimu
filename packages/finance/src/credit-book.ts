@@ -155,10 +155,8 @@ export type PlanBookPurchase = Pick<
 	| "totalAmountCents"
 >;
 /** Installment fields the plan reads to place a purchase on its statements. */
-export type PlanBookInstallment = Pick<
-	CreditInstallment,
-	"isSettled" | "number" | "purchaseId" | "settledByPurchaseId" | "statementId"
->;
+export type PlanBookInstallment = Pick<CreditInstallment, "number" | "purchaseId" | "statementId"> &
+	Partial<Pick<CreditInstallment, "isSettled" | "settledByPurchaseId">>;
 export interface PlanBook {
 	card: CreditBook["card"];
 	installments: PlanBookInstallment[];

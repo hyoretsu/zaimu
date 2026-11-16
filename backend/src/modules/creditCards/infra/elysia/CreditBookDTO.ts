@@ -139,10 +139,10 @@ export const CreditBookViewDTO = t.Object({
 		t.Object({
 			amountCents: t.Integer({ minimum: 1 }),
 			id: Id,
-			isSettled: t.Optional(t.Boolean()),
+			isSettled: t.Optional(t.Literal(true)),
 			number: t.Integer({ maximum: 48, minimum: 1 }),
 			purchaseId: Id,
-			settledByPurchaseId: NullableId,
+			settledByPurchaseId: t.Optional(Id),
 			statementId: Id,
 		}),
 	),
