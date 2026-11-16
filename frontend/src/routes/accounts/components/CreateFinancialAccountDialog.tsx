@@ -450,27 +450,47 @@ export function CreateFinancialAccountDialog({
 				</DialogHeader>
 				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={handleSubmit}>
 					<DialogBody>
-						<CustomSelect
-							error={
-								catalog.isError
-									? "Não foi possível carregar as instituições. Tente novamente."
-									: undefined
-							}
-							isLoading={catalog.isPending}
-							label="Instituição"
-							onRetry={() => void catalog.refetch()}
-							onValueChange={value => {
-								const choice = parseInstitutionChoice(value);
-								setInstitutionId(choice.institutionId);
-								setInstitutionAlias(choice.alias);
-								setCountry(undefined);
-							}}
-							options={institutionChoiceOptions(institutions)}
-							placeholder="Selecione uma instituição"
-							required
-							searchable
-							value={institutionChoiceValue({ alias: institutionAlias, institutionId })}
-						/>
+						<div className={cardOnly ? "grid gap-5" : "grid gap-5 sm:grid-cols-2"}>
+							<CustomSelect
+								error={
+									catalog.isError
+										? "Não foi possível carregar as instituições. Tente novamente."
+										: undefined
+								}
+								isLoading={catalog.isPending}
+								label="Instituição"
+								onRetry={() => void catalog.refetch()}
+								onValueChange={value => {
+									const choice = parseInstitutionChoice(value);
+									setInstitutionId(choice.institutionId);
+									setInstitutionAlias(choice.alias);
+									setCountry(undefined);
+								}}
+								options={institutionChoiceOptions(institutions)}
+								placeholder="Selecione uma instituição"
+								required
+								searchable
+								value={institutionChoiceValue({ alias: institutionAlias, institutionId })}
+							/>
+							{!cardOnly &&
+								(account ? (
+									<div className="grid gap-2">
+										<p className="text-sm font-medium">Tipo</p>
+										<p className="bg-muted/30 rounded-md border px-3 py-2 text-sm">
+											{types.find(item => item.value === type)?.label}
+										</p>
+									</div>
+								) : (
+									<CustomSelect
+										label="Tipo"
+										onValueChange={value => setType(value as FinancialAccount["type"])}
+										options={types.filter(item => item.value !== "CREDIT_CARD")}
+										placeholder="Selecione o tipo"
+										required
+										value={type}
+									/>
+								))}
+						</div>
 						<div className="grid gap-5 sm:grid-cols-2">
 							<CustomSelect
 								disabled={!institution}
@@ -506,24 +526,6 @@ export function CreateFinancialAccountDialog({
 							type="text"
 							value={name}
 						/>
-						{!cardOnly &&
-							(account ? (
-								<div className="grid gap-2">
-									<p className="text-sm font-medium">Tipo</p>
-									<p className="bg-muted/30 rounded-md border px-3 py-2 text-sm">
-										{types.find(item => item.value === type)?.label}
-									</p>
-								</div>
-							) : (
-								<CustomSelect
-									label="Tipo"
-									onValueChange={value => setType(value as FinancialAccount["type"])}
-									options={types.filter(item => item.value !== "CREDIT_CARD")}
-									placeholder="Selecione o tipo"
-									required
-									value={type}
-								/>
-							))}
 						{type !== "CREDIT_CARD" && (
 							<AccountYieldFields
 								allowReference={!isGuestMode}
