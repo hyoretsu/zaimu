@@ -69,8 +69,10 @@ export function EmpréstimosPage() {
 			?.filter(loan => !institution || loan.institutionId === institution)
 			.filter(loan => (paid ? remaining(loan) === 0 : remaining(loan) > 0))
 			.toSorted((a, b) => a.lender.localeCompare(b.lender, "pt-BR")) ?? [];
-	const institutionLabel =
-		loans.data?.find(loan => loan.institutionId === institution)?.lender ?? "Todas as instituições";
+	const activeFilters = [
+		institution ? loans.data?.find(loan => loan.institutionId === institution)?.lender : undefined,
+		paid ? "Quitados" : undefined,
+	].filter(Boolean);
 	return (
 		<div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
 			<PageHeader
@@ -117,7 +119,7 @@ export function EmpréstimosPage() {
 				</div>
 			)}
 			<FormSection
-				summary={[institutionLabel, paid ? "Quitados" : "Ativos"].join(" · ")}
+				summary={activeFilters.length ? activeFilters.join(" · ") : undefined}
 				title="Filtros"
 			>
 				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
