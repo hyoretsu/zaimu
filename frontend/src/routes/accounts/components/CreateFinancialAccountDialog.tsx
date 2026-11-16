@@ -474,12 +474,14 @@ export function CreateFinancialAccountDialog({
 							/>
 							{!cardOnly &&
 								(account ? (
-									<div className="grid gap-2">
-										<p className="text-sm font-medium">Tipo</p>
-										<p className="bg-muted/30 rounded-md border px-3 py-2 text-sm">
-											{types.find(item => item.value === type)?.label}
-										</p>
-									</div>
+									<CustomSelect
+										disabled
+										label="Tipo"
+										onValueChange={() => undefined}
+										options={types}
+										placeholder="Selecione o tipo"
+										value={type}
+									/>
 								) : (
 									<CustomSelect
 										label="Tipo"
