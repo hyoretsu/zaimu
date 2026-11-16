@@ -296,6 +296,42 @@ namespace public {
     @@map("AccountTransferItem")
   }
 
+  model DataShare {
+    id VarChar(36) @id
+    ownerId VarChar(36)
+    recipientId VarChar(36)
+    status VarChar(16) @default("PENDING")
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    respondedAt TimestampJsDate(3)?
+    revokedAt TimestampJsDate(3)?
+    revokedById VarChar(36)?
+    owner User @relation("DataShareOwner", fields: [ownerId], references: [id], onDelete: Cascade, index: false)
+    recipient User @relation("DataShareRecipient", fields: [recipientId], references: [id], onDelete: Cascade, index: false)
+    rules DataShareRule[]
+    @@index([ownerId, status])
+    @@index([recipientId, status])
+    @@map("DataShare")
+  }
+
+  model DataShareRule {
+    id VarChar(36) @id
+    shareId VarChar(36)
+    scope VarChar(16)
+    resourceType VarChar(24)?
+    institutionId VarChar(36)?
+    entityType VarChar(24)?
+    entityId VarChar(36)?
+    categoryId VarChar(36)?
+    permission VarChar(8) @default("VIEW")
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    share DataShare @relation(fields: [shareId], references: [id], onDelete: Cascade, index: false)
+    @@index([shareId])
+    @@index([entityId])
+    @@map("DataShareRule")
+  }
+
   model DetachedRewardCredit {
     assetCode VarChar(12)
     id VarChar(36) @id
@@ -366,6 +402,8 @@ namespace public {
   model User {
     sentAccountTransfers AccountTransfer[] @relation("TransferSender")
     receivedAccountTransfers AccountTransfer[] @relation("TransferRecipient")
+    ownedDataShares DataShare[] @relation("DataShareOwner")
+    receivedDataShares DataShare[] @relation("DataShareRecipient")
     detachedFinancialRecords DetachedFinancialRecord[]
     pushDevices PushDevice[]
     notificationDeliveries NotificationDelivery[]

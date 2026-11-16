@@ -1,0 +1,469 @@
+[
+  {
+    "id": "table.DataShare",
+    "label": "Create table \"DataShare\"",
+    "summary": "Creates table \"DataShare\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "DataShare"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"DataShare\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"DataShare\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"DataShare\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"DataShare\"",
+        "sql": "CREATE TABLE \"public\".\"DataShare\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" character varying(36) NOT NULL,\n  \"ownerId\" character varying(36) NOT NULL,\n  \"recipientId\" character varying(36) NOT NULL,\n  \"respondedAt\" timestamp(3),\n  \"revokedAt\" timestamp(3),\n  \"revokedById\" character varying(36),\n  \"status\" character varying(16) DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"DataShare\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"DataShare\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"DataShare\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.DataShareRule",
+    "label": "Create table \"DataShareRule\"",
+    "summary": "Creates table \"DataShareRule\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "DataShareRule"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"DataShareRule\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"DataShareRule\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"DataShareRule\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"DataShareRule\"",
+        "sql": "CREATE TABLE \"public\".\"DataShareRule\" (\n  \"categoryId\" character varying(36),\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"entityId\" character varying(36),\n  \"entityType\" character varying(24),\n  \"id\" character varying(36) NOT NULL,\n  \"institutionId\" character varying(36),\n  \"permission\" character varying(8) DEFAULT 'VIEW' NOT NULL,\n  \"resourceType\" character varying(24),\n  \"scope\" character varying(16) NOT NULL,\n  \"shareId\" character varying(36) NOT NULL,\n  \"updatedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"DataShareRule\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"DataShareRule\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"DataShareRule\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.DataShare.DataShare_ownerId_status_idx_616923ce",
+    "label": "Create index \"DataShare_ownerId_status_idx_616923ce\" on \"DataShare\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "DataShare_ownerId_status_idx_616923ce",
+        "table": "DataShare"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"DataShare_ownerId_status_idx_616923ce\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"DataShare_ownerId_status_idx_616923ce\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"DataShare_ownerId_status_idx_616923ce\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"DataShare_ownerId_status_idx_616923ce\"",
+        "sql": "CREATE INDEX \"DataShare_ownerId_status_idx_616923ce\" ON \"public\".\"DataShare\" (\"ownerId\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"DataShare_ownerId_status_idx_616923ce\" exists on \"DataShare\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"DataShare_ownerId_status_idx_616923ce\"",
+          "i",
+          "I",
+          "\"public\".\"DataShare\"",
+          "btree",
+          "[\"ownerId\",\"status\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.DataShare.DataShare_recipientId_status_idx_06c03403",
+    "label": "Create index \"DataShare_recipientId_status_idx_06c03403\" on \"DataShare\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "DataShare_recipientId_status_idx_06c03403",
+        "table": "DataShare"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"DataShare_recipientId_status_idx_06c03403\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"DataShare_recipientId_status_idx_06c03403\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"DataShare_recipientId_status_idx_06c03403\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"DataShare_recipientId_status_idx_06c03403\"",
+        "sql": "CREATE INDEX \"DataShare_recipientId_status_idx_06c03403\" ON \"public\".\"DataShare\" (\"recipientId\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"DataShare_recipientId_status_idx_06c03403\" exists on \"DataShare\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"DataShare_recipientId_status_idx_06c03403\"",
+          "i",
+          "I",
+          "\"public\".\"DataShare\"",
+          "btree",
+          "[\"recipientId\",\"status\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.DataShareRule.DataShareRule_entityId_idx_18814ca5",
+    "label": "Create index \"DataShareRule_entityId_idx_18814ca5\" on \"DataShareRule\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "DataShareRule_entityId_idx_18814ca5",
+        "table": "DataShareRule"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"DataShareRule_entityId_idx_18814ca5\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"DataShareRule_entityId_idx_18814ca5\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"DataShareRule_entityId_idx_18814ca5\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"DataShareRule_entityId_idx_18814ca5\"",
+        "sql": "CREATE INDEX \"DataShareRule_entityId_idx_18814ca5\" ON \"public\".\"DataShareRule\" (\"entityId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"DataShareRule_entityId_idx_18814ca5\" exists on \"DataShareRule\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"DataShareRule_entityId_idx_18814ca5\"",
+          "i",
+          "I",
+          "\"public\".\"DataShareRule\"",
+          "btree",
+          "[\"entityId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.DataShareRule.DataShareRule_shareId_idx_7d44be61",
+    "label": "Create index \"DataShareRule_shareId_idx_7d44be61\" on \"DataShareRule\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "DataShareRule_shareId_idx_7d44be61",
+        "table": "DataShareRule"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"DataShareRule_shareId_idx_7d44be61\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"DataShareRule_shareId_idx_7d44be61\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"DataShareRule_shareId_idx_7d44be61\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"DataShareRule_shareId_idx_7d44be61\"",
+        "sql": "CREATE INDEX \"DataShareRule_shareId_idx_7d44be61\" ON \"public\".\"DataShareRule\" (\"shareId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"DataShareRule_shareId_idx_7d44be61\" exists on \"DataShareRule\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"DataShareRule_shareId_idx_7d44be61\"",
+          "i",
+          "I",
+          "\"public\".\"DataShareRule\"",
+          "btree",
+          "[\"shareId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.DataShare.DataShare_ownerId_fkey",
+    "label": "Add foreign key \"DataShare_ownerId_fkey\" on \"DataShare\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "DataShare_ownerId_fkey",
+        "table": "DataShare"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"DataShare_ownerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "DataShare_ownerId_fkey",
+          "public",
+          "\"public\".\"DataShare\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"DataShare_ownerId_fkey\" on \"DataShare\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"DataShare_ownerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"DataShare\"\nADD CONSTRAINT \"DataShare_ownerId_fkey\"\nFOREIGN KEY (\"ownerId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"DataShare_ownerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "DataShare_ownerId_fkey",
+          "public",
+          "\"public\".\"DataShare\"",
+          "f",
+          "[\"ownerId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.DataShare.DataShare_recipientId_fkey",
+    "label": "Add foreign key \"DataShare_recipientId_fkey\" on \"DataShare\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "DataShare_recipientId_fkey",
+        "table": "DataShare"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"DataShare_recipientId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "DataShare_recipientId_fkey",
+          "public",
+          "\"public\".\"DataShare\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"DataShare_recipientId_fkey\" on \"DataShare\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"DataShare_recipientId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"DataShare\"\nADD CONSTRAINT \"DataShare_recipientId_fkey\"\nFOREIGN KEY (\"recipientId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"DataShare_recipientId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "DataShare_recipientId_fkey",
+          "public",
+          "\"public\".\"DataShare\"",
+          "f",
+          "[\"recipientId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.DataShareRule.DataShareRule_shareId_fkey",
+    "label": "Add foreign key \"DataShareRule_shareId_fkey\" on \"DataShareRule\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "DataShareRule_shareId_fkey",
+        "table": "DataShareRule"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"DataShareRule_shareId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "DataShareRule_shareId_fkey",
+          "public",
+          "\"public\".\"DataShareRule\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"DataShareRule_shareId_fkey\" on \"DataShareRule\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"DataShareRule_shareId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"DataShareRule\"\nADD CONSTRAINT \"DataShareRule_shareId_fkey\"\nFOREIGN KEY (\"shareId\")\nREFERENCES \"public\".\"DataShare\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"DataShareRule_shareId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "DataShareRule_shareId_fkey",
+          "public",
+          "\"public\".\"DataShareRule\"",
+          "f",
+          "[\"shareId\"]",
+          "\"public\".\"DataShare\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dataSharing.scopeFunctions",
+    "label": "Data sharing rule constraints, scope functions and shared write barrier",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create data sharing SQL objects",
+        "sql": "-- Data sharing between Zaimu users: rule constraints, scope resolution and the shared write barrier.\n-- Every function only considers ACCEPTED shares; rules are evaluated dynamically on each call.\n\nALTER TABLE public.\"DataShare\" ADD CONSTRAINT \"DataShare_status_check\" CHECK (\"status\" IN ('PENDING','ACCEPTED','DECLINED','REVOKED'));\nALTER TABLE public.\"DataShare\" ADD CONSTRAINT \"DataShare_distinct_users_check\" CHECK (\"ownerId\"<>\"recipientId\");\nCREATE UNIQUE INDEX \"DataShare_active_pair_key\" ON public.\"DataShare\" (\"ownerId\",\"recipientId\") WHERE \"status\" IN ('PENDING','ACCEPTED');\nALTER TABLE public.\"DataShareRule\" ADD CONSTRAINT \"DataShareRule_permission_check\" CHECK (\"permission\" IN ('VIEW','EDIT'));\nALTER TABLE public.\"DataShareRule\" ADD CONSTRAINT \"DataShareRule_scope_check\" CHECK (\n (\"scope\"='ALL' AND \"resourceType\" IS NULL AND \"institutionId\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL AND \"categoryId\" IS NULL)\n OR (\"scope\"='RESOURCE_TYPE' AND \"resourceType\" IN ('CHECKING_ACCOUNTS','SAVINGS','INVESTMENTS','CREDIT_CARDS','REWARDS','LOANS','BUDGETS','RECURRING') AND \"institutionId\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL AND \"categoryId\" IS NULL)\n OR (\"scope\"='INSTITUTION' AND \"institutionId\" IS NOT NULL AND \"resourceType\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL AND \"categoryId\" IS NULL)\n OR (\"scope\"='ENTITY' AND \"entityType\" IN ('FINANCIAL_ACCOUNT','LOAN','BUDGET','RECURRENCE') AND \"entityId\" IS NOT NULL AND \"resourceType\" IS NULL AND \"institutionId\" IS NULL AND \"categoryId\" IS NULL)\n OR (\"scope\"='TAG' AND \"categoryId\" IS NOT NULL AND \"resourceType\" IS NULL AND \"institutionId\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL)\n);\n\nCREATE OR REPLACE FUNCTION public.zaimu_share_grants(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"scope\" text, \"resourceType\" text, \"institutionId\" text, \"entityType\" text, \"entityId\" text, \"categoryId\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n SELECT share.\"ownerId\", rule.\"scope\", rule.\"resourceType\", rule.\"institutionId\", rule.\"entityType\", rule.\"entityId\", rule.\"categoryId\", rule.\"permission\"='EDIT'\n FROM public.\"DataShare\" share JOIN public.\"DataShareRule\" rule ON rule.\"shareId\"=share.\"id\"\n WHERE share.\"recipientId\"=viewer AND share.\"status\"='ACCEPTED'\n$function$;\n\n-- Tags shared directly (TAG rules, including descendants) or through an ALL rule.\nCREATE OR REPLACE FUNCTION public.zaimu_shared_tags(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"categoryId\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n WITH RECURSIVE grants AS (SELECT * FROM public.zaimu_share_grants(viewer)),\n tree AS (\n  SELECT tag.\"userId\"::text AS \"ownerId\", tag.\"id\"::text AS \"categoryId\", grants.\"canEdit\"\n  FROM grants JOIN public.\"Category\" tag ON tag.\"userId\"=grants.\"ownerId\" AND (grants.\"scope\"='ALL' OR (grants.\"scope\"='TAG' AND tag.\"id\"=grants.\"categoryId\"))\n  UNION\n  SELECT child.\"userId\"::text, child.\"id\"::text, tree.\"canEdit\" FROM tree JOIN public.\"Category\" child ON child.\"parentId\"=tree.\"categoryId\"\n )\n SELECT \"ownerId\", \"categoryId\", bool_or(\"canEdit\") FROM tree GROUP BY 1, 2\n$function$;\n\n-- Root-entity rule matching works on row images so it also authorizes inserts of new entities.\nCREATE OR REPLACE FUNCTION public.zaimu_account_grant(viewer text, account jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT bool_or(grants.\"canEdit\") FROM public.zaimu_share_grants(viewer) grants\n WHERE grants.\"ownerId\"=account->>'userId' AND (\n  grants.\"scope\"='ALL'\n  OR (grants.\"scope\"='RESOURCE_TYPE' AND (\n   (grants.\"resourceType\"='CHECKING_ACCOUNTS' AND account->>'type' IN ('CHECKING','CASH'))\n   OR (grants.\"resourceType\"='SAVINGS' AND account->>'type'='SAVINGS')\n   OR (grants.\"resourceType\"='INVESTMENTS' AND account->>'type'='INVESTMENT')\n   OR (grants.\"resourceType\"='CREDIT_CARDS' AND account->>'type'='CREDIT_CARD')\n   OR (grants.\"resourceType\"='REWARDS' AND account->>'type'='REWARDS')))\n  OR (grants.\"scope\"='INSTITUTION' AND account->>'type'<>'REWARDS' AND grants.\"institutionId\"=account->>'institutionId')\n  OR (grants.\"scope\"='ENTITY' AND grants.\"entityType\"='FINANCIAL_ACCOUNT' AND grants.\"entityId\"=account->>'id'))\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_loan_grant(viewer text, loan jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT bool_or(grants.\"canEdit\") FROM public.zaimu_share_grants(viewer) grants\n WHERE grants.\"ownerId\"=loan->>'userId' AND (\n  grants.\"scope\"='ALL'\n  OR (grants.\"scope\"='RESOURCE_TYPE' AND grants.\"resourceType\"='LOANS')\n  OR (grants.\"scope\"='ENTITY' AND grants.\"entityType\"='LOAN' AND grants.\"entityId\"=loan->>'id'))\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_budget_grant(viewer text, budget jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT bool_or(matched.\"canEdit\") FROM (\n  SELECT grants.\"canEdit\" FROM public.zaimu_share_grants(viewer) grants\n  WHERE grants.\"ownerId\"=budget->>'userId' AND (\n   grants.\"scope\"='ALL'\n   OR (grants.\"scope\"='RESOURCE_TYPE' AND grants.\"resourceType\"='BUDGETS')\n   OR (grants.\"scope\"='ENTITY' AND grants.\"entityType\"='BUDGET' AND grants.\"entityId\" IN (budget->>'id', budget->>'parentBudgetId')))\n  UNION ALL\n  SELECT tags.\"canEdit\" FROM public.zaimu_shared_tags(viewer) tags WHERE tags.\"categoryId\"=budget->>'categoryId'\n ) matched\n$function$;\n\n-- Accounts linked to a recurrence or recurrences tagged with a shared tag also expose it.\nCREATE OR REPLACE FUNCTION public.zaimu_recurrence_grant(viewer text, recurrence jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT bool_or(matched.\"canEdit\") FROM (\n  SELECT grants.\"canEdit\" FROM public.zaimu_share_grants(viewer) grants\n  WHERE grants.\"ownerId\"=recurrence->>'userId' AND (\n   grants.\"scope\"='ALL'\n   OR (grants.\"scope\"='RESOURCE_TYPE' AND grants.\"resourceType\"='RECURRING')\n   OR (grants.\"scope\"='ENTITY' AND grants.\"entityType\"='RECURRENCE' AND grants.\"entityId\"=recurrence->>'id'))\n  UNION ALL\n  SELECT public.zaimu_account_grant(viewer, to_jsonb(account)) FROM public.\"FinancialAccount\" account\n  WHERE account.\"id\" IN (recurrence->>'originFinancialAccountId', recurrence->>'destinationFinancialAccountId')\n   OR account.\"id\"=(SELECT card.\"financialAccountId\" FROM public.\"CreditCard\" card WHERE card.\"id\"=recurrence->>'creditCardId')\n  UNION ALL\n  SELECT tags.\"canEdit\" FROM public.\"TagAssignment\" assignment JOIN public.zaimu_shared_tags(viewer) tags ON tags.\"categoryId\"=assignment.\"categoryId\"\n  WHERE assignment.\"entityType\" IN ('RECURRING_PAYMENT','RECURRENCE','SUBSCRIPTION','SALARY') AND assignment.\"entityId\"=recurrence->>'id'\n ) matched\n$function$;\n\n-- Visible root entities, for reads. canEdit mirrors the strongest matching rule.\nCREATE OR REPLACE FUNCTION public.zaimu_shared_accounts(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"accountId\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n WITH direct AS (\n  SELECT account.\"userId\"::text AS \"ownerId\", account.\"id\"::text AS \"accountId\", public.zaimu_account_grant(viewer, to_jsonb(account)) AS \"canEdit\"\n  FROM public.\"FinancialAccount\" account WHERE account.\"userId\" IN (SELECT DISTINCT grants.\"ownerId\" FROM public.zaimu_share_grants(viewer) grants)\n ), visible AS (SELECT * FROM direct WHERE \"canEdit\" IS NOT NULL),\n linked AS (\n  SELECT visible.\"ownerId\", card.\"cashbackAccountId\"::text AS \"accountId\", visible.\"canEdit\"\n  FROM visible JOIN public.\"CreditCard\" card ON card.\"financialAccountId\"=visible.\"accountId\" WHERE card.\"cashbackAccountId\" IS NOT NULL\n )\n SELECT \"ownerId\", \"accountId\", bool_or(\"canEdit\") FROM (SELECT * FROM visible UNION ALL SELECT * FROM linked) rows GROUP BY 1, 2\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_shared_loans(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"loanId\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n SELECT * FROM (\n  SELECT loan.\"userId\"::text, loan.\"id\"::text, public.zaimu_loan_grant(viewer, to_jsonb(loan)) AS \"canEdit\"\n  FROM public.\"Loan\" loan WHERE loan.\"userId\" IN (SELECT DISTINCT grants.\"ownerId\" FROM public.zaimu_share_grants(viewer) grants)\n ) rows WHERE \"canEdit\" IS NOT NULL\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_shared_budgets(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"budgetId\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n SELECT * FROM (\n  SELECT budget.\"userId\"::text, budget.\"id\"::text, public.zaimu_budget_grant(viewer, to_jsonb(budget)) AS \"canEdit\"\n  FROM public.\"MonthlyBudget\" budget WHERE budget.\"userId\" IN (SELECT DISTINCT grants.\"ownerId\" FROM public.zaimu_share_grants(viewer) grants)\n ) rows WHERE \"canEdit\" IS NOT NULL\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_shared_recurrences(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"recurrenceId\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n SELECT * FROM (\n  SELECT recurrence.\"userId\"::text, recurrence.\"id\"::text, public.zaimu_recurrence_grant(viewer, to_jsonb(recurrence)) AS \"canEdit\"\n  FROM public.\"Recurrence\" recurrence WHERE recurrence.\"userId\" IN (SELECT DISTINCT grants.\"ownerId\" FROM public.zaimu_share_grants(viewer) grants)\n ) rows WHERE \"canEdit\" IS NOT NULL\n$function$;\n\n-- Access level of any owned row for a viewer: NULL (none), false (view) or true (edit).\nCREATE OR REPLACE FUNCTION public.zaimu_shared_access(viewer text, entity text, record jsonb)\nRETURNS boolean LANGUAGE plpgsql STABLE AS $function$\nDECLARE parent_table text; parent_id text; parent_record jsonb; owner_id text; result boolean; candidate boolean;\nBEGIN\n IF record IS NULL OR viewer IS NULL THEN RETURN NULL; END IF;\n owner_id:=public.zaimu_record_owner(entity,record);\n IF owner_id IS NULL OR owner_id=viewer THEN RETURN NULL; END IF;\n IF NOT EXISTS(SELECT 1 FROM public.\"DataShare\" share WHERE share.\"ownerId\"=owner_id AND share.\"recipientId\"=viewer AND share.\"status\"='ACCEPTED') THEN RETURN NULL; END IF;\n IF entity='FinancialAccount' THEN\n  SELECT accounts.\"canEdit\" INTO result FROM public.zaimu_shared_accounts(viewer) accounts WHERE accounts.\"accountId\"=record->>'id';\n  RETURN COALESCE(result, public.zaimu_account_grant(viewer, record));\n ELSIF entity='Loan' THEN RETURN public.zaimu_loan_grant(viewer, record);\n ELSIF entity='MonthlyBudget' THEN RETURN public.zaimu_budget_grant(viewer, record);\n ELSIF entity='Recurrence' THEN RETURN public.zaimu_recurrence_grant(viewer, record);\n ELSIF entity='Category' THEN\n  SELECT CASE WHEN bool_or(tags.\"canEdit\") IS NULL THEN NULL ELSE false END INTO result FROM public.zaimu_shared_tags(viewer) tags WHERE tags.\"categoryId\"=record->>'id';\n  RETURN result;\n ELSIF entity='TagAssignment' THEN\n  parent_table:=CASE record->>'entityType' WHEN 'TRANSACTION' THEN 'Transaction' WHEN 'CREDIT_PURCHASE' THEN 'CreditPurchaseRecord' WHEN 'RECURRING_PAYMENT' THEN 'Recurrence' WHEN 'RECURRENCE' THEN 'Recurrence' WHEN 'SUBSCRIPTION' THEN 'Recurrence' WHEN 'SALARY' THEN 'Recurrence' END;\n  IF parent_table IS NULL THEN RETURN NULL; END IF;\n  EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING record->>'entityId';\n  RETURN public.zaimu_shared_access(viewer,parent_table,parent_record);\n ELSIF entity IN ('Transaction','CreditPurchaseRecord') THEN\n  FOR parent_table, parent_id IN SELECT * FROM (VALUES\n   ('FinancialAccount', record->>'originFinancialAccountId'),\n   ('FinancialAccount', record->>'destinationFinancialAccountId'),\n   ('CreditCard', COALESCE(record->>'paymentCreditCardId', record->>'creditCardId')),\n   ('Recurrence', record->>'recurrenceId')) refs(t, id) WHERE id IS NOT NULL LOOP\n   EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING parent_id;\n   candidate:=public.zaimu_shared_access(viewer,parent_table,parent_record);\n   IF candidate IS NOT NULL THEN result:=COALESCE(result,false) OR candidate; END IF;\n  END LOOP;\n  SELECT bool_or(tags.\"canEdit\") INTO candidate FROM public.\"TagAssignment\" assignment JOIN public.zaimu_shared_tags(viewer) tags ON tags.\"categoryId\"=assignment.\"categoryId\"\n  WHERE assignment.\"entityType\"=CASE WHEN entity='Transaction' THEN 'TRANSACTION' ELSE 'CREDIT_PURCHASE' END AND assignment.\"entityId\"=record->>'id';\n  IF candidate IS NOT NULL THEN result:=COALESCE(result,false) OR candidate; END IF;\n  RETURN result;\n END IF;\n IF record->>'loanId' IS NOT NULL THEN parent_table:='Loan'; parent_id:=record->>'loanId';\n ELSIF entity='CreditEntryReference' THEN\n  IF record->>'purchaseId' IS NOT NULL THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';\n  ELSIF record->>'installmentId' IS NOT NULL THEN parent_table:='CreditInstallmentRecord'; parent_id:=record->>'installmentId';\n  ELSIF record->>'refundId' IS NOT NULL THEN parent_table:='CreditRefundRecord'; parent_id:=record->>'refundId';\n  ELSIF record->>'chargeId' IS NOT NULL THEN parent_table:='CreditStatementCharge'; parent_id:=record->>'chargeId';\n  END IF;\n ELSIF entity='RecurrenceOccurrence' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';\n ELSIF record ? 'financialAccountId' THEN parent_table:='FinancialAccount'; parent_id:=record->>'financialAccountId';\n ELSIF record ? 'creditCardId' THEN parent_table:='CreditCard'; parent_id:=record->>'creditCardId';\n ELSIF record ? 'purchaseId' THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';\n ELSIF record ? 'creditPurchaseId' THEN parent_table:='CreditEntryReference'; parent_id:=record->>'creditPurchaseId';\n ELSIF record ? 'transactionId' THEN parent_table:='Transaction'; parent_id:=record->>'transactionId';\n ELSIF record ? 'recurrenceId' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';\n ELSIF record ? 'statementId' THEN parent_table:='CreditCardStatement'; parent_id:=record->>'statementId';\n END IF;\n IF parent_id IS NULL THEN RETURN NULL; END IF;\n EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING parent_id;\n IF parent_record IS NULL AND parent_table='CreditEntryReference' THEN\n  SELECT to_jsonb(purchase) INTO parent_record FROM public.\"CreditPurchaseRecord\" purchase WHERE purchase.\"id\"=parent_id;\n  parent_table:='CreditPurchaseRecord';\n END IF;\n RETURN public.zaimu_shared_access(viewer,parent_table,parent_record);\nEND $function$;\n\n-- Editors may create, change and remove owned rows only inside an EDIT rule, before and after the change.\nCREATE OR REPLACE FUNCTION public.zaimu_shared_write_allowed(viewer text, entity text, record jsonb, old_record jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT COALESCE(public.zaimu_shared_access(viewer, entity, record), false)\n  AND (old_record IS NULL OR COALESCE(public.zaimu_shared_access(viewer, entity, old_record), false))\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_ownership_guard()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nDECLARE record jsonb; old_record jsonb; owner_id text; previous_owner text; caller text; reference_owner text; key text; referenced_table text;\nBEGIN\n record:=CASE WHEN TG_OP='DELETE' THEN to_jsonb(OLD) ELSE to_jsonb(NEW) END;\n old_record:=CASE WHEN TG_OP='INSERT' THEN NULL ELSE to_jsonb(OLD) END;\n owner_id:=public.zaimu_record_owner(TG_TABLE_NAME,record);\n previous_owner:=public.zaimu_record_owner(TG_TABLE_NAME,old_record);\n IF owner_id IS NOT NULL THEN PERFORM pg_advisory_xact_lock_shared(hashtextextended('account-owner:'||owner_id,0)); END IF;\n IF current_setting('zaimu.account_transfer',true)='on' THEN\n  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\n END IF;\n caller:=nullif(current_setting('zaimu.request_user',true),'');\n IF caller IS NOT NULL AND owner_id IS NOT NULL AND owner_id<>caller AND TG_TABLE_NAME NOT IN ('DebtTransactionLink','DebtPurchaseLink','DebtSplitParticipant') AND NOT EXISTS(SELECT 1 FROM public.\"user\" actor WHERE actor.\"id\"=caller AND actor.\"role\"='ADMIN') AND NOT public.zaimu_shared_write_allowed(caller,TG_TABLE_NAME,record,CASE WHEN TG_OP='UPDATE' THEN old_record END) THEN RAISE EXCEPTION 'Financial ownership changed' USING ERRCODE='42501'; END IF;\n IF TG_OP='UPDATE' AND previous_owner IS DISTINCT FROM owner_id THEN RAISE EXCEPTION 'Ownership requires account transfer' USING ERRCODE='42501'; END IF;\n IF TG_TABLE_NAME='FinancialAccount' AND TG_OP<>'DELETE' AND record->'transferredProfileContext' IS DISTINCT FROM COALESCE(old_record->'transferredProfileContext','null'::jsonb) THEN\n  RAISE EXCEPTION 'Transferred financial context is protected' USING ERRCODE='42501';\n END IF;\n IF TG_TABLE_NAME='TagAssignment' AND TG_OP<>'DELETE' THEN\n  referenced_table:=CASE record->>'entityType' WHEN 'TRANSACTION' THEN 'Transaction' WHEN 'CREDIT_PURCHASE' THEN 'CreditPurchaseRecord' WHEN 'RECURRING_PAYMENT' THEN 'Recurrence' END;\n  IF referenced_table IS NOT NULL THEN\n   EXECUTE format('SELECT public.zaimu_record_owner($1,to_jsonb(row)) FROM public.%I row WHERE \"id\"=$2',referenced_table) INTO reference_owner USING referenced_table,record->>'entityId';\n   IF reference_owner IS NULL AND record->>'entityType'='CREDIT_PURCHASE' THEN SELECT public.zaimu_record_owner('CreditEntryReference',to_jsonb(entry)) INTO reference_owner FROM public.\"CreditEntryReference\" entry WHERE entry.\"id\"=record->>'entityId'; END IF;\n   IF reference_owner IS NOT NULL AND owner_id IS NOT NULL AND reference_owner<>owner_id THEN RAISE EXCEPTION 'Cross-owner tag reference' USING ERRCODE='42501'; END IF;\n  END IF;\n END IF;\n IF TG_OP<>'DELETE' AND EXISTS(SELECT 1 FROM public.\"DetachedFinancialRecord\" WHERE \"entityType\"=TG_TABLE_NAME AND \"entityId\"=record->>'id') THEN\n  RAISE EXCEPTION 'Separated financial history is protected' USING ERRCODE='42501';\n END IF;\n IF TG_OP<>'DELETE' THEN\n  FOREACH key IN ARRAY ARRAY['originFinancialAccountId','destinationFinancialAccountId','financialAccountId','paymentAccountId','cashbackAccountId','creditCardId','paymentCreditCardId','recurrenceId','categoryId','outgoingFinancialAccountId','incomingFinancialAccountId','firstTransactionId','secondTransactionId','reconciledImportItemId','reconciledCreditPurchaseId','reconciledTransactionId','transactionId','creditPurchaseId','purchaseId','statementId'] LOOP\n   IF record->>key IS NULL THEN CONTINUE; END IF;\n   referenced_table:=CASE WHEN key IN ('creditCardId','paymentCreditCardId') THEN 'CreditCard' WHEN key='recurrenceId' THEN 'Recurrence' WHEN key='categoryId' THEN 'Category' WHEN key IN ('firstTransactionId','secondTransactionId','reconciledTransactionId','transactionId') THEN 'Transaction' WHEN key='reconciledImportItemId' THEN 'TransactionImportItem' WHEN key IN ('reconciledCreditPurchaseId','creditPurchaseId') THEN 'CreditEntryReference' WHEN key='purchaseId' THEN 'CreditPurchaseRecord' WHEN key='statementId' THEN 'CreditCardStatement' ELSE 'FinancialAccount' END;\n   EXECUTE format('SELECT public.zaimu_record_owner($1,to_jsonb(row)) FROM public.%I row WHERE \"id\"=$2',referenced_table) INTO reference_owner USING referenced_table,record->>key;\n   IF reference_owner IS NOT NULL AND owner_id IS NOT NULL AND reference_owner<>owner_id AND TG_TABLE_NAME NOT IN ('DebtTransactionLink','DebtPurchaseLink') THEN RAISE EXCEPTION 'Cross-owner financial reference' USING ERRCODE='42501'; END IF;\n  END LOOP;\n END IF;\n IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;\nEND $function$;\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Data sharing functions are present",
+        "sql": "SELECT to_regprocedure('public.zaimu_shared_access(text,text,jsonb)') IS NOT NULL AND to_regprocedure('public.zaimu_shared_write_allowed(text,text,jsonb,jsonb)') IS NOT NULL AND to_regclass('public.\"DataShare_active_pair_key\"') IS NOT NULL AS result"
+      }
+    ]
+  }
+]
