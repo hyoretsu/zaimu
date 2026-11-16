@@ -2,7 +2,8 @@ import { HttpException } from "~/shared/errors";
 import type { Statement, StatementTransaction } from "./statement";
 import { statementCurrency, statementCurrencyPattern } from "./statement-money";
 
-const periodPattern = /Período do extrato:?\s*(\d{2})\/(\d{2})\/(\d{4})\s+a\s+(\d{2})\/(\d{2})\/(\d{4})/iu;
+// PDF.js may emit the "Período do extrato" label apart from its value, so the date range stands alone.
+const periodPattern = /(\d{2})\/(\d{2})\/(\d{4})\s+a\s+(\d{2})\/(\d{2})\/(\d{4})/u;
 const entryPattern = new RegExp(
 	String.raw`^(\d{2})/(\d{2})/(\d{4}) (\d{2})h(\d{2}) (.+?) (${statementCurrencyPattern})$`,
 	"u",

@@ -50,4 +50,17 @@ Data e hora Categoria Transação Descrição Valor
 			],
 		});
 	});
+
+	test("encontra o período quando o rótulo vem separado do valor", () => {
+		const statement = parseBtgPactualStatementText(`Extrato de conta corrente
+Período do extrato:
+Olá Aran!
+01/01/2026 a 22/09/2026
+Data e hora Categoria Transação Descrição Valor
+10/06/2026 11h15 Transferência Pix recebido Aran Leite De Gusmao R$ 210,02
+`);
+		expect(statement.periodStart).toBe("2026-01-01");
+		expect(statement.periodEnd).toBe("2026-09-22");
+		expect(statement.transactions).toHaveLength(1);
+	});
 });
