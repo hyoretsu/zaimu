@@ -4,6 +4,7 @@ import { createEventEnvelope } from "~/shared/application/events";
 import type { CacheGuard, CachePort } from "~/shared/application/ports";
 import { cacheKey } from "../service-namespace";
 import { CACHE_MAX_AGE_MS, DistributedCache } from "./DistributedCache";
+import { RedisUnavailableError } from "./RedisBudget";
 
 class MemoryCache implements CachePort {
 	data = new Map<string, string>();
@@ -179,14 +180,16 @@ describe("DistributedCache", () => {
 		release();
 		await pending;
 		expect(storage.data.has(oldKey)).toBe(false);
-		expect((await cache.remember("user", "transactions:detail:purchase", {}, async () => "new")).value).toBe(
-			"new",
-		);
+		expect(
+			(await cache.remember("user", "transactions:detail:purchase", {}, async () => "new")).value,
+		).toBe("new");
 	});
 	test("canonicalizes parameters and returns cache hits without loading", async () => {
 		const cache = new DistributedCache(new MemoryCache());
 		let loads = 0;
-		const first = await cache.remember("user", "dashboard", { a: 1, b: 2 }, async () => ({ loads: ++loads }));
+		const first = await cache.remember("user", "dashboard", { a: 1, b: 2 }, async () => ({
+			loads: ++loads,
+		}));
 		const second = await cache.remember("user", "dashboard", { a: 1, b: 2 }, async () => ({
 			loads: ++loads,
 		}));
@@ -259,6 +262,42 @@ describe("DistributedCache", () => {
 		expect(hit).toEqual({ ...reconnected, hit: true });
 		expect(loads).toBe(3);
 	});
+
+	test("a read that times out does not retire cached entries of every user", async () => {
+		const storage = new FlakyCache();
+		const cache = new DistributedCache(storage);
+		let loads = 0;
+		await cache.remember("user", "dashboard", {}, async () => `value-${++loads}`);
+		const get = storage.get.bind(storage);
+		storage.get = async key => {
+			throw new RedisUnavailableError("timeout");
+		};
+		await cache.remember("user", "dashboard", {}, async () => `value-${++loads}`);
+		storage.get = get;
+		await Bun.sleep(1010);
+		const warm = await cache.remember("user", "dashboard", {}, async () => `value-${++loads}`);
+		expect(storage.data.get(cacheKey("cache:epoch"))).toBe("1");
+		expect(warm.hit).toBe(true);
+		expect(loads).toBe(2);
+	});
+
+	test("a timed out invalidation retires every cached entry once Redis answers again", async () => {
+		const storage = new FlakyCache();
+		const cache = new DistributedCache(storage);
+		let loads = 0;
+		await cache.remember("user", "dashboard", {}, async () => `value-${++loads}`);
+		const finishFence = storage.finishFence.bind(storage);
+		storage.finishFence = async () => {
+			throw new RedisUnavailableError("timeout");
+		};
+		await cache.finishWrite("user", ["dashboard"]);
+		storage.finishFence = finishFence;
+		await Bun.sleep(1010);
+		const afterWrite = await cache.remember("user", "dashboard", {}, async () => `value-${++loads}`);
+		expect(storage.data.get(cacheKey("cache:epoch"))).toBe("2");
+		expect(afterWrite.hit).toBe(false);
+		expect(afterWrite.value).toBe("value-2");
+	});
 });
 
 describe("catalog and loan read consistency", () => {
@@ -317,7 +356,8 @@ test("schedule mutations fence and invalidate cached transaction details", async
 	).toBe(false);
 	await cache.finishWrite("user", ["transactions:detail"], token);
 	expect(
-		(await cache.remember("user", "transactions:detail:transaction", {}, async () => "committed tags")).value,
+		(await cache.remember("user", "transactions:detail:transaction", {}, async () => "committed tags"))
+			.value,
 	).toBe("committed tags");
 });
 

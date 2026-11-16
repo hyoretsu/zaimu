@@ -1,9 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHmac } from "node:crypto";
-import { RedisClient } from "bun";
+import type { RedisClient } from "bun";
 import { withoutQueryMetrics } from "sql";
 import { HttpException } from "~/shared/errors";
 import { RedisBudget } from "~/shared/infra/cache/RedisBudget";
+import { createRecoveringRedisClient } from "~/shared/infra/redis-connection";
 import { cacheKey } from "~/shared/infra/service-namespace";
 
 interface StorageContext {
@@ -27,10 +28,8 @@ export class AuthSecondaryStorage {
 	constructor(private readonly url = process.env.REDIS_URL) {}
 	get client(): RedisClient {
 		if (!this.redisClient)
-			this.redisClient = new RedisClient(this.url, {
-				autoReconnect: true,
-				connectionTimeout: 100,
-			});
+			// The per-request RedisBudget bounds latency; the connection itself may take longer under load.
+			this.redisClient = createRecoveringRedisClient(this.url, { connectionTimeout: 2_000 });
 		return this.redisClient;
 	}
 	private key(key: string) {

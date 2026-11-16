@@ -1,6 +1,7 @@
 import { operation } from "@zaimu/observability";
-import { RedisClient } from "bun";
+import type { RedisClient } from "bun";
 import type { CacheGuard, CachePort } from "~/shared/application/ports";
+import { createRecoveringRedisClient } from "../redis-connection";
 import { cacheKey } from "../service-namespace";
 
 const cleanupQueue = () => cacheKey("cache:cleanup");
@@ -99,10 +100,7 @@ export class RedisCache implements CachePort {
 	constructor(private readonly url = process.env.REDIS_URL) {}
 	get client(): RedisClient {
 		if (!this.redisClient) {
-			const client = new RedisClient(this.url, {
-				autoReconnect: true,
-				connectionTimeout: 2_000,
-			});
+			const client = createRecoveringRedisClient(this.url, { connectionTimeout: 2_000 });
 			this.redisClient = new Proxy(client, {
 				get(target, key) {
 					const value = Reflect.get(target, key, target);

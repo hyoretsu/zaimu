@@ -202,6 +202,7 @@
 		"backend/src/shared/infra/elysia/transport-contracts.test.ts",
 		"backend/src/shared/infra/outbox/OutboxPublisher.test.ts",
 		"backend/src/shared/infra/performance/job-metrics.test.ts",
+		"backend/src/shared/infra/redis-connection.test.ts",
 		"backend/src/shared/infra/service-namespace.test.ts",
 		"backend/src/modules/account-transfers/domain/transfer-policy.test.ts",
 		"backend/src/modules/account-transfers/domain/sanitize-transfer-review.test.ts",

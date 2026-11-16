@@ -1,4 +1,5 @@
-import { RedisClient } from "bun";
+import type { RedisClient } from "bun";
+import { createRecoveringRedisClient } from "./redis-connection";
 import { cacheKey } from "./service-namespace";
 
 export type CircuitState = "CLOSED" | "OPEN" | "HALF_OPEN";
@@ -157,7 +158,7 @@ export class DistributedCircuitBreaker {
 			throw new RangeError("Invalid circuit breaker configuration");
 		this.ownsClient = !client;
 		this.client =
-			client ?? new RedisClient(process.env.REDIS_URL, { autoReconnect: true, connectionTimeout: 500 });
+			client ?? createRecoveringRedisClient(process.env.REDIS_URL, { connectionTimeout: 500 });
 		// Braces keep both keys in the same Redis Cluster slot.
 		const prefix = cacheKey(`circuit:{${options.service}}`);
 		this.stateKey = `${prefix}:state`;

@@ -79,6 +79,7 @@ const hash = (value: string) => new Bun.CryptoHasher("sha256").update(value).dig
 
 export class DistributedCache {
 	private available = true;
+	private staleRisk = false;
 	private readonly budget = new RedisBudget();
 	private bypassReason: string | undefined;
 	constructor(
@@ -102,17 +103,32 @@ export class DistributedCache {
 			return undefined;
 		}
 	}
-	private async safely<Result>(operation: () => Promise<Result>): Promise<Result | undefined> {
+	/**
+	 * `invalidating` marks operations whose failure can leave a stale entry readable (fence and
+	 * generation writes). Failing read-side operations only bypass the cache for that call.
+	 */
+	private async safely<Result>(
+		operation: () => Promise<Result>,
+		invalidating = false,
+	): Promise<Result | undefined> {
 		try {
 			const result = await this.budget.run(operation);
-			if (!this.available) {
-				this.available = true;
+			this.available = true;
+			if (!this.staleRisk) return result;
+			// An invalidation may have been lost while Redis was unreachable: retire every entry.
+			this.staleRisk = false;
+			try {
 				await this.budget.run(() => this.cache.increment(cacheKey("cache:epoch")));
-				return await this.budget.run(operation);
+			} catch (error) {
+				this.staleRisk = true;
+				throw error;
 			}
-			return result;
+			return await this.budget.run(operation);
 		} catch (error) {
 			this.bypassReason = error instanceof RedisUnavailableError ? error.reason : "unavailable";
+			// A timeout or exhausted budget on a read cannot hide a write, so it must not retire the
+			// cache for every user; connection errors and any failed invalidation still do.
+			if (invalidating || this.bypassReason === "unavailable") this.staleRisk = true;
 			const metrics = getQueryMetrics();
 			if (metrics && metrics.spans.length < 256)
 				metrics.spans.push({
@@ -306,7 +322,10 @@ export class DistributedCache {
 	) {
 		await Promise.all(
 			namespaces.map(namespace =>
-				this.safely(() => this.cache.beginFence(this.fenceKey(userId, namespace), token, 120_000)),
+				this.safely(
+					() => this.cache.beginFence(this.fenceKey(userId, namespace), token, 120_000),
+					true,
+				),
 			),
 		);
 		return token;
@@ -314,12 +333,14 @@ export class DistributedCache {
 	async finishWrite(userId: string, namespaces: readonly CacheNamespace[], token?: string) {
 		await Promise.all(
 			namespaces.map(namespace =>
-				this.safely(() =>
-					this.cache.finishFence(
-						this.generationKey(userId, namespace),
-						this.fenceKey(userId, namespace),
-						token,
-					),
+				this.safely(
+					() =>
+						this.cache.finishFence(
+							this.generationKey(userId, namespace),
+							this.fenceKey(userId, namespace),
+							token,
+						),
+					true,
 				),
 			),
 		);
