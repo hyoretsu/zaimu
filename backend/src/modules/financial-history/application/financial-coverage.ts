@@ -75,25 +75,45 @@ export async function getFinancialCoverage(
 	end?: string,
 ): Promise<FinancialCoverageReturn> {
 	const window = financialCoverageWindow(start, end);
-	const accounts = await queryRaw<Account & { userId: string }>(
-		`SELECT account."id",account."userId",account."name",account."countryCode",holding."assetCode" AS "currency",account."institutionId" FROM "FinancialAccount" account JOIN "FinancialAccountAsset" holding ON holding."financialAccountId"=account."id" JOIN "Asset" asset ON asset."code"=holding."assetCode" AND asset."kind"='FIAT' WHERE ($1::boolean OR account."userId"=$2) ORDER BY account."createdAt",account."id",holding."assetCode"`,
-		[admin, userId],
-	);
+	const [accounts, links, taxes, histories] = await Promise.all([
+		queryRaw<Account & { userId: string }>(
+			`SELECT account."id",account."userId",account."name",account."countryCode",holding."assetCode" AS "currency",account."institutionId" FROM "FinancialAccount" account JOIN "FinancialAccountAsset" holding ON holding."financialAccountId"=account."id" JOIN "Asset" asset ON asset."code"=holding."assetCode" AND asset."kind"='FIAT' WHERE ($1::boolean OR account."userId"=$2) ORDER BY account."createdAt",account."id",holding."assetCode"`,
+			[admin, userId],
+		),
+		queryRaw<{ institutionId: string }>(
+			`SELECT "institutionId" FROM "UserFinancialInstitution" WHERE ($1::boolean OR "userId"=$2)`,
+			[admin, userId],
+		),
+		queryRaw<{ id: string; name: string; startDate: string; endDate: string | null }>(
+			`SELECT v."id",d."name",to_char(v."effectiveDate",'YYYY-MM-DD') AS "startDate",to_char(lead(v."effectiveDate") OVER (PARTITION BY v."taxDefinitionId" ORDER BY v."effectiveDate")-1,'YYYY-MM-DD') AS "endDate" FROM "taxDefinitionVersion" v JOIN "taxDefinition" d ON d."id"=v."taxDefinitionId" WHERE d."isActive" ORDER BY d."name",v."effectiveDate"`,
+		),
+		queryRaw<{
+			id: string;
+			institutionId: string;
+			profileId: string;
+			name: string;
+			startDate: string;
+			endDate: string | null;
+			userId: string;
+		}>(
+			`WITH history AS (
+SELECT c."id",l."institutionId",c."profileId",p."name",l."userId",c."effectiveDate" AS "fromDate",lead(c."effectiveDate") OVER (PARTITION BY c."linkId" ORDER BY c."effectiveDate")-1 AS "toDate" FROM "UserInstitutionProfileChange" c JOIN "UserFinancialInstitution" l ON l."id"=c."linkId" JOIN "FinancialInstitutionProfile" p ON p."id"=c."profileId" WHERE ($1::boolean OR l."userId"=$2)
+UNION ALL SELECT l."id" || ':default',l."institutionId",p."id",p."name",l."userId",DATE '0001-01-01',(SELECT min(c."effectiveDate")-1 FROM "UserInstitutionProfileChange" c WHERE c."linkId"=l."id") FROM "UserFinancialInstitution" l JOIN "FinancialInstitutionProfile" p ON p."institutionId"=l."institutionId" AND p."isDefault" WHERE ($1::boolean OR l."userId"=$2)
+) SELECT "id","institutionId","profileId","name","userId",to_char("fromDate",'YYYY-MM-DD') AS "startDate",to_char("toDate",'YYYY-MM-DD') AS "endDate" FROM history ORDER BY "institutionId","fromDate"`,
+			[admin, userId],
+		),
+	]);
 	const countries = [
 		...new Set(accounts.flatMap(account => (account.countryCode ? [account.countryCode] : []))),
 	];
 	const currencies = [...new Set(accounts.map(account => account.currency))];
-	const links = await queryRaw<{ institutionId: string }>(
-		`SELECT "institutionId" FROM "UserFinancialInstitution" WHERE ($1::boolean OR "userId"=$2)`,
-		[admin, userId],
-	);
 	const institutions = [
 		...new Set([
 			...links.map(link => link.institutionId),
 			...accounts.flatMap(account => (account.institutionId ? [account.institutionId] : [])),
 		]),
 	];
-	const [associations, calendars, taxes, policies, histories] = await Promise.all([
+	const [associations, calendars, policies] = await Promise.all([
 		queryRaw<{
 			id: string;
 			countryCode: string;
@@ -110,9 +130,6 @@ export async function getFinancialCoverage(
 			`SELECT "countryCode","year","status","source","sourceVersion" AS "version" FROM "YieldCalendarCoverage" WHERE ($1::boolean OR "countryCode"=ANY($2::text[])) AND "year" BETWEEN $3 AND $4 ORDER BY "countryCode","year"`,
 			[admin, countries, Number(window.startDate.slice(0, 4)), Number(window.endDate.slice(0, 4))],
 		),
-		queryRaw<{ id: string; name: string; startDate: string; endDate: string | null }>(
-			`SELECT v."id",d."name",to_char(v."effectiveDate",'YYYY-MM-DD') AS "startDate",to_char(lead(v."effectiveDate") OVER (PARTITION BY v."taxDefinitionId" ORDER BY v."effectiveDate")-1,'YYYY-MM-DD') AS "endDate" FROM "taxDefinitionVersion" v JOIN "taxDefinition" d ON d."id"=v."taxDefinitionId" WHERE d."isActive" ORDER BY d."name",v."effectiveDate"`,
-		),
 		queryRaw<{
 			id: string;
 			institutionId: string;
@@ -127,21 +144,6 @@ export async function getFinancialCoverage(
 		}>(
 			`SELECT p."id",p."financialInstitutionId" AS "institutionId",i."name",p."profileId",p."countryCode",p."currency",to_char(p."effectiveDate",'YYYY-MM-DD') AS "startDate",to_char(LEAST(p."effectiveUntil",lead(p."effectiveDate") OVER (PARTITION BY p."financialInstitutionId",p."profileId",p."countryCode",p."currency",p."accountType" ORDER BY p."effectiveDate")-1),'YYYY-MM-DD') AS "endDate",p."status",i."version"::text AS "version" FROM "FinancialInstitutionYieldPolicy" p JOIN "FinancialInstitution" i ON i."id"=p."financialInstitutionId" WHERE ($1::boolean OR p."financialInstitutionId"=ANY($2::text[])) ORDER BY i."name",p."effectiveDate"`,
 			[admin, institutions],
-		),
-		queryRaw<{
-			id: string;
-			institutionId: string;
-			profileId: string;
-			name: string;
-			startDate: string;
-			endDate: string | null;
-			userId: string;
-		}>(
-			`WITH history AS (
-SELECT c."id",l."institutionId",c."profileId",p."name",l."userId",c."effectiveDate" AS "fromDate",lead(c."effectiveDate") OVER (PARTITION BY c."linkId" ORDER BY c."effectiveDate")-1 AS "toDate" FROM "UserInstitutionProfileChange" c JOIN "UserFinancialInstitution" l ON l."id"=c."linkId" JOIN "FinancialInstitutionProfile" p ON p."id"=c."profileId" WHERE ($1::boolean OR l."userId"=$2)
-UNION ALL SELECT l."id" || ':default',l."institutionId",p."id",p."name",l."userId",DATE '0001-01-01',(SELECT min(c."effectiveDate")-1 FROM "UserInstitutionProfileChange" c WHERE c."linkId"=l."id") FROM "UserFinancialInstitution" l JOIN "FinancialInstitutionProfile" p ON p."institutionId"=l."institutionId" AND p."isDefault" WHERE ($1::boolean OR l."userId"=$2)
-) SELECT "id","institutionId","profileId","name","userId",to_char("fromDate",'YYYY-MM-DD') AS "startDate",to_char("toDate",'YYYY-MM-DD') AS "endDate" FROM history ORDER BY "institutionId","fromDate"`,
-			[admin, userId],
 		),
 	]);
 	const items: Item[] = [];
