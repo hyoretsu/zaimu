@@ -26,6 +26,7 @@ import { formatCurrency } from "./loan-format";
 import { LoanContractEditor } from "./LoanContractEditor";
 import { LoanInstallmentRow } from "./LoanInstallmentRow";
 import { LoanOperationForm } from "./LoanOperationForm";
+import { LoanPortabilityEditor } from "./LoanPortabilityEditor";
 export function LoanContractDialog({
 	loanId,
 	onClose,
@@ -213,7 +214,10 @@ export function LoanContractDialog({
 					</DialogFooter>
 				</DialogContent>
 			</Dialog>
-			{(edit || restructure) && book.data && (
+			{restructure === "PORTABILITY" && book.data && (
+				<LoanPortabilityEditor book={book.data} onClose={() => setRestructure(undefined)} />
+			)}
+			{(edit || restructure === "RENEGOTIATE") && book.data && (
 				<LoanContractEditor
 					book={book.data}
 					onClose={() => {

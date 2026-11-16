@@ -39,12 +39,15 @@ export function LoanContractEditor({
 	book,
 	initialTerms,
 	onClose,
+	payoffEstimate,
 	restructure,
 }: {
 	book?: LoanContractBook;
 	/** Prefills a new contract, e.g. from a compared offer. */
 	initialTerms?: LoanContractTerms;
 	onClose: () => void;
+	/** Estimated payoff of the current contract; prefills the settlement and the new principal. */
+	payoffEstimate?: number;
 	restructure?: "RENEGOTIATE" | "PORTABILITY";
 }) {
 	const identity = useCacheIdentity();
@@ -62,9 +65,11 @@ export function LoanContractEditor({
 					graceMonths: 0,
 					// Without payments the stored principal excludes financed charges, which the schedule adds itself.
 					principalAmount:
-						restructure || book.receipts.length
-							? outstandingLoanSchedule(book).reduce((sum, row) => sum + row.principal, 0)
-							: activeLoanVersion(book).terms.principalAmount,
+						restructure && payoffEstimate
+							? payoffEstimate
+							: restructure || book.receipts.length
+								? outstandingLoanSchedule(book).reduce((sum, row) => sum + row.principal, 0)
+								: activeLoanVersion(book).terms.principalAmount,
 					startDate: restructure ? getLocalDateKey() : activeLoanVersion(book).terms.startDate,
 					totalInstallments: Math.max(1, outstandingLoanSchedule(book).length),
 				}
@@ -88,7 +93,7 @@ export function LoanContractEditor({
 	);
 	const [institutionId, setInstitutionId] = useState(book?.institutionId ?? "");
 	const [disbursementAccountId, setDisbursementAccountId] = useState("");
-	const [settlement, setSettlement] = useState("");
+	const [settlement, setSettlement] = useState(payoffEstimate ? String(payoffEstimate) : "");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState("");
 	const institutions = useQuery({
