@@ -45,8 +45,10 @@ export const YieldReturn = t.Object({
 	time: YieldTime,
 });
 const YieldPageReturn = t.Object({
+	// Account names travel once per account instead of on every row.
+	accountNames: t.Record(t.String(), t.String()),
 	hasMore: t.Boolean(),
-	items: t.Array(YieldReturn),
+	items: t.Array(t.Omit(YieldReturn, ["accountName"])),
 	nextCursor: t.Nullable(t.String()),
 });
 
@@ -140,7 +142,7 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 			const cached = await distributedCache.remember(
 				userId,
 				"accounts:yields",
-				viewCacheParameters(view, { ...query, format: 4, limit }),
+				viewCacheParameters(view, { ...query, format: 5, limit }),
 				async () => {
 					if (query.financialAccountId)
 						await assertVisibleYieldAccount(query.financialAccountId, view);
@@ -205,14 +207,22 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 							Number(row.balance),
 						]),
 					);
-					const items = selected.map(row => ({
-						...serializeYield(row),
-						endingBalance: balanceByAccountDate.get(
-							`${row.financialAccountId}:${row.assetCode}:${row.date.toISOString().slice(0, 10)}`,
-						),
-					}));
+					const accountNames: Record<string, string> = {};
+					const items = selected.map(({ accountName, ...row }) => {
+						accountNames[row.financialAccountId] = accountName;
+						const { isSynced, ...serialized } = serializeYield(row);
+						return {
+							...serialized,
+							endingBalance: balanceByAccountDate.get(
+								`${row.financialAccountId}:${row.assetCode}:${row.date.toISOString().slice(0, 10)}`,
+							),
+							// Absent means not synced: the flag is only sent when true.
+							...(isSynced ? { isSynced } : {}),
+						};
+					});
 					const last = items.at(-1);
 					return {
+						accountNames,
 						hasMore,
 						items,
 						nextCursor:

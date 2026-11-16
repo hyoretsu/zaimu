@@ -306,8 +306,8 @@ import { cachedYieldCalendar } from "./yield-calendar";
 
 export type FinancialAccountYieldPage = Omit<
 	Awaited<ReturnType<typeof getFinancialAccountYields>>["data"],
-	"items"
-> & { items: FinancialAccountYield[] };
+	"accountNames" | "items"
+> & { accountNames?: Record<string, string>; items: FinancialAccountYield[] };
 export type DebtEventPage = Omit<Awaited<ReturnType<typeof getDebtsPeopleByIdEvents>>["data"], "items"> & {
 	items: DebtEvent[];
 };
@@ -1062,9 +1062,7 @@ export const dataService = {
 				});
 				return {
 					...page,
-					accountNames: page.items.map(
-						row => [row.financialAccountId, row.accountName ?? "Conta"] as const,
-					),
+					accountNames: Object.entries(page.accountNames ?? {}),
 					items: page.items.map(row => ({
 						...row,
 						amount: row.amount ?? 0,
