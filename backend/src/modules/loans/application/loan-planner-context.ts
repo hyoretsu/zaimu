@@ -65,9 +65,7 @@ export async function loanPlannerContext(userId: string, currency: string): Prom
 	input.loans.forEach(loan => {
 		loan.paymentAccountId = primary;
 	});
-	input.movements = context.plannerMovements.filter(
-		row => row.type !== "INCOME" || !("yieldIncome" in row && row.yieldIncome),
-	);
+	input.movements = context.plannerMovements;
 	if (!money.forecastAvailable) input.dataIssues.push("Cotações necessárias indisponíveis");
 	const [yieldAccounts, rates, taxes] = await Promise.all([
 		loadYieldAccounts(input.accounts.map(row => row.id)),
