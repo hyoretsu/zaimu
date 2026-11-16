@@ -2828,7 +2828,10 @@ export const dataService = {
 						.filter(person => person.balance < 0)
 						.reduce((sum, person) => sum - person.balance, 0);
 					const forecastCurrency = (
-						row: Omit<Dashboard["forecasts"][number], "amount"> & { amount: string | number },
+						row: Omit<Dashboard["forecasts"][number], "amount"> & {
+							amount: string | number;
+							sourceId: string;
+						},
 					) =>
 						row.type === "CARD"
 							? (cards.find(card => card.id === row.sourceId)?.currency ?? "BRL")
@@ -2855,19 +2858,6 @@ export const dataService = {
 						consolidation: financialContext.consolidation,
 						creditCards,
 						currency: financialContext.currency,
-						dailyBalances: [
-							...new Set(
-								financialContext.movements
-									.filter(item => item.date >= rangeStart && item.date <= rangeEnd)
-									.map(item => dateKey(item.date)),
-							),
-						]
-							.toSorted()
-							.map(date => ({
-								balance: financialContext.balanceAt(new Date(`${date}T12:00:00`))
-									.endingBalance,
-								date,
-							})),
 						debts: {
 							iOwe,
 							net: owedToMe - iOwe,
@@ -2898,7 +2888,6 @@ export const dataService = {
 						projectedCashFlowUntilMonthEnd: financialContext.consolidation.forecastAvailable
 							? projectedCashFlowUntilMonthEnd
 							: null,
-						referenceRatesAvailable: financialContext.referenceRatesAvailable,
 						totalAvailableCredit: creditCards.reduce(
 							(sum, card) =>
 								sum +
@@ -2937,13 +2926,11 @@ export const dataService = {
 								},
 						creditCards,
 						currency: activeCurrency(),
-						dailyBalances: [],
 						debts: null,
 						forecasts: [],
 						nativeAsOf: dateKey(now),
 						period: null,
 						projectedCashFlowUntilMonthEnd: null,
-						referenceRatesAvailable: false,
 						totalAvailableCredit: null,
 					};
 				}

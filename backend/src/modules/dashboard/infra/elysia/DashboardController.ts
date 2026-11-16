@@ -46,7 +46,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				{ ...query, locationCurrency, view: "currency-context-v2" },
+				{ ...query, locationCurrency, view: "currency-context-v3" },
 				async () => {
 					const consolidatedCurrency = await defaultCurrency(userId, locationCurrency);
 					const now = businessNow();
@@ -130,7 +130,6 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									transactions: comparisonTransactions,
 								})
 							: null;
-						const transactionListDates = loaded.activityDates;
 						const periodTransactions = comparisonTransactions.filter(
 							transaction =>
 								transaction.date >= range.start &&
@@ -155,16 +154,6 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 						dashboardPeriod.recurringIncome = periodTotals.recurringIncome;
 						dashboardPeriod.recurringExpenses = periodTotals.recurringExpenses;
 						const balanceBreakdown = balanceBreakdownAt(range.end);
-						const dailyBalances = [
-							...new Set(
-								transactionListDates
-									.filter(date => date >= range.start && date <= range.end)
-									.map(date => dateKey(date)),
-							),
-						]
-							.toSorted()
-							.map(date => ({ balance: balanceAt(new Date(`${date}T12:00:00`)), date }));
-
 						const forecasts: DashboardForecast[] = [];
 						if (money.forecastAvailable) {
 							for (const recurrence of recurrences) {
@@ -194,7 +183,6 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 										direction: recurrence.movement === "INCOME" ? "INCOME" : "EXPENSE",
 										id: `recurrence-${recurrence.id}`,
 										name: recurrence.name,
-										sourceId: recurrence.id,
 										type: "RECURRING",
 									});
 							}
@@ -211,7 +199,6 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									direction: "EXPENSE",
 									id: `loan-${payment.id}`,
 									name: String(payment.lender),
-									sourceId: String(payment.loanId),
 									type: "LOAN",
 								});
 							}
@@ -226,7 +213,6 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									direction: transaction.type as "EXPENSE" | "INCOME",
 									id: `transaction-${transaction.id}`,
 									name: String(transaction.description ?? "Movimentação"),
-									sourceId: String(transaction.id),
 									type: "TRANSACTION",
 								});
 							forecasts.push(
@@ -237,11 +223,11 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									})),
 									cards,
 									dateKey(today),
-								).map(row => ({
+								).map(({ sourceId, ...row }) => ({
 									...row,
 									amount: money.convert(
 										row.amount,
-										cards.find(card => card.id === row.sourceId)?.currency ?? "BRL",
+										cards.find(card => card.id === sourceId)?.currency ?? "BRL",
 										row.date,
 									),
 								})),
@@ -290,14 +276,12 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 							consolidation,
 							creditCards: cardsWithStatements,
 							currency: consolidatedCurrency,
-							dailyBalances,
 							debts: { iOwe, net: owedToMe - iOwe, owedToMe, people },
 							forecasts: forecasts.toSorted((left, right) =>
 								left.date.localeCompare(right.date),
 							),
 							period: { ...dashboardPeriod, ...balanceBreakdown },
 							projectedCashFlowUntilMonthEnd: projectedCashFlow,
-							referenceRatesAvailable: loaded.projectedYields?.available ?? false,
 							totalAvailableCredit: cardsWithStatements.reduce(
 								(sum, card) =>
 									sum + money.convert(card.availableLimit, card.currency, dateKey(today)),
@@ -311,12 +295,10 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 							balanceBreakdown: null,
 							consolidation: { ...consolidation, unavailable: true },
 							currency: consolidatedCurrency,
-							dailyBalances: [],
 							debts: null,
 							forecasts: [],
 							period: null,
 							projectedCashFlowUntilMonthEnd: null,
-							referenceRatesAvailable: loaded.projectedYields?.available ?? false,
 							totalAvailableCredit: null,
 						};
 					}

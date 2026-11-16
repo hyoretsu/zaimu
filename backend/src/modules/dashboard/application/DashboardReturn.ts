@@ -8,7 +8,6 @@ const ForecastReturn = t.Object({
 	direction: t.Union([t.Literal("INCOME"), t.Literal("EXPENSE")]),
 	id: t.String(),
 	name: t.String(),
-	sourceId: t.String(),
 	type: t.Union([
 		t.Literal("CARD"),
 		t.Literal("LOAN"),
@@ -21,7 +20,6 @@ const ForecastReturn = t.Object({
 export const DashboardReturn = t.Object({
 	accounts: t.Array(
 		t.Object({
-			assets: t.Optional(t.Array(t.Object({ assetCode: t.String(), balance: t.String() }))),
 			balance: t.Nullable(t.Number()),
 			currency: t.String(),
 			id: t.String(),
@@ -57,20 +55,13 @@ export const DashboardReturn = t.Object({
 	creditCards: t.Array(
 		t.Object({
 			availableLimit: t.Number(),
-			creditLimit: t.Number(),
 			currency: t.String(),
-			excludeFromTotals: t.Boolean(),
-			financialAccountId: t.String(),
 			id: t.String(),
 			institutionName: t.Nullable(t.String()),
 			name: t.Nullable(t.String()),
-			statement: t.Nullable(
-				t.Object({ balanceAmount: t.Number(), dueDate: t.String(), id: t.String() }),
-			),
 		}),
 	),
 	currency: t.String(),
-	dailyBalances: t.Array(t.Object({ balance: t.Number(), date: t.String() })),
 	debts: t.Nullable(
 		t.Object({
 			iOwe: t.Number(),
@@ -99,7 +90,6 @@ export const DashboardReturn = t.Object({
 			recurringIncome: t.Number(),
 		}),
 	),
-	referenceRatesAvailable: t.Boolean(),
 	totalAvailableCredit: t.Nullable(t.Number()),
 });
 export type DashboardReturn = typeof DashboardReturn.static;
