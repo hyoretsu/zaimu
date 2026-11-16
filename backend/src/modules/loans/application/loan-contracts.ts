@@ -10,68 +10,73 @@ import { visibleInstitution } from "~/modules/accounts/application/universal-ins
 import { assertSupportedCurrency } from "~/modules/currencies/application/currency-defaults";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { HttpException } from "~/shared/errors";
-import { db, executeStatement, nullableNumeric, queryFirst, queryRaw, queryRows } from "~/shared/infra/sql";
+import { db, executeStatement, nullableNumeric, queryRaw, queryRows } from "~/shared/infra/sql";
 
 export { financialIndicatorContext as loanReferenceContext } from "~/modules/reference-rates/application/financial-indicators";
-export async function loadLoanBook(userId: string, id: string, lock = false): Promise<LoanContractBook> {
-	if (lock)
-		await queryRows(
-			db.sql.public.Loan.select("id")
-				.where((fields, ops) => ops.and(ops.eq(fields.id, id), ops.eq(fields.userId, userId)))
-				.forUpdate()
-				.build(),
-		);
-	const row = await queryFirst(
-		db.sql.public.Loan.select(
-			"id",
-			"userId",
-			"institutionId",
-			"lender",
-			"principalAmount",
-			"interestRate",
-			"totalInstallments",
-			"installmentAmount",
-			"dueDay",
-			"startDate",
-			"firstDueDate",
-			"description",
-			"amortization",
-			"currency",
-			"contractBook",
-			"createdAt",
-			"updatedAt",
-		)
-			.where((fields, ops) => ops.and(ops.eq(fields.id, id), ops.eq(fields.userId, userId)))
+const loanColumns = [
+	"id",
+	"userId",
+	"institutionId",
+	"lender",
+	"principalAmount",
+	"interestRate",
+	"totalInstallments",
+	"installmentAmount",
+	"dueDay",
+	"startDate",
+	"firstDueDate",
+	"description",
+	"amortization",
+	"currency",
+	"contractBook",
+	"createdAt",
+	"updatedAt",
+] as const;
+const loanPaymentColumns = [
+	"id",
+	"loanId",
+	"installmentNumber",
+	"dueDate",
+	"principalPaid",
+	"interestPaid",
+	"totalPaid",
+	"paidDate",
+	"financialAccountId",
+	"accountAmount",
+	"accountCurrency",
+	"isAdvanced",
+	"advanceType",
+	"currency",
+	"createdAt",
+	"updatedAt",
+] as const;
+type LoanRow = Awaited<ReturnType<typeof selectLoanRows>>[number];
+type LoanPaymentRow = Awaited<ReturnType<typeof selectLoanPaymentRows>>[number];
+const selectLoanRows = (userId: string, ids: string[]) =>
+	queryRows(
+		db.sql.public.Loan.select(...loanColumns)
+			.where((fields, ops) =>
+				ops.and(
+					ids.length === 1 ? ops.eq(fields.id, ids[0]!) : ops.in(fields.id, ids),
+					ops.eq(fields.userId, userId),
+				),
+			)
 			.build(),
 	);
-	if (!row) throw new HttpException("Empréstimo não encontrado", 404);
+const selectLoanPaymentRows = (loanIds: string[]) =>
+	queryRows(
+		db.sql.public.LoanPayment.select(...loanPaymentColumns)
+			.where((fields, ops) =>
+				loanIds.length === 1 ? ops.eq(fields.loanId, loanIds[0]!) : ops.in(fields.loanId, loanIds),
+			)
+			.orderBy("installmentNumber", { direction: "asc" })
+			.build(),
+	);
+const loanBookFromRows = (row: LoanRow, payments: LoanPaymentRow[]): LoanContractBook => {
 	if (row.contractBook) return JSON.parse(JSON.stringify(row.contractBook));
 	const amortization = row.amortization;
 	if (amortization !== "PRICE" && amortization !== "SAC")
 		throw new HttpException("Sistema de amortização inválido", 500);
-	const payments = await queryRows(
-		db.sql.public.LoanPayment.select(
-			"id",
-			"loanId",
-			"installmentNumber",
-			"dueDate",
-			"principalPaid",
-			"interestPaid",
-			"totalPaid",
-			"paidDate",
-			"financialAccountId",
-			"accountAmount",
-			"accountCurrency",
-			"isAdvanced",
-			"advanceType",
-			"currency",
-			"createdAt",
-			"updatedAt",
-		)
-			.where((fields, ops) => ops.eq(fields.loanId, id))
-			.orderBy("installmentNumber", { direction: "asc" })
-			.build(),
-	);
 	const date = (value: unknown) =>
 		value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 	return legacyLoanBook(
@@ -93,6 +98,36 @@ export async function loadLoanBook(userId: string, id: string, lock = false): Pr
 			totalPaid: Number(payment.totalPaid),
 		})),
 	);
+};
+export async function loadLoanBook(userId: string, id: string, lock = false): Promise<LoanContractBook> {
+	if (lock)
+		await queryRows(
+			db.sql.public.Loan.select("id")
+				.where((fields, ops) => ops.and(ops.eq(fields.id, id), ops.eq(fields.userId, userId)))
+				.forUpdate()
+				.build(),
+		);
+	const [row] = await selectLoanRows(userId, [id]);
+	if (!row) throw new HttpException("Empréstimo não encontrado", 404);
+	return loanBookFromRows(row, row.contractBook ? [] : await selectLoanPaymentRows([id]));
+}
+/**
+ * Set-based equivalent of calling `loadLoanBook` for every id: one query for the contracts
+ * plus one for the payments of the legacy (contract-less) loans, returned in `ids` order.
+ */
+export async function loadLoanBooks(userId: string, ids: string[]): Promise<LoanContractBook[]> {
+	if (!ids.length) return [];
+	const rows = new Map((await selectLoanRows(userId, ids)).map(row => [row.id, row]));
+	const legacyIds = ids.filter(id => rows.has(id) && !rows.get(id)!.contractBook);
+	const payments = new Map<string, LoanPaymentRow[]>();
+	if (legacyIds.length)
+		for (const payment of await selectLoanPaymentRows(legacyIds))
+			payments.set(payment.loanId, [...(payments.get(payment.loanId) ?? []), payment]);
+	return ids.map(id => {
+		const row = rows.get(id);
+		if (!row) throw new HttpException("Empréstimo não encontrado", 404);
+		return loanBookFromRows(row, payments.get(id) ?? []);
+	});
 }
 export async function saveLoanBook(userId: string, book: LoanContractBook): Promise<void> {
 	const institution = book.institutionId ? await visibleInstitution(userId, book.institutionId) : null;

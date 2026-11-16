@@ -9,7 +9,7 @@ import { getCountryHolidays } from "~/modules/yield-calendar/catalog";
 import { ensureProjectedCoverage } from "~/modules/yield-calendar/ensure-projected-coverage";
 import { userFinancialDate } from "~/shared/application/financial-date";
 import { db, queryRows } from "~/shared/infra/sql";
-import { loadLoanBook, loanReferenceContext } from "./loan-contracts";
+import { loadLoanBooks, loanReferenceContext } from "./loan-contracts";
 export async function loanPlannerContext(userId: string, currency: string): Promise<LoanPlannerSnapshot> {
 	const from = await userFinancialDate(userId);
 	const today = new Date(`${from}T12:00:00`);
@@ -18,7 +18,10 @@ export async function loanPlannerContext(userId: string, currency: string): Prom
 			.where((fields, ops) => ops.eq(fields.userId, userId))
 			.build(),
 	);
-	const books = await Promise.all(ids.map(row => loadLoanBook(userId, row.id)));
+	const books = await loadLoanBooks(
+		userId,
+		ids.map(row => row.id),
+	);
 	const input: PlannerInput = {
 		accounts: [],
 		currency,

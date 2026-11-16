@@ -11,7 +11,13 @@ import { closeDatabase, db, executeStatement, queryRows, withRawTransaction } fr
 import contract from "../../../../../packages/sql/out/prisma/contract.json";
 import { installContractFixture } from "../../../../../packages/sql/tests/contract-fixture";
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
-import { insertLoanBook, loadLoanBook, loanPaymentTotals, saveLoanBook } from "../application/loan-contracts";
+import {
+	insertLoanBook,
+	loadLoanBook,
+	loadLoanBooks,
+	loanPaymentTotals,
+	saveLoanBook,
+} from "../application/loan-contracts";
 const url = requireFixtureUrl("DATABASE_TEST_URL");
 const terms: LoanContractTerms = {
 	amortization: "SAC",
@@ -171,6 +177,52 @@ describe("versioned loan persistence and compatibility ledger", () => {
 					.build(),
 			),
 		).toHaveLength(0);
+	});
+	test("set-based loading matches per-loan loading for contract and legacy loans", async () => {
+		const contractId = (await withRawTransaction(() => insertLoanBook("owner", "bank", terms))).loanId;
+		const legacyId = crypto.randomUUID();
+		await executeStatement(
+			db.sql.public.Loan.insert([
+				{
+					amortization: "PRICE",
+					currency: "BRL",
+					dueDay: 1,
+					firstDueDate: "2026-02-01",
+					id: legacyId,
+					installmentAmount: "105",
+					institutionId: "bank",
+					interestRate: "0.01",
+					lender: "Bank",
+					principalAmount: "300",
+					startDate: "2026-01-01",
+					totalInstallments: 3,
+					updatedAt: new Date(),
+					userId: "owner",
+				},
+			]).build(),
+		);
+		await executeStatement(
+			db.sql.public.LoanPayment.insert(
+				[3, 1, 2].map(number => ({
+					currency: "BRL",
+					dueDate: `2026-0${number + 1}-01`,
+					id: crypto.randomUUID(),
+					installmentNumber: number,
+					interestPaid: "5",
+					loanId: legacyId,
+					paidDate: number === 1 ? "2026-02-01" : null,
+					principalPaid: "100",
+					totalPaid: "105",
+					updatedAt: new Date(),
+				})),
+			).build(),
+		);
+		for (const ids of [[contractId, legacyId], [legacyId, contractId], [legacyId], [contractId], []])
+			expect(await loadLoanBooks("owner", ids)).toEqual(
+				await Promise.all(ids.map(id => loadLoanBook("owner", id))),
+			);
+		await expect(loadLoanBooks("other", [contractId])).rejects.toThrow();
+		await expect(loadLoanBooks("owner", [contractId, "missing"])).rejects.toThrow();
 	});
 	test("portability links contracts without fabricated credit or cash payment", async () => {
 		const pair = await withRawTransaction(async () => {
