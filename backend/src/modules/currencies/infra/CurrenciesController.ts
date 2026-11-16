@@ -17,28 +17,13 @@ const ConvertAssetReturn = t.Object({
 export const CurrenciesController = new Elysia({ prefix: "/currencies" })
 	.get(
 		"/catalog",
+		// The frontend bundles the crypto asset metadata (@zaimu/finance/crypto-assets): only the codes travel.
 		async () => ({
-			assets: cryptoAssets,
 			codes: [...new Set([...(await supportedCurrencies()), ...cryptoAssets.map(asset => asset.code)])],
 		}),
 		{
 			detail: { operationId: "getCurrenciesCatalog" },
-			response: t.Object({
-				assets: t.Array(
-					t.Object({
-						assetId: t.String(),
-						code: t.String(),
-						digits: t.Number(),
-						name: t.String(),
-						nativeDigits: t.Number(),
-						provider: t.Literal("coinbase"),
-						providerId: t.String(),
-						symbol: t.String(),
-						type: t.Literal("crypto"),
-					}),
-				),
-				codes: t.Array(t.String()),
-			}),
+			response: t.Object({ codes: t.Array(t.String()) }),
 		},
 	)
 	.get(
