@@ -47,13 +47,12 @@ export function LoanChargeRow({
 					onChange({ ...value, financed: mode === "financed", recurring: mode === "recurring" })
 				}
 				options={[
-					{ label: "Pago na contratação", value: "upfront" },
 					{ label: "Financiado no principal", value: "financed" },
 					{ label: "Cobrado em cada parcela", value: "recurring" },
 				]}
 				placeholder="Escolha a cobrança"
 				sortOptions={false}
-				value={value.financed ? "financed" : value.recurring ? "recurring" : "upfront"}
+				value={value.financed ? "financed" : value.recurring ? "recurring" : undefined}
 			/>
 			<Button onClick={onRemove} type="button" variant="outline">
 				<LuTrash2 />

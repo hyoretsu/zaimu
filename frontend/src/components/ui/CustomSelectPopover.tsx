@@ -262,7 +262,7 @@ export function CustomSelectPopover({
 										aria-selected={
 											values ? values.includes(option.value) : option.value === value
 										}
-										className="hover:border-border hover:bg-accent focus-visible:border-ring focus-visible:bg-accent relative flex w-full cursor-pointer items-center rounded-xl border border-transparent py-2 pr-8 pl-3 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
+										className="hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:bg-accent focus-visible:text-accent-foreground relative flex w-full cursor-pointer items-center rounded-xl border border-transparent py-2 pr-8 pl-3 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
 										disabled={option.disabled}
 										key={option.value}
 										onClick={() => {

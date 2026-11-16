@@ -155,7 +155,7 @@ export function LoanContractFields({
 					onClick={() => {
 						set("charges", [
 							...value.charges,
-							{ amount: 0, financed: false, name: "", recurring: false },
+							{ amount: 0, financed: true, name: "", recurring: false },
 						]);
 						showToast("Campo de encargo adicionado", "info");
 					}}
