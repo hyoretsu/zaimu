@@ -4,7 +4,6 @@ export const LoanPaymentReturn = t.Object({
 	accountAmount: t.Nullable(t.Number()),
 	accountCurrency: t.Nullable(t.String()),
 	advanceType: t.Union([t.Literal("FRONT"), t.Literal("BACK"), t.Null()]),
-	createdAt: t.String(),
 	currency: t.String(),
 	dueDate: t.String(),
 	financialAccountId: t.Union([t.String(), t.Null()]),
@@ -16,7 +15,6 @@ export const LoanPaymentReturn = t.Object({
 	paidDate: t.Union([t.String(), t.Null()]),
 	principalPaid: t.Number(),
 	totalPaid: t.Number(),
-	updatedAt: t.String(),
 });
 
 export const LoanPaymentPageReturn = t.Object({
