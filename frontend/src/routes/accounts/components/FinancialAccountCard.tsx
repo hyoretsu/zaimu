@@ -305,10 +305,13 @@ export function FinancialAccountCard({
 				{account.type !== "CREDIT_CARD" && (
 					<FinancialAccountStatementDialog
 						account={account}
+						institutions={institutions}
 						onDelete={onDelete}
 						onHide={onHide}
 						onOpenChange={setStatementOpen}
+						onUpdate={onUpdate}
 						open={statementOpen}
+						rewardAccounts={rewardAccounts}
 					/>
 				)}
 			</div>

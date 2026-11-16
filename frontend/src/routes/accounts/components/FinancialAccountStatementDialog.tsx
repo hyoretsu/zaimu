@@ -5,6 +5,7 @@ import {
 	LuEye,
 	LuEyeOff,
 	LuFileUp,
+	LuPencil,
 	LuPlus,
 	LuRefreshCw,
 	LuScale,
@@ -31,13 +32,14 @@ import {
 import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { primaryCurrency } from "@/lib/account-assets";
-import type { FinancialAccount, Transaction } from "@/lib/api";
+import type { FinancialAccount, FinancialInstitution, Transaction } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import type { MoneyPosition } from "@/lib/consolidated-money";
 import { dataService } from "@/lib/dataService";
 import { type FinancialAccountYieldEntry, getFinancialAccountDisplayName } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { BalanceAdjustmentsDialog } from "./BalanceAdjustmentsDialog";
+import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { DetachedRewardHistory } from "./DetachedRewardHistory";
 import { EditFinancialAccountYieldDialog } from "./EditFinancialAccountYieldDialog";
 import { ExportStatementDialog } from "./ExportStatementDialog";
@@ -45,12 +47,18 @@ import { useRecalculateAccountYield } from "./RecalculateAccountYieldButton";
 
 export function FinancialAccountStatementDialog({
 	account,
+	institutions = [],
 	onDelete,
 	onHide,
 	onOpenChange,
+	onUpdate,
 	open,
+	rewardAccounts = [],
 }: {
 	account: FinancialAccount;
+	institutions?: FinancialInstitution[];
+	onUpdate?: Parameters<typeof CreateFinancialAccountDialog>[0]["onUpdate"];
+	rewardAccounts?: FinancialAccount[];
 	onDelete?: () => void | Promise<void>;
 	onHide?: () => void;
 	onOpenChange: (open: boolean) => void;
@@ -97,6 +105,7 @@ export function FinancialAccountStatementDialog({
 	const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
 	const [creatingTransaction, setCreatingTransaction] = useState(false);
 	const [adjustingBalance, setAdjustingBalance] = useState(false);
+	const [editingAccount, setEditingAccount] = useState(false);
 	const [importOpen, setImportOpen] = useState(false);
 	const [exportOpen, setExportOpen] = useState(false);
 	const [transferOpen, setTransferOpen] = useState(false);
@@ -320,6 +329,15 @@ export function FinancialAccountStatementDialog({
 								label: "Nova transação",
 								onClick: () => setCreatingTransaction(true),
 							},
+							...(onUpdate
+								? [
+										{
+											icon: LuPencil,
+											label: "Editar conta",
+											onClick: () => setEditingAccount(true),
+										},
+									]
+								: []),
 							...(onHide
 								? [
 										{
@@ -372,6 +390,20 @@ export function FinancialAccountStatementDialog({
 					onOpenChange={setAdjustingBalance}
 					open={adjustingBalance}
 				/>
+				{onUpdate && (
+					<CreateFinancialAccountDialog
+						account={account}
+						contextual
+						institutions={institutions}
+						onCreate={async () => undefined}
+						onOpenChange={setEditingAccount}
+						onUpdate={onUpdate}
+						open={editingAccount}
+						pending={false}
+						rewardAccounts={rewardAccounts}
+						showTrigger={false}
+					/>
+				)}
 			</DialogContent>
 		</Dialog>
 	);
