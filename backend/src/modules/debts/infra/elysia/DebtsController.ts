@@ -553,9 +553,18 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 	)
 	.get(
 		"/summary",
-		async ({ request }) => {
+		async ({ request, set }) => {
 			const userId = await requireUserId(request);
-			return getPeopleLedger(userId);
+			// Same inputs and invalidation as the debts overview, which reads this ledger.
+			const cached = await distributedCache.remember(
+				userId,
+				"debts:overview",
+				{ version: 3, view: "summary" },
+				() => getPeopleLedger(userId),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			return cached.value;
 		},
 		{ detail: { operationId: "getDebtsSummary", tags: ["Debts"] }, response: DebtSummaryReturn },
 	)
