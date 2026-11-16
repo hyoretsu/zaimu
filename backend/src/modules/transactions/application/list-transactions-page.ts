@@ -364,13 +364,13 @@ export async function listTransactionsPage(
 	const page = rows.slice(0, limit);
 	if (page.length === 0 && transactionPageDates([], input).length === 0)
 		return { days: [], hasMore: false, nextCursor: null };
-	await Promise.all(
-		page
-			.filter(row => row.currency && row.targetCurrency && row.currency !== row.targetCurrency)
-			.map(row => ensureCurrencyRates(row.date, String(row.currency), String(row.targetCurrency))),
+	const dates = transactionPageDates(
+		page.map(row => row.date.toISOString().slice(0, 10)),
+		input,
 	);
 	const transactionIds = page.filter(row => row.sourceRank === 0).map(row => row.id);
 	const purchaseIds = page.filter(row => row.sourceRank === 1).map(row => row.id);
+	// None of these reads depends on another: run them together, including the per-day balances.
 	const [
 		transactionTags,
 		purchaseTags,
@@ -378,6 +378,8 @@ export async function listTransactionsPage(
 		purchaseInstallments,
 		transactionDebtSplits,
 		purchaseDebtSplits,
+		detachedRows,
+		accountBalances,
 	] = await Promise.all([
 		getTagsByEntity(tagEntityType.transaction, transactionIds),
 		getTagsByEntity(tagEntityType.creditPurchase, purchaseIds),
@@ -408,20 +410,29 @@ export async function listTransactionsPage(
 			"creditPurchaseId",
 			page.filter(row => row.sourceRank === 1).map(row => ({ amount: Number(row.amount), id: row.id })),
 		),
+		transactionIds.length
+			? queryRows(
+					db.sql.public.DetachedFinancialRecord.select("entityId", "kind")
+						.where((fields, functions) =>
+							functions.and(
+								functions.eq(fields.entityType, "Transaction"),
+								functions.in(fields.entityId, transactionIds),
+								functions.in(fields.userId, view.ownerIds),
+							),
+						)
+						.build(),
+				)
+			: [],
+		getAccountBalancesAtDates(
+			userId,
+			dates.map(date => new Date(`${date}T12:00:00`)),
+		),
+		Promise.all(
+			page
+				.filter(row => row.currency && row.targetCurrency && row.currency !== row.targetCurrency)
+				.map(row => ensureCurrencyRates(row.date, String(row.currency), String(row.targetCurrency))),
+		),
 	]);
-	const detachedRows = transactionIds.length
-		? await queryRows(
-				db.sql.public.DetachedFinancialRecord.select("entityId", "kind")
-					.where((fields, functions) =>
-						functions.and(
-							functions.eq(fields.entityType, "Transaction"),
-							functions.in(fields.entityId, transactionIds),
-							functions.in(fields.userId, view.ownerIds),
-						),
-					)
-					.build(),
-			)
-		: [];
 	const detachedKinds = new Map(detachedRows.map(row => [row.entityId, row.kind]));
 	const externalIds = new Map<string, string[]>();
 	for (const reference of externalReferences)
@@ -461,14 +472,6 @@ export async function listTransactionsPage(
 				tags,
 			};
 		},
-	);
-	const dates = transactionPageDates(
-		page.map(row => row.date.toISOString().slice(0, 10)),
-		input,
-	);
-	const accountBalances = await getAccountBalancesAtDates(
-		userId,
-		dates.map(date => new Date(`${date}T12:00:00`)),
 	);
 	const last = page.at(-1);
 	return {
