@@ -10,6 +10,7 @@ import {
 	isPointsAccount,
 	requireUserId,
 } from "~/modules/auth";
+import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import {
 	assertTagOwnership,
 	getTagsByEntity,
@@ -34,6 +35,14 @@ import {
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
 import { materializeRecurrence } from "~/modules/recurring/application/recurrences";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import {
+	accessSql,
+	accountScopeSql,
+	movementScopeSql,
+	scopeValues,
+	tagScopeSql,
+	viewCacheParameters,
+} from "~/modules/sharing/application/shared-scope";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import { areTransferSuggestionTimesCompatible } from "~/modules/transaction-imports/domain/transfer-suggestions";
 import { listTransactionsPage } from "~/modules/transactions/application/list-transactions-page";
@@ -47,6 +56,7 @@ import {
 	nullableNumeric,
 	numeric,
 	queryFirst,
+	queryRaw,
 	queryRows,
 	withTransaction,
 } from "~/shared/infra/sql";
@@ -116,6 +126,38 @@ function resolveTransactionTime(value: string | null | undefined): string | null
 		return value;
 	}
 	return businessNow().toTimeString().slice(0, 5);
+}
+
+const hiddenAccountName = "Conta não compartilhada";
+const scopeParams = { actor: "$1", owners: "$2" };
+
+/** Ids (among `ids`) of rows the view can see, evaluated by the shared-scope SQL fragments. */
+async function visibleIds(
+	view: ViewContext,
+	table: "Category" | "FinancialAccount" | "Transaction",
+	ids: string[],
+) {
+	if (!ids.length) return new Set<string>();
+	const scope = {
+		Category: tagScopeSql,
+		FinancialAccount: accountScopeSql,
+		Transaction: (v: ViewContext, alias: string, params: typeof scopeParams) =>
+			movementScopeSql(v, alias, params, "TRANSACTION"),
+	}[table];
+	const rows = await queryRaw<{ id: string }>(
+		`SELECT scoped."id" FROM "${table}" scoped WHERE scoped."id"=ANY($3::varchar[]) AND ${scope(view, "scoped", scopeParams)}`,
+		[...scopeValues(view), ids],
+	);
+	return new Set(rows.map(row => row.id));
+}
+
+async function assertVisible(
+	view: ViewContext,
+	table: "Category" | "FinancialAccount" | "Transaction",
+	id: string,
+) {
+	if (!(await visibleIds(view, table, [id])).has(id))
+		throw new HttpException("Recurso não encontrado", 404);
 }
 
 async function refreshCardPayments(cardIds: string[]) {
@@ -250,11 +292,12 @@ export const TransactionsController = new Elysia({
 	.get(
 		"/transfer-suggestions",
 		async ({ request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"transactions:list",
-				{ view: "transfer-suggestions" },
+				viewCacheParameters(view, { view: "transfer-suggestions" }),
 				async () => {
 					const [transactions, rejections] = await Promise.all([
 						queryRows(
@@ -306,7 +349,7 @@ export const TransactionsController = new Elysia({
 								}))
 								.where((fields, functions) =>
 									functions.and(
-										functions.eq(fields.FinancialAccount.userId, userId),
+										functions.in(fields.FinancialAccount.userId, view.ownerIds),
 										// Same pattern as transferSuggestionTimeSeconds: rows without a valid time never pair.
 										functions.raw`${fields.Transaction.time}::text ~ '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'`.returns(
 											"pg/bool@1",
@@ -333,8 +376,43 @@ export const TransactionsController = new Elysia({
 							rejection => `${rejection.firstTransactionId}:${rejection.secondTransactionId}`,
 						),
 					);
+					const [visibleTransactions, visibleAccounts] = view.includeShared
+						? await Promise.all([
+								visibleIds(
+									view,
+									"Transaction",
+									transactions.map(transaction => transaction.id),
+								),
+								visibleIds(
+									view,
+									"FinancialAccount",
+									transactions.flatMap(transaction => {
+										const id =
+											transaction.type === "INCOME"
+												? transaction.destinationFinancialAccountId
+												: transaction.originFinancialAccountId;
+										return id ? [id] : [];
+									}),
+								),
+							])
+						: [null, null];
 					const candidates = transactions
-						.filter(transaction => !isCryptoAsset(transaction.bookingCurrency))
+						.filter(
+							transaction =>
+								!isCryptoAsset(transaction.bookingCurrency) &&
+								(!visibleTransactions || visibleTransactions.has(transaction.id)),
+						)
+						.map(({ accountName: rawAccountName, ...transaction }) => {
+							const accountId =
+								transaction.type === "INCOME"
+									? transaction.destinationFinancialAccountId
+									: transaction.originFinancialAccountId;
+							const accountName =
+								!visibleAccounts || (accountId && visibleAccounts.has(accountId))
+									? rawAccountName
+									: hiddenAccountName;
+							return { ...transaction, accountName };
+						})
 						.map(transaction => ({
 							...transaction,
 							amount: Number(transaction.amount),
@@ -416,16 +494,20 @@ export const TransactionsController = new Elysia({
 	.get(
 		"/",
 		async ({ query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"transactions:list",
-				{ format: 5, ...query },
+				viewCacheParameters(view, { format: 6, ...query }),
 				async () => {
-					if (query.financialAccountId)
-						await assertDirectOwnership("FinancialAccount", query.financialAccountId, userId);
-					if (query.categoryId) await assertDirectOwnership("Category", query.categoryId, userId);
-					return listTransactionsPage(userId, query);
+					const check = (table: "Category" | "FinancialAccount", id: string) =>
+						view.includeShared
+							? assertVisible(view, table, id)
+							: assertDirectOwnership(table, id, userId);
+					if (query.financialAccountId) await check("FinancialAccount", query.financialAccountId);
+					if (query.categoryId) await check("Category", query.categoryId);
+					return listTransactionsPage(userId, query, view);
 				},
 			);
 			set.headers.etag = cached.etag;
@@ -455,19 +537,26 @@ export const TransactionsController = new Elysia({
 	.get(
 		"/:id",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				`transactions:detail:${params.id}`,
-				{ format: 3 },
+				viewCacheParameters(view, { format: 4 }),
 				async () => {
-					const transaction = await queryFirst(
-						db.sql.public.Transaction.select(...transactionColumns)
-							.where((f, fn) => fn.and(fn.eq(f.id, params.id), fn.eq(f.userId, userId)))
-							.limit(1)
-							.build(),
+					const [scoped] = await queryRaw<{ access: "EDIT" | "OWNER" | "VIEW"; ownerId: string }>(
+						`SELECT t."userId" AS "ownerId", ${accessSql("t", "Transaction", scopeParams)} AS "access" FROM "Transaction" t WHERE t."id"=$3 AND ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}`,
+						[...scopeValues(view), params.id],
 					);
-					if (!transaction) throw new HttpException("Transaction not found", 404);
+					const transaction = scoped
+						? await queryFirst(
+								db.sql.public.Transaction.select(...transactionColumns)
+									.where((f, fn) => fn.eq(f.id, params.id))
+									.limit(1)
+									.build(),
+							)
+						: undefined;
+					if (!transaction || !scoped) throw new HttpException("Transaction not found", 404);
 					await ensureCurrencyRates(
 						transaction.date,
 						transaction.currency,
@@ -486,7 +575,9 @@ export const TransactionsController = new Elysia({
 					const tags = tagsByTransaction.get(transaction.id) ?? [];
 					return {
 						...withDateInstants(transaction),
+						access: scoped.access,
 						debtSplit,
+						ownerId: scoped.ownerId,
 						tagIds: tags.map(tag => tag.id),
 						tags,
 					};
@@ -510,8 +601,8 @@ export const TransactionsController = new Elysia({
 	.get(
 		"/:id/history",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await assertTransactionOwnership(params.id, userId);
+			const view = await requireViewContext(request);
+			await assertVisible(view, "Transaction", params.id);
 			const history = await queryRows(
 				db.sql.public.TransactionHistory.select(
 					"id",

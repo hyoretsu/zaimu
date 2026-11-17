@@ -1,13 +1,16 @@
 import { t } from "elysia";
+import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
 import { FinancialAccountReturn } from "~/shared/infra/elysia/transport-contracts";
 import { PeriodReturn } from "./dashboard-dtos";
 
 const ForecastReturn = t.Object({
+	access: DataAccess,
 	amount: t.Number(),
 	date: t.String(),
 	direction: t.Union([t.Literal("INCOME"), t.Literal("EXPENSE")]),
 	id: t.String(),
 	name: t.String(),
+	ownerId: t.String(),
 	sourceId: t.String(),
 	type: t.Union([
 		t.Literal("CARD"),
@@ -21,12 +24,14 @@ const ForecastReturn = t.Object({
 export const DashboardReturn = t.Object({
 	accounts: t.Array(
 		t.Object({
+			access: DataAccess,
 			assets: t.Optional(t.Array(t.Object({ assetCode: t.String(), balance: t.String() }))),
 			balance: t.Nullable(t.Number()),
 			currency: t.String(),
 			id: t.String(),
 			institutionName: t.Nullable(t.String()),
 			name: t.Nullable(t.String()),
+			ownerId: t.String(),
 			type: t.Union([FinancialAccountReturn.properties.type, t.Literal("CASHBACK")]),
 		}),
 	),
@@ -56,6 +61,7 @@ export const DashboardReturn = t.Object({
 	}),
 	creditCards: t.Array(
 		t.Object({
+			access: DataAccess,
 			availableLimit: t.Number(),
 			creditLimit: t.Number(),
 			currency: t.String(),
@@ -64,6 +70,7 @@ export const DashboardReturn = t.Object({
 			id: t.String(),
 			institutionName: t.Nullable(t.String()),
 			name: t.Nullable(t.String()),
+			ownerId: t.String(),
 			statement: t.Nullable(
 				t.Object({ balanceAmount: t.Number(), dueDate: t.String(), id: t.String() }),
 			),

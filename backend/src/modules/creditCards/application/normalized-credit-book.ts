@@ -20,6 +20,7 @@ import { currencyScale } from "@zaimu/finance/money";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import { measureOperation } from "sql";
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import {
 	assertTagOwnership,
 	getTagsByEntity,
@@ -37,6 +38,7 @@ import {
 import { userFinancialDate } from "~/shared/application/financial-date";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
+import { resolveCardOwner } from "./card-visibility";
 import { creditBookDelta, equalBookValue } from "./credit-book-delta";
 import { syncRefundDebtEvents } from "./normalized-refund-debts";
 import type { RawQuery } from "./normalized-statement-replay";
@@ -923,8 +925,14 @@ export async function transferCreditBookPurchase<T>(
 	});
 }
 
-export async function readCreditBook(userId: string, cardId: string, metadata = true) {
-	return withRawTransaction(query => loadCreditBook(query, userId, cardId, false, metadata));
+export async function readCreditBook(
+	userId: string,
+	cardId: string,
+	metadata = true,
+	view: ViewContext = ownView(userId),
+) {
+	const owner = await resolveCardOwner(view, cardId);
+	return withRawTransaction(query => loadCreditBook(query, owner, cardId, false, metadata));
 }
 export async function presentCreditBook(
 	book: CreditBook,

@@ -2,7 +2,9 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { format } from "date-fns";
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { accessSql, accountScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { db, numeric, param, queryFirst, queryRaw, queryRows } from "~/shared/infra/sql";
 import { resolveAccountAsset } from "../../application/account-assets";
@@ -57,11 +59,24 @@ async function assertEligibleAccount(userId: string, accountId: string) {
 	return account;
 }
 
+/** Accounts the view can read, with the viewer's access level; own view keeps the userId predicate. */
+async function visibleAccountAccess(view: ViewContext) {
+	const params = { actor: "$1", owners: "$2" };
+	const rows = await queryRaw<{ id: string; access: "OWNER" | "EDIT" | "VIEW" }>(
+		`SELECT a."id",${accessSql("a", "FinancialAccount", params)} AS "access" FROM "FinancialAccount" a WHERE ${accountScopeSql(view, "a", params)}`,
+		[...scopeValues(view)],
+	);
+	return new Map(rows.map(row => [row.id, row.access]));
+}
+
 export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjustments" })
 	.get(
 		"/",
 		async ({ request }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
+			const accessByAccount = view.includeShared ? await visibleAccountAccess(view) : null;
+			if (accessByAccount && !accessByAccount.size) return [];
 			const rows = await queryRows(
 				db.sql.public.BalanceAdjustment.innerJoin(db.sql.public.FinancialAccount, (f, fn) =>
 					fn.eq(f.BalanceAdjustment.financialAccountId, f.FinancialAccount.id),
@@ -81,15 +96,21 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 						updatedAt: f.BalanceAdjustment.updatedAt,
 						userId: f.BalanceAdjustment.userId,
 					}))
-					.where((f, fn) => fn.eq(f.BalanceAdjustment.userId, userId))
+					.where((f, fn) =>
+						accessByAccount
+							? fn.in(f.BalanceAdjustment.financialAccountId, [...accessByAccount.keys()])
+							: fn.eq(f.BalanceAdjustment.userId, userId),
+					)
 					.orderBy(f => f.BalanceAdjustment.date, { direction: "desc" })
 					.orderBy(f => f.BalanceAdjustment.createdAt, { direction: "desc" })
 					.build(),
 			);
 			const adjustments = rows.map(({ accountName, institutionName, ...row }) => ({
 				...row,
+				access: accessByAccount?.get(row.financialAccountId) ?? ("OWNER" as const),
 				date: localDate(row.date),
 				name: accountName ?? institutionName ?? null,
+				ownerId: row.userId,
 			}));
 			// Each checkpoint needs its own ledger replay (it excludes itself), so bound the concurrency.
 			const result: ((typeof adjustments)[number] & { calculatedBalance: string })[] = new Array(
@@ -102,7 +123,7 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 					const adjustment = adjustments[index]!;
 					result[index] = {
 						...adjustment,
-						calculatedBalance: await balanceBeforeAdjustment(queryRaw, userId, {
+						calculatedBalance: await balanceBeforeAdjustment(queryRaw, adjustment.userId, {
 							...adjustment,
 							date: rowDateKey(adjustment.date),
 						}),

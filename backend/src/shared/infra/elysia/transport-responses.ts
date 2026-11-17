@@ -1,6 +1,7 @@
 import { t } from "elysia";
 import { SyncReturn } from "~/modules/sync/SyncDTO";
 import * as contracts from "./transport-contracts";
+import { sharedOwnership } from "./transport-ownership";
 
 export const transportModels = contracts;
 
@@ -37,6 +38,7 @@ export const transportResponses = {
 	}),
 	"get /balance-adjustments": t.Array(
 		t.Object({
+			...sharedOwnership,
 			assetCode: t.String(),
 			balance: t.String(),
 			calculatedBalance: t.Optional(t.String()),
@@ -73,6 +75,7 @@ export const transportResponses = {
 	),
 	"get /credit-cards": t.Array(contracts.CreditCardReturn),
 	"get /credit-cards/{}": t.Object({
+		...sharedOwnership,
 		accountName: t.String(),
 		cashbackAccountId: t.Union([t.Null(), t.String()]),
 		cashbackRate: t.Union([t.Null(), t.Number()]),
@@ -364,6 +367,7 @@ export const transportResponses = {
 	"get /health": t.Object({ status: t.Literal("ok") }),
 	"get /loans": t.Array(contracts.LoanReturn),
 	"get /loans/{}": t.Object({
+		...sharedOwnership,
 		amortization: t.String(),
 		createdAt: t.String(),
 		currency: t.String(),

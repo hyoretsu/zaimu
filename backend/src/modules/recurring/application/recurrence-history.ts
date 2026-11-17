@@ -1,11 +1,23 @@
+import type { ViewContext } from "~/modules/auth/view-context";
+import { recurrenceScopeSql, viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import {
 	decodePaginationCursor,
 	encodePaginationCursor,
 	paginationFilterHash,
 } from "~/shared/application/pagination-cursor";
+import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
 import { queryRaw } from "~/shared/infra/sql";
 import { getStoredRecurrence } from "./recurrences";
+
+async function assertVisibleRecurrence(view: ViewContext, id: string) {
+	const params = { actor: "$1", owners: "$3" };
+	const [row] = await queryRaw(
+		`SELECT recurrence."id" FROM "Recurrence" recurrence WHERE recurrence."id"=$2 AND ${recurrenceScopeSql(view, "recurrence", params)}`,
+		[view.actorId, id, view.ownerIds],
+	);
+	if (!row) throw new HttpException("Recorrência não encontrada", 404);
+}
 
 export async function getCachedRecurrenceHistory(
 	userId: string,
@@ -13,9 +25,15 @@ export async function getCachedRecurrenceHistory(
 	options: { cursor?: string; limit?: number },
 	source?: string,
 	resolveId?: () => Promise<string>,
+	view?: ViewContext,
 ) {
 	const limit = options.limit ?? 50;
-	const filterHash = paginationFilterHash(userId, { domain: "recurrence-history", id, source });
+	const filterHash = paginationFilterHash(view?.key ? `${userId}:${view.key}` : userId, {
+		domain: "recurrence-history",
+		id,
+		source,
+	});
+	const cacheParameters = { cursor: options.cursor, id, limit, source };
 	const cursor = decodePaginationCursor(
 		options.cursor,
 		filterHash,
@@ -33,10 +51,11 @@ export async function getCachedRecurrenceHistory(
 	return distributedCache.remember(
 		userId,
 		"schedules:history",
-		{ cursor: options.cursor, id, limit, source },
+		view ? viewCacheParameters(view, cacheParameters) : cacheParameters,
 		async () => {
 			const recurrenceId = resolveId ? await resolveId() : id;
-			await getStoredRecurrence(userId, recurrenceId);
+			if (view) await assertVisibleRecurrence(view, recurrenceId);
+			else await getStoredRecurrence(userId, recurrenceId);
 			const rows = await queryRaw<{
 				id: string;
 				recurrenceId: string;
@@ -58,7 +77,10 @@ export async function getCachedRecurrenceHistory(
 				items,
 				nextCursor:
 					hasMore && last
-						? encodePaginationCursor({ filterHash, value: { changedAt: last.changedAt, id: last.id } })
+						? encodePaginationCursor({
+								filterHash,
+								value: { changedAt: last.changedAt, id: last.id },
+							})
 						: null,
 			};
 		},

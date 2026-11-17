@@ -205,7 +205,8 @@ test("comparison loads only chart data and requested balance dates", async () =>
 	expect(queries[0]!.sql).not.toContain('"DebtEvent"');
 	expect(queries[2]!.sql).not.toContain("forecastTransaction");
 	expect(queries[2]!.sql).not.toContain("activityDate");
-	expect(queries[2]!.values).toHaveLength(4);
+	expect(queries[2]!.values).toHaveLength(5);
+	expect(queries[2]!.values?.[4]).toEqual(["chart-user"]);
 	expect(queries[3]!.values).toEqual(["chart-user", ["2026-10-03"]]);
 	expect(result.debts).toEqual([]);
 	expect(result.forecastTransactions).toEqual([]);

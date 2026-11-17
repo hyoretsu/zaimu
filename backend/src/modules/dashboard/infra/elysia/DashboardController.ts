@@ -9,7 +9,7 @@ import {
 import { businessNow } from "@zaimu/finance/time-zone";
 import { addDays, startOfDay } from "date-fns";
 import Elysia, { t } from "elysia";
-import { requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
 import { defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import {
 	comparisonRangeEnd,
@@ -22,6 +22,7 @@ import {
 	resolveDashboardRange,
 	summarizeMovements,
 } from "~/modules/dashboard/application";
+import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
 import {
 	DashboardConversionUnavailable,
@@ -41,12 +42,13 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 	.get(
 		"/",
 		async ({ query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const locationCurrency = request.headers.get("X-Currency");
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				{ ...query, locationCurrency, view: "currency-context-v2" },
+				viewCacheParameters(view, { ...query, locationCurrency, view: "currency-context-v2" }),
 				async () => {
 					const consolidatedCurrency = await defaultCurrency(userId, locationCurrency);
 					const now = businessNow();
@@ -57,15 +59,20 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 					);
 					const comparisonStart = new Date(Math.min(range.start.getTime(), today.getTime()));
 					const projectionStart = addDays(today, 1);
-					const loaded = await loadDashboardData(userId, {
-						balanceDates: [today, addDays(range.start, -1), range.end],
-						comparisonEnd,
-						comparisonStart,
-						periodEnd: range.end,
-						periodStart: range.start,
-						projectionStart,
-						today,
-					});
+					const loaded = await loadDashboardData(
+						userId,
+						{
+							balanceDates: [today, addDays(range.start, -1), range.end],
+							comparisonEnd,
+							comparisonStart,
+							periodEnd: range.end,
+							periodStart: range.start,
+							projectionStart,
+							today,
+						},
+						false,
+						view,
+					);
 					let assetConversionError: DashboardConversionUnavailable | undefined;
 					const money = await dashboardCurrencyContext(
 						loaded,
@@ -185,6 +192,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									);
 								if (date)
 									forecasts.push({
+										access: recurrence.access ?? "OWNER",
 										amount: money.convert(
 											recurrence.amount,
 											recurrence.currency ?? "BRL",
@@ -194,6 +202,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 										direction: recurrence.movement === "INCOME" ? "INCOME" : "EXPENSE",
 										id: `recurrence-${recurrence.id}`,
 										name: recurrence.name,
+										ownerId: recurrence.ownerId ?? userId,
 										sourceId: recurrence.id,
 										type: "RECURRING",
 									});
@@ -202,6 +211,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 								item => !item.paidDate && item.dueDate >= projectionStart,
 							)) {
 								forecasts.push({
+									access: payment.access ?? "OWNER",
 									amount: money.convert(
 										Number(payment.totalPaid),
 										payment.currency ?? "BRL",
@@ -211,12 +221,14 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									direction: "EXPENSE",
 									id: `loan-${payment.id}`,
 									name: String(payment.lender),
+									ownerId: payment.ownerId ?? userId,
 									sourceId: String(payment.loanId),
 									type: "LOAN",
 								});
 							}
 							for (const transaction of loaded.forecastTransactions)
 								forecasts.push({
+									access: transaction.access ?? "OWNER",
 									amount: money.convert(
 										Number(transaction.amount),
 										transaction.currency ?? "BRL",
@@ -226,6 +238,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									direction: transaction.type as "EXPENSE" | "INCOME",
 									id: `transaction-${transaction.id}`,
 									name: String(transaction.description ?? "Movimentação"),
+									ownerId: transaction.ownerId ?? userId,
 									sourceId: String(transaction.id),
 									type: "TRANSACTION",
 								});
@@ -239,11 +252,13 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 									dateKey(today),
 								).map(row => ({
 									...row,
+									access: cards.find(card => card.id === row.sourceId)?.access ?? "OWNER",
 									amount: money.convert(
 										row.amount,
 										cards.find(card => card.id === row.sourceId)?.currency ?? "BRL",
 										row.date,
 									),
+									ownerId: cards.find(card => card.id === row.sourceId)?.ownerId ?? userId,
 								})),
 							);
 						}

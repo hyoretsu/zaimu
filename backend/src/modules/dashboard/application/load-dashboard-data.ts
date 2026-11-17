@@ -4,8 +4,18 @@ import type { RecurrenceMoneyConverter } from "@zaimu/finance/recurrence-project
 import { max, min } from "date-fns";
 import { cashbackReversalsSql } from "~/modules/accounts/application/cashback-reversals-sql";
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { replayOverviewStatements as replayDashboardStatements } from "~/modules/creditCards/application/credit-overview";
 import { projectedYieldContext } from "~/modules/reference-rates/application/projected-yield-context";
+import {
+	accessSql,
+	accountScopeSql,
+	budgetScopeSql,
+	loanScopeSql,
+	movementScopeSql,
+	recurrenceScopeSql,
+	type ScopeParams,
+} from "~/modules/sharing/application/shared-scope";
 import { businessDateSql } from "~/shared/infra/sql/business-date";
 
 export { replayOverviewStatements as replayDashboardStatements } from "~/modules/creditCards/application/credit-overview";
@@ -30,7 +40,11 @@ export interface DashboardBalanceRow extends Record<string, unknown> {
 	date: string;
 }
 
+export type DashboardAccess = "EDIT" | "OWNER" | "VIEW";
+
 export interface DashboardAccount {
+	access?: DashboardAccess;
+	ownerId?: string;
 	currency?: string;
 	id: string;
 	isPrimary?: boolean;
@@ -44,6 +58,8 @@ export interface DashboardAccount {
 }
 
 export interface DashboardCard {
+	access?: DashboardAccess;
+	ownerId?: string;
 	currency?: string;
 	paymentAccountId?: null | string;
 	creditLimit: number;
@@ -75,6 +91,8 @@ export interface DashboardStatement {
 }
 
 export interface DashboardSchedule {
+	access?: DashboardAccess;
+	ownerId?: string;
 	amount: number;
 	billingDay?: null | number;
 	dayOfMonth?: null | number;
@@ -111,11 +129,15 @@ export interface DashboardFlow {
 }
 
 export interface DashboardForecastTransaction extends DashboardFlow {
+	access?: DashboardAccess;
+	ownerId?: string;
 	description: null | string;
 	id: string;
 }
 
 export interface DashboardLoanPayment {
+	access?: DashboardAccess;
+	ownerId?: string;
 	currency?: string;
 	dueDate: Date;
 	id: string;
@@ -125,13 +147,13 @@ export interface DashboardLoanPayment {
 	totalPaid: number;
 }
 
-const comparisonOverviewSql = `
+const comparisonOverviewSql = (view: ViewContext, s: ScopeParams) => `
 WITH visible_cards AS (
   SELECT card.*, account."userId", account."institutionId", institution."creditRefundPolicy" AS "refundPolicy", COALESCE(institution."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(institution."creditStatementClosingInclusive", false) AS "statementClosingInclusive"
   FROM "CreditCard" card
   JOIN "FinancialAccount" account ON account."id" = card."financialAccountId"
   LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
-  WHERE account."userId" = $1 AND NOT account."isHidden"
+  WHERE ${accountScopeSql(view, "account", s)} AND NOT account."isHidden"
 ), purchase_plans AS (
   SELECT purchase."id" AS "purchaseId",
          jsonb_agg(plan."amount" ORDER BY plan."number") AS "installmentAmounts",
@@ -142,18 +164,20 @@ WITH visible_cards AS (
   FROM "CreditPurchaseRecord" purchase
   JOIN visible_cards card ON card."id" = purchase."creditCardId"
   JOIN "CreditInstallmentPlan" plan ON plan."purchaseId" = purchase."id"
+  WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
   GROUP BY purchase."id"
 )
 SELECT 'account' AS kind, jsonb_build_object(
   'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', institution."name",
-  'name', account."name", 'type', CASE WHEN rewards."kind" = 'CASHBACK' THEN 'CASHBACK' ELSE account."type"::text END, 'isPrimary', account."isPrimary", 'isDefaultForStatements', account."isDefaultForStatements", 'isHidden', account."isHidden"
+  'name', account."name", 'ownerId', account."userId", 'access', ${accessSql("account", "FinancialAccount", s)}, 'type', CASE WHEN rewards."kind" = 'CASHBACK' THEN 'CASHBACK' ELSE account."type"::text END, 'isPrimary', account."isPrimary", 'isDefaultForStatements', account."isDefaultForStatements", 'isHidden', account."isHidden"
 ) AS data
 FROM "FinancialAccount" account
 LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
 LEFT JOIN "RewardsAccount" rewards ON rewards."financialAccountId" = account."id"
-WHERE account."userId" = $1 AND NOT account."isHidden"
+WHERE ${accountScopeSql(view, "account", s)} AND NOT account."isHidden"
 UNION ALL
 SELECT 'card', jsonb_build_object(
+  'ownerId', account."userId", 'access', ${accessSql("account", "FinancialAccount", s)},
   'currency', card."currency", 'creditLimit', card."creditLimit", 'excludeFromTotals', card."excludeFromTotals", 'paymentAccountId', card."paymentAccountId",
   'dueDay', card."dueDay", 'statementDay', card."statementDay",
   'financialAccountId', card."financialAccountId", 'id', card."id",
@@ -182,16 +206,19 @@ SELECT 'purchase', to_jsonb(purchase) || jsonb_build_object(
 FROM "CreditPurchaseRecord" purchase
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 JOIN purchase_plans plans ON plans."purchaseId" = purchase."id"
+WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
 UNION ALL
 SELECT 'installment', to_jsonb(installment) || jsonb_build_object('creditCardId', purchase."creditCardId")
 FROM "CreditInstallmentRecord" installment
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = installment."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
+WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
 UNION ALL
 SELECT 'refund', to_jsonb(refund) || jsonb_build_object('creditCardId', purchase."creditCardId")
 FROM "CreditRefundRecord" refund
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = refund."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
+WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
 UNION ALL
 SELECT 'charge', to_jsonb(charge) || jsonb_build_object('creditCardId', statement."creditCardId")
 FROM "CreditStatementCharge" charge
@@ -203,10 +230,10 @@ SELECT 'payment', jsonb_build_object(
 )
 FROM "Transaction" payment
 JOIN visible_cards card ON card."id" = payment."paymentCreditCardId"
-WHERE payment."userId" = $1
+WHERE ${movementScopeSql(view, "payment", s)}
 `;
 
-const overviewSql = `${comparisonOverviewSql}
+const overviewSql = (view: ViewContext, s: ScopeParams) => `${comparisonOverviewSql(view, s)}
 UNION ALL
 SELECT 'debt', jsonb_build_object(
   'balance', COALESCE(sum(CASE WHEN event."createdByUserId" = $1 THEN event."effect" ELSE -event."effect" END), 0),
@@ -217,99 +244,101 @@ LEFT JOIN "DebtEvent" event ON event."debtPersonId" = person."id" AND event."del
 WHERE person."userId" = $1 AND person."hiddenAt" IS NULL
 GROUP BY person."id", person."name", COALESCE(event."currency", 'BRL')`;
 
-const schedulesSql = `
-SELECT 'recurrence' AS kind, to_jsonb(schedule) || jsonb_build_object('tagIds', COALESCE((SELECT jsonb_agg(assignment."categoryId") FROM "TagAssignment" assignment WHERE assignment."entityId"=schedule."id" AND assignment."entityType"='RECURRENCE'), '[]'::jsonb)) AS data
-FROM "Recurrence" schedule WHERE "userId" = $1 AND "isActive"
+const schedulesSql = (view: ViewContext, s: ScopeParams) => `
+SELECT 'recurrence' AS kind, to_jsonb(schedule) || jsonb_build_object('tagIds', COALESCE((SELECT jsonb_agg(assignment."categoryId") FROM "TagAssignment" assignment WHERE assignment."entityId"=schedule."id" AND assignment."entityType"='RECURRENCE'), '[]'::jsonb), 'ownerId', schedule."userId", 'access', ${accessSql("schedule", "Recurrence", s)}) AS data
+FROM "Recurrence" schedule WHERE ${recurrenceScopeSql(view, "schedule", s)} AND "isActive"
 UNION ALL
-SELECT 'budget', to_jsonb(budget) FROM "MonthlyBudget" budget WHERE budget."userId"=$1 AND budget."deletedAt" IS NULL
+SELECT 'budget', to_jsonb(budget) || jsonb_build_object('ownerId', budget."userId", 'access', ${accessSql("budget", "MonthlyBudget", s)}) FROM "MonthlyBudget" budget WHERE ${budgetScopeSql(view, "budget", s)} AND budget."deletedAt" IS NULL
 UNION ALL
 SELECT 'occurrence', jsonb_build_object('recurrenceId', occurrence."recurrenceId", 'date', occurrence."date")
 FROM "RecurrenceOccurrence" occurrence
 JOIN "Recurrence" schedule ON schedule."id" = occurrence."recurrenceId"
-WHERE schedule."userId" = $1 AND occurrence."date" >= $2::date
+WHERE ${recurrenceScopeSql(view, "schedule", s)} AND occurrence."date" >= $2::date
 UNION ALL
 SELECT 'loanPayment', jsonb_build_object(
   'dueDate', payment."dueDate", 'id', payment."id", 'paidDate', payment."paidDate",
   'currency', payment."currency", 'totalPaid', payment."totalPaid",
-  'lender', loan."lender", 'loanId', loan."id"
+  'lender', loan."lender", 'loanId', loan."id",
+  'ownerId', loan."userId", 'access', ${accessSql("loan", "Loan", s)}
 )
 FROM "LoanPayment" payment
 JOIN "Loan" loan ON loan."id" = payment."loanId"
-WHERE loan."userId" = $1 AND payment."paidDate" IS NULL AND payment."dueDate" >= $2::date`;
+WHERE ${loanScopeSql(view, "loan", s)} AND payment."paidDate" IS NULL AND payment."dueDate" >= $2::date`;
 
-const comparisonMovementsSql = `
+const comparisonMovementsSql = (view: ViewContext, s: ScopeParams) => `
 SELECT 'flow' AS kind, jsonb_build_object(
   'tagIds', COALESCE((SELECT jsonb_agg(assignment."categoryId") FROM "TagAssignment" assignment WHERE assignment."entityId"=transaction."id" AND assignment."entityType"='TRANSACTION'), '[]'::jsonb), 'currency', transaction."bookingCurrency", 'destinationCurrency', transaction."destinationCurrency", 'destinationAmount', transaction."destinationAmount"::text, 'cardPayment', (transaction."paymentCreditCardId" IS NOT NULL OR EXISTS(SELECT 1 FROM "DetachedFinancialRecord" detached WHERE detached."entityType"='Transaction' AND detached."entityId"=transaction."id" AND detached."kind"='CARD_PAYMENT')), 'id', transaction."id", 'description', transaction."description", 'amount', transaction."amount"::text, 'date', transaction."date", 'type', transaction."type"::text,
   'originAccountId', transaction."originFinancialAccountId", 'destinationAccountId', transaction."destinationFinancialAccountId", 'recurring', transaction."recurrenceId" IS NOT NULL
 ) AS data
 FROM "Transaction" transaction
-WHERE transaction."userId" = $1 AND transaction."date" BETWEEN $2::date AND $3::date
+WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" BETWEEN $2::date AND $3::date
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency', fee->>'assetCode', 'originAccountId', transaction."originFinancialAccountId", 'amount', fee->>'amount', 'date', transaction."date", 'type', 'EXPENSE', 'recurring', transaction."recurrenceId" IS NOT NULL)
 FROM "Transaction" transaction CROSS JOIN LATERAL jsonb_array_elements(COALESCE(transaction."fees"::jsonb, '[]'::jsonb)) fee
-WHERE transaction."userId"=$1 AND transaction."date" BETWEEN $2::date AND $3::date
+WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" BETWEEN $2::date AND $3::date
 AND transaction."originFinancialAccountId" IS NOT NULL AND fee->>'type'='FIXED'
 AND fee->>'assetCode' IS NOT NULL AND fee->>'assetCode'<>transaction."currency"
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency',COALESCE(payment."accountCurrency",payment."currency"),'originAccountId',payment."financialAccountId",'amount',COALESCE(payment."accountAmount",payment."totalPaid"),'date',payment."paidDate",'type','EXPENSE','recurring',false)
 FROM "LoanPayment" payment JOIN "Loan" loan ON loan."id"=payment."loanId"
-WHERE loan."userId"=$1 AND payment."paidDate" BETWEEN $2::date AND $3::date
+WHERE ${loanScopeSql(view, "loan", s)} AND payment."paidDate" BETWEEN $2::date AND $3::date
 UNION ALL
 SELECT 'flow', jsonb_build_object('yieldIncome', true, 'currency', entry."assetCode", 'destinationAccountId', entry."financialAccountId", 'amount', entry."amount", 'date', entry."date", 'type', 'INCOME', 'recurring', false)
 FROM "FinancialAccountYield" entry
 JOIN "FinancialAccount" account ON account."id" = entry."financialAccountId"
-WHERE account."userId" = $1 AND entry."date" BETWEEN $2::date AND LEAST($3::date, ${businessDateSql})
+WHERE ${accountScopeSql(view, "account", s)} AND entry."date" BETWEEN $2::date AND LEAST($3::date, ${businessDateSql})
   AND NOT entry."isExcluded" AND entry."amount" IS NOT NULL
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency', account."yieldCurrency", 'destinationAccountId', account."id", 'amount', purchase."cashbackAmount", 'date', purchase."purchaseDate", 'type', 'INCOME', 'recurring', false)
 FROM "CreditPurchaseRecord" purchase
 JOIN "FinancialAccount" account ON account."id" = purchase."cashbackAccountId"
-WHERE purchase."userId" = $1 AND purchase."purchaseDate" BETWEEN $2::date AND LEAST($3::date, ${businessDateSql})
+WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")} AND ${accountScopeSql(view, "account", s)} AND purchase."purchaseDate" BETWEEN $2::date AND LEAST($3::date, ${businessDateSql})
   AND (account."type" IN ('CHECKING', 'CASH', 'SAVINGS', 'INVESTMENT') OR EXISTS (SELECT 1 FROM "RewardsAccount" r WHERE r."financialAccountId"=account."id" AND r."kind"='CASHBACK')) AND purchase."cashbackAmount" > 0
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency',account."yieldCurrency",'destinationAccountId',account."id",'amount',reversal.amount,'date',reversal."date",'type','INCOME','recurring',false)
 FROM (${cashbackReversalsSql}) reversal JOIN "FinancialAccount" account ON account."id"=reversal."cashbackAccountId"
-WHERE account."userId"=$1 AND reversal."date" BETWEEN $2::date AND LEAST($3::date,${businessDateSql})
+WHERE ${accountScopeSql(view, "account", s)} AND reversal."date" BETWEEN $2::date AND LEAST($3::date,${businessDateSql})
  AND (account."type" IN ('CHECKING','CASH','SAVINGS','INVESTMENT') OR EXISTS(SELECT 1 FROM "RewardsAccount" reward WHERE reward."financialAccountId"=account."id" AND reward."kind"='CASHBACK'))
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency',account."yieldCurrency",'destinationAccountId',account."id",'amount',credit."amount",'date',credit."date",'type','INCOME','recurring',false)
 FROM "DetachedRewardCredit" credit JOIN "FinancialAccount" account ON account."id"=credit."financialAccountId"
-WHERE account."userId"=$1 AND credit."date" BETWEEN $2::date AND LEAST($3::date,${businessDateSql})
+WHERE ${accountScopeSql(view, "account", s)} AND credit."date" BETWEEN $2::date AND LEAST($3::date,${businessDateSql})
  AND EXISTS(SELECT 1 FROM "RewardsAccount" reward WHERE reward."financialAccountId"=account."id" AND reward."kind"='CASHBACK')
 UNION ALL
 SELECT 'linked', jsonb_build_object(
   'date', transaction."date", 'sourceId', transaction."recurrenceId"
 )
 FROM "Transaction" transaction
-WHERE transaction."userId" = $1 AND transaction."date" BETWEEN $4::date AND $3::date
+WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" BETWEEN $4::date AND $3::date
   AND transaction."recurrenceId" IS NOT NULL
 `;
 
-const movementsSql = `${comparisonMovementsSql}
+const movementsSql = (view: ViewContext, s: ScopeParams) => `${comparisonMovementsSql(view, s)}
 UNION ALL
 SELECT 'forecastTransaction', jsonb_build_object(
   'currency', transaction."bookingCurrency", 'amount', transaction."amount"::text, 'date', transaction."date", 'description', COALESCE(
     NULLIF(NULLIF(BTRIM(transaction."description"), ''), 'Compra'), NULLIF(BTRIM(transaction."storeName"), ''), NULLIF(BTRIM(transaction."description"), ''),
     CASE WHEN transaction."paymentCreditCardId" IS NOT NULL THEN 'Pagamento do cartão - ' || COALESCE(payment_account."name", payment_institution."name", 'Cartão de crédito') END
   ),
-  'id', transaction."id", 'type', transaction."type"::text
+  'id', transaction."id", 'type', transaction."type"::text,
+  'ownerId', transaction."userId", 'access', ${accessSql("transaction", "Transaction", s)}
 )
 FROM "Transaction" transaction
 LEFT JOIN "CreditCard" payment_card ON payment_card."id" = transaction."paymentCreditCardId"
 LEFT JOIN "FinancialAccount" payment_account ON payment_account."id" = payment_card."financialAccountId"
 LEFT JOIN "FinancialInstitution" payment_institution ON payment_institution."id" = payment_account."institutionId"
-WHERE transaction."userId" = $1 AND transaction."date" > $4::date AND transaction."date" <= $3::date
+WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" > $4::date AND transaction."date" <= $3::date
   AND transaction."type" <> 'TRANSFER'
   AND transaction."recurrenceId" IS NULL
 UNION ALL
 SELECT 'activityDate', jsonb_build_object('date', transaction."date")
 FROM "Transaction" transaction
-WHERE transaction."userId" = $1 AND transaction."date" BETWEEN $5::date AND $6::date
+WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" BETWEEN $5::date AND $6::date
 GROUP BY transaction."date"
 UNION ALL
 SELECT 'activityDate', jsonb_build_object('date', purchase."purchaseDate")
 FROM "CreditPurchaseRecord" purchase
-WHERE purchase."userId" = $1
+WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
   AND purchase."purchaseDate" BETWEEN $5::date AND $6::date
 GROUP BY purchase."purchaseDate"`;
 
@@ -335,14 +364,58 @@ export interface DashboardDataRange {
 	today: Date;
 }
 
-export async function loadDashboardData(userId: string, range: DashboardDataRange, comparisonOnly = false) {
-	const loaded = await withRawTransaction(query => loadDashboardRows(query, userId, range, comparisonOnly));
-	loaded.projectedYields = await projectedYieldContext(
-		userId,
-		loaded.accounts.map(account => account.id),
-		range.projectionStart,
-		max([range.periodEnd, range.comparisonEnd]),
+type ProjectedYields = Awaited<ReturnType<typeof projectedYieldContext>>;
+
+/** Projected yields are computed per owner because each owner's accounts load their own settings. */
+async function viewProjectedYields(
+	view: ViewContext,
+	accounts: DashboardAccount[],
+	range: DashboardDataRange,
+): Promise<ProjectedYields> {
+	const through = max([range.periodEnd, range.comparisonEnd]);
+	const byOwner = Map.groupBy(accounts, account => account.ownerId ?? view.actorId);
+	if (byOwner.size <= 1) {
+		return projectedYieldContext(
+			view.actorId,
+			accounts.map(account => account.id),
+			range.projectionStart,
+			through,
+		);
+	}
+	const contexts = await Promise.all(
+		[...byOwner].map(async ([ownerId, rows]) => ({
+			context: await projectedYieldContext(
+				ownerId,
+				rows.map(account => account.id),
+				range.projectionStart,
+				through,
+			),
+			ids: new Set(rows.map(account => account.id)),
+		})),
 	);
+	const contextFor = (account: { id: string }) =>
+		(contexts.find(entry => entry.ids.has(account.id)) ?? contexts[0]!).context;
+	return {
+		available: contexts.every(entry => entry.context.available),
+		lots: new Map(contexts.flatMap(entry => [...entry.context.lots])),
+		netYield: (account, balance, day, ledger) =>
+			contextFor(account).netYield(account, balance, day, ledger),
+		settleYield: (account, amount, day, ledger) =>
+			contextFor(account).settleYield(account, amount, day, ledger),
+		unavailableAccountIds: contexts.flatMap(entry => entry.context.unavailableAccountIds),
+	};
+}
+
+export async function loadDashboardData(
+	userId: string,
+	range: DashboardDataRange,
+	comparisonOnly = false,
+	view: ViewContext = ownView(userId),
+) {
+	const loaded = await withRawTransaction(query =>
+		loadDashboardRows(query, userId, range, comparisonOnly, view),
+	);
+	loaded.projectedYields = await viewProjectedYields(view, loaded.accounts, range);
 	return loaded;
 }
 
@@ -351,20 +424,31 @@ export async function loadDashboardRows(
 	userId: string,
 	range: DashboardDataRange,
 	comparisonOnly = false,
+	view: ViewContext = ownView(userId),
 ) {
-	const overviewRows = await query<DashboardDataRow>(comparisonOnly ? comparisonOverviewSql : overviewSql, [
+	// The actor is always $1 and the owner list is always the last parameter of each statement.
+	const movementValues = [
 		userId,
+		`${dateKey(min([range.comparisonStart, range.projectionStart])).slice(0, 7)}-01`,
+		dateKey(range.comparisonEnd),
+		dateKey(range.projectionStart),
+		...(comparisonOnly ? [] : [dateKey(range.periodStart), dateKey(range.periodEnd)]),
+	];
+	const overviewScope = { actor: "$1", owners: "$2" };
+	const scheduleScope = { actor: "$1", owners: "$3" };
+	const movementScope = { actor: "$1", owners: `$${movementValues.length + 1}` };
+	const overviewRows = await query<DashboardDataRow>(
+		comparisonOnly ? comparisonOverviewSql(view, overviewScope) : overviewSql(view, overviewScope),
+		[userId, view.ownerIds],
+	);
+	const scheduleRows = await query<DashboardDataRow>(schedulesSql(view, scheduleScope), [
+		userId,
+		dateKey(range.today),
+		view.ownerIds,
 	]);
-	const scheduleRows = await query<DashboardDataRow>(schedulesSql, [userId, dateKey(range.today)]);
 	const movementRows = await query<DashboardDataRow>(
-		comparisonOnly ? comparisonMovementsSql : movementsSql,
-		[
-			userId,
-			`${dateKey(min([range.comparisonStart, range.projectionStart])).slice(0, 7)}-01`,
-			dateKey(range.comparisonEnd),
-			dateKey(range.projectionStart),
-			...(comparisonOnly ? [] : [dateKey(range.periodStart), dateKey(range.periodEnd)]),
-		],
+		comparisonOnly ? comparisonMovementsSql(view, movementScope) : movementsSql(view, movementScope),
+		[...movementValues, view.ownerIds],
 	);
 	const monthlyBudgets = rowsByKind(scheduleRows, "budget").map(row => ({
 		...row,
@@ -372,14 +456,26 @@ export async function loadDashboardRows(
 	})) as unknown as MonthlyBudget[];
 	const activityDates = rowsByKind(movementRows, "activityDate").map(row => asDate(row.date));
 	const balanceDates = [...range.balanceDates, ...activityDates];
-	const balanceRows = await query<DashboardBalanceRow>(monetaryBalancesSql, [
-		userId,
-		[...new Set(balanceDates.map(dateKey))],
-	]);
+	const accounts = rowsByKind(overviewRows, "account") as unknown as DashboardAccount[];
 	const cards = rowsByKind(overviewRows, "card") as unknown as DashboardCard[];
+	const requestedDates = [...new Set(balanceDates.map(dateKey))];
+	const balanceRows = await query<DashboardBalanceRow>(monetaryBalancesSql, [userId, requestedDates]);
+	// The ledger query is keyed by account owner, so shared owners are read one at a time and limited
+	// to the accounts the view can see.
+	const visibleAccountIds = new Set([
+		...accounts.map(account => account.id),
+		...cards.map(card => card.financialAccountId),
+	]);
+	for (const ownerId of view.ownerIds.filter(owner => owner !== userId))
+		for (const row of await query<DashboardBalanceRow>(monetaryBalancesSql, [ownerId, requestedDates]))
+			if (visibleAccountIds.has(row.accountId)) balanceRows.push(row);
 	const recurrences = rowsByKind(scheduleRows, "recurrence").map(row => ({
 		...normalizeRecurrence(row),
-		...({ tagIds: (row.tagIds ?? []) as string[] } as { tagIds?: string[] }),
+		...({
+			access: row.access as DashboardAccess | undefined,
+			ownerId: row.ownerId as string | undefined,
+			tagIds: (row.tagIds ?? []) as string[],
+		} as { access?: DashboardAccess; ownerId?: string; tagIds?: string[] }),
 	}));
 	const currentStatements = replayDashboardStatements(userId, cards, overviewRows, dateKey(range.today));
 	const recurringPayments = new Map(
@@ -409,7 +505,7 @@ export async function loadDashboardRows(
 	return {
 		...({ projectedCardPaymentAmounts } as { projectedCardPaymentAmounts?: Map<string, number> }),
 		...({ monthlyBudgets } as { monthlyBudgets?: MonthlyBudget[] }),
-		accounts: rowsByKind(overviewRows, "account") as unknown as DashboardAccount[],
+		accounts,
 		activityDates,
 		balanceRows,
 		cards,

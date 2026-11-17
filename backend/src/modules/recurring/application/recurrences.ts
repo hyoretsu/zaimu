@@ -13,6 +13,7 @@ import { businessNow } from "@zaimu/finance/time-zone";
 import { resolveTransactionMoneySides } from "@zaimu/finance/transaction-money";
 import { assertFiatHolding, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { assertBalanceAccountOwnership, assertCreditCardOwnership } from "~/modules/auth";
+import type { ViewContext } from "~/modules/auth/view-context";
 import {
 	assertTagOwnership,
 	getTagsByEntity,
@@ -33,6 +34,7 @@ import {
 	replaceDebtSplit,
 } from "~/modules/debts/application";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { accessSql, recurrenceScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import { deleteLinkedTransactions } from "~/modules/transactions/application/delete-linked-transactions";
 import { financialDate, userFinancialDate } from "~/shared/application/financial-date";
@@ -84,6 +86,9 @@ export async function listRecurrenceSummaries(userId: string, isActive?: boolean
 		`SELECT * FROM "Recurrence" WHERE ${conditions.join(" AND ")} ORDER BY "name","id"`,
 		parameters,
 	);
+	return summarizeRecurrences(rows);
+}
+const summarizeRecurrences = async (rows: Record<string, unknown>[]) => {
 	const tagsById = await getTagsByEntity(
 		"RECURRENCE",
 		rows.map(row => String(row.id)),
@@ -99,6 +104,41 @@ export async function listRecurrenceSummaries(userId: string, isActive?: boolean
 			tags,
 		};
 	});
+};
+/** Recurrences visible in the view (own plus shared) with owner and the viewer's access level. */
+export async function listViewRecurrenceSummaries(view: ViewContext, isActive?: boolean) {
+	const params = { actor: "$1", owners: "$2" };
+	const parameters: unknown[] = [...scopeValues(view)];
+	let filter = "";
+	if (isActive !== undefined) {
+		parameters.push(isActive);
+		filter = ` AND recurrence."isActive"=$${parameters.length}`;
+	}
+	const rows = await queryRaw(
+		`SELECT recurrence.*, recurrence."userId" AS "ownerId", ${accessSql("recurrence", "Recurrence", params)} AS "access" FROM "Recurrence" recurrence WHERE ${recurrenceScopeSql(view, "recurrence", params)}${filter} ORDER BY recurrence."name",recurrence."id"`,
+		parameters,
+	);
+	const summaries = await summarizeRecurrences(rows);
+	return summaries.map((summary, index) => ({
+		...summary,
+		access: rows[index]!.access as "OWNER" | "EDIT" | "VIEW",
+		ownerId: String(rows[index]!.ownerId),
+	}));
+}
+/** Recurrence visible in the view, presented with owner and access; 404 when missing or not visible. */
+export async function getViewRecurrence(view: ViewContext, id: string) {
+	const params = { actor: "$1", owners: "$3" };
+	const [row] = await queryRaw(
+		`SELECT recurrence.*, recurrence."userId" AS "ownerId", ${accessSql("recurrence", "Recurrence", params)} AS "access" FROM "Recurrence" recurrence WHERE recurrence."id"=$2 AND ${recurrenceScopeSql(view, "recurrence", params)}`,
+		[view.actorId, id, view.ownerIds],
+	);
+	if (!row) throw new HttpException("Recorrência não encontrada", 404);
+	const { access, ownerId, ...stored } = row;
+	return {
+		...(await presentRecurrence(normalizeRecurrence(stored))),
+		access: access as "OWNER" | "EDIT" | "VIEW",
+		ownerId: String(ownerId),
+	};
 }
 /** Full snapshots are reserved for sync; load associations once for the whole set. */
 export async function listRecurrences(userId: string, isActive?: boolean) {

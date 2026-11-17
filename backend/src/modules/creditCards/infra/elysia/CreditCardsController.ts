@@ -29,12 +29,14 @@ import { resolveAccountAsset } from "~/modules/accounts/application/account-asse
 import { accountCardRules, cardRulesByAccount } from "~/modules/accounts/application/institution-card-rules";
 import { setCardPayer } from "~/modules/accounts/application/payment-preferences";
 import { assertBalanceAccountOwnership, assertCreditCardOwnership, requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
+import { resolveCardOwner } from "~/modules/creditCards/application/card-visibility";
 import { rewardSnapshot } from "~/modules/creditCards/application/cashback-snapshot";
 import { creditLimitOverview } from "~/modules/creditCards/application/credit-limit";
 import {
 	type CreditOverviewCard,
 	type CreditOverviewRow,
-	creditOverviewSql,
+	creditOverviewSqlFor,
 	replayOverviewStatements,
 } from "~/modules/creditCards/application/credit-overview";
 import {
@@ -67,6 +69,13 @@ import { ensureCurrencyRates } from "~/modules/currencies/infra/currency-exchang
 import { getDebtSplitReturn, linkPurchaseToDebt } from "~/modules/debts/application";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import {
+	accessSql,
+	accountScopeSql,
+	movementScopeSql,
+	scopeValues,
+	viewCacheParameters,
+} from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
 import { rejectLegacyFinancialFields } from "~/shared/infra/elysia/strict-json-body";
@@ -139,13 +148,13 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.get(
 		"/statement-owner/:statementId",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
 			const [owner] = await queryRaw<{ creditCardId: string }>(
 				`SELECT statement."creditCardId" FROM "CreditCardStatement" statement
      JOIN "CreditCard" card ON card.id=statement."creditCardId"
      JOIN "FinancialAccount" account ON account.id=card."financialAccountId"
-     WHERE statement.id=$1 AND account."userId"=$2`,
-				[params.statementId, userId],
+     WHERE statement.id=$1 AND ${accountScopeSql(view, "account", { actor: "$2", owners: "$3" })}`,
+				[params.statementId, ...scopeValues(view)],
 			);
 			return { creditCardId: owner?.creditCardId ?? null };
 		},
@@ -158,12 +167,13 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.get(
 		"/payment-suggestions",
 		async ({ request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"credit-cards:overview",
-				{ date: currentDateKey(), view: "payment-suggestions" },
-				() => getPaymentSuggestions(userId),
+				viewCacheParameters(view, { date: currentDateKey(), kind: "payment-suggestions" }),
+				() => getPaymentSuggestions(userId, view),
 			);
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			return cached.value;
@@ -211,96 +221,96 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.get(
 		"/",
 		async ({ request, set }) => {
-			const userId = await requireUserId(request);
-			const cached = await distributedCache.remember(userId, "credit-cards:overview", {}, async () => {
-				const cards = await queryRows(
-					db.sql.public.CreditCard.innerJoin(db.sql.public.FinancialAccount, (fields, functions) =>
-						functions.eq(fields.CreditCard.financialAccountId, fields.FinancialAccount.id),
-					)
-						.outerLeftJoin(db.sql.public.FinancialInstitution, (fields, functions) =>
-							functions.eq(
-								fields.FinancialAccount.institutionId,
-								fields.FinancialInstitution.id,
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
+			const scope = { actor: "$1", owners: "$2" };
+			const cached = await distributedCache.remember(
+				userId,
+				"credit-cards:overview",
+				viewCacheParameters(view, {}),
+				async () => {
+					const cards = await queryRaw<{
+						accountName: string | null;
+						access: "EDIT" | "OWNER" | "VIEW";
+						calendarHistory: (typeof CreditCardOverviewReturn.static)["calendarHistory"];
+						cashbackAccountId: string | null;
+						cashbackRate: number | null;
+						cashbackYieldPeriod: string | null;
+						cashbackYieldReferencePercentage: number | null;
+						cashbackYieldReferenceRate: number | null;
+						createdAt: Date;
+						creditLimit: number;
+						currency: string;
+						dueDay: number;
+						excludeFromTotals: boolean;
+						financialAccountId: string;
+						id: string;
+						ignoreStatementsBefore: Date | string | null;
+						ownerId: string;
+						paymentAccountId: string | null;
+						paymentSuggestionsEnabled: boolean;
+						securityDeposit: number | null;
+						statementDay: number;
+						workingDueDate: boolean;
+					}>(
+						`SELECT COALESCE(account."name", institution."name", 'Cartão de crédito') AS "accountName",
+card."calendarHistory", card."cashbackAccountId", card."cashbackRate"::float8 AS "cashbackRate", card."cashbackYieldPeriod",
+card."cashbackYieldReferencePercentage"::float8 AS "cashbackYieldReferencePercentage", card."cashbackYieldReferenceRate"::float8 AS "cashbackYieldReferenceRate",
+card."createdAt", card."creditLimit"::float8 AS "creditLimit", card."currency", card."dueDay", card."excludeFromTotals", card."financialAccountId", card."id",
+card."ignoreStatementsBefore", card."paymentAccountId", card."paymentSuggestionsEnabled", card."securityDeposit"::float8 AS "securityDeposit", card."statementDay", card."workingDueDate",
+account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", scope)} AS "access"
+FROM "CreditCard" card JOIN "FinancialAccount" account ON account."id"=card."financialAccountId"
+LEFT JOIN "FinancialInstitution" institution ON institution."id"=account."institutionId"
+WHERE ${accountScopeSql(view, "account", scope)} AND NOT account."isHidden"
+ORDER BY account."name" ASC, card."id" ASC`,
+						[...scopeValues(view)],
+					);
+					if (cards.length === 0) return [];
+					const reviewCounts = await queryRaw<{ creditCardId: string; count: number }>(
+						`SELECT review."creditCardId", count(*)::int AS count FROM "CreditRefundReview" review JOIN "CreditEntryReference" ref ON ref."id"=review."id" JOIN "CreditCard" review_card ON review_card."id"=review."creditCardId" JOIN "FinancialAccount" review_account ON review_account."id"=review_card."financialAccountId" WHERE review."userId"=review_account."userId" AND ${accountScopeSql(view, "review_account", scope)} AND review."approvedAt" IS NULL AND ref."requiresRefundReview" GROUP BY review."creditCardId"`,
+						[...scopeValues(view)],
+					);
+					const countsByCard = new Map(reviewCounts.map(row => [row.creditCardId, row.count]));
+					const rows = await queryRaw<CreditOverviewRow>(creditOverviewSqlFor(view), [
+						...scopeValues(view),
+					]);
+					const replayCards = rows
+						.filter(row => row.kind === "card")
+						.map(row => row.data) as unknown as CreditOverviewCard[];
+					const statements = replayOverviewStatements(
+						userId,
+						replayCards,
+						rows,
+						businessNow().toISOString().slice(0, 10),
+					);
+					const byCard = new Map<string, typeof statements>();
+					for (const statement of statements) {
+						const items = byCard.get(statement.creditCardId) ?? [];
+						items.push(statement);
+						byCard.set(statement.creditCardId, items);
+					}
+					const managedRules = await cardRulesByAccount(cards.map(card => card.financialAccountId));
+					return cards.map((card): typeof CreditCardOverviewReturn.static => {
+						const effectiveStatements = byCard.get(card.id) ?? [];
+						const currentStatement = paymentStatement(effectiveStatements, businessNow()) ?? null;
+						const resolvedCard = { ...card, ...managedRules.get(card.financialAccountId) };
+						const period = resolvedCard.cashbackYieldPeriod;
+						if (period !== null && period !== "MONTHLY" && period !== "YEARLY")
+							throw new HttpException("Período de rendimento inválido", 500);
+						return {
+							...normalizeCardCalendar(resolvedCard),
+							cashbackYieldPeriod: period,
+							currentStatement,
+							limit: creditLimitOverview(
+								Number(card.creditLimit),
+								card.currency,
+								effectiveStatements,
 							),
-						)
-						.select((fields, functions) => ({
-							accountName:
-								functions.raw`COALESCE(${fields.FinancialAccount.name}, ${fields.FinancialInstitution.name}, 'Cartão de crédito')`.returns(
-									"sql/varchar@1",
-								),
-							calendarHistory: fields.CreditCard.calendarHistory,
-							cashbackAccountId: fields.CreditCard.cashbackAccountId,
-							cashbackRate: fields.CreditCard.cashbackRate,
-							cashbackYieldPeriod: fields.CreditCard.cashbackYieldPeriod,
-							cashbackYieldReferencePercentage:
-								fields.CreditCard.cashbackYieldReferencePercentage,
-							cashbackYieldReferenceRate: fields.CreditCard.cashbackYieldReferenceRate,
-							createdAt: fields.CreditCard.createdAt,
-							creditLimit: fields.CreditCard.creditLimit,
-							currency: fields.CreditCard.currency,
-							dueDay: fields.CreditCard.dueDay,
-							excludeFromTotals: fields.CreditCard.excludeFromTotals,
-							financialAccountId: fields.CreditCard.financialAccountId,
-							id: fields.CreditCard.id,
-							ignoreStatementsBefore: fields.CreditCard.ignoreStatementsBefore,
-							paymentAccountId: fields.CreditCard.paymentAccountId,
-							paymentSuggestionsEnabled: fields.CreditCard.paymentSuggestionsEnabled,
-							securityDeposit: fields.CreditCard.securityDeposit,
-							statementDay: fields.CreditCard.statementDay,
-							workingDueDate: fields.CreditCard.workingDueDate,
-						}))
-						.where((fields, functions) =>
-							functions.and(
-								functions.eq(fields.FinancialAccount.userId, userId),
-								functions.eq(fields.FinancialAccount.isHidden, false),
-							),
-						)
-						.orderBy(fields => fields.FinancialAccount.name, { direction: "asc" })
-						.build(),
-				);
-				if (cards.length === 0) return [];
-				const reviewCounts = await queryRaw<{ creditCardId: string; count: number }>(
-					`SELECT review."creditCardId", count(*)::int AS count FROM "CreditRefundReview" review JOIN "CreditEntryReference" ref ON ref."id"=review."id" WHERE review."userId"=$1 AND review."approvedAt" IS NULL AND ref."requiresRefundReview" GROUP BY review."creditCardId"`,
-					[userId],
-				);
-				const countsByCard = new Map(reviewCounts.map(row => [row.creditCardId, row.count]));
-				const rows = await queryRaw<CreditOverviewRow>(creditOverviewSql, [userId]);
-				const replayCards = rows
-					.filter(row => row.kind === "card")
-					.map(row => row.data) as unknown as CreditOverviewCard[];
-				const statements = replayOverviewStatements(
-					userId,
-					replayCards,
-					rows,
-					businessNow().toISOString().slice(0, 10),
-				);
-				const byCard = new Map<string, typeof statements>();
-				for (const statement of statements) {
-					const items = byCard.get(statement.creditCardId) ?? [];
-					items.push(statement);
-					byCard.set(statement.creditCardId, items);
-				}
-				const managedRules = await cardRulesByAccount(cards.map(card => card.financialAccountId));
-				return cards.map((card): typeof CreditCardOverviewReturn.static => {
-					const effectiveStatements = byCard.get(card.id) ?? [];
-					const currentStatement = paymentStatement(effectiveStatements, businessNow()) ?? null;
-					const resolvedCard = { ...card, ...managedRules.get(card.financialAccountId) };
-					const period = resolvedCard.cashbackYieldPeriod;
-					if (period !== null && period !== "MONTHLY" && period !== "YEARLY")
-						throw new HttpException("Período de rendimento inválido", 500);
-					return {
-						...normalizeCardCalendar(resolvedCard),
-						cashbackYieldPeriod: period,
-						currentStatement,
-						limit: creditLimitOverview(
-							Number(card.creditLimit),
-							card.currency,
-							effectiveStatements,
-						),
-						pendingRefundReviewCount: countsByCard.get(card.id) ?? 0,
-					};
-				});
-			});
+							pendingRefundReviewCount: countsByCard.get(card.id) ?? 0,
+						};
+					});
+				},
+			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			if (request.headers.get("if-none-match") === cached.etag) {
@@ -317,8 +327,9 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.get(
 		"/:id",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await assertCreditCardOwnership(params.id, userId);
+			const view = await requireViewContext(request);
+			if (view.includeShared) await resolveCardOwner(view, params.id);
+			else await assertCreditCardOwnership(params.id, view.actorId);
 			const card = await queryFirst(
 				db.sql.public.CreditCard.innerJoin(db.sql.public.FinancialAccount, (fields, functions) =>
 					functions.eq(fields.CreditCard.financialAccountId, fields.FinancialAccount.id),
@@ -359,7 +370,16 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 				throw new HttpException("Credit card not found", 404);
 			}
 
-			return { ...card, ...cardRuleValues(await accountCardRules(card.financialAccountId)) };
+			const [ownership] = await queryRaw<{ access: "EDIT" | "OWNER" | "VIEW"; ownerId: string }>(
+				`SELECT account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", { actor: "$1" })} AS "access" FROM "FinancialAccount" account WHERE account."id"=$2`,
+				[view.actorId, card.financialAccountId],
+			);
+			return {
+				...card,
+				...cardRuleValues(await accountCardRules(card.financialAccountId)),
+				access: ownership?.access ?? "VIEW",
+				ownerId: ownership?.ownerId ?? view.actorId,
+			};
 		},
 		{
 			detail: { operationId: "getCreditCardsById", tags: ["Credit Cards"] },
@@ -411,7 +431,8 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.get(
 		"/:id/refund-reviews",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = await resolveCardOwner(view, params.id);
 			return queryRaw<{ id: string; original: Record<string, unknown> }>(
 				`SELECT r."id", archive."original" FROM "CreditEntryReference" r JOIN "CreditRefundReview" archive ON archive."id"=r."id" WHERE r."requiresRefundReview" AND archive."approvedAt" IS NULL AND archive."creditCardId"=$1 AND archive."userId"=$2 ORDER BY archive."createdAt"`,
 				[params.id, userId],
@@ -492,13 +513,16 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.get(
 		"/:id/purchases/:purchaseId",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"credit-cards:overview",
-				{ domain: "purchase-edit", format: 4, ...params },
+				viewCacheParameters(view, { domain: "purchase-edit", format: 5, ...params }),
 				async () => {
 					const rows = await queryRaw<{
+						access: "EDIT" | "OWNER" | "VIEW";
+						ownerId: string;
 						id: string;
 						totalAmount: number;
 						purchaseDate: Date;
@@ -517,14 +541,16 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						`
 				SELECT (SELECT i."purchaseId" FROM "CreditInstallmentRecord" i WHERE i."settledByPurchaseId"=p."id" LIMIT 1) AS "refinancedFromPurchaseId",
 COALESCE((SELECT jsonb_agg(DISTINCT i."settledByPurchaseId") FROM "CreditInstallmentRecord" i WHERE i."purchaseId"=p."id" AND i."settledByPurchaseId" IS NOT NULL), '[]'::jsonb) AS "refinancingPurchaseIds",
+p."userId" AS "ownerId", ${accessSql("p", "CreditPurchaseRecord", { actor: "$3" })} AS "access",
 p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."externalId", p."feeAmount", p."currency", p."originalAmount", p."exchangeRate", p."fees",
 				COALESCE((SELECT jsonb_agg(plan."number" ORDER BY plan."number") FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."hasImportedAmount"), '[]'::jsonb) AS "installmentImportedNumbers"
-				FROM "CreditPurchaseRecord" p WHERE p."id"=$1 AND p."creditCardId"=$2 AND p."userId"=$3`,
-						[params.purchaseId, params.id, userId],
+				FROM "CreditPurchaseRecord" p WHERE p."id"=$1 AND p."creditCardId"=$2 AND ${movementScopeSql(view, "p", { actor: "$3", owners: "$4" }, "CREDIT_PURCHASE")}`,
+						[params.purchaseId, params.id, ...scopeValues(view)],
 					);
 					const row = rows[0];
 					if (!row) throw new HttpException("Compra não encontrada", 404);
 					return {
+						access: row.access,
 						currency: row.currency,
 						debtSplit: await getDebtSplitReturn(
 							{ creditPurchaseId: row.id },
@@ -537,6 +563,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						id: row.id,
 						installmentImportedNumbers: row.installmentImportedNumbers,
 						originalAmount: row.originalAmount == null ? null : Number(row.originalAmount),
+						ownerId: row.ownerId,
 						purchaseDate: row.purchaseDate.toISOString().slice(0, 10),
 						refinancedFromPurchaseId: row.refinancedFromPurchaseId,
 						refinancingPurchaseIds: row.refinancingPurchaseIds,
@@ -561,7 +588,8 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.get(
 		"/:id/book",
 		async ({ params, request }) => {
-			const book = await readCreditBook(await requireUserId(request), params.id);
+			const view = await requireViewContext(request);
+			const book = await readCreditBook(view.actorId, params.id, true, view);
 			const response: CreditBookDTO = {
 				...book,
 				purchases: book.purchases.map(p => ({
@@ -577,12 +605,13 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.get(
 		"/:id/statements",
 		async ({ params, request, query, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				`credit-cards:${params.id}:statements`,
-				{ kind: "page", ...query },
-				() => readStatementPage(userId, params.id, query),
+				viewCacheParameters(view, { kind: "page", ...query }),
+				() => readStatementPage(userId, params.id, query, view),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -647,12 +676,13 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.get(
 		"/:id/statements/:statementId",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				`credit-cards:${params.id}:statements`,
-				{ kind: "detail", statementId: params.statementId },
-				() => readStatementDetail(userId, params.id, params.statementId),
+				viewCacheParameters(view, { kind: "detail", statementId: params.statementId }),
+				() => readStatementDetail(userId, params.id, params.statementId, view),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -1168,8 +1198,9 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.get(
 		"/:id/history",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await assertCreditCardOwnership(params.id, userId);
+			const view = await requireViewContext(request);
+			if (view.includeShared) await resolveCardOwner(view, params.id);
+			else await assertCreditCardOwnership(params.id, view.actorId);
 			const history = await queryRows(
 				db.sql.public.CreditCardHistory.select(
 					"id",

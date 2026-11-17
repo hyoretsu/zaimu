@@ -7,6 +7,8 @@ import {
 } from "@zaimu/finance/recurrence-projection";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
+import type { ViewContext } from "~/modules/auth/view-context";
+import { accountScopeSql } from "~/modules/sharing/application/shared-scope";
 export interface CreditOverviewRow extends Record<string, unknown> {
 	data: Record<string, unknown>;
 	kind: string;
@@ -44,13 +46,17 @@ export interface CreditOverviewStatement {
 	totalAmount: number;
 }
 
-export const creditOverviewSql = `
+/**
+ * Binds `$1` to the viewer, `$2` to `view.ownerIds` (see `scopeValues`). Cards come from the scoped
+ * accounts; every dependent row belongs to those cards, payments to the card owner.
+ */
+export const creditOverviewSqlFor = (view: ViewContext) => `
 WITH visible_cards AS (
   SELECT card.*, account."userId", account."institutionId", institution."creditRefundPolicy" AS "refundPolicy", COALESCE(institution."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(institution."creditStatementClosingInclusive", false) AS "statementClosingInclusive"
   FROM "CreditCard" card
   JOIN "FinancialAccount" account ON account."id" = card."financialAccountId"
   LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
-  WHERE account."userId" = $1 AND NOT account."isHidden"
+  WHERE ${accountScopeSql(view, "account", { actor: "$1", owners: "$2" })} AND NOT account."isHidden"
 ), purchase_plans AS (
   SELECT purchase."id" AS "purchaseId",
          jsonb_agg(plan."amount" ORDER BY plan."number") AS "installmentAmounts",
@@ -113,7 +119,7 @@ SELECT 'payment', jsonb_build_object(
 )
 FROM "Transaction" payment
 JOIN visible_cards card ON card."id" = payment."paymentCreditCardId"
-WHERE payment."userId" = $1`;
+WHERE payment."userId" = card."userId"`;
 const asDate = (value: unknown) => new Date(`${String(value).slice(0, 10)}T12:00:00`);
 const asDateKey = (value: unknown) => String(value).slice(0, 10);
 const asTimestamp = (value: unknown) => (value instanceof Date ? value.toISOString() : String(value));

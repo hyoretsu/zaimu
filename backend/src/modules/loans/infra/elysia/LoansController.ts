@@ -11,9 +11,16 @@ import Elysia, { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { visibleInstitution } from "~/modules/accounts/application/universal-institutions";
 import { assertBalanceAccountOwnership, assertDirectOwnership, requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
 import { assertSupportedCurrency, defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import {
+	accessSql,
+	loanScopeSql,
+	scopeValues,
+	viewCacheParameters,
+} from "~/modules/sharing/application/shared-scope";
 import { userFinancialDate } from "~/shared/application/financial-date";
 import {
 	decodePaginationCursor,
@@ -31,7 +38,7 @@ import {
 	queryRows,
 	withRawTransaction,
 } from "~/shared/infra/sql";
-import { loanPaymentTotals } from "../../application/loan-contracts";
+import { loanPaymentTotals, visibleLoanOwner } from "../../application/loan-contracts";
 import { decodePaymentCursor, paymentFilterHash, paymentPage } from "./loan-payment-pagination";
 import { LoanContractsController } from "./LoanContractsController";
 import { LoanPaymentPageReturn, LoanPaymentReturn } from "./LoansDTO";
@@ -79,6 +86,12 @@ const AdvanceType = t.Union([t.Literal("FRONT"), t.Literal("BACK")]);
 interface LoanHistoryCursor {
 	changedAt: string;
 	id: string;
+}
+
+interface LoanDetailRow extends Record<string, unknown> {
+	installmentAmount: number | string;
+	interestRate: number | string;
+	principalAmount: number | string;
 }
 
 interface LoanListRow extends Record<string, unknown> {
@@ -190,43 +203,50 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.get(
 		"/",
 		async ({ request, set }) => {
-			const userId = await requireUserId(request);
-			const cached = await distributedCache.remember(userId, "loans:list", {}, async () => {
-				const loans = await queryRaw<LoanListRow>(
-					`SELECT loan.*, COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "paidInstallments",
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
+			const scope = { actor: "$1", owners: "$2" };
+			const cached = await distributedCache.remember(
+				userId,
+				"loans:list",
+				viewCacheParameters(view, {}),
+				async () => {
+					const loans = await queryRaw<LoanListRow>(
+						`SELECT loan.*, loan."userId" AS "ownerId", ${accessSql("loan", "Loan", scope)} AS "access", COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "paidInstallments",
 					        loan."totalInstallments" - COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "remainingInstallments",
 					        COALESCE(SUM(payment."totalPaid") FILTER (WHERE payment."paidDate" IS NOT NULL), 0) AS "totalPaid",
 					        COALESCE(SUM(payment."principalPaid") FILTER (WHERE payment."paidDate" IS NULL), 0) AS "remainingPrincipal",
  COALESCE(SUM(payment."totalPaid") FILTER (WHERE payment."paidDate" IS NULL), 0) AS "remainingTotal"
 					 FROM "public"."Loan" loan
 					 LEFT JOIN "public"."LoanPayment" payment ON payment."loanId" = loan."id"
-					 WHERE loan."userId" = $1
+					 WHERE ${loanScopeSql(view, "loan", scope)}
 					 GROUP BY loan."id"
 					 ORDER BY loan."startDate" DESC, loan."id" DESC`,
-					[userId],
-				);
-				return loans.map(loan => {
-					const outstanding = loan.contractBook
-						? outstandingLoanSchedule(loan.contractBook)
-						: undefined;
-					return {
-						...loan,
-						installmentAmount: Number(loan.installmentAmount),
-						interestRate: Number(loan.interestRate),
-						paidInstallments: Number(loan.paidInstallments),
-						principalAmount: Number(loan.principalAmount),
-						remainingInstallments: outstanding
-							? outstanding.length
-							: Number(loan.remainingInstallments),
-						remainingPrincipal: Number(loan.remainingPrincipal),
-						remainingTotal: outstanding
-							? loanScheduleTotal(outstanding, String(loan.currency ?? "BRL"))
-							: Number(loan.remainingTotal),
-						totalPaid: Number(loan.totalPaid),
-						...(loan.contractBook ? loanContractSummary(loan.contractBook) : {}),
-					};
-				});
-			});
+						[...scopeValues(view)],
+					);
+					return loans.map(loan => {
+						const outstanding = loan.contractBook
+							? outstandingLoanSchedule(loan.contractBook)
+							: undefined;
+						return {
+							...loan,
+							installmentAmount: Number(loan.installmentAmount),
+							interestRate: Number(loan.interestRate),
+							paidInstallments: Number(loan.paidInstallments),
+							principalAmount: Number(loan.principalAmount),
+							remainingInstallments: outstanding
+								? outstanding.length
+								: Number(loan.remainingInstallments),
+							remainingPrincipal: Number(loan.remainingPrincipal),
+							remainingTotal: outstanding
+								? loanScheduleTotal(outstanding, String(loan.currency ?? "BRL"))
+								: Number(loan.remainingTotal),
+							totalPaid: Number(loan.totalPaid),
+							...(loan.contractBook ? loanContractSummary(loan.contractBook) : {}),
+						};
+					});
+				},
+			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			return cached.value;
@@ -239,22 +259,17 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.get(
 		"/:id",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"loans:detail",
-				{ id: params.id, version: 4 },
+				viewCacheParameters(view, { id: params.id, version: 4 }),
 				async () => {
-					const loan = await queryFirst(
-						db.sql.public.Loan.select(...loanColumns)
-							.where((fields, functions) =>
-								functions.and(
-									functions.eq(fields.id, params.id),
-									functions.eq(fields.userId, userId),
-								),
-							)
-							.limit(1)
-							.build(),
+					const scope = { actor: "$1", owners: "$3" };
+					const [loan] = await queryRaw<LoanDetailRow>(
+						`SELECT ${loanColumns.map(column => `loan."${column}"`).join(",")}, loan."userId" AS "ownerId", ${accessSql("loan", "Loan", scope)} AS "access" FROM "Loan" loan WHERE loan."id"=$2 AND ${loanScopeSql(view, "loan", scope)} LIMIT 1`,
+						[view.actorId, params.id, view.ownerIds],
 					);
 
 					if (!loan) {
@@ -283,16 +298,17 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.get(
 		"/:id/payments",
 		async ({ params, query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const limit = query.limit ?? 50;
-			const filterHash = paymentFilterHash(userId, params.id);
+			const filterHash = paymentFilterHash(view.key ? `${userId}:${view.key}` : userId, params.id);
 			const cursor = decodePaymentCursor(query.cursor, filterHash);
 			const cached = await distributedCache.remember(
 				userId,
 				"loans:installments",
-				{ cursor: query.cursor, limit, loanId: params.id, version: 4 },
+				viewCacheParameters(view, { cursor: query.cursor, limit, loanId: params.id, version: 4 }),
 				async () => {
-					await assertDirectOwnership("Loan", params.id, userId);
+					await visibleLoanOwner(view, params.id);
 					const payments = await queryRows(
 						db.sql.public.LoanPayment.select(...loanPaymentColumns)
 							.where((fields, functions) =>
@@ -359,15 +375,16 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.get(
 		"/:id/early-payoff",
 		async ({ params, query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			// Only the stored inputs are cached (invalidated with every loan mutation); the payoff
 			// itself depends on the request date and is always computed.
 			const cached = await distributedCache.remember(
 				userId,
 				"loans:installments",
-				{ loanId: params.id, version: 1, view: "early-payoff-inputs" },
+				viewCacheParameters(view, { kind: "early-payoff-inputs", loanId: params.id, version: 1 }),
 				async () => {
-					await assertDirectOwnership("Loan", params.id, userId);
+					await visibleLoanOwner(view, params.id);
 					const loan = await queryFirst(
 						db.sql.public.Loan.select(...loanColumns)
 							.where((fields, functions) => functions.eq(fields.id, params.id))
@@ -505,13 +522,19 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.get(
 		"/:id/next-payment",
 		async ({ params, query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"loans:installments",
-				{ advanceType: query.advanceType, loanId: params.id, version: 1, view: "next-payment" },
+				viewCacheParameters(view, {
+					advanceType: query.advanceType,
+					kind: "next-payment",
+					loanId: params.id,
+					version: 1,
+				}),
 				async () => {
-					await assertDirectOwnership("Loan", params.id, userId);
+					await visibleLoanOwner(view, params.id);
 					const payment = await queryFirst(
 						db.sql.public.LoanPayment.select(...loanPaymentColumns)
 							.where((fields, functions) =>
@@ -802,16 +825,19 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.get(
 		"/:id/history",
 		async ({ params, query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const limit = Math.min(query.limit ?? 50, 100);
-			const filterHash = paginationFilterHash(userId, { loanId: params.id });
+			const filterHash = paginationFilterHash(view.key ? `${userId}:${view.key}` : userId, {
+				loanId: params.id,
+			});
 			const cursor = decodePaginationCursor(query.cursor, filterHash, isLoanHistoryCursor);
 			const cached = await distributedCache.remember(
 				userId,
 				"loans:history",
-				{ cursor: query.cursor, limit, loanId: params.id, version: 4 },
+				viewCacheParameters(view, { cursor: query.cursor, limit, loanId: params.id, version: 4 }),
 				async () => {
-					await assertDirectOwnership("Loan", params.id, userId);
+					await visibleLoanOwner(view, params.id);
 					const history = await queryRows(
 						db.sql.public.LoanHistory.select(
 							"id",

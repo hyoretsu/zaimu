@@ -38,6 +38,14 @@ const scoped = (
 export const accountScopeSql = (view: ViewContext, alias: string, params: ScopeParams) =>
 	scoped(view, alias, params, "zaimu_shared_accounts", "accountId");
 
+/** Rows without `userId` keyed by a FinancialAccount column, e.g. `card."financialAccountId"`. */
+export const accountIdScopeSql = (view: ViewContext, column: string, params: ScopeParams) =>
+	`${column} IN (SELECT scope_account."id" FROM "FinancialAccount" scope_account WHERE ${accountScopeSql(view, "scope_account", params)})`;
+
+/** Transactions and purchases tied to CreditCard ids. */
+export const cardIdScopeSql = (view: ViewContext, column: string, params: ScopeParams) =>
+	`${column} IN (SELECT scope_card."id" FROM "CreditCard" scope_card WHERE ${accountIdScopeSql(view, 'scope_card."financialAccountId"', params)})`;
+
 export const loanScopeSql = (view: ViewContext, alias: string, params: ScopeParams) =>
 	scoped(view, alias, params, "zaimu_shared_loans", "loanId");
 

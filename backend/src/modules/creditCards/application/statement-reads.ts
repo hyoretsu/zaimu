@@ -2,12 +2,15 @@ import { replayCreditBook } from "@zaimu/finance/credit-book";
 import { paymentStatement } from "@zaimu/finance/credit-card";
 import { listedRecurrenceStatements } from "@zaimu/finance/recurrence-projection";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import {
 	projectRecurringCreditBook,
 	readRecurrenceProjectionInputs,
 } from "~/modules/recurring/application/project-credit-book";
+import { accessSql } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { queryRaw } from "~/shared/infra/sql";
+import { resolveCardOwner, resolveVisibleCard } from "./card-visibility";
 import { loadCreditBook, presentCreditBook } from "./normalized-credit-book";
 import { decodeStatementCursor, encodeStatementCursor, statementFilterKey } from "./statement-cursor";
 
@@ -47,10 +50,15 @@ const readBook = (userId: string, cardId: string) =>
 	);
 
 /** The book and the recurrence reads depend only on the owner and card, so they overlap. */
-export async function readProjectedStatementBook(userId: string, cardId: string) {
+export async function readProjectedStatementBook(
+	userId: string,
+	cardId: string,
+	view: ViewContext = ownView(userId),
+) {
+	const owner = await resolveCardOwner(view, cardId);
 	const [book, inputs] = await Promise.all([
-		readBook(userId, cardId),
-		readRecurrenceProjectionInputs(userId, cardId),
+		readBook(owner, cardId),
+		readRecurrenceProjectionInputs(owner, cardId),
 	]);
 	return { book, projected: await projectRecurringCreditBook(book, undefined, inputs) };
 }
@@ -61,8 +69,13 @@ export interface StatementPageQuery {
 	limit?: number;
 }
 
-export async function readStatementPage(userId: string, cardId: string, query: StatementPageQuery) {
-	const { book: existingBook, projected: book } = await readProjectedStatementBook(userId, cardId);
+export async function readStatementPage(
+	userId: string,
+	cardId: string,
+	query: StatementPageQuery,
+	view: ViewContext = ownView(userId),
+) {
+	const { book: existingBook, projected: book } = await readProjectedStatementBook(userId, cardId, view);
 	const cursor = query.cursor ? decodeStatementCursor(query.cursor, query.isPaid) : null;
 	const rows = listedRecurrenceStatements(existingBook, book)
 		.filter(s => query.isPaid === undefined || s.isPaid === query.isPaid)
@@ -91,8 +104,13 @@ export async function readStatementPage(userId: string, cardId: string, query: S
 	};
 }
 
-export async function readStatementDetail(userId: string, cardId: string, statementId: string) {
-	const { projected: book } = await readProjectedStatementBook(userId, cardId);
+export async function readStatementDetail(
+	userId: string,
+	cardId: string,
+	statementId: string,
+	view: ViewContext = ownView(userId),
+) {
+	const { projected: book } = await readProjectedStatementBook(userId, cardId, view);
 	const statements = replayCreditBook(book).statements;
 	const statement = statements.find(s => s.id === statementId);
 	if (!statement) throw new HttpException("Fatura não encontrada", 404);
@@ -127,7 +145,36 @@ export async function readStatementDetail(userId: string, cardId: string, statem
 				paymentCreditCardId: cardId,
 				type: "EXPENSE",
 			})),
-		purchases: await presentCreditBook(book, statement.id),
+		purchases: await withPurchaseAccess(
+			await presentCreditBook(book, statement.id),
+			book.card,
+			userId,
+			view,
+		),
 		totalAmount: Number(statement.totalAmount) + statement.chargesAmount,
 	};
+}
+
+/** Adds `ownerId` and the viewer's `access` to presented credit entries (purchases, refunds and charges). */
+async function withPurchaseAccess<T extends { purchaseId: string | null }>(
+	entries: T[],
+	card: { id: string; userId: string },
+	actorId: string,
+	view: ViewContext,
+) {
+	const ownerId = card.userId;
+	const ids = [...new Set(entries.flatMap(entry => (entry.purchaseId ? [entry.purchaseId] : [])))];
+	const rows = ids.length
+		? await queryRaw<{ access: "EDIT" | "OWNER" | "VIEW"; id: string }>(
+				`SELECT p."id", ${accessSql("p", "CreditPurchaseRecord", { actor: "$1" })} AS "access" FROM "CreditPurchaseRecord" p WHERE p."id"=ANY($2::varchar[])`,
+				[actorId, ids],
+			)
+		: [];
+	const byId = new Map(rows.map(row => [row.id, row.access]));
+	const cardAccess = ownerId === actorId ? "OWNER" : (await resolveVisibleCard(view, card.id)).access;
+	return entries.map(entry => ({
+		...entry,
+		access: (entry.purchaseId ? byId.get(entry.purchaseId) : undefined) ?? cardAccess,
+		ownerId,
+	}));
 }

@@ -2,7 +2,15 @@ import Elysia, { t } from "elysia";
 import { fiatHoldingCodes, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { getAccountBalancesAtDates } from "~/modules/accounts/application/get-monetary-balances-at-dates";
 import { requireUserId } from "~/modules/auth";
+import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import {
+	accessSql,
+	accountScopeSql,
+	scopeValues,
+	viewCacheParameters,
+} from "~/modules/sharing/application/shared-scope";
+import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
 import {
 	decodePaginationCursor,
 	encodePaginationCursor,
@@ -19,6 +27,7 @@ const YieldTime = t.Union([t.String({ pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d$" }
 const YieldCursorValue = t.Object({ date: t.String(), id: Id, kind: YieldKind });
 type YieldCursorValue = typeof YieldCursorValue.static;
 export const YieldReturn = t.Object({
+	access: t.Optional(DataAccess),
 	accountName: t.Optional(t.String()),
 	amount: t.Nullable(t.Number()),
 	assetCode: t.String(),
@@ -31,6 +40,7 @@ export const YieldReturn = t.Object({
 	isSynced: t.Optional(t.Boolean()),
 	kind: YieldKind,
 	origin: t.Union([t.Literal("SYSTEM"), t.Literal("USER")]),
+	ownerId: t.Optional(t.String()),
 	time: YieldTime,
 });
 const YieldPageReturn = t.Object({
@@ -70,6 +80,20 @@ async function assertYieldAccount(accountId: string, userId: string) {
 	return account;
 }
 
+/** Read-side account check honouring the view; mutations keep `assertYieldAccount`. */
+async function assertVisibleYieldAccount(accountId: string, view: ViewContext) {
+	if (!view.includeShared) return assertYieldAccount(accountId, view.actorId);
+	const params = { actor: "$1", owners: "$2" };
+	const [account] = await queryRaw<{ id: string; type: string }>(
+		`SELECT a."id",a."type" FROM "FinancialAccount" a WHERE a."id"=$3 AND ${accountScopeSql(view, "a", params)}`,
+		[...scopeValues(view), accountId],
+	);
+	if (!account) throw new HttpException("Conta não encontrada", 404);
+	if (account.type === "CREDIT_CARD")
+		throw new HttpException("Cartão de crédito não possui rendimento", 400);
+	return account;
+}
+
 export function serializeYield(yieldEntry: {
 	amount: null | number | string;
 	assetCode: string;
@@ -100,9 +124,11 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 	.get(
 		"/",
 		async ({ query, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const limit = Math.min(query.limit ?? 100, 100);
 			const filterHash = paginationFilterHash(userId, {
+				...(view.includeShared ? { view: view.key } : {}),
 				endDate: query.endDate ?? null,
 				financialAccountId: query.financialAccountId ?? null,
 				positiveOnly: query.positiveOnly ?? false,
@@ -113,9 +139,10 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 			const cached = await distributedCache.remember(
 				userId,
 				"accounts:yields",
-				{ ...query, format: 4, limit },
+				viewCacheParameters(view, { ...query, format: 4, limit }),
 				async () => {
-					if (query.financialAccountId) await assertYieldAccount(query.financialAccountId, userId);
+					if (query.financialAccountId)
+						await assertVisibleYieldAccount(query.financialAccountId, view);
 					const yields = await queryRaw<{
 						accountName: string;
 						assetCode: string;
@@ -128,11 +155,13 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 						kind: "AUTOMATIC" | "MANUAL";
 						origin: string;
 						time: null | string;
+						ownerId: string;
+						access: "OWNER" | "EDIT" | "VIEW";
 					}>(
-						`SELECT entry."assetCode", entry."id", entry."financialAccountId", entry."date", entry."amount", entry."kind", entry."isExcluded", entry."isHidden", entry."origin", entry."time", (entry."externalId" IS NOT NULL) AS "isSynced", COALESCE(account."name", institution."name", 'Conta') AS "accountName"
+						`SELECT account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", { actor: "$1" })} AS "access", entry."assetCode", entry."id", entry."financialAccountId", entry."date", entry."amount", entry."kind", entry."isExcluded", entry."isHidden", entry."origin", entry."time", (entry."externalId" IS NOT NULL) AS "isSynced", COALESCE(account."name", institution."name", 'Conta') AS "accountName"
  FROM "FinancialAccountYield" entry JOIN "FinancialAccount" account ON account."id" = entry."financialAccountId"
  LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
- WHERE account."userId" = $1 AND ($2::text IS NULL OR entry."financialAccountId" = $2)
+ WHERE ${accountScopeSql(view, "account", { actor: "$1", owners: "$11" })} AND ($2::text IS NULL OR entry."financialAccountId" = $2)
  AND ($3::date IS NULL OR entry."date" >= $3) AND ($4::date IS NULL OR entry."date" <= $4)
  AND ($5::text IS NULL OR entry."isHidden" = ($5 = 'hidden'))
  AND (NOT $6::boolean OR (NOT entry."isExcluded" AND entry."amount" > 0))
@@ -149,15 +178,20 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 							cursor?.kind ?? null,
 							cursor?.id ?? null,
 							limit + 1,
+							view.ownerIds,
 						],
 					);
 
 					const hasMore = yields.length > limit;
 					const selected = yields.slice(0, limit);
-					const balances = await getAccountBalancesAtDates(
-						userId,
-						selected.map(row => row.date),
-					);
+					const selectedDates = selected.map(row => row.date);
+					const balances = (
+						await Promise.all(
+							[...new Set(selected.map(row => row.ownerId))].map(ownerId =>
+								getAccountBalancesAtDates(ownerId, selectedDates),
+							),
+						)
+					).flat();
 					const balanceByAccountDate = new Map(
 						balances.map(row => [
 							`${row.accountId}:${row.assetCode}:${row.date}`,

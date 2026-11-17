@@ -1,10 +1,17 @@
 import { transactionPageDates } from "@zaimu/finance/transaction-page-dates";
 import { getAccountBalancesAtDates } from "~/modules/accounts/application/get-monetary-balances-at-dates";
 import { dailyBalanceSummary } from "~/modules/accounts/domain/daily-balance-summary";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { getTagsByEntity, tagEntityType } from "~/modules/categories/application/tag-assignments";
 import { getCreditPurchaseSyncStatus } from "~/modules/creditCards/domain/credit-purchase-sync-status";
 import { ensureCurrencyRates } from "~/modules/currencies/infra/currency-exchange";
 import { getDebtSplitReturns } from "~/modules/debts/application/debt-splits";
+import {
+	accessSql,
+	accountScopeSql,
+	movementScopeSql,
+	type ScopeParams,
+} from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { db, queryRaw, queryRawDecimal, queryRows } from "~/shared/infra/sql";
 
@@ -31,6 +38,7 @@ export interface TransactionCursorPayload {
 
 interface TransactionSummaryRow {
 	[key: string]: unknown;
+	access: "EDIT" | "OWNER" | "VIEW";
 	amount: string;
 	createdAt: Date;
 	cursorCreatedAt: string;
@@ -58,6 +66,7 @@ interface TransactionSummaryRow {
 	originAccountType: null | string;
 	originFinancialAccountId: null | string;
 	originName: null | string;
+	ownerId: string;
 	parentId: null | string;
 	recurrenceId: null | string;
 	recurrenceOccurrenceDate: Date | null;
@@ -71,7 +80,11 @@ interface TransactionSummaryRow {
 	type: "EXPENSE" | "INCOME" | "REFUND" | "TRANSFER";
 }
 
-export const transactionPageFilterHash = (input: ListTransactionsPageInput, userId?: string) =>
+export const transactionPageFilterHash = (
+	input: ListTransactionsPageInput,
+	userId?: string,
+	view?: Pick<ViewContext, "includeShared" | "key">,
+) =>
 	new Bun.CryptoHasher("sha256")
 		.update(
 			JSON.stringify({
@@ -83,6 +96,7 @@ export const transactionPageFilterHash = (input: ListTransactionsPageInput, user
 				startDate: input.startDate ?? null,
 				type: input.type ?? null,
 				userId: userId ?? null,
+				...(view?.includeShared ? { view: view.key } : {}),
 				visibility: input.visibility ?? null,
 			}),
 		)
@@ -116,28 +130,68 @@ export const decodeTransactionCursor = (
 	}
 };
 
-const listSql = `
+const scopeParams: ScopeParams = { actor: "$1", owners: "$15" };
+const hiddenAccountName = "Conta não compartilhada";
+
+/** Keeps `expression` only for accounts the view can see; other owners' accounts are masked. */
+const maskedAccount = (
+	view: ViewContext,
+	alias: string,
+	expression: string,
+	hidden = `'${hiddenAccountName}'`,
+) =>
+	view.includeShared
+		? `CASE WHEN ${alias}."id" IS NULL OR ${accountScopeSql(view, alias, scopeParams)} THEN ${expression} ELSE ${hidden} END`
+		: expression;
+
+/** CreditConsumption rows carry the purchase id; shared scope is evaluated on the purchase record. */
+const purchaseScope = (view: ViewContext, alias: string) =>
+	view.includeShared
+		? `${alias}."purchaseId" IN (SELECT scoped_purchase."id" FROM "CreditPurchaseRecord" scoped_purchase WHERE ${movementScopeSql(view, "scoped_purchase", scopeParams, "CREDIT_PURCHASE")})`
+		: movementScopeSql(view, alias, scopeParams, "CREDIT_PURCHASE");
+
+const buildListSql = (view: ViewContext) => {
+	const originName = maskedAccount(view, "origin", `COALESCE(origin."name", origin_institution."name")`);
+	const destinationName = maskedAccount(
+		view,
+		"destination",
+		`COALESCE(destination."name", destination_institution."name")`,
+	);
+	const paymentName = maskedAccount(
+		view,
+		"payment_account",
+		`COALESCE(payment_account."name", payment_institution."name")`,
+	);
+	const purchaseAccountName = maskedAccount(
+		view,
+		"account",
+		`COALESCE(account."name", institution."name", 'Cartão de crédito')`,
+	);
+	const access = (alias: string, entity: string) =>
+		view.includeShared ? accessSql(alias, entity, scopeParams) : `'OWNER'`;
+	const nullable = (alias: string, expression: string) => maskedAccount(view, alias, expression, "NULL");
+	return `
 WITH combined AS (
   SELECT
     t."id", t."amount"::numeric AS "amount", t."currency", t."bookingCurrency", t."destinationAmount", t."destinationCurrency", t."paymentAmount", t."paymentCurrency", t."conversionSource", t."originalAmount", t."fees", t."exchangeRate", t."bookingCurrency" AS "targetCurrency", t."date", t."time"::text AS "time",
     t."description", t."storeName", t."isHidden", t."type"::text AS "type",
-    t."createdAt",
+    t."createdAt", t."userId" AS "ownerId", ${access("t", "Transaction")} AS "access",
     t."originFinancialAccountId", t."destinationFinancialAccountId",
     origin."type"::text AS "originAccountType", destination."type"::text AS "destinationAccountType",
     origin_rewards."kind"::text AS "originAccountRewardsKind",
     destination_rewards."kind"::text AS "destinationAccountRewardsKind",
-    COALESCE(origin."name", origin_institution."name") AS "originName",
-    COALESCE(destination."name", destination_institution."name") AS "destinationName",
+    ${originName} AS "originName",
+    ${destinationName} AS "destinationName",
     t."recurrenceId", t."recurrenceOccurrenceDate", t."paymentCreditCardId",
     NULL::date AS "creditCardStatementDate",
     payment_card."id" AS "creditCardId",
-    COALESCE(payment_account."name", payment_institution."name") AS "creditCardName",
+    ${paymentName} AS "creditCardName",
     CASE WHEN t."type" <> 'TRANSFER'
       AND COALESCE(destination."type", origin."type") = 'CREDIT_CARD'
       AND t."recurrenceId" IS NULL
       THEN 'CREDIT_CARD' ELSE 'FINANCIAL_ACCOUNT' END AS "source",
-    CASE WHEN t."type" = 'INCOME' THEN COALESCE(destination."name", destination_institution."name")
-      ELSE COALESCE(origin."name", origin_institution."name") END AS "sourceName",
+    CASE WHEN t."type" = 'INCOME' THEN ${destinationName}
+      ELSE ${originName} END AS "sourceName",
     NULL::numeric AS "feeAmount", NULL::text AS "feeDescription", NULL::boolean AS "isRefund",
     NULL::boolean AS "hasRefund", NULL::text AS "refundOfPurchaseId", NULL::smallint AS "currentInstallment",
     NULL::smallint AS "installments", NULL::numeric AS "installmentAmount", NULL::text AS "parentId",
@@ -149,8 +203,9 @@ WITH combined AS (
       CASE t."type" WHEN 'INCOME' THEN 'Entrada' WHEN 'EXPENSE' THEN 'Saída'
         WHEN 'TRANSFER' THEN 'Transferência' ELSE 'Reembolso' END,
       CASE WHEN t."isHidden" THEN 'Oculta' ELSE 'Visível' END,
-      origin."name", origin_institution."name", destination."name", destination_institution."name",
-      payment_account."name", payment_institution."name",
+      ${nullable("origin", `origin."name"`)}, ${nullable("origin", `origin_institution."name"`)},
+      ${nullable("destination", `destination."name"`)}, ${nullable("destination", `destination_institution."name"`)},
+      ${nullable("payment_account", `payment_account."name"`)}, ${nullable("payment_account", `payment_institution."name"`)},
       CASE WHEN debt_split."id" IS NOT NULL THEN 'Dívida' END,
       (SELECT string_agg(concat_ws(' ', person."name", participant."description"), ' ')
        FROM "DebtSplitParticipant" participant
@@ -170,7 +225,7 @@ WITH combined AS (
   LEFT JOIN "FinancialAccount" payment_account ON payment_account."id" = payment_card."financialAccountId"
   LEFT JOIN "FinancialInstitution" payment_institution ON payment_institution."id" = payment_account."institutionId"
   LEFT JOIN "DebtSplit" debt_split ON debt_split."transactionId" = t."id" AND debt_split."userId" = t."userId"
-  WHERE t."userId" = $1
+  WHERE ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}
 
   UNION ALL
 
@@ -178,15 +233,15 @@ WITH combined AS (
     purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::numeric AS "paymentAmount", NULL::text AS "paymentCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", purchase_record."fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
     purchase."time"::text AS "time", purchase."description", purchase."storeName", false AS "isHidden",
     CASE WHEN purchase."isRefund" THEN 'REFUND' ELSE 'EXPENSE' END AS "type",
-    purchase."createdAt",
+    purchase."createdAt", purchase."userId" AS "ownerId", ${access("purchase_record", "CreditPurchaseRecord")} AS "access",
     account."id" AS "originFinancialAccountId", NULL::text AS "destinationFinancialAccountId",
     'CREDIT_CARD' AS "originAccountType", NULL::text AS "destinationAccountType",
     NULL::text AS "originAccountRewardsKind", NULL::text AS "destinationAccountRewardsKind",
-    COALESCE(account."name", institution."name", 'Cartão de crédito') AS "originName",
+    ${purchaseAccountName} AS "originName",
     NULL::text AS "destinationName", purchase."recurrenceId", purchase."recurrenceOccurrenceDate", NULL::text AS "paymentCreditCardId",
     statement."statementDate" AS "creditCardStatementDate", card."id" AS "creditCardId",
-    COALESCE(account."name", institution."name", 'Cartão de crédito') AS "creditCardName",
-    'CREDIT_CARD' AS "source", COALESCE(account."name", institution."name", 'Cartão de crédito') AS "sourceName",
+    ${purchaseAccountName} AS "creditCardName",
+    'CREDIT_CARD' AS "source", ${purchaseAccountName} AS "sourceName",
     purchase."feeAmount", purchase."feeDescription", purchase."isRefund",
     EXISTS (SELECT 1 FROM "CreditRefundRecord" refund WHERE refund."purchaseId" = purchase."purchaseId" AND refund."deletedAt" IS NULL) AS "hasRefund",
     purchase."refundOfPurchaseId", purchase."currentInstallment", purchase."installments",
@@ -196,7 +251,7 @@ WITH combined AS (
       to_char(purchase."purchaseDate", 'DD/MM/YYYY'), to_char(purchase."purchaseDate", 'YYYY-MM-DD'),
       purchase."time"::text, purchase."description", purchase."storeName",
       CASE WHEN purchase."isRefund" THEN 'Reembolso' ELSE 'Saída' END,
-      account."name", institution."name", purchase."feeDescription", purchase."feeAmount"::text,
+      ${nullable("account", `account."name"`)}, ${nullable("account", `institution."name"`)}, purchase."feeDescription", purchase."feeAmount"::text,
       to_char(statement."statementDate", 'MM/YYYY'), purchase."installments"::text,
       CASE WHEN purchase."installments" IS NOT NULL THEN concat(purchase."installments", 'x') END,
       purchase."installmentAmount"::text,
@@ -215,7 +270,7 @@ WITH combined AS (
   JOIN "FinancialAccount" account ON account."id" = card."financialAccountId"
   LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
   LEFT JOIN "DebtSplit" debt_split ON debt_split."creditPurchaseId" = purchase."id" AND debt_split."userId" = purchase."userId"
-  WHERE purchase."userId" = $1 AND purchase."currentInstallment" = 1
+  WHERE ${purchaseScope(view, "purchase")} AND purchase."currentInstallment" = 1
 )
 -- Preserve the database's timestamp without time zone for the next page boundary.
 SELECT combined.*, to_char("date", 'YYYY-MM-DD') AS "cursorDate",
@@ -236,10 +291,16 @@ WHERE ($2::date IS NULL OR "date" >= $2::date)
   AND ($10::date IS NULL OR ("date", "createdAt", "sourceRank", "id") < ($10::date, $11::timestamp, $12::integer, $13::text))
 ORDER BY "date" DESC, "createdAt" DESC, "sourceRank" DESC, "id" DESC
 LIMIT $14`;
+};
 
-export async function listTransactionsPage(userId: string, input: ListTransactionsPageInput) {
+export async function listTransactionsPage(
+	userId: string,
+	input: ListTransactionsPageInput,
+	view: ViewContext = ownView(userId),
+) {
 	const limit = Math.min(input.limit ?? 50, 100);
-	const currentFilterHash = transactionPageFilterHash(input, userId);
+	const currentFilterHash = transactionPageFilterHash(input, userId, view);
+	const listSql = buildListSql(view);
 	const cursor = decodeTransactionCursor(input.cursor, currentFilterHash);
 	// rc22's public SQL builder supports lateral joins, but exposes no UNION ALL API.
 	// Keep one combined query so both sources share stable keyset ordering and limit.
@@ -250,7 +311,7 @@ export async function listTransactionsPage(userId: string, input: ListTransactio
 		const candidates = `WITH candidates AS MATERIALIZED (
 			SELECT * FROM (
 				SELECT t."id", t."date", t."createdAt", 0 AS "sourceRank"
-				FROM "Transaction" t WHERE t."userId"=$1
+				FROM "Transaction" t WHERE ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}
 				AND ($2::date IS NULL OR t."date">=$2) AND ($3::date IS NULL OR t."date"<=$3)
 				AND ($4::text IS NULL OR t."type"::text=$4)
 				AND ($6::text IS NULL OR t."originFinancialAccountId"=$6 OR t."destinationFinancialAccountId"=$6)
@@ -258,7 +319,7 @@ export async function listTransactionsPage(userId: string, input: ListTransactio
 				UNION ALL
 				SELECT p."id", p."purchaseDate", p."createdAt", 1
 				FROM "CreditConsumption" p JOIN "CreditCard" c ON c."id"=p."creditCardId"
-				WHERE p."userId"=$1 AND p."currentInstallment"=1
+				WHERE ${purchaseScope(view, "p")} AND p."currentInstallment"=1
 				AND ($2::date IS NULL OR p."purchaseDate">=$2) AND ($3::date IS NULL OR p."purchaseDate"<=$3)
 				AND ($4::text IS NULL OR CASE WHEN p."isRefund" THEN 'REFUND' ELSE 'EXPENSE' END=$4)
 				AND ($6::text IS NULL OR c."financialAccountId"=$6)
@@ -293,6 +354,7 @@ export async function listTransactionsPage(userId: string, input: ListTransactio
 		cursor?.sourceRank ?? null,
 		cursor?.id ?? null,
 		limit + 1,
+		view.ownerIds,
 	]);
 	const hasMore = rows.length > limit;
 	const page = rows.slice(0, limit);
@@ -350,7 +412,7 @@ export async function listTransactionsPage(userId: string, input: ListTransactio
 						functions.and(
 							functions.eq(fields.entityType, "Transaction"),
 							functions.in(fields.entityId, transactionIds),
-							functions.eq(fields.userId, userId),
+							functions.in(fields.userId, view.ownerIds),
 						),
 					)
 					.build(),

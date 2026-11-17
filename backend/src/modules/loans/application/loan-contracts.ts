@@ -7,8 +7,10 @@ import {
 } from "@zaimu/finance/loan-contract";
 import { legacyLoanBook, loanBookPaymentRows } from "@zaimu/finance/loan-legacy";
 import { visibleInstitution } from "~/modules/accounts/application/universal-institutions";
+import type { ViewContext } from "~/modules/auth/view-context";
 import { assertSupportedCurrency } from "~/modules/currencies/application/currency-defaults";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { loanScopeSql } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { db, executeStatement, nullableNumeric, queryRaw, queryRows } from "~/shared/infra/sql";
 
@@ -99,6 +101,20 @@ const loanBookFromRows = (row: LoanRow, payments: LoanPaymentRow[]): LoanContrac
 		})),
 	);
 };
+/** Owner of a loan visible in the view (own or shared); 404 when missing, revoked or outside the view. */
+export async function visibleLoanOwner(view: ViewContext, id: string): Promise<string> {
+	const params = { actor: "$1", owners: "$3" };
+	const [row] = await queryRaw<{ ownerId: string }>(
+		`SELECT loan."userId" AS "ownerId" FROM "Loan" loan WHERE loan."id"=$2 AND ${loanScopeSql(view, "loan", params)}`,
+		[view.actorId, id, view.ownerIds],
+	);
+	if (!row) throw new HttpException("Empréstimo não encontrado", 404);
+	return row.ownerId;
+}
+/** Read-only contract of a loan visible in the view. */
+export async function loadViewLoanBook(view: ViewContext, id: string): Promise<LoanContractBook> {
+	return loadLoanBook(await visibleLoanOwner(view, id), id);
+}
 export async function loadLoanBook(userId: string, id: string, lock = false): Promise<LoanContractBook> {
 	if (lock)
 		await queryRows(

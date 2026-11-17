@@ -34,12 +34,20 @@ import { assertFinancialAccountYieldSettings } from "~/modules/accounts/domain/a
 import { assertRewardsAccountDetails } from "~/modules/accounts/domain/assert-rewards-account-details";
 import type { YieldPeriod } from "~/modules/accounts/domain/calculate-financial-account-yields";
 import { assertDirectOwnership, requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
 import { recalculateCreditCardDueDates } from "~/modules/creditCards/application/normalized-credit-book";
 import { CardCalendarPeriodDTO } from "~/modules/creditCards/infra/elysia/CardCalendarPeriodDTO";
 import { supportedCurrencies } from "~/modules/currencies/application/currency-catalog";
 import { assertSupportedCurrency, defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { CurrencyDTO } from "~/modules/currencies/application/financial-money";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import {
+	accessSql,
+	accountScopeSql,
+	scopeValues,
+	viewCacheParameters,
+} from "~/modules/sharing/application/shared-scope";
+import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
 import { supportedCountryCodes } from "~/modules/yield-calendar/calendar-source";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
 import { HttpException } from "~/shared/errors";
@@ -57,9 +65,10 @@ import {
 import {
 	accountHoldings,
 	accountHoldingsByAccount,
+	accountHoldingsForOwners,
 	saveAccountHoldings,
 } from "../../application/account-holdings";
-import { financialAccountContextSql } from "../../application/financial-account-context-sql";
+import { scopedFinancialAccountContextSql } from "../../application/financial-account-context-sql";
 import {
 	accountCardRules,
 	institutionCardRules,
@@ -198,12 +207,13 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 	.get(
 		"/options",
 		async ({ request, set, query }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"accounts:list",
-				{ type: query.type, view: "options-v1" },
-				() => listFinancialAccountOptions(userId, query.type),
+				viewCacheParameters(view, { type: query.type, view: "options-v1" }),
+				() => listFinancialAccountOptions(userId, query.type, view),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -219,12 +229,14 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			response: {
 				200: t.Array(
 					t.Object({
+						access: DataAccess,
 						assets: t.Array(HoldingDTO),
 						currency: t.Nullable(t.String()),
 						id: Id,
 						institution: t.Nullable(t.Object({ name: t.String() })),
 						isHidden: t.Boolean(),
 						name: t.Nullable(t.String()),
+						ownerId: t.String(),
 						type: FinancialAccountType,
 						yieldCurrency: t.Nullable(t.String()),
 					}),
@@ -236,53 +248,69 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 	.get(
 		"/",
 		async ({ request, set }) => {
-			const userId = await requireUserId(request);
-			const cached = await distributedCache.remember(userId, "accounts:list", {}, async () => {
-				const rows = await queryRaw<{
-					account: { id: string; userId: string; type: string; institutionId: string | null };
-					institution: { id: string; name: string; aliases?: string[] | null } | null;
-					card: Record<string, unknown> | null;
-					rewards: Record<string, unknown> | null;
-				}>(financialAccountContextSql, [userId]);
-				const accounts = rows.map(row => row.account);
-				// Independent reads: issue them together instead of one after another.
-				const [policies, profileContext, balances, holdings] = await Promise.all([
-					getFinancialInstitutionYieldPolicies([
-						...new Set(rows.flatMap(row => (row.institution ? [row.institution.id] : []))),
-					]),
-					getInstitutionProfileContext(accounts.map(account => account.id)),
-					getFinancialAccountBalances(
-						rows.filter(row => row.rewards?.kind === "POINTS").map(row => row.account.id),
-						businessNow(),
-						accounts.filter(account =>
-							rows.some(row => row.account.id === account.id && row.rewards?.kind === "POINTS"),
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
+			const cached = await distributedCache.remember(
+				userId,
+				"accounts:list",
+				viewCacheParameters(view, {}),
+				async () => {
+					const rows = await queryRaw<{
+						account: {
+							id: string;
+							userId: string;
+							type: string;
+							institutionId: string | null;
+						};
+						institution: { id: string; name: string; aliases?: string[] | null } | null;
+						card: Record<string, unknown> | null;
+						rewards: Record<string, unknown> | null;
+					}>(scopedFinancialAccountContextSql(view), [...scopeValues(view)]);
+					const accounts = rows.map(row => row.account);
+					// Independent reads: issue them together instead of one after another.
+					const [policies, profileContext, balances, holdings] = await Promise.all([
+						getFinancialInstitutionYieldPolicies([
+							...new Set(rows.flatMap(row => (row.institution ? [row.institution.id] : []))),
+						]),
+						getInstitutionProfileContext(accounts.map(account => account.id)),
+						getFinancialAccountBalances(
+							rows.filter(row => row.rewards?.kind === "POINTS").map(row => row.account.id),
+							businessNow(),
+							accounts.filter(account =>
+								rows.some(
+									row => row.account.id === account.id && row.rewards?.kind === "POINTS",
+								),
+							),
 						),
-					),
-					accountHoldingsByAccount(userId),
-				]);
-				return Promise.all(
-					rows.map(async ({ account, institution, card, rewards }) => ({
-						...account,
-						assets: holdings.get(account.id) ?? [],
-						...profileContext.get(account.id),
-						balance:
-							account.type === "REWARDS" && rewards?.kind === "POINTS"
-								? (balances.get(account.id) ?? 0)
+						view.includeShared
+							? accountHoldingsForOwners([...new Set(accounts.map(account => account.userId))])
+							: accountHoldingsByAccount(userId),
+					]);
+					return Promise.all(
+						rows.map(async ({ account, institution, card, rewards }) => ({
+							...account,
+							assets: holdings.get(account.id) ?? [],
+							...profileContext.get(account.id),
+							balance:
+								account.type === "REWARDS" && rewards?.kind === "POINTS"
+									? (balances.get(account.id) ?? 0)
+									: null,
+							...(account.type === "CREDIT_CARD" ? { creditCard: card } : {}),
+							...(account.type === "REWARDS" ? { rewardsAccount: rewards } : {}),
+							institution: institution
+								? {
+										...withInstitutionAlias(
+											institution,
+											(account as { institutionAlias?: string | null })
+												.institutionAlias,
+										),
+										yieldPolicies: policies.get(institution.id) ?? [],
+									}
 								: null,
-						...(account.type === "CREDIT_CARD" ? { creditCard: card } : {}),
-						...(account.type === "REWARDS" ? { rewardsAccount: rewards } : {}),
-						institution: institution
-							? {
-									...withInstitutionAlias(
-										institution,
-										(account as { institutionAlias?: string | null }).institutionAlias,
-									),
-									yieldPolicies: policies.get(institution.id) ?? [],
-								}
-							: null,
-					})),
-				);
-			});
+						})),
+					);
+				},
+			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			if (request.headers.get("if-none-match") === cached.etag) {
@@ -298,13 +326,14 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 	.get(
 		"/:id",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"accounts:detail",
-				{ id: params.id },
+				viewCacheParameters(view, { id: params.id }),
 				async () => {
-					const account = await queryFirst(
+					const found = await queryFirst(
 						db.sql.public.FinancialAccount.select(
 							"id",
 							"userId",
@@ -329,22 +358,34 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"updatedAt",
 						)
 							.where((fields, functions) =>
-								functions.and(
-									functions.eq(fields.id, params.id),
-									functions.eq(fields.userId, userId),
-								),
+								view.includeShared
+									? functions.eq(fields.id, params.id)
+									: functions.and(
+											functions.eq(fields.id, params.id),
+											functions.eq(fields.userId, userId),
+										),
 							)
 							.limit(1)
 							.build(),
 					);
-
-					if (!account) {
-						throw new HttpException("FinancialAccount not found", 404);
+					if (!found) throw new HttpException("FinancialAccount not found", 404);
+					let access: "OWNER" | "EDIT" | "VIEW" = "OWNER";
+					if (view.includeShared) {
+						const sharing = { actor: "$1", owners: "$2" };
+						const [visible] = await queryRaw<{ access: "OWNER" | "EDIT" | "VIEW" }>(
+							`SELECT ${accessSql("a", "FinancialAccount", sharing)} AS "access" FROM "FinancialAccount" a WHERE a."id"=$3 AND ${accountScopeSql(view, "a", sharing)}`,
+							[...scopeValues(view), params.id],
+						);
+						if (!visible) throw new HttpException("FinancialAccount not found", 404);
+						access = visible.access;
 					}
+					const account = { ...found, access, ownerId: found.userId };
+					// Institution and holdings belong to the account's owner, not the viewer.
+					const ownerId = found.userId;
 
 					const loadInstitution = async () => {
 						const institution = account.institutionId
-							? await visibleInstitution(userId, account.institutionId)
+							? await visibleInstitution(ownerId, account.institutionId)
 							: null;
 						return institution
 							? {
@@ -391,7 +432,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						] = await Promise.all([
 							loadInstitution(),
 							loadYieldRateHistories(),
-							accountHoldings(userId, account.id),
+							accountHoldings(ownerId, account.id),
 							getInstitutionProfileContext([account.id]),
 							queryFirst(
 								db.sql.public.CreditCard.select(
@@ -438,7 +479,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							await Promise.all([
 								loadInstitution(),
 								loadYieldRateHistories(),
-								accountHoldings(userId, account.id),
+								accountHoldings(ownerId, account.id),
 								queryFirst(
 									db.sql.public.RewardsAccount.select(
 										"id",
@@ -473,7 +514,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 					const [institutionWithYieldPolicies, yieldRateHistories, assets] = await Promise.all([
 						loadInstitution(),
 						loadYieldRateHistories(),
-						accountHoldings(userId, account.id),
+						accountHoldings(ownerId, account.id),
 					]);
 					return {
 						...account,

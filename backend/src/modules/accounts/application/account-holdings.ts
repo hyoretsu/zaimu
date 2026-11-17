@@ -38,6 +38,14 @@ export async function accountHoldingsByAccount(userId: string) {
 	return grouped;
 }
 
+/** Holdings of the accounts of several owners (shared views), grouped by account id. */
+export async function accountHoldingsForOwners(ownerIds: string[]) {
+	const merged = new Map<string, { assetCode: string; balance: string }[]>();
+	for (const grouped of await Promise.all(ownerIds.map(accountHoldingsByAccount)))
+		for (const [accountId, holdings] of grouped) merged.set(accountId, holdings);
+	return merged;
+}
+
 /** Holdings are denomination declarations, never an alternative ledger write API. */
 export async function saveAccountHoldings(accountId: string, assets: AccountHoldingInput[] | undefined) {
 	const declared = assets ?? [];

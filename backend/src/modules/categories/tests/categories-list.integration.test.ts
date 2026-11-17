@@ -14,6 +14,8 @@ mock.module("~/modules/auth", () => ({
 	requireUserId: async () => "a",
 }));
 
+mock.module("~/modules/auth/session", () => ({ requireUserId: async () => "a" }));
+
 const { CategoriesController, listCategoryRows } = await import("../infra/elysia/CategoriesController");
 const app = new Elysia().use(GlobalPlugin).use(CategoriesController);
 

@@ -14,6 +14,7 @@ const url = requireFixtureUrl("DATABASE_TEST_URL");
 let currentUser = "owner";
 const enqueued: unknown[][] = [];
 mock.module("~/modules/auth", () => ({ requireUserId: async () => currentUser }));
+mock.module("~/modules/auth/session", () => ({ requireUserId: async () => currentUser }));
 mock.module("~/modules/reference-rates/application/reference-rate-jobs", () => ({
 	enqueueAccountYieldRecalculation: async (...args: unknown[]) => {
 		enqueued.push(args);

@@ -4,8 +4,10 @@ import { toMinorUnits } from "@zaimu/finance/money";
 import { pendingStatementPayments } from "@zaimu/finance/payment-suggestions";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { monetaryBalancesSql } from "~/modules/accounts/application/monetary-balances-sql";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { resolveFinancialMoney } from "~/modules/currencies/application/financial-money";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { accountIdScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction, withTransaction } from "~/shared/infra/sql";
 import { hasPaymentBalance } from "../domain/statement-balance";
@@ -13,22 +15,22 @@ import { loadCreditBook, readCreditBook } from "./normalized-credit-book";
 import { presentSuggestedPayment } from "./present-suggested-payment";
 import { recalculateStatementPayments } from "./statement-payments";
 
-export async function getPaymentSuggestions(userId: string) {
-	const cards = await queryRaw<{ id: string; paymentAccountId: string; cardName: string }>(
+export async function getPaymentSuggestions(userId: string, view: ViewContext = ownView(userId)) {
+	const cards = await queryRaw<{ id: string; paymentAccountId: string; cardName: string; ownerId: string }>(
 		`
-SELECT c."id", COALESCE(c."paymentAccountId",s."id",p."id") AS "paymentAccountId", COALESCE(a."name",i."name",'Cartão de crédito') AS "cardName"
+SELECT c."id", a."userId" AS "ownerId", COALESCE(c."paymentAccountId",s."id",p."id") AS "paymentAccountId", COALESCE(a."name",i."name",'Cartão de crédito') AS "cardName"
 FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id"=c."financialAccountId"
 LEFT JOIN "FinancialInstitution" i ON i."id"=a."institutionId"
 LEFT JOIN "FinancialAccount" s ON s."userId"=a."userId" AND s."isDefaultForStatements" AND NOT s."isHidden" AND s."type" IN ('CHECKING','CASH','SAVINGS','INVESTMENT')
 LEFT JOIN "FinancialAccount" p ON p."userId"=a."userId" AND p."isPrimary" AND NOT p."isHidden" AND p."type" IN ('CHECKING','CASH')
 JOIN "FinancialAccount" payer ON payer."id"=COALESCE(c."paymentAccountId",s."id",p."id") AND payer."userId"=a."userId" AND NOT payer."isHidden"
-WHERE a."userId"=$1 AND NOT a."isHidden" AND c."paymentSuggestionsEnabled"`,
-		[userId],
+WHERE ${accountIdScopeSql(view, 'c."financialAccountId"', { actor: "$1", owners: "$2" })} AND NOT a."isHidden" AND c."paymentSuggestionsEnabled"`,
+		[...scopeValues(view)],
 	);
 	return (
 		await Promise.all(
 			cards.map(async card =>
-				pendingStatementPayments(await readCreditBook(userId, card.id, false)).map(row => ({
+				pendingStatementPayments(await readCreditBook(userId, card.id, false, view)).map(row => ({
 					...row,
 					cardName: card.cardName,
 					financialAccountId: card.paymentAccountId,

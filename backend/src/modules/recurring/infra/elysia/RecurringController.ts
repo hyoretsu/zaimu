@@ -1,15 +1,16 @@
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
+import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
 import { strictJsonBody } from "~/shared/infra/elysia/strict-json-body";
 import { associateRecurrence } from "../../application/associate-recurrence";
 import { getCachedRecurrenceHistory } from "../../application/recurrence-history";
 import {
 	deleteRecurrence,
-	getStoredRecurrence,
-	listRecurrenceSummaries,
+	getViewRecurrence,
+	listViewRecurrenceSummaries,
 	materializeRecurrence,
-	presentRecurrence,
 	saveRecurrence,
 } from "../../application/recurrences";
 import {
@@ -21,7 +22,8 @@ import {
 	RecurrenceHistoryReturn,
 	RecurrenceReturn,
 	RecurrenceSuccessReturn,
-	RecurrenceSummaryReturn,
+	RecurrenceSummaryViewReturn,
+	RecurrenceViewReturn,
 	ReplayRecurrenceBody,
 	ReplayRecurrenceReturn,
 	UpdateRecurrenceBody,
@@ -38,12 +40,12 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 	.get(
 		"/",
 		async ({ request, query, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
 			const cached = await distributedCache.remember(
-				userId,
+				view.actorId,
 				"schedules:overview",
-				{ isActive: query.isActive, version: 3 },
-				() => listRecurrenceSummaries(userId, query.isActive),
+				viewCacheParameters(view, { isActive: query.isActive, version: 3 }),
+				() => listViewRecurrenceSummaries(view, query.isActive),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -56,18 +58,18 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 		{
 			detail: { operationId: "getRecurring" },
 			query: t.Object({ isActive: t.Optional(t.Boolean()) }),
-			response: t.Array(RecurrenceSummaryReturn),
+			response: t.Array(RecurrenceSummaryViewReturn),
 		},
 	)
 	.get(
 		"/:id",
 		async ({ request, params, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
 			const cached = await distributedCache.remember(
-				userId,
+				view.actorId,
 				"schedules:detail",
-				{ id: params.id, version: 3 },
-				async () => presentRecurrence(await getStoredRecurrence(userId, params.id)),
+				viewCacheParameters(view, { id: params.id, version: 3 }),
+				() => getViewRecurrence(view, params.id),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -77,7 +79,7 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 			}
 			return cached.value;
 		},
-		{ detail: { operationId: "getRecurringById" }, params, response: RecurrenceReturn },
+		{ detail: { operationId: "getRecurringById" }, params, response: RecurrenceViewReturn },
 	)
 	.post("/", async ({ request, body }) => saveRecurrence(await requireUserId(request), body), {
 		body: RecurrenceBody,
@@ -108,8 +110,15 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 	.get(
 		"/:id/history",
 		async ({ request, params, query, set }) => {
-			const userId = await requireUserId(request);
-			const cached = await getCachedRecurrenceHistory(userId, params.id, query);
+			const view = await requireViewContext(request);
+			const cached = await getCachedRecurrenceHistory(
+				view.actorId,
+				params.id,
+				query,
+				undefined,
+				undefined,
+				view,
+			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			if (request.headers.get("if-none-match") === cached.etag) {

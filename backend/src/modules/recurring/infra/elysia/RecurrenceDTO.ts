@@ -1,5 +1,6 @@
 import { t } from "elysia";
 import { DebtSplitInputDTO, DebtSplitReturnDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
+import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
 
 const Id = t.String({ maxLength: 36, minLength: 1 });
 const NullableId = t.Nullable(Id);
@@ -54,6 +55,10 @@ export const RecurrenceReturn = t.Object({
 	userId: Id,
 });
 export const RecurrenceSummaryReturn = t.Omit(RecurrenceReturn, ["debtSplit"]);
+/** Read shapes: sync keeps the base returns; reads add the owner and the viewer's access. */
+const viewFields = { access: DataAccess, ownerId: t.String() };
+export const RecurrenceViewReturn = t.Object({ ...RecurrenceReturn.properties, ...viewFields });
+export const RecurrenceSummaryViewReturn = t.Object({ ...RecurrenceSummaryReturn.properties, ...viewFields });
 export const RecurrenceHistoryItem = t.Object({
 	changedAt: t.String(),
 	field: t.String(),

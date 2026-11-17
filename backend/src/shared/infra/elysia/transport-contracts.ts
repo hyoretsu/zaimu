@@ -2,6 +2,7 @@ import { t } from "elysia";
 import { RefundImportReviewDTO } from "~/modules/credit-card-imports/infra/elysia/CreditCardImportsDTO";
 import { CardCalendarPeriodDTO } from "~/modules/creditCards/infra/elysia/CardCalendarPeriodDTO";
 import { LoanContractBookDTO } from "~/modules/loans/infra/elysia/LoanContractDTO";
+import { sharedOwnership } from "./transport-ownership";
 
 export const OpenFinanceBindingReturn = t.Object({
 	connectionId: t.String(),
@@ -228,6 +229,7 @@ export const CreditCardStatementReturn = t.Object({
 export type CreditCardStatementReturn = typeof CreditCardStatementReturn.static;
 
 export const CreditCardReturn = t.Object({
+	...sharedOwnership,
 	accountName: t.Optional(t.Union([t.Null(), t.String()])),
 	calendarHistory: t.Optional(t.Nullable(t.Array(CardCalendarPeriodDTO))),
 	cashbackAccountId: t.Optional(t.Union([t.Null(), t.String()])),
@@ -284,6 +286,7 @@ export const RewardsAccountReturn = t.Object({
 export type RewardsAccountReturn = typeof RewardsAccountReturn.static;
 
 export const FinancialAccountReturn = t.Object({
+	...sharedOwnership,
 	assets: t.Array(t.Object({ assetCode: t.String(), balance: t.String() })),
 	balance: t.Union([t.Null(), t.Number()]),
 	cardRulesProfiles: t.Optional(
@@ -387,10 +390,12 @@ export const FinancialAccountYieldReturn = t.Object({
 export type FinancialAccountYieldReturn = typeof FinancialAccountYieldReturn.static;
 
 export const CategoryReturn = t.Object({
+	access: t.Optional(t.Union([t.Literal("OWNER"), t.Literal("EDIT"), t.Literal("VIEW")])),
 	color: t.Optional(t.Union([t.Null(), t.String()])),
 	icon: t.Optional(t.Union([t.Null(), t.String()])),
 	id: t.String(),
 	name: t.String(),
+	ownerId: t.Optional(t.String()),
 	parentId: t.Optional(t.Union([t.Null(), t.String()])),
 	userId: t.String(),
 });
@@ -747,6 +752,7 @@ export const DebtSplitSummaryReturn = t.Object({
 export type DebtSplitSummaryReturn = typeof DebtSplitSummaryReturn.static;
 
 export const TransactionReturn = t.Object({
+	...sharedOwnership,
 	amount: t.Union([t.String(), t.Number()]),
 	bookingCurrency: t.Optional(t.String()),
 	conversionSource: t.Optional(
@@ -943,6 +949,7 @@ export type DashboardPeriodReturn = typeof DashboardPeriodReturn.static;
 export const DashboardReturn = t.Object({
 	accounts: t.Array(
 		t.Object({
+			...sharedOwnership,
 			balance: t.Number(),
 			currency: t.Optional(t.String()),
 			id: t.String(),
@@ -980,6 +987,7 @@ export const DashboardReturn = t.Object({
 	),
 	creditCards: t.Array(
 		t.Object({
+			...sharedOwnership,
 			availableLimit: t.Number(),
 			creditLimit: t.Number(),
 			currency: t.Optional(t.String()),
@@ -1023,6 +1031,7 @@ export const DashboardReturn = t.Object({
 	]),
 	forecasts: t.Array(
 		t.Object({
+			...sharedOwnership,
 			amount: t.Number(),
 			date: t.String(),
 			direction: t.Union([t.Literal("INCOME"), t.Literal("EXPENSE")]),
@@ -1125,6 +1134,7 @@ export const DebtInvitationReturn = t.Object({
 export type DebtInvitationReturn = typeof DebtInvitationReturn.static;
 
 export const LoanReturn = t.Object({
+	...sharedOwnership,
 	amortization: t.Union([t.Literal("PRICE"), t.Literal("SAC")]),
 	contractBook: t.Optional(t.Nullable(LoanContractBookDTO)),
 	currency: t.Optional(t.String()),

@@ -7,8 +7,10 @@
 		"backend/src/modules/transaction-imports/tests/import-file-leases.integration.test.ts",
 		"backend/src/modules/creditCards/tests/statement-owner.integration.test.ts",
 		"backend/src/modules/creditCards/tests/statement-reads.integration.test.ts",
+		"backend/src/modules/creditCards/tests/shared-credit-cards.integration.test.ts",
 		"backend/src/modules/currencies/tests/currency-default-cache.integration.test.ts",
 		"backend/src/modules/accounts/tests/account-options.integration.test.ts",
+		"backend/src/modules/accounts/tests/shared-reads.integration.test.ts",
 		"backend/src/modules/accounts/tests/balance-adjustments.integration.test.ts",
 		"backend/src/modules/monthly-budgets/tests/monthly-budgets.integration.test.ts",
 		"backend/src/modules/account-transfers/tests/account-transfers.integration.test.ts",
@@ -36,8 +38,11 @@
 		"backend/src/modules/categories/tests/categories-list.integration.test.ts",
 		"backend/src/modules/taxes/tests/taxes-admin.integration.test.ts",
 		"backend/src/modules/loans/tests/loan-contracts.integration.test.ts",
+		"backend/src/modules/loans/tests/shared-reads.integration.test.ts",
 		"backend/src/modules/reference-rates/tests/daily-account-yields.integration.test.ts",
-		"backend/src/modules/sharing/tests/data-shares.integration.test.ts"
+		"backend/src/modules/sharing/tests/data-shares.integration.test.ts",
+		"backend/src/modules/transactions/tests/shared-transactions.integration.test.ts",
+		"backend/src/modules/dashboard/tests/dashboard-sharing.integration.test.ts"
 	],
 	"backend:unit": [
 		"backend/src/shared/infra/compute/offload.test.ts",

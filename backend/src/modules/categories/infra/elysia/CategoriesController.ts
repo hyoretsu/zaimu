@@ -1,86 +1,74 @@
 import Elysia, { t } from "elysia";
 import { assertDirectOwnership, requireUserId } from "~/modules/auth";
+import { ownView, requireViewContext, type ViewContext } from "~/modules/auth/view-context";
+import {
+	accessSql,
+	scopeValues,
+	tagScopeSql,
+	viewCacheParameters,
+} from "~/modules/sharing/application/shared-scope";
 import { catalogFilterHash, catalogPage, decodeCatalogCursor } from "~/shared/application/catalog-pagination";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
-import { db, executeStatement, queryFirst, queryRows } from "~/shared/infra/sql";
+import { db, executeStatement, queryFirst, queryRaw } from "~/shared/infra/sql";
 import { categoryLookupIds } from "../../application/category-lookup";
 import { CategoryPageReturn, CategorySummaryReturn } from "./CategoriesDTO";
 
-const textCodec = "pg/text@1";
-const boolCodec = "pg/bool@1";
-const categoryColumns = ["id", "name", "userId", "color", "icon", "parentId"] as const;
+interface CategoryRow {
+	access: "OWNER" | "EDIT" | "VIEW";
+	color: string | null;
+	icon: string | null;
+	id: string;
+	name: string;
+	ownerId: string;
+	parentId: string | null;
+	userId: string;
+}
+
+const categoryScope = (view: ViewContext) => tagScopeSql(view, "category", { actor: "$1", owners: "$2" });
+const categoryAccess = accessSql("category", "Category", { actor: "$1" });
 
 /**
- * Category catalog page rows for one user. Ownership, projection and limit use the typed builder; only the
- * PostgreSQL-specific capabilities the builder lacks (public.normalize_search, strpos, COLLATE "C") are
- * expressed as typed, fully parameterized raw expressions. Order and cursor are byte-wise ("C") on (name, id).
+ * Category catalog page rows visible to the view (own tags plus tags shared by accepted owners).
+ * Order and cursor are byte-wise ("C") on (name, id).
  */
 export const listCategoryRows = (
 	userId: string,
 	search: string,
 	cursor: { id: string; name: string } | undefined,
 	rowLimit: number,
+	view: ViewContext = ownView(userId),
 ) =>
-	queryRows(
-		db.sql.public.Category.select(...categoryColumns)
-			.where((fields, functions) => {
-				const cName = functions.raw`${fields.name} COLLATE "C"`.returns(textCodec);
-				const cId = functions.raw`${fields.id} COLLATE "C"`.returns(textCodec);
-				return functions.and(
-					functions.eq(fields.userId, userId),
-					functions.raw`strpos(public.normalize_search(${fields.name}), public.normalize_search(${search})) > 0`.returns(
-						boolCodec,
-					),
-					...(cursor
-						? [
-								functions.or(
-									functions.gt(
-										cName,
-										functions.raw`${cursor.name}::text COLLATE "C"`.returns(textCodec),
-									),
-									functions.and(
-										functions.eq(
-											cName,
-											functions.raw`${cursor.name}::text COLLATE "C"`.returns(
-												textCodec,
-											),
-										),
-										functions.gt(
-											cId,
-											functions.raw`${cursor.id}::text COLLATE "C"`.returns(textCodec),
-										),
-									),
-								),
-							]
-						: []),
-				);
-			})
-			.orderBy((fields, functions) => functions.raw`${fields.name} COLLATE "C"`.returns(textCodec), {
-				direction: "asc",
-			})
-			.orderBy((fields, functions) => functions.raw`${fields.id} COLLATE "C"`.returns(textCodec), {
-				direction: "asc",
-			})
-			.limit(rowLimit)
-			.build(),
+	queryRaw<CategoryRow>(
+		`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon",category."parentId"
+ FROM "Category" category
+ WHERE ${categoryScope(view)}
+ AND strpos(public.normalize_search(category."name"), public.normalize_search($3::text)) > 0
+ AND ($4::text IS NULL OR (category."name" COLLATE "C", category."id" COLLATE "C") > ($4::text COLLATE "C", $5::text COLLATE "C"))
+ ORDER BY category."name" COLLATE "C" ASC, category."id" COLLATE "C" ASC LIMIT $6`,
+		[...scopeValues(view), search, cursor?.name ?? null, cursor?.id ?? null, rowLimit],
 	);
 
 export const CategoriesController = new Elysia({ prefix: "/categories" })
 	.get(
 		"/",
 		async ({ request, query, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const search = (query.search ?? "").trim();
 			const limit = query.limit ?? 50;
-			const hash = catalogFilterHash(userId, "categories", search);
+			const hash = catalogFilterHash(
+				userId,
+				"categories",
+				view.includeShared ? `${view.key}|${search}` : search,
+			);
 			const cursor = decodeCatalogCursor(query.cursor, hash);
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:list",
-				{ cursor: query.cursor, limit, search, version: 2 },
+				viewCacheParameters(view, { cursor: query.cursor, limit, search, version: 2 }),
 				async () => {
-					const rows = await listCategoryRows(userId, search, cursor ?? undefined, limit + 1);
+					const rows = await listCategoryRows(userId, search, cursor ?? undefined, limit + 1, view);
 					return catalogPage(rows, limit, hash);
 				},
 			);
@@ -105,37 +93,20 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 	.get(
 		"/lookup",
 		async ({ request, query, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const ids = categoryLookupIds(query.ids);
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:detail",
-				{ ids, version: 1 },
+				viewCacheParameters(view, { ids, version: 1 }),
 				async () => {
 					if (!ids.length) return [];
-					return queryRows(
-						db.sql.public.Category.select(...categoryColumns)
-							.where((fields, functions) =>
-								functions.and(
-									functions.eq(fields.userId, userId),
-									functions.in(fields.id, ids),
-								),
-							)
-							.orderBy(
-								(fields, functions) =>
-									functions.raw`${fields.name} COLLATE "C"`.returns(textCodec),
-								{
-									direction: "asc",
-								},
-							)
-							.orderBy(
-								(fields, functions) =>
-									functions.raw`${fields.id} COLLATE "C"`.returns(textCodec),
-								{
-									direction: "asc",
-								},
-							)
-							.build(),
+					return queryRaw<CategoryRow>(
+						`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon",category."parentId"
+ FROM "Category" category WHERE ${categoryScope(view)} AND category."id"=ANY($3::varchar[])
+ ORDER BY category."name" COLLATE "C" ASC, category."id" COLLATE "C" ASC`,
+						[...scopeValues(view), ids],
 					);
 				},
 			);
@@ -156,31 +127,17 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 	.get(
 		"/:id",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:detail",
-				{ id: params.id },
+				viewCacheParameters(view, { id: params.id }),
 				async () => {
-					const category = await queryFirst(
-						db.sql.public.Category.select(
-							"id",
-							"userId",
-							"name",
-							"color",
-							"icon",
-							"parentId",
-							"createdAt",
-							"updatedAt",
-						)
-							.where((fields, functions) =>
-								functions.and(
-									functions.eq(fields.id, params.id),
-									functions.eq(fields.userId, userId),
-								),
-							)
-							.limit(1)
-							.build(),
+					const [category] = await queryRaw<CategoryRow & { createdAt: Date; updatedAt: Date }>(
+						`SELECT category."id",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."name",category."color",category."icon",category."parentId",category."createdAt",category."updatedAt"
+ FROM "Category" category WHERE category."id"=$3 AND ${categoryScope(view)}`,
+						[...scopeValues(view), params.id],
 					);
 
 					if (!category) {

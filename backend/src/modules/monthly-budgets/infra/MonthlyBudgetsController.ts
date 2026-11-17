@@ -2,23 +2,29 @@ import { businessNow } from "@zaimu/finance/time-zone";
 import { startOfDay } from "date-fns";
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
 import { defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { dateKey } from "~/modules/dashboard/application";
 import { distributedCache } from "~/shared/infra/cache";
 import { getMonthlyBudgetSummary } from "../application/monthly-budget-summary";
-import { deleteMonthlyBudget, listMonthlyBudgets, saveMonthlyBudget } from "../application/monthly-budgets";
+import {
+	deleteMonthlyBudget,
+	listViewMonthlyBudgets,
+	saveMonthlyBudget,
+} from "../application/monthly-budgets";
 import {
 	MonthlyBudgetBody,
 	MonthlyBudgetReturn,
 	MonthlyBudgetSummaryQuery,
 	MonthlyBudgetSummaryReturn,
+	MonthlyBudgetViewReturn,
 } from "./MonthlyBudgetsDTO";
 
 const params = t.Object({ id: t.String({ maxLength: 36, minLength: 1 }) });
 export const MonthlyBudgetsController = new Elysia({ prefix: "/monthly-budgets" })
-	.get("/", async ({ request }) => listMonthlyBudgets(await requireUserId(request)), {
+	.get("/", async ({ request }) => listViewMonthlyBudgets(await requireViewContext(request)), {
 		detail: { operationId: "getMonthlyBudgets", tags: ["MonthlyBudgets"] },
-		response: t.Array(MonthlyBudgetReturn),
+		response: t.Array(MonthlyBudgetViewReturn),
 	})
 	.get(
 		"/summary",

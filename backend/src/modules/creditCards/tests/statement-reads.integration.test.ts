@@ -97,15 +97,19 @@ afterAll(async () => {
 });
 
 /** Recurrence forecasts are created at request time; their creation stamps differ between any two reads. */
+// The reference predates data sharing: ownership fields on purchases are compared in shared-credit-cards.integration.test.ts.
+const sharingFields = new Set(["access", "ownerId"]);
 const stable = (value: unknown) =>
-	JSON.stringify(value, (_key, item) =>
-		item &&
-		typeof item === "object" &&
-		[(item as { id?: unknown }).id, (item as { purchaseId?: unknown }).purchaseId].some(id =>
-			String(id).startsWith("forecast:"),
-		)
-			? { ...item, createdAt: null, updatedAt: null }
-			: item,
+	JSON.stringify(value, (key, item) =>
+		sharingFields.has(key)
+			? undefined
+			: item &&
+				  typeof item === "object" &&
+				  [(item as { id?: unknown }).id, (item as { purchaseId?: unknown }).purchaseId].some(id =>
+						String(id).startsWith("forecast:"),
+				  )
+				? { ...item, createdAt: null, updatedAt: null }
+				: item,
 	);
 
 /** The controller exactly as it was before: full book in a transaction, replay twice, sequential recurrence reads. */

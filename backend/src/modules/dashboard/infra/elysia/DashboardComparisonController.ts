@@ -1,8 +1,9 @@
 import { businessNow } from "@zaimu/finance/time-zone";
 import Elysia, { t } from "elysia";
-import { requireUserId } from "~/modules/auth";
+import { requireViewContext } from "~/modules/auth/view-context";
 import { defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { DashboardComparisonQuery, PeriodReturn } from "~/modules/dashboard/application/dashboard-dtos";
+import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
 import { ComputeBusyError, ComputeTimeoutError, offload } from "~/shared/infra/compute/offload";
 import type { ComparisonJob } from "../workers/comparison.worker";
@@ -35,19 +36,26 @@ const compareInWorker = (job: ComparisonJob) =>
 export const DashboardComparisonController = new Elysia().get(
 	"/comparison",
 	async ({ query, request, set }) => {
-		const userId = await requireUserId(request);
+		const view = await requireViewContext(request);
+		const userId = view.actorId;
 		const locationCurrency = request.headers.get("X-Currency");
 		const cached = await distributedCache
 			.remember(
 				userId,
 				"dashboard",
-				{ resource: "comparison", ...query, locationCurrency, view: "currency-context-v2" },
+				viewCacheParameters(view, {
+					resource: "comparison",
+					...query,
+					locationCurrency,
+					view: "currency-context-v2",
+				}),
 				async (): Promise<DashboardComparisonReturn> =>
 					compareInWorker({
 						businessTimestamp: businessNow().toISOString(),
 						currency: await defaultCurrency(userId, locationCurrency),
 						query,
 						userId,
+						view,
 					}),
 			)
 			.catch(error => {

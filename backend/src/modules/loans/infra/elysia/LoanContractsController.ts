@@ -14,8 +14,10 @@ import { businessNow } from "@zaimu/finance/time-zone";
 import { Elysia, t } from "elysia";
 import { assertFiatHolding, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { assertBalanceAccountOwnership, requireUserId } from "~/modules/auth";
+import { ownView, requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
 import {
@@ -29,6 +31,7 @@ import {
 import {
 	insertLoanBook,
 	loadLoanBook,
+	loadViewLoanBook,
 	loanReferenceContext,
 	saveLoanBook,
 } from "../../application/loan-contracts";
@@ -64,22 +67,26 @@ const booking = async (
 };
 // The contract is a pure function of the Loan/LoanPayment rows, which every mutation path
 // invalidates through the "loan" aggregate ("loans:detail").
-const cachedLoanBook = (userId: string, id: string) =>
-	distributedCache.remember(userId, "loans:detail", { id, version: 1, view: "contract" }, () =>
-		loadLoanBook(userId, id),
+const cachedLoanBook = (view: ViewContext, id: string) =>
+	distributedCache.remember(
+		view.actorId,
+		"loans:detail",
+		viewCacheParameters(view, { id, kind: "contract", version: 1 }),
+		() => loadViewLoanBook(view, id),
 	);
 export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] }, prefix: "/loans" })
 	.get(
 		"/planner/context",
 		async ({ request, query, set }) => {
-			const userId = await requireUserId(request);
+			const view = await requireViewContext(request);
+			const userId = view.actorId;
 			// Inputs are loans, accounts, movements, schedules, debts, cards and currency preferences,
 			// whose mutations all invalidate "dashboard" (see cacheInvalidationMatrix).
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				{ currency: query.currency, view: "loan-planner-context-v1" },
-				() => loanPlannerContext(userId, query.currency),
+				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v1" }),
+				() => loanPlannerContext(userId, query.currency, view),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -182,8 +189,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.get(
 		"/:id/contract",
 		async ({ params, request, set }) => {
-			const userId = await requireUserId(request);
-			const cached = await cachedLoanBook(userId, params.id);
+			const cached = await cachedLoanBook(await requireViewContext(request), params.id);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
 			if (request.headers.get("if-none-match") === cached.etag) {
@@ -363,7 +369,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 		"/:id/simulate",
 		async ({ params, body, request }) => {
 			const book = structuredClone(
-				(await cachedLoanBook(await requireUserId(request), params.id)).value,
+				(await cachedLoanBook(ownView(await requireUserId(request)), params.id)).value,
 			);
 			const context = await loanReferenceContext(businessNow().toISOString().slice(0, 10));
 			return simulateLoanOperation(book, body, context.reference);

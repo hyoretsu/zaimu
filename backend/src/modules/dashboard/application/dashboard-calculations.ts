@@ -17,11 +17,13 @@ export type ForecastType = "CARD" | "LOAN" | "RECURRING" | "SALARY" | "SUBSCRIPT
 export type RecurrenceFrequency = "BIWEEKLY" | "DAILY" | "MONTHLY" | "WEEKLY" | "YEARLY";
 
 export interface DashboardForecast {
+	access: "EDIT" | "OWNER" | "VIEW";
 	amount: number;
 	date: string;
 	direction: ForecastDirection;
 	id: string;
 	name: string;
+	ownerId: string;
 	sourceId: string;
 	type: ForecastType;
 }

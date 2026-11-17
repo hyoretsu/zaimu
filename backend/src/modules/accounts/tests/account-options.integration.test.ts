@@ -46,12 +46,14 @@ test("options use one query, preserve hidden accounts and omit financial/private
 		for (const row of rows) {
 			expect(Object.keys(row).sort()).toEqual(
 				[
+					"access",
 					"assets",
 					"currency",
 					"id",
 					"institution",
 					"isHidden",
 					"name",
+					"ownerId",
 					"type",
 					"yieldCurrency",
 				].sort(),

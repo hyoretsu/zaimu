@@ -22,7 +22,15 @@ test("unavailable native holdings preserve decimal strings and nullable total", 
 test("native cashback accounts satisfy the dashboard response contract", () => {
 	const loaded = {
 		accounts: [
-			{ currency: "BRL", id: "cashback", institutionName: "Banco", name: "Cashback", type: "CASHBACK" },
+			{
+				access: "VIEW",
+				currency: "BRL",
+				id: "cashback",
+				institutionName: "Banco",
+				name: "Cashback",
+				ownerId: "owner-1",
+				type: "CASHBACK",
+			},
 		],
 		balanceRows: [{ accountId: "cashback", balance: 25, date: "2026-10-18" }],
 		cards: [],
@@ -31,12 +39,14 @@ test("native cashback accounts satisfy the dashboard response contract", () => {
 	const accounts = Value.Decode(DashboardReturn.properties.accounts, books.accounts);
 	expect(accounts).toEqual([
 		{
+			access: "VIEW",
 			assets: [],
 			balance: 25,
 			currency: "BRL",
 			id: "cashback",
 			institutionName: "Banco",
 			name: "Cashback",
+			ownerId: "owner-1",
 			type: "CASHBACK",
 		},
 	]);

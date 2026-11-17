@@ -1,4 +1,5 @@
 import { t } from "elysia";
+import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
 
 const Month = t.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" });
 export const MonthlyBudgetBody = t.Object({
@@ -30,6 +31,13 @@ export const MonthlyBudgetReturn = t.Object({
 	userId: t.String(),
 });
 export type MonthlyBudgetReturn = typeof MonthlyBudgetReturn.static;
+/** Read shape: the sync contract keeps `MonthlyBudgetReturn`; reads add the owner and the viewer's access. */
+export const MonthlyBudgetViewReturn = t.Object({
+	...MonthlyBudgetReturn.properties,
+	access: DataAccess,
+	ownerId: t.String(),
+});
+export type MonthlyBudgetViewReturn = typeof MonthlyBudgetViewReturn.static;
 export const SyncMonthlyBudget = t.Object({
 	...MonthlyBudgetReturn.properties,
 	baseUpdatedAt: t.Optional(t.String({ format: "date-time" })),

@@ -1,27 +1,39 @@
 import { loanPlannerHorizon, type PlannerInput } from "@zaimu/finance/loan-planner";
 import type { LoanPlannerSnapshot } from "@zaimu/finance/loan-planner-runtime";
+import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { dashboardCurrencyContext } from "~/modules/dashboard/application/dashboard-currency-context";
 import { dashboardFinancialContext } from "~/modules/dashboard/application/dashboard-financial-context";
 import { loadDashboardData } from "~/modules/dashboard/application/load-dashboard-data";
 import { loadYieldAccounts } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { loanScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { loadTaxCatalog } from "~/modules/taxes/catalog";
 import { getCountryHolidays } from "~/modules/yield-calendar/catalog";
 import { ensureProjectedCoverage } from "~/modules/yield-calendar/ensure-projected-coverage";
 import { userFinancialDate } from "~/shared/application/financial-date";
-import { db, queryRows } from "~/shared/infra/sql";
+import { queryRaw } from "~/shared/infra/sql";
 import { loadLoanBooks, loanReferenceContext } from "./loan-contracts";
-export async function loanPlannerContext(userId: string, currency: string): Promise<LoanPlannerSnapshot> {
+export async function loanPlannerContext(
+	userId: string,
+	currency: string,
+	view: ViewContext = ownView(userId),
+): Promise<LoanPlannerSnapshot> {
 	const from = await userFinancialDate(userId);
 	const today = new Date(`${from}T12:00:00`);
-	const ids = await queryRows(
-		db.sql.public.Loan.select("id")
-			.where((fields, ops) => ops.eq(fields.userId, userId))
-			.build(),
+	const params = { actor: "$1", owners: "$2" };
+	const loans = await queryRaw<{ id: string; ownerId: string }>(
+		`SELECT loan."id", loan."userId" AS "ownerId" FROM "Loan" loan WHERE ${loanScopeSql(view, "loan", params)}`,
+		[...scopeValues(view)],
 	);
-	const books = await loadLoanBooks(
-		userId,
-		ids.map(row => row.id),
+	const ownerIds = [...new Set(loans.map(row => row.ownerId))];
+	const loadedBooks = await Promise.all(
+		ownerIds.map(ownerId =>
+			loadLoanBooks(
+				ownerId,
+				loans.filter(row => row.ownerId === ownerId).map(row => row.id),
+			),
+		),
 	);
+	const books = loadedBooks.flat();
 	const input: PlannerInput = {
 		accounts: [],
 		currency,

@@ -1,8 +1,15 @@
 import { validateBudgetHierarchy } from "@zaimu/finance/monthly-budget";
+import type { ViewContext } from "~/modules/auth/view-context";
 import { assertSupportedCurrency } from "~/modules/currencies/application/currency-defaults";
+import { accessSql, budgetScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { db, numeric, param, queryFirst, queryRaw, queryRows, withRawTransaction } from "~/shared/infra/sql";
-import type { MonthlyBudgetBody, MonthlyBudgetReturn, SyncMonthlyBudget } from "../infra/MonthlyBudgetsDTO";
+import type {
+	MonthlyBudgetBody,
+	MonthlyBudgetReturn,
+	MonthlyBudgetViewReturn,
+	SyncMonthlyBudget,
+} from "../infra/MonthlyBudgetsDTO";
 import { validateMonthlyBudgetFields } from "./validate-monthly-budget";
 
 type BudgetRow = Omit<MonthlyBudgetReturn, "amount" | "createdAt" | "updatedAt" | "deletedAt"> & {
@@ -49,6 +56,18 @@ export async function listMonthlyBudgets(userId: string, includeDeleted = false)
 			.build(),
 	);
 	return (rows as unknown as BudgetRow[]).map(serialize);
+}
+/** Budgets visible in the view (own plus shared), with owner and the viewer's access level. */
+export async function listViewMonthlyBudgets(
+	view: ViewContext,
+	includeDeleted = false,
+): Promise<MonthlyBudgetViewReturn[]> {
+	const params = { actor: "$1", owners: "$2" };
+	const rows = await queryRaw<BudgetRow & { access: MonthlyBudgetViewReturn["access"] }>(
+		`SELECT ${columns.map(column => `budget."${column}"`).join(",")}, budget."userId" AS "ownerId", ${accessSql("budget", "MonthlyBudget", params)} AS "access" FROM "MonthlyBudget" budget WHERE ${budgetScopeSql(view, "budget", params)}${includeDeleted ? "" : ' AND budget."deletedAt" IS NULL'} ORDER BY budget."name" ASC, budget."id" ASC`,
+		[...scopeValues(view)],
+	);
+	return rows.map(row => ({ ...serialize(row), access: row.access, ownerId: row.userId }));
 }
 export async function validateMonthlyBudget(body: MonthlyBudgetBody, userId: string, id?: string) {
 	validateMonthlyBudgetFields(body);
