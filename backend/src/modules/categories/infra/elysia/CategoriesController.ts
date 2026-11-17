@@ -39,7 +39,7 @@ export const listCategoryRows = (
 	rowLimit: number,
 	view: ViewContext = ownView(userId),
 ) =>
-	queryRaw<CategoryRow>(
+	queryRaw<CategoryRow & Record<string, unknown>>(
 		`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon",category."parentId"
  FROM "Category" category
  WHERE ${categoryScope(view)}
@@ -102,7 +102,7 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 				viewCacheParameters(view, { ids, version: 1 }),
 				async () => {
 					if (!ids.length) return [];
-					return queryRaw<CategoryRow>(
+					return queryRaw<CategoryRow & Record<string, unknown>>(
 						`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon",category."parentId"
  FROM "Category" category WHERE ${categoryScope(view)} AND category."id"=ANY($3::varchar[])
  ORDER BY category."name" COLLATE "C" ASC, category."id" COLLATE "C" ASC`,
@@ -134,7 +134,9 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 				"categories:detail",
 				viewCacheParameters(view, { id: params.id }),
 				async () => {
-					const [category] = await queryRaw<CategoryRow & { createdAt: Date; updatedAt: Date }>(
+					const [category] = await queryRaw<
+						CategoryRow & { createdAt: Date; updatedAt: Date } & Record<string, unknown>
+					>(
 						`SELECT category."id",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."name",category."color",category."icon",category."parentId",category."createdAt",category."updatedAt"
  FROM "Category" category WHERE category."id"=$3 AND ${categoryScope(view)}`,
 						[...scopeValues(view), params.id],

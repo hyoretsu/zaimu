@@ -56,7 +56,8 @@ export const RecurrenceReturn = t.Object({
 });
 export const RecurrenceSummaryReturn = t.Omit(RecurrenceReturn, ["debtSplit"]);
 /** Read shapes: sync keeps the base returns; reads add the owner and the viewer's access. */
-const viewFields = { access: DataAccess, ownerId: t.String() };
+/** Absent on mutation responses and local data, which always belong to the signed-in user. */
+const viewFields = { access: t.Optional(DataAccess), ownerId: t.Optional(t.String()) };
 export const RecurrenceViewReturn = t.Object({ ...RecurrenceReturn.properties, ...viewFields });
 export const RecurrenceSummaryViewReturn = t.Object({ ...RecurrenceSummaryReturn.properties, ...viewFields });
 export const RecurrenceHistoryItem = t.Object({

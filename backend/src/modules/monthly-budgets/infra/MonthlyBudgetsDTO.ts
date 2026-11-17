@@ -34,8 +34,8 @@ export type MonthlyBudgetReturn = typeof MonthlyBudgetReturn.static;
 /** Read shape: the sync contract keeps `MonthlyBudgetReturn`; reads add the owner and the viewer's access. */
 export const MonthlyBudgetViewReturn = t.Object({
 	...MonthlyBudgetReturn.properties,
-	access: DataAccess,
-	ownerId: t.String(),
+	access: t.Optional(DataAccess),
+	ownerId: t.Optional(t.String()),
 });
 export type MonthlyBudgetViewReturn = typeof MonthlyBudgetViewReturn.static;
 export const SyncMonthlyBudget = t.Object({

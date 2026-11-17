@@ -1,4 +1,3 @@
-import { assertDirectOwnership } from "~/modules/auth/ownership";
 import { createEventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
 import { PostgresOutbox } from "~/shared/infra/outbox";
@@ -55,7 +54,21 @@ async function findShare(userId: string, id: string) {
 	return share;
 }
 
+const ruleTargetTables = {
+	FINANCIAL_ACCOUNT: ["FinancialAccount", "Conta financeira não encontrada"],
+	LOAN: ["Loan", "Empréstimo não encontrado"],
+	RECURRENCE: ["Recurrence", "Recorrência não encontrada"],
+} as const;
+
+/** Rules may only point at rows the sharer owns; shared EDIT access to someone else's data does not count. */
 async function assertRuleTargets(ownerId: string, rules: readonly NormalizedShareRule[]) {
+	const assertOwned = async (table: string, id: string, message: string, extra = "") => {
+		const rows = await queryRaw(`SELECT 1 FROM "${table}" WHERE "id"=$1 AND "userId"=$2${extra}`, [
+			id,
+			ownerId,
+		]);
+		if (!rows.length) throw new HttpException(message, 404);
+	};
 	for (const rule of rules) {
 		if (rule.institutionId) {
 			const rows = await queryRaw(
@@ -64,18 +77,17 @@ async function assertRuleTargets(ownerId: string, rules: readonly NormalizedShar
 			);
 			if (!rows.length) throw new HttpException("Instituição não encontrada", 404);
 		}
-		if (rule.categoryId) await assertDirectOwnership("Category", rule.categoryId, ownerId);
-		if (rule.entityType === "FINANCIAL_ACCOUNT")
-			await assertDirectOwnership("FinancialAccount", rule.entityId!, ownerId);
-		if (rule.entityType === "LOAN") await assertDirectOwnership("Loan", rule.entityId!, ownerId);
-		if (rule.entityType === "RECURRENCE")
-			await assertDirectOwnership("Recurrence", rule.entityId!, ownerId);
-		if (rule.entityType === "BUDGET") {
-			const rows = await queryRaw(
-				`SELECT 1 FROM "MonthlyBudget" WHERE "id"=$1 AND "userId"=$2 AND "deletedAt" IS NULL`,
-				[rule.entityId, ownerId],
+		if (rule.categoryId) await assertOwned("Category", rule.categoryId, "Tag não encontrada");
+		if (rule.entityType === "BUDGET")
+			await assertOwned(
+				"MonthlyBudget",
+				rule.entityId!,
+				"Orçamento não encontrado",
+				' AND "deletedAt" IS NULL',
 			);
-			if (!rows.length) throw new HttpException("Orçamento não encontrado", 404);
+		else if (rule.entityType) {
+			const [table, message] = ruleTargetTables[rule.entityType];
+			await assertOwned(table, rule.entityId!, message);
 		}
 	}
 }

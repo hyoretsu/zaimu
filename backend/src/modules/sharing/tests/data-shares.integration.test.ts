@@ -68,7 +68,7 @@ describe("data shares", () => {
 					},
 				],
 			}),
-		).rejects.toThrow("Recurso não encontrado");
+		).rejects.toThrow("Conta financeira não encontrada");
 
 		const share = await createDataShare(owner, {
 			recipientEmail: `${recipient}@example.test`.toUpperCase(),
@@ -193,6 +193,20 @@ describe("data shares", () => {
 		expect(movements.map(row => row.id)).toEqual(["scope-visible"]);
 		expect(await resolveAccess("Transaction", "scope-hidden", recipient)).toBeNull();
 		expect(await requireEditableOwner("FinancialAccount", "share-savings", recipient)).toBe(owner);
+		// EDIT access to someone else's account never lets the editor re-share it.
+		await expect(
+			createDataShare(recipient, {
+				recipientEmail: `${stranger}@example.test`,
+				rules: [
+					{
+						entityId: "share-savings",
+						entityType: "FINANCIAL_ACCOUNT",
+						permission: "VIEW",
+						scope: "ENTITY",
+					},
+				],
+			}),
+		).rejects.toThrow("Conta financeira não encontrada");
 		await revokeDataShare(owner, share.id);
 		expect(await accounts(shared)).toEqual([{ access: "OWNER", id: "scope-own" }]);
 		await expect(requireEditableOwner("FinancialAccount", "share-savings", recipient)).rejects.toThrow(

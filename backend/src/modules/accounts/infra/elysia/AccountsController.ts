@@ -229,14 +229,14 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			response: {
 				200: t.Array(
 					t.Object({
-						access: DataAccess,
+						access: t.Optional(DataAccess),
 						assets: t.Array(HoldingDTO),
 						currency: t.Nullable(t.String()),
 						id: Id,
 						institution: t.Nullable(t.Object({ name: t.String() })),
 						isHidden: t.Boolean(),
 						name: t.Nullable(t.String()),
-						ownerId: t.String(),
+						ownerId: t.Optional(t.String()),
 						type: FinancialAccountType,
 						yieldCurrency: t.Nullable(t.String()),
 					}),
