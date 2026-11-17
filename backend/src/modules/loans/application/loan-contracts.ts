@@ -139,6 +139,7 @@ export async function saveLoanBook(userId: string, book: LoanContractBook): Prom
 			institutionId: book.institutionId,
 			...(institution ? { lender: institution.name } : {}),
 			currency: terms.currency,
+			totalInstallments: terms.totalInstallments,
 			updatedAt: new Date(),
 		})
 			.where((fields, ops) => ops.and(ops.eq(fields.id, book.loanId), ops.eq(fields.userId, userId)))

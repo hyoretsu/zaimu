@@ -90,7 +90,6 @@ export function LoanContractDialog({
 							<div className="space-y-4">
 								<p>
 									{version.terms.amortization} | {version.terms.totalInstallments} parcelas
-									| Revisão {book.data.revision}
 								</p>
 								{!book.data.institutionId && (
 									<p className="text-muted-foreground">

@@ -726,6 +726,7 @@ export function loanContractSummary(book: LoanContractBook) {
 			terms.currency,
 		),
 		remainingTotal: loanScheduleTotal(rows, terms.currency),
+		totalInstallments: terms.totalInstallments,
 		totalPaid: roundMoney(
 			book.receipts.filter(row => row.kind !== "REFINANCE").reduce((sum, row) => sum + row.amount, 0),
 			terms.currency,
