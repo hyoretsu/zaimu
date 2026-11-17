@@ -56,7 +56,7 @@ export function TransactionFilters({ filters, onChange, onClear, transactions }:
 			summary={
 				hasFilters
 					? `${activeFilterCount} ${activeFilterCount === 1 ? "ativo" : "ativos"}`
-					: "Nenhum filtro ativo"
+					: undefined
 			}
 			title="Filtros"
 		>
