@@ -1,11 +1,11 @@
 -- Data sharing between Zaimu users: rule constraints, scope resolution and the shared write barrier.
 -- Every function only considers ACCEPTED shares; rules are evaluated dynamically on each call.
 
-ALTER TABLE public."DataShare" ADD CONSTRAINT "DataShare_status_check" CHECK ("status" IN ('PENDING','ACCEPTED','DECLINED','REVOKED'));
-ALTER TABLE public."DataShare" ADD CONSTRAINT "DataShare_distinct_users_check" CHECK ("ownerId"<>"recipientId");
-CREATE UNIQUE INDEX "DataShare_active_pair_key" ON public."DataShare" ("ownerId","recipientId") WHERE "status" IN ('PENDING','ACCEPTED');
-ALTER TABLE public."DataShareRule" ADD CONSTRAINT "DataShareRule_permission_check" CHECK ("permission" IN ('VIEW','EDIT'));
-ALTER TABLE public."DataShareRule" ADD CONSTRAINT "DataShareRule_scope_check" CHECK (
+ALTER TABLE public."DataShare" DROP CONSTRAINT IF EXISTS "DataShare_status_check", ADD CONSTRAINT "DataShare_status_check" CHECK ("status" IN ('PENDING','ACCEPTED','DECLINED','REVOKED'));
+ALTER TABLE public."DataShare" DROP CONSTRAINT IF EXISTS "DataShare_distinct_users_check", ADD CONSTRAINT "DataShare_distinct_users_check" CHECK ("ownerId"<>"recipientId");
+CREATE UNIQUE INDEX IF NOT EXISTS "DataShare_active_pair_key" ON public."DataShare" ("ownerId","recipientId") WHERE "status" IN ('PENDING','ACCEPTED');
+ALTER TABLE public."DataShareRule" DROP CONSTRAINT IF EXISTS "DataShareRule_permission_check", ADD CONSTRAINT "DataShareRule_permission_check" CHECK ("permission" IN ('VIEW','EDIT'));
+ALTER TABLE public."DataShareRule" DROP CONSTRAINT IF EXISTS "DataShareRule_scope_check", ADD CONSTRAINT "DataShareRule_scope_check" CHECK (
  ("scope"='ALL' AND "resourceType" IS NULL AND "institutionId" IS NULL AND "entityType" IS NULL AND "entityId" IS NULL AND "categoryId" IS NULL)
  OR ("scope"='RESOURCE_TYPE' AND "resourceType" IN ('CHECKING_ACCOUNTS','SAVINGS','INVESTMENTS','CREDIT_CARDS','REWARDS','LOANS','BUDGETS','RECURRING') AND "institutionId" IS NULL AND "entityType" IS NULL AND "entityId" IS NULL AND "categoryId" IS NULL)
  OR ("scope"='INSTITUTION' AND "institutionId" IS NOT NULL AND "resourceType" IS NULL AND "entityType" IS NULL AND "entityId" IS NULL AND "categoryId" IS NULL)

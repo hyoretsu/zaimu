@@ -45,7 +45,7 @@ BEGIN
   IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
  END IF;
  caller:=nullif(current_setting('zaimu.request_user',true),'');
- IF caller IS NOT NULL AND owner_id IS NOT NULL AND owner_id<>caller AND TG_TABLE_NAME NOT IN ('DebtTransactionLink','DebtPurchaseLink','DebtSplitParticipant') AND NOT EXISTS(SELECT 1 FROM public."user" actor WHERE actor."id"=caller AND actor."role"='ADMIN') THEN RAISE EXCEPTION 'Financial ownership changed' USING ERRCODE='42501'; END IF;
+ IF caller IS NOT NULL AND owner_id IS NOT NULL AND owner_id<>caller AND TG_TABLE_NAME NOT IN ('DebtTransactionLink','DebtPurchaseLink','DebtSplitParticipant') AND NOT EXISTS(SELECT 1 FROM public."user" actor WHERE actor."id"=caller AND actor."role"='ADMIN') AND NOT public.zaimu_shared_write_allowed(caller,TG_TABLE_NAME,record,CASE WHEN TG_OP='UPDATE' THEN old_record END) THEN RAISE EXCEPTION 'Financial ownership changed' USING ERRCODE='42501'; END IF;
  IF TG_OP='UPDATE' AND previous_owner IS DISTINCT FROM owner_id THEN RAISE EXCEPTION 'Ownership requires account transfer' USING ERRCODE='42501'; END IF;
  IF TG_TABLE_NAME='FinancialAccount' AND TG_OP<>'DELETE' AND record->'transferredProfileContext' IS DISTINCT FROM COALESCE(old_record->'transferredProfileContext','null'::jsonb) THEN
   RAISE EXCEPTION 'Transferred financial context is protected' USING ERRCODE='42501';
