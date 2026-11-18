@@ -26,7 +26,7 @@ export async function backfillLinkedLoan(userId: string, loanId: string) {
 	const accountId = recurrence.destinationFinancialAccountId;
 	if (recurrence.movement !== "INCOME" || !accountId) return 0;
 	const today = await userFinancialDate(userId);
-	const from = Math.max(recurrence.startDate, loan.startDate);
+	const from = [recurrence.startDate, loan.startDate].toSorted().at(-1)!;
 	if (from > today) return 0;
 	const account = await resolveAccountAsset(accountId, undefined, { fiatOnly: true, userId });
 	const claimed = new Set(

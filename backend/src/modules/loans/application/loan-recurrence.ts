@@ -129,7 +129,7 @@ export async function payLinkedLoans(
 	sourceTransactionId: string,
 	occurrenceDate = date,
 ) {
-	const loans = await queryRaw<LinkedLoan>(
+	const loans = await queryRaw<LinkedLoan & Record<string, unknown>>(
 		'SELECT "id","lender" FROM "Loan" WHERE "recurrenceId"=$1 AND "userId"=$2 ORDER BY "startDate","id"',
 		[recurrenceId, userId],
 	);
