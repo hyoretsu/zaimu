@@ -6,7 +6,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { LuCircleAlert, LuFileCheck2, LuLoaderCircle, LuTrash2 } from "react-icons/lu";
+import { LuCircleAlert, LuFileCheck2, LuLoaderCircle, LuSearch, LuTrash2 } from "react-icons/lu";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import {
 	type PendingImportRecurrence,
@@ -41,7 +41,13 @@ import { sortTransactionsByMostRecent } from "@/lib/transaction-sort";
 import { showToast } from "@/stores";
 import { DuplicateResolutionDialog, type DuplicateResolutionSources } from "./DuplicateResolutionDialog";
 import { EditImportedTransactionDialog } from "./EditImportedTransactionDialog";
+import {
+	filterImportItems,
+	type ImportReviewFilters,
+	initialImportReviewFilters,
+} from "./import-review-filters";
 import { ImportReviewDateSection } from "./ImportReviewDateSection";
+import { ImportReviewFiltersBar } from "./ImportReviewFiltersBar";
 import { ImportReviewTransactionItem } from "./ImportReviewTransactionItem";
 import { TransferSuggestionDecisionDialog } from "./TransferSuggestionDecisionDialog";
 
@@ -168,6 +174,7 @@ export function TransactionImportReviewDialog({
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const reviewedImportId = useRef<string | null>(importId);
+	const [filters, setFilters] = useState<ImportReviewFilters>(initialImportReviewFilters);
 	const [collapsedDateKeys, setCollapsedDateKeys] = useState<Set<string>>(new Set());
 	const [recurrences, setRecurrences] = useState<Record<string, PendingImportRecurrence>>({});
 	const [collapsedItemIds, setCollapsedItemIds] = useState<Set<string>>(new Set());
@@ -258,6 +265,7 @@ export function TransactionImportReviewDialog({
 		if (!open) return;
 		setCollapsedDateKeys(new Set());
 		setCollapsedItemIds(new Set());
+		setFilters(initialImportReviewFilters);
 	}, [importId, open]);
 	const invalidate = (targetImportId = getReviewedImportId()) =>
 		invalidateQueryKeys(queryClient, [
@@ -466,6 +474,11 @@ export function TransactionImportReviewDialog({
 			},
 		]),
 	);
+	const accountOptions = (accounts.data ?? []).map(account => ({
+		label: accountNames.get(account.id) ?? account.id,
+		value: account.id,
+	}));
+	const visibleItems = filterImportItems(items, filters, accountNames);
 	const remainingItemCount = transactionImportData?.pendingItemCount ?? 0;
 	const remainingItemCountLabel = `${remainingItemCount} ${remainingItemCount === 1 ? "transação restante" : "transações restantes"}`;
 	const setDateCollapsed = (date: string, collapsed: boolean) => {
@@ -574,9 +587,21 @@ export function TransactionImportReviewDialog({
 							/>
 						) : transactionImportData ? (
 							<div className="">
+								<ImportReviewFiltersBar
+									accountOptions={accountOptions}
+									filters={filters}
+									onChange={setFilters}
+								/>
+								{visibleItems.length === 0 && !transactionImport.hasNextPage && (
+									<EmptyState
+										description="Ajuste a pesquisa ou os filtros para ver outras transações."
+										icon={<LuSearch className="size-7" />}
+										title="Nenhuma transação encontrada"
+									/>
+								)}
 								<div className="space-y-5">
 									{Object.entries(
-										sortTransactionsByMostRecent(items).reduce<
+										sortTransactionsByMostRecent(visibleItems).reduce<
 											Record<string, TransactionImportItem[]>
 										>((groups, item) => {
 											const date = item.date.slice(0, 10);
