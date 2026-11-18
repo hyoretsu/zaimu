@@ -290,6 +290,11 @@ export const loanContractService = {
 			identity,
 		);
 	},
+	/** Payroll deduction is applied by the server when the income recurrence materializes. */
+	async setRecurrence(id: string, recurrenceId: string | null) {
+		if (useAuthStore.getState().isGuestMode) throw new Error("Desconto em folha exige conta conectada");
+		await loanContractsApi.setRecurrence(id, recurrenceId);
+	},
 
 	async simulate(id: string, input: LoanSimulationInput) {
 		if (!useAuthStore.getState().isGuestMode) return loanContractsApi.simulate(id, input);
