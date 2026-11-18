@@ -231,6 +231,7 @@ export function TransactionListItem({
 						)}
 						isRecurring={Boolean(transaction.recurrenceId)}
 						isSynced={transaction.isSynced ?? Boolean(transaction.externalIds?.length)}
+						leading={badgesLeading}
 						storeName={transaction.storeName}
 						tags={tags}
 					/>
