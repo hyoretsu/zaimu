@@ -551,6 +551,26 @@ Convite gera banner no aplicativo e tentativas independentes de e-mail e push pa
 
 No formulário de transferência, a conta de origem ou o conjunto da instituição ficam fixos. Só contas com vínculos financeiros diretos (pagamento de fatura, cashback, transferências, recorrências ou importações pendentes) aparecem como inclusões adicionais, com o motivo do vínculo. Na abertura geral, escolher primeiro a conta de origem. O aviso sobre efeitos da transferência permanece fixo no rodapé, fora da área rolável.
 
+## Compartilhamento de dados entre usuários Zaimu
+
+Um usuário pode compartilhar seus dados com outro usuário Zaimu de e-mail verificado, por convite que o destinatário aceita ou recusa. Compartilhar não transfere titularidade: o dono continua dono, e qualquer um dos lados encerra o compartilhamento a qualquer momento, com efeito imediato. Há no máximo um compartilhamento ativo (pendente ou aceito) por par dono → destinatário; mudar o que é compartilhado edita as regras do existente. Remover a última regra encerra o compartilhamento. Visitantes não compartilham nem recebem compartilhamentos.
+
+Cada compartilhamento tem uma ou mais regras, cada uma com permissão **somente leitura** ou **pode editar**:
+
+- **Tudo**: todos os dados financeiros do dono.
+- **Tipos de item**: contas correntes e dinheiro, poupanças, investimentos, cartões de crédito, pontos/cashback, empréstimos, orçamentos ou recorrências (assinaturas e salários incluídos).
+- **Instituições**: contas, poupanças, investimentos e cartões das instituições escolhidas.
+- **Itens específicos**: contas, cartões, empréstimos, orçamentos ou recorrências escolhidos.
+- **Tags**: transações e compras com as tags escolhidas e suas subtags.
+
+Regras por tudo, tipo, instituição e tag são avaliadas a cada consulta: itens criados depois entram automaticamente. Uma conta ou cartão compartilhado inclui seus movimentos, faturas, compras e rendimentos. Transações aparecem quando alguma conta, cartão ou recorrência ligada a elas está visível, ou quando têm tag compartilhada. Uma conta do dono que aparece em uma transação visível sem estar ela própria compartilhada é exibida como "Conta não compartilhada", sem nome, saldo ou instituição. Quando há mais de uma regra para o mesmo item, vale a permissão mais ampla.
+
+Com **pode editar**, o destinatário cria, altera e exclui registros do dono dentro da regra, inclusive novas entidades do mesmo escopo: uma regra de poupanças permite criar poupanças; uma de instituição, contas daquela instituição; uma regra "tudo", qualquer entidade. Itens específicos e tags permitem editar o item e seus registros, mas não criar novas entidades. Registros criados pertencem ao dono. Nunca é permitido misturar itens de pessoas diferentes no mesmo registro, transferir titularidade, alterar compartilhamentos do dono, nem recompartilhar dados recebidos. Ficam fora do compartilhamento: dívidas e rateios, importações, Open Finance, preferências (como conta principal), cenários de empréstimo e a edição de tags.
+
+Por padrão o aplicativo mostra só os dados do próprio usuário. Quem recebe compartilhamentos escolhe a visão "Meus dados", "Meus dados e compartilhados" ou os dados de uma pessoa específica; totais e dashboard seguem a visão escolhida. Fora da visão própria, um aviso lembra que dados de outras pessoas estão incluídos, e cada item de outra pessoa mostra uma etiqueta com o nome do dono e se é somente leitura ou editável, além de uma faixa colorida por pessoa. Itens somente leitura não oferecem ações de alteração. Dados compartilhados nunca são guardados no armazenamento local nem usados offline.
+
+Convites, aceites, recusas, encerramentos e mudanças de regras geram notificação no aplicativo para a outra parte; convites pendentes aparecem também como aviso no topo das telas.
+
 ## Contratos de empréstimos e planejador de antecipação
 
 Novos contratos exigem instituição cadastrada. Credores legados permanecem preservados até associação explícita. Contratos PRICE, SAC e cronograma manual mantêm versões de condições e parcelas; pagamentos parciais, antecipações e estornos preservam histórico. Totais restantes somam parcelas reais. Renegociação e portabilidade vinculam origem e sucessor sem fabricar crédito recebido ou pagamento em conta. Crédito recebido exige criação ou vínculo explícito; um movimento não financia dois contratos. Edições de condições valem a partir de hoje e as versões são internas: a interface não pede data de vigência nem lista versões. Portabilidade parte do saldo de quitação estimado do contrato atual, usado como valor de liquidação e principal iniciais, ambos editáveis; juros, parcelas, IOF e encargos do novo banco são informados.
