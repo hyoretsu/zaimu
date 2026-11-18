@@ -51,6 +51,19 @@ test("suggests carried overdue debt only when the receiving cycle closes", () =>
 	});
 });
 
+test("does not suggest a statement on its closing day while the closing date is inclusive", () => {
+	const ledger = book();
+	ledger.card.statementClosingInclusive = true;
+	newBookPurchase(ledger, {
+		description: "Compra",
+		installments: 1,
+		purchaseDate: "2026-08-10",
+		totalAmount: 100,
+	});
+	expect(pendingStatementPayments(ledger, "2026-08-20")).toEqual([]);
+	expect(pendingStatementPayments(ledger, "2026-08-21").map(row => row.amount)).toEqual([100]);
+});
+
 test("partial payment, final payment and cutoff remove or reduce suggestion", () => {
 	const ledger = book();
 	newBookPurchase(ledger, {

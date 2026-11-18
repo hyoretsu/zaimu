@@ -2,6 +2,7 @@ import { Tooltip as TooltipPrimitive } from "radix-ui";
 import { type ComponentProps, createContext, use } from "react";
 import { useRouteDismissableOpen } from "@/hooks/use-route-dismissable-open";
 import { cn } from "@/lib/utils";
+import { PopupLayerContext } from "./popup-layer-context";
 
 const TooltipTriggerContext = createContext(false);
 
@@ -34,8 +35,11 @@ function TooltipContent({
 	sideOffset = 0,
 	sticky = "always",
 	children,
+	style,
 	...props
 }: ComponentProps<typeof TooltipPrimitive.Content>) {
+	// Stay above the enclosing dialog/popover instead of sharing its z-50.
+	const zIndex = use(PopupLayerContext) + 1;
 	return (
 		<TooltipPrimitive.Portal>
 			<TooltipPrimitive.Content
@@ -47,6 +51,7 @@ function TooltipContent({
 				data-slot="tooltip-content"
 				sideOffset={sideOffset}
 				sticky={sticky}
+				style={{ zIndex, ...style }}
 				{...props}
 			>
 				{children}
