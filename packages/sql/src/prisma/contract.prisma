@@ -1443,6 +1443,9 @@ namespace public {
     currency VarChar(3) @default("BRL")
     accountAmount Numeric(20, 6)?
     accountCurrency VarChar(3)?
+    transactionId VarChar(36)?
+    transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "LoanPayment_transactionId_fkey", index: false)
+    @@index([transactionId], map: "LoanPayment_transactionId_idx")
 
     id                 VarChar(100)           @id(map: "LoanPayment_pkey") @default(sql`cuid2()`)
     loanId             VarChar(36)
@@ -1607,6 +1610,7 @@ namespace public {
     paymentCreditCard             CreditCard?     @relation(fields: [paymentCreditCardId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_paymentCreditCardId_fkey", index: false)
     destinationFinancialAccount   FinancialAccount?        @relation(name: "Transaction_destinationId_fkey", fields: [destinationFinancialAccountId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_destinationId_fkey", index: false)
     originFinancialAccount        FinancialAccount?        @relation(name: "Transaction_originId_fkey", fields: [originFinancialAccountId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_originId_fkey", index: false)
+    loanPayments                  LoanPayment[]
     recurrence                    Recurrence?        @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_recurrenceId_fkey", index: false)
     user                          User                     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Transaction_userId_fkey", index: false)
     externalReferences            TransactionExternalReference[]
