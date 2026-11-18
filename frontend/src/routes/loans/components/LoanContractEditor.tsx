@@ -35,6 +35,7 @@ import { showToast } from "@/stores";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { submittedLoanTerms, submittedNumber } from "./loan-contract-form";
+import { formatCurrency } from "./loan-format";
 import { LoanContractFields } from "./LoanContractFields";
 export function LoanContractEditor({
 	book,
@@ -303,7 +304,10 @@ export function LoanContractEditor({
 															row.isActive &&
 															!!row.destinationFinancialAccountId,
 													)
-													.map(row => ({ label: row.name, value: row.id })),
+													.map(row => ({
+														label: `${row.name} - ${formatCurrency(row.amount, row.currency ?? "BRL")}`,
+														value: row.id,
+													})),
 											]}
 											placeholder="Ex: Salário"
 											searchable
