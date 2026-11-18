@@ -99,7 +99,8 @@ export function LoanContractEditor({
 	// Payroll deduction (consignado): undefined = untouched, "" = none.
 	const [recurrenceChoice, setRecurrenceChoice] = useState<string | undefined>();
 	// Linking posts the payments the salary already covered, by default.
-	const [backfill, setBackfill] = useState(true);
+	// New links backfill by default; an existing link only re-runs it on request (it is idempotent).
+	const [backfillChoice, setBackfillChoice] = useState<boolean | undefined>();
 	const [settlement, setSettlement] = useState(payoffEstimate ? String(payoffEstimate) : "");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState("");
@@ -123,6 +124,8 @@ export function LoanContractEditor({
 		? (loans.data?.find(row => row.id === book.loanId)?.recurrenceId ?? "")
 		: "";
 	const recurrenceId = recurrenceChoice ?? currentRecurrenceId;
+	const linkChanged = recurrenceId !== currentRecurrenceId;
+	const backfill = backfillChoice ?? linkChanged;
 	const transactions = useQuery({
 		enabled: !!identity && !book,
 		queryFn: () => dataService.transactions.getAll(),
@@ -164,7 +167,7 @@ export function LoanContractEditor({
 						if (pending) return;
 						setError("");
 						try {
-							let backfilled = 0;
+							let backfilled: number | undefined;
 							const terms = submittedLoanTerms(event.currentTarget, draft);
 							validateLoanTerms(terms);
 							if (!institutionId) throw new Error("Selecione instituição financeira");
@@ -187,7 +190,7 @@ export function LoanContractEditor({
 									institutionId,
 									terms,
 								});
-								if (payrollEnabled && recurrenceId !== currentRecurrenceId)
+								if (payrollEnabled && (linkChanged || (recurrenceId && backfill)))
 									backfilled = (
 										await loanContractService.setRecurrence(
 											book.loanId,
@@ -219,9 +222,11 @@ export function LoanContractEditor({
 							await client.invalidateQueries({ queryKey: queryKeys.loans.all(identity!) });
 							await client.invalidateQueries({ queryKey: queryKeys.accounts.all(identity!) });
 							showToast(
-								backfilled
-									? `Contrato salvo; ${backfilled} ${backfilled === 1 ? "pagamento anterior lançado" : "pagamentos anteriores lançados"}`
-									: "Contrato salvo",
+								backfilled === undefined || !backfill
+									? "Contrato salvo"
+									: backfilled
+										? `Contrato salvo; ${backfilled} ${backfilled === 1 ? "pagamento anterior lançado" : "pagamentos anteriores lançados"}`
+										: "Contrato salvo; nenhum pagamento anterior a lançar",
 								"positive",
 							);
 							onClose();
@@ -331,15 +336,18 @@ export function LoanContractEditor({
 											searchable
 											value={recurrenceId}
 										/>
-										{recurrenceId && recurrenceId !== currentRecurrenceId && (
+										{recurrenceId && (
 											<CheckboxField
 												checkboxProps={{
 													checked: backfill,
 													id: "loan-backfill",
-													onCheckedChange: checked => setBackfill(checked === true),
+													onCheckedChange: checked =>
+														setBackfillChoice(checked === true),
 												}}
 											>
-												Lançar pagamentos anteriores (uma parcela por entrada passada)
+												{linkChanged
+													? "Lançar pagamentos anteriores (uma parcela por entrada passada)"
+													: "Lançar pagamentos anteriores pendentes"}
 											</CheckboxField>
 										)}
 										<p className="text-muted-foreground text-xs">
