@@ -1,6 +1,6 @@
 # 0042 — Compartilhamento de dados entre usuários Zaimu
 
-Status: em andamento.
+Status: código concluído em 2026-11-18. Validação e aprovação do desenvolvedor pendentes.
 
 ## Contexto
 
@@ -157,3 +157,11 @@ Cada compartilhamento é revogável a qualquer momento, e a interface sempre dei
 - [x] 7. Página `/settings/sharing` (convidar, editar regras, aceitar, recusar, encerrar).
 - [x] 8. Etiqueta do dono (`OwnerBadge`), faixa colorida por pessoa e ações somente leitura em contas, cartões, faturas, transações, empréstimos, orçamentos, recorrências, contas ocultas e dashboard; seletores de formulários só oferecem itens editáveis, com "Nome — Dono", e restringem ao mesmo dono.
 - [x] 9. Campo "Criar para" nos diálogos de criação de contas, empréstimos, orçamentos e recorrências (`CreateForField`, `canCreateFor`), enviando `ownerId`; só habilita donos com regra EDIT que cubra o item e incluídos na visão atual.
+- [x] 10. Integração na `main` (merges `e88aa91d`, `225f2d6f`, `26c5cd85`), com a migration replanejada após `20261118T1942_default_card`.
+
+## Pendências e limitações conhecidas
+- A migration `20261118T2010_data_sharing` não foi aplicada em nenhum banco compartilhado; aplicar com autorização explícita.
+- Ainda somente do próprio usuário, mesmo em visão compartilhada: saldos diários da lista de transações, resumo mensal de orçamentos e contas/movimentos do planejador de empréstimos.
+- O seletor de tags das recorrências lista todas as tags visíveis; escolher tag de outra pessoa é rejeitado pelo banco.
+- Capturas de tela feitas com API simulada (configurações de compartilhamento, convite, contas, transações, criação de conta) em 1280px e 390px; sem validação com dois usuários reais.
+- Falhas pré-existentes não relacionadas: `normalized-refunds.test.ts`, `recurring/tests/materialization.test.ts`, `multi-asset-wallet.integration.test.ts` (snapshot antigo sem `LoanPayment.transactionId`), 27 testes unitários do frontend e 5 erros de tipo em `transaction-imports` vindos de `448b2d51`.
