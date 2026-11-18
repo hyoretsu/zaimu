@@ -649,6 +649,7 @@ namespace public {
     isHidden                Boolean                      @default(false)
     isPrimary               Boolean                      @default(false)
     isDefaultForStatements  Boolean                      @default(false)
+    isDefaultCard           Boolean                      @default(false)
     institutionId           VarChar(36)?
     institutionAlias        VarChar(100)?
     yieldReferenceType       pg.enum(ReferenceRateType)?
