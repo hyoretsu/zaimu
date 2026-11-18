@@ -68,6 +68,7 @@ export const transportResponses = {
 			installments: t.Number(),
 			purchaseDate: t.String(),
 			refundableAmount: t.Number(),
+			storeName: t.Union([t.Null(), t.String()]),
 			totalAmount: t.Number(),
 		}),
 	),

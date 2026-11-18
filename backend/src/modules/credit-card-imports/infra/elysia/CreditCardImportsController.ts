@@ -558,6 +558,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				description: string;
 				installments: number;
 				purchaseDate: Date;
+				storeName: string | null;
 				totalAmount: string;
 			}>(
 				`SELECT * FROM "CreditCardImportItem" WHERE "creditCardImportId"=$1 AND "installmentAmount">0 AND NOT "isStatementCharge"`,
@@ -581,6 +582,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					installments: p.installments,
 					purchaseDate: dateKey(p.purchaseDate),
 					refundableAmount: Number(p.totalAmount),
+					storeName: p.storeName,
 					totalAmount: Number(p.totalAmount),
 				}));
 			return [
@@ -613,6 +615,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 								.filter(r => r.purchaseId === p.id && !r.deletedAt)
 								.reduce((sum, r) => sum + r.amountCents, 0)) /
 						100,
+					storeName: p.storeName ?? null,
 					totalAmount: p.totalAmountCents / 100,
 				})),
 			];
