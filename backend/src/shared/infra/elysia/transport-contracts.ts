@@ -336,6 +336,7 @@ export const FinancialAccountReturn = t.Object({
 			}),
 		),
 	),
+	isDefaultCard: t.Optional(t.Boolean()),
 	isDefaultForStatements: t.Optional(t.Boolean()),
 	isHidden: t.Optional(t.Boolean()),
 	isPrimary: t.Optional(t.Boolean()),

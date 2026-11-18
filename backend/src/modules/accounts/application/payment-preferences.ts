@@ -55,6 +55,59 @@ export async function getPrimaryAccount(userId: string) {
 	return { financialAccountId: account?.id ?? null };
 }
 
+export async function setDefaultCard(userId: string, accountId: string | null) {
+	return withRawTransaction(async () => {
+		await queryRows(
+			db.sql.public.user
+				.select("id")
+				.where((f, fn) => fn.eq(f.id, userId))
+				.forUpdate()
+				.build(),
+		);
+		if (accountId) {
+			const [account] = await queryRows(
+				db.sql.public.FinancialAccount.select("id")
+					.where((f, fn) =>
+						fn.and(
+							fn.eq(f.id, accountId),
+							fn.eq(f.userId, userId),
+							fn.eq(f.type, "CREDIT_CARD"),
+							fn.eq(f.isHidden, false),
+						),
+					)
+					.build(),
+			);
+			if (!account) throw new HttpException("Selecione um cartão de crédito disponível", 400);
+		}
+		await executeStatement(
+			db.sql.public.FinancialAccount.update((f, fn) => ({
+				isDefaultCard: fn.eq(f.id, accountId ?? ""),
+				updatedAt: fn.raw`NOW()`.returns("pg/timestamp-date@1"),
+			}))
+				.where((f, fn) => fn.eq(f.userId, userId))
+				.build(),
+		);
+		return { financialAccountId: accountId };
+	});
+}
+
+export async function getDefaultCard(userId: string) {
+	const [account] = await queryRows(
+		db.sql.public.FinancialAccount.select("id")
+			.where((f, fn) =>
+				fn.and(
+					fn.eq(f.userId, userId),
+					fn.eq(f.isDefaultCard, true),
+					fn.eq(f.isHidden, false),
+					fn.eq(f.type, "CREDIT_CARD"),
+				),
+			)
+			.limit(1)
+			.build(),
+	);
+	return { financialAccountId: account?.id ?? null };
+}
+
 export async function setCardPayer(
 	userId: string,
 	cardId: string,
@@ -108,7 +161,7 @@ export async function setCardPayer(
 export async function saveAccountDefaults(
 	userId: string,
 	accountId: string,
-	preferences: { isPrimary?: boolean; isDefaultForStatements?: boolean },
+	preferences: { isPrimary?: boolean; isDefaultForStatements?: boolean; isDefaultCard?: boolean },
 	created = false,
 ) {
 	return withRawTransaction(async () => {
@@ -125,14 +178,17 @@ export async function saveAccountDefaults(
 				.build(),
 		);
 		if (!account) throw new HttpException("Conta não encontrada", 404);
-		const { primary: primaryEligible, statements: payerEligible } = accountDefaultEligibility(
-			account.type,
-			account.isHidden,
-		);
+		const {
+			card: cardEligible,
+			primary: primaryEligible,
+			statements: payerEligible,
+		} = accountDefaultEligibility(account.type, account.isHidden);
 		if (preferences.isPrimary && !primaryEligible)
 			throw new HttpException("Selecione uma conta corrente ou dinheiro disponível", 400);
 		if (preferences.isDefaultForStatements && !payerEligible)
 			throw new HttpException("Selecione uma conta pagadora disponível", 400);
+		if (preferences.isDefaultCard && !cardEligible)
+			throw new HttpException("Selecione um cartão de crédito disponível", 400);
 		let primary = preferences.isPrimary;
 		if (created && primaryEligible) {
 			const [existing] = await queryRows(
@@ -146,6 +202,7 @@ export async function saveAccountDefaults(
 		for (const [column, enabled] of [
 			["isPrimary", primary],
 			["isDefaultForStatements", preferences.isDefaultForStatements],
+			["isDefaultCard", preferences.isDefaultCard],
 		] as const) {
 			if (enabled)
 				await executeStatement(
@@ -180,8 +237,14 @@ export async function saveAccountDefaults(
 					.where((f, fn) => fn.eq(f.id, accountId))
 					.build(),
 			);
+		if (!cardEligible)
+			await executeStatement(
+				db.sql.public.FinancialAccount.update({ isDefaultCard: false })
+					.where((f, fn) => fn.eq(f.id, accountId))
+					.build(),
+			);
 		const [saved] = await queryRows(
-			db.sql.public.FinancialAccount.select("isPrimary", "isDefaultForStatements")
+			db.sql.public.FinancialAccount.select("isPrimary", "isDefaultForStatements", "isDefaultCard")
 				.where((f, fn) => fn.eq(f.id, accountId))
 				.build(),
 		);

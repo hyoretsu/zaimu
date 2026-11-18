@@ -12,8 +12,10 @@ import {
 } from "~/modules/accounts/application/institution-alias";
 import { listFinancialAccountOptions } from "~/modules/accounts/application/list-financial-account-options";
 import {
+	getDefaultCard,
 	getPrimaryAccount,
 	saveAccountDefaults,
+	setDefaultCard,
 	setPrimaryAccount,
 } from "~/modules/accounts/application/payment-preferences";
 import {
@@ -221,6 +223,39 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 		},
 	)
 	.get(
+		"/default-card",
+		async ({ request, set }) => {
+			const userId = await requireUserId(request);
+			// Default-card flag, visibility and type changes all invalidate `accounts:list`.
+			const cached = await distributedCache.remember(
+				userId,
+				"accounts:list",
+				{ view: "default-card-v1" },
+				() => getDefaultCard(userId),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			if (request.headers.get("if-none-match") === cached.etag) {
+				set.status = 304;
+				return null;
+			}
+			return cached.value;
+		},
+		{
+			detail: { operationId: "getFinancialAccountsDefaultCard" },
+			response: { 200: t.Object({ financialAccountId: t.Nullable(Id) }), 304: t.Null() },
+		},
+	)
+	.put(
+		"/default-card",
+		async ({ body, request }) => setDefaultCard(await requireUserId(request), body.financialAccountId),
+		{
+			body: t.Object({ financialAccountId: t.Nullable(Id) }),
+			detail: { operationId: "putFinancialAccountsDefaultCard" },
+			response: t.Object({ financialAccountId: t.Nullable(Id) }),
+		},
+	)
+	.get(
 		"/options",
 		async ({ request, set, query }) => {
 			const userId = await requireUserId(request);
@@ -335,6 +370,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"userId",
 							"isHidden",
 							"isPrimary",
+							"isDefaultCard",
 							"isDefaultForStatements",
 							"name",
 							"type",
@@ -828,6 +864,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				institutionAlias: t.Optional(t.Nullable(t.String({ maxLength: 100 }))),
 				institutionId: t.Optional(t.Nullable(Id)),
 				institutionName: t.Optional(t.String({ maxLength: 100 })),
+				isDefaultCard: t.Optional(t.Boolean()),
 				isDefaultForStatements: t.Optional(t.Boolean()),
 				isPrimary: t.Optional(t.Boolean()),
 				name: t.Optional(t.Union([t.String({ maxLength: 70 }), t.Null()])),
@@ -1050,6 +1087,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"userId",
 							"isHidden",
 							"isPrimary",
+							"isDefaultCard",
 							"isDefaultForStatements",
 							"name",
 							"type",
@@ -1396,6 +1434,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				institutionAlias: t.Optional(t.Nullable(t.String({ maxLength: 100 }))),
 				institutionId: t.Optional(t.Nullable(Id)),
 				institutionName: t.Optional(t.String({ maxLength: 100 })),
+				isDefaultCard: t.Optional(t.Boolean()),
 				isDefaultForStatements: t.Optional(t.Boolean()),
 				isHidden: t.Optional(t.Boolean()),
 				isPrimary: t.Optional(t.Boolean()),
