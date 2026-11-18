@@ -7,7 +7,6 @@ import {
 	tagEntityType,
 	type TagSummary,
 } from "~/modules/categories/application/tag-assignments";
-import { isInvoicePayment } from "~/modules/credit-card-imports/domain/invoice-payment";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { calculateFinancialFees } from "~/modules/currencies/application/financial-fees";
 import {
@@ -50,7 +49,13 @@ import {
 	withRawTransaction,
 	withTransaction,
 } from "~/shared/infra/sql";
-import { indexDuplicateCandidates } from "../../application/duplicate-candidate-index";
+import {
+	getPotentialDuplicates,
+	importItemTagEntityType,
+	type ImportItemType,
+	toDateKey,
+	type TransactionType,
+} from "../../application/import-duplicates";
 import {
 	assertCreditCardStatementOwnership,
 	assertImportItemIsNotReconciliationTarget,
@@ -66,10 +71,6 @@ import {
 } from "../../application/import-service";
 import { CreateTransactionImportBody, createUploadedTransactionImport } from "../../application/upload";
 import {
-	matchesDuplicateTransactionShape,
-	uniqueTransactionMatches,
-} from "../../domain/import-reconciliation";
-import {
 	getTransferSuggestions,
 	type TransferSuggestion,
 	type TransferSuggestionItem,
@@ -77,7 +78,6 @@ import {
 } from "../../domain/transfer-suggestions";
 import { TransactionImportItemReconcileDTO, TransactionImportItemUpdateDTO } from "./TransactionImportsDTO";
 
-const importItemTagEntityType = "TRANSACTION_IMPORT_ITEM";
 const reconciliationFields = [
 	"amount",
 	"date",
@@ -90,40 +90,7 @@ const reconciliationFields = [
 	"time",
 	"type",
 ] as const;
-const transactionTypes = ["INCOME", "EXPENSE", "TRANSFER"] as const;
-const importItemTypes = [...transactionTypes, "YIELD"] as const;
-type TransactionType = (typeof transactionTypes)[number];
-type ImportItemType = (typeof importItemTypes)[number];
-
-const toDateKey = (value: Date | string) => new Date(value).toISOString().slice(0, 10);
 const normalizeText = (value: null | string | undefined) => value?.trim() || null;
-
-interface DuplicateCandidate {
-	amount: number;
-	createdAt: Date;
-	paymentCreditCardId: string | null;
-	date: Date;
-	description: string | null;
-	destinationFinancialAccountId: string | null;
-	externalIds: string[];
-	externalId?: string | null;
-	id: string;
-	isHidden: boolean;
-	originFinancialAccountId: string | null;
-	source: "IMPORT_ITEM" | "TRANSACTION";
-	sourceImportId: string | null;
-	storeName: string | null;
-	time: string | null;
-	tagIds: string[];
-	tags: TagSummary[];
-	debtSplit?: Awaited<ReturnType<typeof getDebtSplitReturn>>;
-	type: ImportItemType;
-}
-
-interface PotentialDuplicates {
-	candidates: DuplicateCandidate[];
-	reason: "DATE_AMOUNT" | "EXTERNAL_ID";
-}
 
 interface TransferSuggestionCandidate extends TransferSuggestionItem {
 	createdAt?: Date;
@@ -139,72 +106,64 @@ interface TransferSuggestionCandidate extends TransferSuggestionItem {
 	transactionImportId: string | null;
 }
 
+interface TransferSuggestionRow {
+	amount: string;
+	createdAt: Date;
+	date: Date;
+	description: string | null;
+	destinationFinancialAccountId: string | null;
+	externalId: string;
+	financialAccountId: string;
+	id: string;
+	isHidden: boolean;
+	originFinancialAccountId: string | null;
+	storeName: string | null;
+	time: string | null;
+	transactionImportId?: string;
+	transferCounterpartExternalId?: string | null;
+	type: string;
+}
+
 async function getTransferSuggestionPairs(userId: string, itemIds: string[]) {
-	const [pendingItems, candidates, rejections] = await Promise.all([
-		queryRows(
-			db.sql.public.TransactionImportItem.innerJoin(
-				db.sql.public.TransactionImport,
-				(fields, functions) =>
-					functions.eq(
-						fields.TransactionImportItem.transactionImportId,
-						fields.TransactionImport.id,
-					),
-			)
-				.select(fields => ({
-					amount: fields.TransactionImportItem.amount,
-					date: fields.TransactionImportItem.date,
-					description: fields.TransactionImportItem.description,
-					externalId: fields.TransactionImportItem.externalId,
-					financialAccountId: fields.TransactionImport.financialAccountId,
-					id: fields.TransactionImportItem.id,
-					isReconciled: fields.TransactionImportItem.isReconciled,
-					time: fields.TransactionImportItem.time,
-					transactionImportId: fields.TransactionImportItem.transactionImportId,
-					transferCounterpartExternalId: fields.TransactionImportItem.transferCounterpartExternalId,
-					type: fields.TransactionImportItem.type,
-				}))
-				.where((fields, functions) =>
-					functions.and(
-						functions.eq(fields.TransactionImport.userId, userId),
-						functions.eq(fields.TransactionImport.status, "PENDING"),
-					),
-				)
-				.build(),
+	const suggestions = new Map<string, TransferSuggestion<TransferSuggestionCandidate>[]>(
+		itemIds.map(itemId => [itemId, []]),
+	);
+	if (!itemIds.length) return suggestions;
+	const importItemSelect = `SELECT i."id", i."amount", i."createdAt", i."date", i."description", i."destinationFinancialAccountId",
+	        i."externalId", b."financialAccountId", i."isHidden", i."originFinancialAccountId", i."storeName", i."time",
+	        i."transactionImportId", i."transferCounterpartExternalId", i."type"
+	 FROM "TransactionImportItem" i
+	 JOIN "TransactionImport" b ON b."id"=i."transactionImportId"
+	 WHERE b."userId"=$1 AND b."status"='PENDING' AND NOT i."isReconciled" AND i."externalId" IS NOT NULL`;
+	const toCandidate = (row: TransferSuggestionRow, source: "IMPORT_ITEM" | "TRANSACTION") => ({
+		...row,
+		amount: Number(row.amount),
+		source,
+		transactionImportId: row.transactionImportId ?? null,
+		type: row.type as ImportItemType,
+	});
+	const activeRows = await queryRaw<TransferSuggestionRow>(
+		`${importItemSelect} AND i."id"=ANY($2::text[]) AND i."type" IN ('INCOME','EXPENSE')`,
+		[userId, itemIds],
+	);
+	// A pair needs the same amount on the same day, so only those rows can be counterparts.
+	if (!activeRows.length) return suggestions;
+	const dates = [...new Set(activeRows.map(item => toDateKey(item.date)))];
+	const amounts = [...new Set(activeRows.map(item => String(item.amount)))];
+	const [pendingRows, transactionRows, rejections] = await Promise.all([
+		queryRaw<TransferSuggestionRow>(
+			`${importItemSelect} AND i."date"=ANY($2::date[]) AND i."amount"=ANY($3::numeric[]) AND i."type" IN ('INCOME','EXPENSE')`,
+			[userId, dates, amounts],
 		),
-		queryRows(
-			db.sql.public.TransactionExternalReference.innerJoin(
-				db.sql.public.Transaction,
-				(fields, functions) =>
-					functions.eq(fields.TransactionExternalReference.transactionId, fields.Transaction.id),
-			)
-				.innerJoin(db.sql.public.FinancialAccount, (fields, functions) =>
-					functions.eq(
-						fields.TransactionExternalReference.financialAccountId,
-						fields.FinancialAccount.id,
-					),
-				)
-				.select(fields => ({
-					amount: fields.Transaction.amount,
-					createdAt: fields.Transaction.createdAt,
-					date: fields.Transaction.date,
-					description: fields.Transaction.description,
-					destinationFinancialAccountId: fields.Transaction.destinationFinancialAccountId,
-					externalId: fields.TransactionExternalReference.externalId,
-					financialAccountId: fields.TransactionExternalReference.financialAccountId,
-					id: fields.Transaction.id,
-					isHidden: fields.Transaction.isHidden,
-					originFinancialAccountId: fields.Transaction.originFinancialAccountId,
-					storeName: fields.Transaction.storeName,
-					time: fields.Transaction.time,
-					type: fields.Transaction.type,
-				}))
-				.where((fields, functions) =>
-					functions.and(
-						functions.eq(fields.FinancialAccount.userId, userId),
-						functions.in(fields.Transaction.type, ["INCOME", "EXPENSE"]),
-					),
-				)
-				.build(),
+		queryRaw<TransferSuggestionRow>(
+			`SELECT t."id", t."amount", t."createdAt", t."date", t."description", t."destinationFinancialAccountId",
+			        r."externalId", r."financialAccountId", t."isHidden", t."originFinancialAccountId", t."storeName", t."time", t."type"
+			 FROM "TransactionExternalReference" r
+			 JOIN "Transaction" t ON t."id"=r."transactionId"
+			 JOIN "FinancialAccount" a ON a."id"=r."financialAccountId"
+			 WHERE a."userId"=$1 AND t."type" IN ('INCOME','EXPENSE')
+			   AND t."date"=ANY($2::date[]) AND t."amount"=ANY($3::numeric[])`,
+			[userId, dates, amounts],
 		),
 		queryRows(
 			db.sql.public.TransactionImportTransferSuggestionRejection.select(
@@ -218,52 +177,46 @@ async function getTransferSuggestionPairs(userId: string, itemIds: string[]) {
 		),
 	]);
 	const rejectedPairs = new Set(rejections.map(transferSuggestionRejectionKey));
-	const pendingCandidates: TransferSuggestionCandidate[] = pendingItems
-		.filter(candidate => !candidate.isReconciled)
-		.map(({ isReconciled: _, ...candidate }) => ({
-			...candidate,
-			amount: Number(candidate.amount),
-			source: "IMPORT_ITEM" as const,
-			type: candidate.type as ImportItemType,
-		}));
+	const pendingCandidates: TransferSuggestionCandidate[] = pendingRows.map(row =>
+		toCandidate(row, "IMPORT_ITEM"),
+	);
+	const materializedCandidates: TransferSuggestionCandidate[] = transactionRows.map(row => ({
+		...toCandidate(row, "TRANSACTION"),
+		transactionImportId: null,
+		type: row.type as TransactionType,
+	}));
 	const requestedItemIds = new Set(itemIds);
-	const activeItems = pendingCandidates.filter(candidate => requestedItemIds.has(candidate.id));
-	const transactionTags = await getTagsByEntity(
-		tagEntityType.transaction,
-		candidates.map(candidate => candidate.id),
-	);
-	const candidateDebtSplits = await getDebtSplitReturns(
-		"transactionId",
-		candidates.map(candidate => ({ amount: Number(candidate.amount), id: candidate.id })),
-	);
-	const materializedCandidates: TransferSuggestionCandidate[] = candidates.map(candidate => {
-		const tags = transactionTags.get(candidate.id) ?? [];
-		return {
-			...candidate,
-			amount: Number(candidate.amount),
-			debtSplit: candidateDebtSplits.get(candidate.id) ?? null,
-			source: "TRANSACTION" as const,
-			tagIds: tags.map(tag => tag.id),
-			tags,
-			transactionImportId: null,
-			type: candidate.type as TransactionType,
-		};
-	});
-	return new Map<string, TransferSuggestion<TransferSuggestionCandidate>[]>(
-		itemIds.map(itemId => {
-			const item = activeItems.find(candidate => candidate.id === itemId);
-			return [
-				itemId,
-				item
-					? getTransferSuggestions(
-							item,
-							[...materializedCandidates, ...pendingCandidates],
-							rejectedPairs,
-						)
-					: [],
-			];
-		}),
-	);
+	const allCandidates = [...materializedCandidates, ...pendingCandidates];
+	for (const item of pendingCandidates)
+		if (requestedItemIds.has(item.id) && activeRows.some(row => row.id === item.id))
+			suggestions.set(item.id, getTransferSuggestions(item, allCandidates, rejectedPairs));
+
+	// Tags and debt splits are only needed for the transactions that ended up in a suggestion.
+	const matchedTransactions = new Map<string, TransferSuggestionCandidate>();
+	for (const pairs of suggestions.values())
+		for (const pair of pairs)
+			for (const side of [pair.incoming, pair.outgoing])
+				if (side.source === "TRANSACTION") matchedTransactions.set(side.id, side);
+	if (matchedTransactions.size) {
+		const matched = [...matchedTransactions.values()];
+		const [transactionTags, debtSplits] = await Promise.all([
+			getTagsByEntity(
+				tagEntityType.transaction,
+				matched.map(candidate => candidate.id),
+			),
+			getDebtSplitReturns(
+				"transactionId",
+				matched.map(candidate => ({ amount: candidate.amount, id: candidate.id })),
+			),
+		]);
+		for (const candidate of matched) {
+			const tags = transactionTags.get(candidate.id) ?? [];
+			candidate.debtSplit = debtSplits.get(candidate.id) ?? null;
+			candidate.tagIds = tags.map(tag => tag.id);
+			candidate.tags = tags;
+		}
+	}
+	return suggestions;
 }
 
 async function getImport(userId: string, importId: string) {
@@ -287,286 +240,6 @@ async function getImport(userId: string, importId: string) {
 	);
 	if (!transactionImport) throw new HttpException("Importação não encontrada", 404);
 	return transactionImport;
-}
-
-async function getAccountTransactions(financialAccountId: string) {
-	const rows = await queryRows(
-		db.sql.public.Transaction.select(
-			"id",
-			"amount",
-			"createdAt",
-			"paymentCreditCardId",
-			"date",
-			"description",
-			"isHidden",
-			"storeName",
-			"time",
-			"type",
-			"originFinancialAccountId",
-			"destinationFinancialAccountId",
-		)
-			.where((fields, functions) =>
-				functions.or(
-					functions.eq(fields.originFinancialAccountId, financialAccountId),
-					functions.eq(fields.destinationFinancialAccountId, financialAccountId),
-				),
-			)
-			.build(),
-	);
-	return rows.map(row => ({ ...row, date: new Date(row.date) }));
-}
-
-async function getPotentialDuplicates(
-	financialAccountId: string,
-	items: Array<{
-		amount: number;
-		date: Date;
-		description?: string | null;
-		destinationFinancialAccountId: string | null;
-		externalId: string | null;
-		id: string;
-		isDuplicateIgnored?: boolean;
-		isReconciled?: boolean;
-		originFinancialAccountId: string | null;
-		type: ImportItemType;
-	}>,
-) {
-	const [accountTransactions, cardPayments, pendingItems] = await Promise.all([
-		getAccountTransactions(financialAccountId),
-		// Invoice payments are usually paid from another account of the user (e.g. a dedicated savings pot).
-		queryRaw<Awaited<ReturnType<typeof getAccountTransactions>>[number]>(
-			`SELECT t."id", t."amount", t."createdAt", t."paymentCreditCardId", t."date", t."description", t."isHidden", t."storeName", t."time", t."type", t."originFinancialAccountId", t."destinationFinancialAccountId"
-			FROM "Transaction" t
-			JOIN "FinancialAccount" o ON o."id"=t."originFinancialAccountId"
-			WHERE t."paymentCreditCardId" IS NOT NULL AND t."originFinancialAccountId"<>$1
-			AND o."userId"=(SELECT "userId" FROM "FinancialAccount" WHERE "id"=$1)`,
-			[financialAccountId],
-		),
-		queryRows(
-			db.sql.public.TransactionImportItem.innerJoin(
-				db.sql.public.TransactionImport,
-				(fields, functions) =>
-					functions.eq(
-						fields.TransactionImportItem.transactionImportId,
-						fields.TransactionImport.id,
-					),
-			)
-				.select(fields => ({
-					amount: fields.TransactionImportItem.amount,
-					createdAt: fields.TransactionImportItem.createdAt,
-					date: fields.TransactionImportItem.date,
-					description: fields.TransactionImportItem.description,
-					destinationFinancialAccountId: fields.TransactionImportItem.destinationFinancialAccountId,
-					externalId: fields.TransactionImportItem.externalId,
-					id: fields.TransactionImportItem.id,
-					isDuplicateIgnored: fields.TransactionImportItem.isDuplicateIgnored,
-					isHidden: fields.TransactionImportItem.isHidden,
-					isReconciled: fields.TransactionImportItem.isReconciled,
-					originFinancialAccountId: fields.TransactionImportItem.originFinancialAccountId,
-					paymentCreditCardId: fields.TransactionImportItem.paymentCreditCardId,
-					storeName: fields.TransactionImportItem.storeName,
-					time: fields.TransactionImportItem.time,
-					transactionImportId: fields.TransactionImportItem.transactionImportId,
-					type: fields.TransactionImportItem.type,
-				}))
-				.where((fields, functions) =>
-					functions.and(
-						functions.eq(fields.TransactionImport.status, "PENDING"),
-						functions.eq(fields.TransactionImport.financialAccountId, financialAccountId),
-					),
-				)
-				.build(),
-		),
-	]);
-
-	const transactions = [...accountTransactions, ...cardPayments];
-	const cardPaymentIds = new Set(cardPayments.map(payment => payment.id));
-
-	const [transactionTags, importItemTags, externalReferences] = await Promise.all([
-		getTagsByEntity(
-			"TRANSACTION",
-			transactions.map(transaction => transaction.id),
-		),
-		getTagsByEntity(
-			importItemTagEntityType,
-			pendingItems.map(item => item.id),
-		),
-		queryRows(
-			db.sql.public.TransactionExternalReference.select("transactionId", "externalId")
-				.where((fields, ops) =>
-					ops.in(
-						fields.transactionId,
-						transactions.map(transaction => transaction.id),
-					),
-				)
-				.build(),
-		),
-	]);
-	const externalIdsByTransaction = new Map<string, string[]>();
-	for (const reference of externalReferences) {
-		const externalIds = externalIdsByTransaction.get(reference.transactionId) ?? [];
-		externalIds.push(reference.externalId);
-		externalIdsByTransaction.set(reference.transactionId, externalIds);
-	}
-	const candidates: DuplicateCandidate[] = [
-		...transactions
-			.map(transaction => ({
-				...transaction,
-				amount: Number(transaction.amount), // Statement import is fiat-only.
-				externalIds: externalIdsByTransaction.get(transaction.id) ?? [],
-			}))
-			.map(transaction => {
-				const tags = transactionTags.get(transaction.id) ?? [];
-				return {
-					...transaction,
-					source: "TRANSACTION" as const,
-					sourceImportId: null,
-					tagIds: tags.map(tag => tag.id),
-					tags,
-					type: transaction.type as TransactionType,
-				};
-			}),
-		...pendingItems
-			.filter(item => !item.isReconciled)
-			.map(item => {
-				const tags = importItemTags.get(item.id) ?? [];
-				return {
-					...item,
-					date: new Date(item.date),
-					externalIds: item.externalId ? [item.externalId] : [],
-					source: "IMPORT_ITEM" as const,
-					sourceImportId: item.transactionImportId,
-					tagIds: tags.map(tag => tag.id),
-					tags,
-					type: item.type as ImportItemType,
-				};
-			}),
-	];
-	const [transactionDebtSplits, importItemDebtSplits] = await Promise.all([
-		getDebtSplitReturns(
-			"transactionId",
-			candidates
-				.filter(candidate => candidate.source === "TRANSACTION")
-				.map(candidate => ({ amount: Number(candidate.amount), id: candidate.id })),
-		),
-		getDebtSplitReturns(
-			"transactionImportItemId",
-			candidates
-				.filter(candidate => candidate.source === "IMPORT_ITEM")
-				.map(candidate => ({ amount: Number(candidate.amount), id: candidate.id })),
-		),
-	]);
-	const candidatesWithDebtSplits = candidates.map(candidate => ({
-		...candidate,
-		debtSplit:
-			(candidate.source === "TRANSACTION" ? transactionDebtSplits : importItemDebtSplits).get(
-				candidate.id,
-			) ?? null,
-	}));
-	const candidateIndex = indexDuplicateCandidates(candidatesWithDebtSplits);
-	return new Map<string, PotentialDuplicates | null>(
-		items.map(item => {
-			if (item.isDuplicateIgnored || item.isReconciled) return [item.id, null] as const;
-			const isInvoice =
-				item.type === "EXPENSE" && !!item.description && isInvoicePayment(item.description);
-			const isSameAccount = (candidate: {
-				destinationFinancialAccountId: string | null;
-				id: string;
-				originFinancialAccountId: string | null;
-			}) =>
-				candidate.originFinancialAccountId === financialAccountId ||
-				candidate.destinationFinancialAccountId === financialAccountId ||
-				(isInvoice && cardPaymentIds.has(candidate.id));
-			const externalDuplicates = item.externalId
-				? candidateIndex
-						.external(item.externalId)
-						.filter(
-							candidate =>
-								candidate.id !== item.id &&
-								isSameAccount(candidate) &&
-								candidate.externalIds.includes(item.externalId!),
-						)
-				: [];
-			const dateAmountDuplicates = candidateIndex
-				.dated(item)
-				.filter(
-					candidate =>
-						candidate.id !== item.id &&
-						isSameAccount(candidate) &&
-						matchesDuplicateTransactionShape(item, candidate, financialAccountId) &&
-						Number(candidate.amount) === Number(item.amount) &&
-						toDateKey(candidate.date) === toDateKey(item.date),
-				);
-			const hasExternalDuplicates = externalDuplicates.length > 0;
-			const duplicateCandidates = hasExternalDuplicates ? externalDuplicates : dateAmountDuplicates;
-			return [
-				item.id,
-				duplicateCandidates.length
-					? {
-							candidates: duplicateCandidates,
-							reason: hasExternalDuplicates ? "EXTERNAL_ID" : "DATE_AMOUNT",
-						}
-					: null,
-			] as const;
-		}),
-	);
-}
-
-async function reconcileUniqueTransactions(userId: string, importId: string, financialAccountId: string) {
-	await withRawTransaction(async () => {
-		await queryRaw(`SELECT "id" FROM "FinancialAccount" WHERE "id"=$1 FOR UPDATE`, [financialAccountId]);
-		const [pendingImport] = await queryRaw<{ id: string }>(
-			`SELECT "id" FROM "TransactionImport" WHERE "id"=$1 AND "userId"=$2 AND "status"='PENDING' FOR UPDATE`,
-			[importId, userId],
-		);
-		if (!pendingImport) return;
-		const items = await queryRaw<Parameters<typeof getPotentialDuplicates>[1][number]>(
-			`SELECT * FROM "TransactionImportItem" WHERE "transactionImportId"=$1`,
-			[importId],
-		);
-		const reserved = await queryRaw<{ reconciledTransactionId: string }>(
-			`SELECT i."reconciledTransactionId" FROM "TransactionImportItem" i
-			 JOIN "TransactionImport" b ON b."id"=i."transactionImportId"
-			 WHERE b."financialAccountId"=$1 AND b."status"='PENDING' AND i."reconciledTransactionId" IS NOT NULL`,
-			[financialAccountId],
-		);
-		const duplicates = await getPotentialDuplicates(financialAccountId, items);
-		for (const [itemId, original] of uniqueTransactionMatches(
-			duplicates,
-			new Set(reserved.map(item => item.reconciledTransactionId)),
-		)) {
-			await executeStatement(
-				db.sql.public.TransactionImportItem.update({
-					amount: numeric(original.amount),
-					date: toDateKey(original.date),
-					description: original.description,
-					destinationFinancialAccountId: original.destinationFinancialAccountId,
-					isHidden: original.isHidden,
-					isReconciled: true,
-					originFinancialAccountId: original.originFinancialAccountId,
-					paymentCreditCardId: original.paymentCreditCardId,
-					reconciledTransactionId: original.id,
-					storeName: original.storeName,
-					time: original.time,
-					type: original.type,
-					updatedAt: new Date(),
-				})
-					.where((fields, functions) => functions.eq(fields.id, itemId))
-					.build(),
-			);
-			await replaceEntityTags({
-				entityIds: [itemId],
-				entityType: importItemTagEntityType,
-				tagIds: original.tagIds,
-			});
-			await replaceDebtSplit({
-				amount: Number(original.amount),
-				split: (await getDebtSplitInput({ transactionId: original.id })) ?? null,
-				target: { transactionImportItemId: itemId },
-				userId,
-			});
-		}
-	});
 }
 
 interface ImportItemsCursor {
@@ -686,11 +359,6 @@ async function getImportReturn(
 			}
 		: await getImport(userId, importId);
 	const itemImportIds = pendingImports ? pendingImports.map(pending => pending.id) : [importId];
-	if (transactionImport.status === "PENDING") {
-		for (const pending of pendingImports ?? [transactionImport])
-			if (pending.provider !== "MEUPLUGGY" && pending.provider !== "GENERIC")
-				await reconcileUniqueTransactions(userId, pending.id, transactionImport.financialAccountId);
-	}
 	const limit = Math.min(page.limit ?? 50, 100);
 	const cursor = decodeImportItemsCursor(page.cursor);
 	const itemPage = await queryRaw<{

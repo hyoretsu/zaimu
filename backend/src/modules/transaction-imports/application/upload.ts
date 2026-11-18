@@ -6,6 +6,7 @@ import { filterExistingTransactions } from "../domain/filter-existing-transactio
 import { filterZeroValueTransactions } from "../domain/filter-zero-value-transactions";
 import { assignStableExternalIds, statementImportId } from "../domain/statement-identity";
 import { parseStatementPdf } from "../domain/statement-parser";
+import { reconcileUniqueTransactions } from "./import-duplicates";
 
 const toDateKey = (value: Date | string) => new Date(value).toISOString().slice(0, 10);
 type ImportItemType = "INCOME" | "EXPENSE" | "TRANSFER" | "YIELD";
@@ -140,6 +141,8 @@ export async function createUploadedTransactionImport(
 					})),
 				).build(),
 			);
+			// Linking items to the transactions already on the account happens once, here, never on review.
+			await reconcileUniqueTransactions(userId, transactionImport.id, body.financialAccountId);
 			return {
 				ignoredCount,
 				transactionImport: { id: transactionImport.id },
