@@ -496,7 +496,7 @@ export function CreateFinancialAccountDialog({
 						<div className="grid gap-5 sm:grid-cols-2">
 							<CustomSelect
 								disabled={!institution}
-								label="País da conta"
+								label="País"
 								onValueChange={value => {
 									setCountry(value);
 								}}
@@ -512,7 +512,7 @@ export function CreateFinancialAccountDialog({
 							<CurrencySelect
 								currencies={supportedCurrencies.filter(code => !isCryptoAsset(code))}
 								disabled={!institution || !countryCode}
-								label={type === "CREDIT_CARD" ? "Moeda do cartão" : "Moeda padrão"}
+								label={type === "CREDIT_CARD" ? "Moeda" : "Moeda padrão"}
 								onValueChange={setCurrency}
 								value={currency}
 							/>
@@ -521,7 +521,7 @@ export function CreateFinancialAccountDialog({
 						<FormField
 							autoComplete="off"
 							id="account-name"
-							label="Nome da conta"
+							label="Nome"
 							name="account-name"
 							onChange={event => setName(event.currentTarget.value)}
 							placeholder={cardOnly ? "Ex: Cartão Gold" : "Ex: Conta principal"}

@@ -83,14 +83,14 @@ export function SuggestionHubDialog({
 									return (
 										<li key={type}>
 											<button
-												className="hover:bg-accent flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left"
+												className="group hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-start gap-3 rounded-xl border p-3 text-left"
 												onClick={() => setSelected(type)}
 												type="button"
 											>
 												<info.icon className="mt-1 size-5 shrink-0" />
 												<span className="grid gap-0.5">
 													<span className="font-semibold">{info.label}</span>
-													<span className="text-muted-foreground text-sm">
+													<span className="text-muted-foreground group-hover:text-accent-foreground text-sm">
 														{info.description}
 													</span>
 												</span>
