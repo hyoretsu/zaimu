@@ -13,6 +13,7 @@ import {
 	HiShieldCheck,
 	HiSun,
 	HiUser,
+	HiUserGroup,
 } from "react-icons/hi2";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -82,6 +83,14 @@ export function AjustesPage() {
 					description: "Conecte bancos com Meu Pluggy",
 					icon: HiCloudArrowUp,
 					label: "Open Finance",
+				},
+				{
+					action: () => {
+						void navigate({ to: "/settings/sharing" });
+					},
+					description: "Escolha quem vê ou edita seus dados",
+					icon: HiUserGroup,
+					label: "Compartilhamento",
 				},
 				{
 					action: () => {},

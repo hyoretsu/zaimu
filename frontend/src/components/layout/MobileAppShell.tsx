@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { Activity, type ComponentType, lazy, Suspense, useEffect, useState } from "react";
 import { AccountTransferBanner } from "@/components/account-transfers";
+import { SharingBar } from "@/components/sharing";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useCacheIdentity } from "@/lib/query-cache";
 import {
@@ -169,7 +170,12 @@ export function MobileAppShell() {
 							key={`${screenPath}:${refreshVersions[tabId]}`}
 						>
 							<main className="min-h-dvh w-full max-w-full min-w-0 pb-[calc(var(--mobile-navigation-height)+5.5rem)]">
-								{tabId === currentRoute.tabId && <AccountTransferBanner />}
+								{tabId === currentRoute.tabId && (
+									<>
+										<AccountTransferBanner />
+										<SharingBar />
+									</>
+								)}
 								<Suspense fallback={<MobileScreenSkeleton />}>
 									<Screen />
 								</Suspense>

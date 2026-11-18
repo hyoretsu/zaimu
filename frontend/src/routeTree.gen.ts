@@ -40,6 +40,7 @@ import { Route as AdminInstitutionsIndexRouteImport } from './routes/admin/insti
 import { Route as AdminTaxesIndexRouteImport } from './routes/admin/taxes/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as SettingsOpenFinanceIndexRouteImport } from './routes/settings/open-finance/index'
+import { Route as SettingsSharingIndexRouteImport } from './routes/settings/sharing/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -197,6 +198,11 @@ const SettingsOpenFinanceIndexRoute =
     path: '/open-finance/',
     getParentRoute: () => SettingsRoute,
   } as any)
+const SettingsSharingIndexRoute = SettingsSharingIndexRouteImport.update({
+  id: '/sharing/',
+  path: '/sharing/',
+  getParentRoute: () => SettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/admin/taxes/': typeof AdminTaxesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/settings/open-finance/': typeof SettingsOpenFinanceIndexRoute
+  '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -261,6 +268,7 @@ export interface FileRoutesByTo {
   '/admin/taxes': typeof AdminTaxesIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/settings/open-finance': typeof SettingsOpenFinanceIndexRoute
+  '/settings/sharing': typeof SettingsSharingIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -295,6 +303,7 @@ export interface FileRoutesById {
   '/admin/taxes/': typeof AdminTaxesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/settings/open-finance/': typeof SettingsOpenFinanceIndexRoute
+  '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/admin/taxes/'
     | '/admin/users/'
     | '/settings/open-finance/'
+    | '/settings/sharing/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/admin/taxes'
     | '/admin/users'
     | '/settings/open-finance'
+    | '/settings/sharing'
   id:
     | '__root__'
     | '/'
@@ -394,6 +405,7 @@ export interface FileRouteTypes {
     | '/admin/taxes/'
     | '/admin/users/'
     | '/settings/open-finance/'
+    | '/settings/sharing/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -642,6 +654,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsOpenFinanceIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/sharing/': {
+      id: '/settings/sharing/'
+      path: '/sharing'
+      fullPath: '/settings/sharing/'
+      preLoaderRoute: typeof SettingsSharingIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
   }
 }
 
@@ -666,11 +685,13 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface SettingsRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsOpenFinanceIndexRoute: typeof SettingsOpenFinanceIndexRoute
+  SettingsSharingIndexRoute: typeof SettingsSharingIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsOpenFinanceIndexRoute: SettingsOpenFinanceIndexRoute,
+  SettingsSharingIndexRoute: SettingsSharingIndexRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

@@ -9,6 +9,7 @@ import { configureModalRecoveryNavigation } from "@/lib/background-modal-actions
 import { initializeDeepLinks } from "@/lib/deep-links";
 import { configureMutationInvalidation } from "@/lib/mutation-cache";
 import { configureQueryTags } from "@/lib/query-tags";
+import { configureViewScopeReset } from "@/lib/view-scope";
 import { telemetry } from "./lib/observability";
 import { parseViewSearch, stringifyViewSearch } from "./lib/view-state";
 import { initializeVisibleViewport } from "./lib/visible-viewport";
@@ -29,6 +30,7 @@ queryClient.setDefaultOptions({
 
 configureMutationInvalidation(queryClient);
 configureQueryTags(queryClient);
+configureViewScopeReset(queryClient);
 
 const router = createRouter({
 	context: {

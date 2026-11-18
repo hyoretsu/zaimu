@@ -1,0 +1,66 @@
+import { useQuery } from "@tanstack/react-query";
+import type { Option } from "@/components/ui/CustomSelect";
+import { dataService } from "@/lib/dataService";
+import { getFinancialAccountDisplayName } from "@/lib/financial-account";
+import { useCacheIdentity } from "@/lib/query-cache";
+import { useAuthStore } from "@/stores/auth";
+
+/** Rows carry `ownerId` when the active view includes other people's data; rules may only target the user's own. */
+const isOwn = (row: object, userId: string | undefined) => {
+	const ownerId = (row as { ownerId?: string }).ownerId;
+	return !ownerId || ownerId === userId;
+};
+
+/** Options the sharer can point a rule at: their own institutions, accounts, loans and tags. */
+export function useShareTargets(enabled: boolean) {
+	const identity = useCacheIdentity();
+	const userId = useAuthStore(state => state.user?.id);
+	const key = (name: string) => ["identity", identity, "share-targets", name];
+	const institutions = useQuery({
+		enabled,
+		queryFn: () => dataService.financialInstitutions.getAll(),
+		queryKey: key("institutions"),
+	});
+	const accounts = useQuery({
+		enabled,
+		queryFn: () => dataService.accounts.getAllIncludingHidden(),
+		queryKey: key("accounts"),
+	});
+	const loans = useQuery({ enabled, queryFn: () => dataService.loans.getAll(), queryKey: key("loans") });
+	const tags = useQuery({
+		enabled,
+		queryFn: () => dataService.categories.getPage({ limit: 200 }),
+		queryKey: key("tags"),
+	});
+	const options = {
+		entities: [
+			...(accounts.data ?? [])
+				.filter(account => isOwn(account, userId))
+				.map(account => ({
+					label: `Conta: ${getFinancialAccountDisplayName(account)}`,
+					value: `FINANCIAL_ACCOUNT:${account.id}`,
+				})),
+			...(loans.data ?? [])
+				.filter(loan => isOwn(loan, userId))
+				.map(loan => ({ label: `Empréstimo: ${loan.lender}`, value: `LOAN:${loan.id}` })),
+		] satisfies Option[],
+		institutions: (institutions.data ?? []).map(institution => ({
+			label: institution.name,
+			value: institution.id,
+		})) satisfies Option[],
+		tags: (tags.data?.items ?? [])
+			.filter(tag => isOwn(tag, userId))
+			.map(tag => ({ label: tag.name, value: tag.id })) satisfies Option[],
+	};
+	return {
+		isError: institutions.isError || accounts.isError || loans.isError || tags.isError,
+		isPending: institutions.isPending || accounts.isPending || loans.isPending || tags.isPending,
+		options,
+		retry: () => {
+			void institutions.refetch();
+			void accounts.refetch();
+			void loans.refetch();
+			void tags.refetch();
+		},
+	};
+}
