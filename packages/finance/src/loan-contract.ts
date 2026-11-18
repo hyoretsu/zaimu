@@ -59,6 +59,8 @@ export interface LoanReceipt {
 	lateCharges: number;
 	/** Transaction that carries the cash movement; the account is then debited by it, not by the receipt. */
 	transactionId?: string | null;
+	/** Income transaction (salary) this payment was deducted from; the payment follows its date. */
+	sourceTransactionId?: string | null;
 }
 export interface LoanContractVersion {
 	revision: number;

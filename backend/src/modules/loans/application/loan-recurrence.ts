@@ -43,7 +43,13 @@ const occurrenceReceiptId = (recurrenceId: string, date: string, loanId: string)
  * account that receives the income through a hidden EXPENSE transaction (the receipt references it,
  * so balances are not debited twice). Runs inside the materialization transaction.
  */
-export async function payLinkedLoans(userId: string, recurrenceId: string, accountId: string, date: string) {
+export async function payLinkedLoans(
+	userId: string,
+	recurrenceId: string,
+	accountId: string,
+	date: string,
+	sourceTransactionId: string,
+) {
 	const loans = await queryRaw<{ id: string; lender: string }>(
 		'SELECT "id","lender" FROM "Loan" WHERE "recurrenceId"=$1 AND "userId"=$2 ORDER BY "startDate","id"',
 		[recurrenceId, userId],
@@ -97,6 +103,7 @@ export async function payLinkedLoans(userId: string, recurrenceId: string, accou
 				userId,
 			}),
 		);
+		payment.receipts.at(-1)!.sourceTransactionId = sourceTransactionId;
 		await saveLoanBook(userId, payment);
 		paid++;
 	}

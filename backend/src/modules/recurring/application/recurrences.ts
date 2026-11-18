@@ -452,6 +452,7 @@ export async function materializeRecurrence(
 						id,
 						recurrence.destinationFinancialAccountId!,
 						financialDate,
+						transaction!.id,
 					);
 				if (recurrence.movement === "CARD_PAYMENT")
 					await withTransaction(executor =>

@@ -1,6 +1,7 @@
 import type { LoanContractBook } from "@zaimu/finance/loan-contract";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { db, executeStatement, queryRaw } from "~/shared/infra/sql";
+import { loadLoanBook, saveLoanBook } from "./loan-contracts";
 
 interface PaymentTransactionInput {
 	userId: string;
@@ -58,4 +59,52 @@ export async function deleteLoanPaymentTransaction(userId: string, transactionId
 			new Date(row.date),
 			`transaction:${transactionId}`,
 		);
+}
+
+/**
+ * Payroll deductions stay bound to the salary transaction that triggered them: when that
+ * transaction moves to another day, the payment receipt and its expense move with it.
+ */
+export async function followSourceTransactionDate(userId: string, sourceTransactionId: string, date: string) {
+	const loans = await queryRaw<{ id: string }>(
+		`SELECT "id" FROM "Loan" WHERE "userId"=$1 AND "contractBook" IS NOT NULL AND "contractBook"::jsonb @> $2::jsonb`,
+		[userId, JSON.stringify({ receipts: [{ sourceTransactionId }] })],
+	);
+	for (const { id } of loans) {
+		const book = await loadLoanBook(userId, id, true);
+		const reversed = new Set(
+			book.receipts.filter(row => row.kind === "REVERSAL").map(row => row.reversesId),
+		);
+		let changed = false;
+		for (const receipt of book.receipts) {
+			if (
+				receipt.sourceTransactionId !== sourceTransactionId ||
+				receipt.kind === "REVERSAL" ||
+				reversed.has(receipt.id) ||
+				receipt.date === date
+			)
+				continue;
+			const index = book.versions.findIndex(
+				version => version.receiptId === receipt.id && version.reason !== "REVERSAL",
+			);
+			const previous = book.versions[index - 1];
+			if (index < 0 || (previous && date < previous.effectiveDate)) continue;
+			const from = receipt.date < date ? receipt.date : date;
+			receipt.date = date;
+			book.versions[index]!.effectiveDate = date;
+			if (receipt.transactionId)
+				await queryRaw(
+					'UPDATE "Transaction" SET "date"=$1::date,"updatedAt"=now() WHERE "id"=$2 AND "userId"=$3',
+					[date, receipt.transactionId, userId],
+				);
+			if (receipt.accountId)
+				await enqueueAccountYieldRecalculation(
+					receipt.accountId,
+					new Date(`${from}T12:00:00`),
+					`loan-follow:${receipt.id}:${date}`,
+				);
+			changed = true;
+		}
+		if (changed) await saveLoanBook(userId, book);
+	}
 }
