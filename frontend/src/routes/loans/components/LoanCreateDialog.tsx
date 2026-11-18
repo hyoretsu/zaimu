@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
+import { CreateForField } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -36,6 +37,7 @@ export function LoanCreateDialog({
 }) {
 	const identity = useCacheIdentity();
 	const [institutionId, setInstitutionId] = useState(initialDraft?.institutionId ?? "");
+	const [ownerId, setOwnerId] = useState(initialDraft?.ownerId ?? "");
 	const institutions = useQuery({
 		enabled: !!identity,
 		queryFn: () => dataService.financialInstitutions.getAll(),
@@ -100,6 +102,7 @@ export function LoanCreateDialog({
 									institutionId,
 									interestRate: number("interestRate") / 100,
 									lender: String(form.get("lender") ?? localLender).trim(),
+									...(ownerId ? { ownerId } : {}),
 									principalAmount: number("principalAmount"),
 									startDate,
 									totalInstallments: number("totalInstallments"),
@@ -116,6 +119,7 @@ export function LoanCreateDialog({
 								});
 							}}
 						>
+							<CreateForField kind="LOAN" onValueChange={setOwnerId} value={ownerId} />
 							<div className="grid gap-2">
 								<label htmlFor="loan-lender">
 									Credor <RequiredMark />

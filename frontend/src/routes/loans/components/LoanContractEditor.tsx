@@ -8,7 +8,7 @@ import {
 	validateLoanTerms,
 } from "@zaimu/finance/loan-contract";
 import { useState } from "react";
-import { useOwnerLabel, writableRows } from "@/components/sharing";
+import { CreateForField, ownerKey, rowsOwnedBy, useOwnerLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -93,6 +93,7 @@ export function LoanContractEditor({
 					},
 	);
 	const [institutionId, setInstitutionId] = useState(book?.institutionId ?? "");
+	const [ownerId, setOwnerId] = useState("");
 	const [disbursementAccountId, setDisbursementAccountId] = useState("");
 	const [settlement, setSettlement] = useState(payoffEstimate ? String(payoffEstimate) : "");
 	const [pending, setPending] = useState(false);
@@ -176,6 +177,7 @@ export function LoanContractEditor({
 										? disbursementAccountId.slice(5)
 										: undefined,
 									institutionId,
+									...(ownerId ? { ownerId } : {}),
 									terms,
 								});
 							await client.invalidateQueries({ queryKey: queryKeys.loans.all(identity!) });
@@ -191,6 +193,17 @@ export function LoanContractEditor({
 				>
 					<DialogBody>
 						<div className="space-y-4">
+							{!book && (
+								<CreateForField
+									disabled={pending}
+									kind="LOAN"
+									onValueChange={value => {
+										setOwnerId(value);
+										setDisbursementAccountId("");
+									}}
+									value={ownerId}
+								/>
+							)}
 							<FormFieldRow>
 								{institutions.isPending ? (
 									<Skeleton className="h-20" />
@@ -228,7 +241,7 @@ export function LoanContractEditor({
 											onValueChange={setDisbursementAccountId}
 											options={[
 												{ label: "Não registrar", special: true, value: "" },
-												...writableRows(accounts.data ?? [])
+												...rowsOwnedBy(accounts.data ?? [], ownerId)
 													.filter(
 														row =>
 															["CASH", "CHECKING"].includes(row.type) &&
@@ -246,6 +259,7 @@ export function LoanContractEditor({
 												...(transactions.data ?? [])
 													.filter(
 														row =>
+															ownerKey(row) === ownerId &&
 															row.type === "INCOME" &&
 															(row.currency ?? "BRL") === draft.currency &&
 															row.amount === draft.principalAmount,

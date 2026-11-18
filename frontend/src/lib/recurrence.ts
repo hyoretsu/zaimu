@@ -16,7 +16,11 @@ export type RecurrenceInput = Omit<
 	| "needsConfiguration"
 	| "tags"
 	| "debtSplit"
-> & { debtSplit?: DebtSplitInput | null };
+> & {
+	debtSplit?: DebtSplitInput | null;
+	/** Creates the recurrence for a user who shares data with an EDIT rule; create-only. */
+	ownerId?: string;
+};
 export interface RecurrenceOccurrence {
 	id: string;
 	recurrenceId: string;

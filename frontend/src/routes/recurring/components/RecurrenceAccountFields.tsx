@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import { rowsOwnedBy, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { FinancialAccount } from "@/lib/api";
@@ -12,14 +12,19 @@ export function RecurrenceAccountFields({
 	draft,
 	set,
 	disabled = false,
+	ownerId,
 }: {
 	accounts: FinancialAccount[];
 	draft: UnifiedRecurringDraft;
 	disabled?: boolean;
+	/** Owner of a recurrence being created (`""` for the user); narrows every picker to that owner. */
+	ownerId?: string;
 	set: <K extends keyof UnifiedRecurringDraft>(key: K, value: UnifiedRecurringDraft[K]) => void;
 }) {
 	const ownerLabel = useOwnerLabel();
-	const balanceAccounts = writableRows(accounts).filter(account =>
+	const ownedRows = <T extends object>(rows: readonly T[]) =>
+		ownerId === undefined ? writableRows(rows) : rowsOwnedBy(rows, ownerId);
+	const balanceAccounts = ownedRows(accounts).filter(account =>
 		["CHECKING", "SAVINGS", "CASH"].includes(account.type),
 	);
 	const toOption = (account: FinancialAccount) => ({
@@ -51,7 +56,7 @@ export function RecurrenceAccountFields({
 		? [{ label: getFinancialAccountOptionLabel(currentCardAccount), value: draft.creditCardId }]
 		: [];
 	const cardOptions = sameOwnerRows(
-		writableRows(cards.data ?? []),
+		ownedRows(cards.data ?? []),
 		draft.movement === "CARD_PAYMENT" ? originAccount : undefined,
 	).map(card => ({
 		label: ownerLabel(

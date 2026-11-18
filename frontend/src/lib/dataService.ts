@@ -225,6 +225,7 @@ import { loanContractsApi } from "./api/loan-contracts";
 import type { BalanceAdjustment } from "./balance-adjustment";
 import { guestCashbackSnapshot } from "./cashback-snapshot";
 import { type CatalogPageOptions, localCatalogPage } from "./catalog-pagination";
+import { assertOwnerOnline, withoutGuestOwner } from "./create-owner";
 import { calculateCreditCardLimit, getCurrentCreditCardStatement } from "./credit-card";
 import { activeCurrency } from "./currency-context";
 import { convertLocalMoney, guestRate } from "./currency-conversion";
@@ -458,9 +459,11 @@ const recurrenceService = createRecurrenceService({
 
 export const dataService = {
 	accounts: {
-		async create(data: FinancialAccountDraft): Promise<FinancialAccount> {
+		async create(draft: FinancialAccountDraft): Promise<FinancialAccount> {
 			const userId = getUserId();
+			const data = withoutGuestOwner(draft);
 			if (isGuestMode() || !navigator.onLine) {
+				assertOwnerOnline(data.ownerId);
 				const cachedInstitutions = await dataService.financialInstitutions.getAll();
 				const selectedInstitution = data.institutionId
 					? cachedInstitutions.find(item => item.id === data.institutionId)
@@ -3536,7 +3539,8 @@ export const dataService = {
 				financialAccountId,
 			});
 		},
-		async create(data: Omit<Loan, "id" | "userId">): Promise<Loan> {
+		async create(draft: Omit<Loan, "id" | "userId">): Promise<Loan> {
+			const data = withoutGuestOwner(draft);
 			if (!data.institutionId) throw new Error("Selecione instituição financeira");
 			const userId = getUserId();
 			if (isGuestMode()) {

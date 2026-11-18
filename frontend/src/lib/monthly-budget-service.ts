@@ -8,6 +8,7 @@ import {
 	postMonthlyBudgets,
 	putMonthlyBudgetsById,
 } from "./api";
+import { assertOwnerOnline, withoutGuestOwner } from "./create-owner";
 import { hardDelete, localCategories, localMonthlyBudgets } from "./localStorage";
 import { type MonthlyBudget, type MonthlyBudgetInput, validateMonthlyBudget } from "./monthly-budget";
 import { type CacheIdentity, getCurrentCacheIdentity } from "./query-cache";
@@ -40,8 +41,10 @@ function cache(budget: MonthlyBudget, owner: CacheIdentity) {
 }
 
 export const monthlyBudgetService = {
-	async create(input: MonthlyBudgetInput): Promise<MonthlyBudget> {
+	async create(draft: MonthlyBudgetInput): Promise<MonthlyBudget> {
 		const { owner, local, userId } = context();
+		const input = withoutGuestOwner(draft);
+		if (local) assertOwnerOnline(input.ownerId);
 		const data = local ? await validateLocal(input, owner) : validateMonthlyBudget(input);
 		if (local) {
 			const now = new Date().toISOString();

@@ -2,7 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { isMonthlyAdjustment, sameBudgetPlan, validateBudgetHierarchy } from "@zaimu/finance/monthly-budget";
 import { useState } from "react";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
-import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import {
+	CreateForField,
+	rowsOwnedBy,
+	sameOwnerRows,
+	useOwnerLabel,
+	writableRows,
+} from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
@@ -46,6 +52,8 @@ export function BudgetDialog({
 	onSave: (value: BudgetInput) => void;
 }) {
 	const ownerLabel = useOwnerLabel();
+	const creating = !item && !adjustment;
+	const [ownerId, setOwnerId] = useState("");
 	const currency = useCurrencyStore(state => state.currency);
 	const identity = useCacheIdentity();
 	const [draft, setDraft] = useState<BudgetInput>(() =>
@@ -99,8 +107,10 @@ export function BudgetDialog({
 				candidate.startMonth <= (budget.endMonth ?? "9999-12"),
 		);
 	const unavailable = isUnavailable(draft);
-	// Items of different owners cannot be combined, so new budgets only nest under the user's own plan.
-	const parentOptions = sameOwnerRows(writableRows(budgets), item ?? {}).filter(candidate => {
+	// Items of different owners cannot be combined, so new budgets only nest under the chosen owner's plans.
+	const parentOptions = (
+		item ? sameOwnerRows(writableRows(budgets), item) : rowsOwnedBy(budgets, ownerId)
+	).filter(candidate => {
 		if (isMonthlyAdjustment(candidate)) return false;
 		try {
 			validateBudgetHierarchy(
@@ -141,11 +151,31 @@ export function BudgetDialog({
 							draft.startMonth &&
 							(draft.source !== "TAG" || draft.categoryId)
 						)
-							onSave({ ...draft, amount, name: name.trim() });
+							onSave({
+								...draft,
+								amount,
+								name: name.trim(),
+								...(creating && ownerId ? { ownerId } : {}),
+							});
 					}}
 				>
 					<DialogBody>
 						<div className="space-y-4">
+							{creating && (
+								<CreateForField
+									disabled={pending}
+									kind="BUDGET"
+									onValueChange={value => {
+										setOwnerId(value);
+										setDraft(current => ({
+											...current,
+											categoryId: null,
+											parentBudgetId: null,
+										}));
+									}}
+									value={ownerId}
+								/>
+							)}
 							{!adjustment && (
 								<>
 									{" "}
@@ -216,7 +246,10 @@ export function BudgetDialog({
 											onValueChange={categoryId =>
 												setDraft(current => ({ ...current, categoryId }))
 											}
-											options={(categories.data ?? [])
+											options={(creating
+												? rowsOwnedBy(categories.data ?? [], ownerId)
+												: (categories.data ?? [])
+											)
 												.filter(
 													category =>
 														!isUnavailable({ ...draft, categoryId: category.id }),

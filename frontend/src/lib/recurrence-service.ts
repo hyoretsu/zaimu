@@ -26,6 +26,7 @@ import type {
 } from "./api";
 import { associateLocalRecurrence } from "./associate-recurrence";
 import { guestCashbackSnapshot } from "./cashback-snapshot";
+import { withoutGuestOwner } from "./create-owner";
 import { activeCurrency } from "./currency-context";
 import { convertLocalMoney, guestRate } from "./currency-conversion";
 import { debtSplitToInput } from "./debt-split";
@@ -373,7 +374,8 @@ export function createRecurrenceService(deps: Dependencies) {
 			await associateLocalRecurrence(getCurrentCacheIdentity()!, id, input);
 			return { success: true };
 		},
-		async create(input: RecurrenceInput): Promise<Recurrence> {
+		async create(draft: RecurrenceInput): Promise<Recurrence> {
+			const input = withoutGuestOwner(draft);
 			if (deps.isGuestMode()) return saveLocal(input);
 			const owner = getCurrentCacheIdentity()!;
 			const record = await deps.remote.postRecurring({ body: input }).then(result => result.data);

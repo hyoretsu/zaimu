@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { isReadOnly, useAccountOptionLabel } from "@/components/sharing";
+import { isReadOnly, rowsOwnedBy, useAccountOptionLabel } from "@/components/sharing";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormSection } from "@/components/ui/FormSection";
@@ -11,11 +11,14 @@ export function CardPayerFields({
 	enabled,
 	onEnabledChange,
 	onPayerChange,
+	ownerId,
 	payer,
 }: {
 	enabled: boolean;
 	onEnabledChange: (value: boolean) => void;
 	onPayerChange: (value: string | null) => void;
+	/** Owner of a card being created (`""` for the user); narrows payers to that owner's accounts. */
+	ownerId?: string;
 	payer: string | null;
 }) {
 	const identity = useCacheIdentity();
@@ -39,7 +42,10 @@ export function CardPayerFields({
 				onValueChange={value => onPayerChange(value === "primary" ? null : value)}
 				options={[
 					{ label: "Usar conta padrão para faturas", special: true, value: "primary" },
-					...(accounts.data ?? [])
+					...(ownerId === undefined
+						? (accounts.data ?? [])
+						: rowsOwnedBy(accounts.data ?? [], ownerId)
+					)
 						.filter(
 							account =>
 								!["CREDIT_CARD", "REWARDS"].includes(account.type) && !isReadOnly(account),

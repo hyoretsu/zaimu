@@ -13,6 +13,7 @@ import { pickTaxModes, resolveTaxModes } from "@zaimu/finance/yield-tax";
 import { type SyntheticEvent, useState } from "react";
 import { LuPencil, LuPlus } from "react-icons/lu";
 import { CurrencySelect } from "@/components/currency";
+import { CreateForField } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -141,6 +142,7 @@ export function CreateFinancialAccountDialog({
 	const [type, setType] = useState<FinancialAccount["type"]>(
 		account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")),
 	);
+	const [ownerId, setOwnerId] = useState("");
 	const [paymentAccountId, setPaymentAccountId] = useState<string | null>(
 		account?.creditCard?.paymentAccountId ?? null,
 	);
@@ -233,6 +235,7 @@ export function CreateFinancialAccountDialog({
 		setStatementDay(String(account?.creditCard?.statementDay ?? 10));
 		setDueDay(String(account?.creditCard?.dueDay ?? 17));
 		setTransitionOverride(null);
+		setOwnerId("");
 		setPaymentAccountId(account?.creditCard?.paymentAccountId ?? null);
 		setPaymentSuggestionsEnabled(account?.creditCard?.paymentSuggestionsEnabled ?? true);
 		setYieldEnabled(Boolean(account?.yieldFixedRate || (!isGuestMode && account?.yieldReferenceType)));
@@ -319,6 +322,7 @@ export function CreateFinancialAccountDialog({
 				institutionAlias,
 				institutionId,
 				name: name.trim() || null,
+				...(!account && ownerId ? { ownerId } : {}),
 				rewardsAccount:
 					type === "REWARDS"
 						? {
@@ -450,6 +454,17 @@ export function CreateFinancialAccountDialog({
 				</DialogHeader>
 				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={handleSubmit}>
 					<DialogBody>
+						{!account && (
+							<CreateForField
+								detail={{ accountType: type, institutionId }}
+								kind="FINANCIAL_ACCOUNT"
+								onValueChange={value => {
+									setOwnerId(value);
+									setPaymentAccountId(null);
+								}}
+								value={ownerId}
+							/>
+						)}
 						<div className={cardOnly ? "grid gap-5" : "grid gap-5 sm:grid-cols-2"}>
 							<CustomSelect
 								error={
@@ -678,6 +693,7 @@ export function CreateFinancialAccountDialog({
 								enabled={paymentSuggestionsEnabled}
 								onEnabledChange={setPaymentSuggestionsEnabled}
 								onPayerChange={setPaymentAccountId}
+								ownerId={account ? undefined : ownerId}
 								payer={paymentAccountId}
 							/>
 						)}

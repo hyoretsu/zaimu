@@ -17,6 +17,8 @@ export interface UnifiedRecurringDraft {
 	creditCardId: string;
 	storeName: string;
 	tagIds: string[];
+	/** Owner a new recurrence is created for; `""` (or absent) is the signed-in user. */
+	ownerId?: string;
 }
 export const movementLabels: Record<RecurrenceMovement, string> = {
 	CARD_PAYMENT: "Pagamento do cartão",

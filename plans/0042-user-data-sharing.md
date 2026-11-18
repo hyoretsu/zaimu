@@ -156,3 +156,4 @@ Cada compartilhamento é revogável a qualquer momento, e a interface sempre dei
 - [x] 6. Frontend: header `X-Zaimu-View`, store do filtro de visão, hook de compartilhamentos e `SharingBar` nos shells.
 - [x] 7. Página `/settings/sharing` (convidar, editar regras, aceitar, recusar, encerrar).
 - [x] 8. Etiqueta do dono (`OwnerBadge`), faixa colorida por pessoa e ações somente leitura em contas, cartões, faturas, transações, empréstimos, orçamentos, recorrências, contas ocultas e dashboard; seletores de formulários só oferecem itens editáveis, com "Nome — Dono", e restringem ao mesmo dono.
+- [x] 9. Campo "Criar para" nos diálogos de criação de contas, empréstimos, orçamentos e recorrências (`CreateForField`, `canCreateFor`), enviando `ownerId`; só habilita donos com regra EDIT que cubra o item e incluídos na visão atual.

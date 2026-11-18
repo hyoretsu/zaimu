@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RecurrenceMovement, RecurrenceUnit } from "@zaimu/finance/recurrence";
 import { useEffect, useRef, useState } from "react";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
+import { CreateForField, rowsOwnedBy } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -55,6 +56,7 @@ const initialDraft = (recurrence?: Recurrence, currency = "BRL"): UnifiedRecurri
 	movement: recurrence?.movement ?? "EXPENSE",
 	name: recurrence?.name ?? "",
 	originFinancialAccountId: recurrence?.originFinancialAccountId ?? "",
+	ownerId: "",
 	startDate: recurrence?.startDate ?? getLocalDateKey(),
 	storeName: recurrence?.storeName ?? "",
 	tagIds: recurrence?.tagIds ?? [],
@@ -98,7 +100,7 @@ export function CreateRecurringDialog({
 		}
 		if (!accounts.data || primaryInitialized.current || recurrence) return;
 		primaryInitialized.current = true;
-		const primary = accounts.data.find(
+		const primary = rowsOwnedBy(accounts.data, "").find(
 			account => account.isPrimary && ["CHECKING", "CASH"].includes(account.type),
 		);
 		if (primary)
@@ -155,6 +157,7 @@ export function CreateRecurringDialog({
 	const set = <K extends keyof UnifiedRecurringDraft>(key: K, value: UnifiedRecurringDraft[K]) =>
 		setDraft(current => ({ ...current, [key]: value }));
 	const debtAllowed = !["TRANSFER", "CARD_PAYMENT"].includes(draft.movement);
+	const creating = !recurrence && !resumeRecurrenceId;
 	const save = (recovery: RecurringRecovery) =>
 		runBackgroundModalAction({
 			cache: { client: queryClient, operations: ["recurring"] },
@@ -232,6 +235,7 @@ export function CreateRecurringDialog({
 									? draft.destinationFinancialAccountId || null
 									: null,
 								endDate: draft.endDate || null,
+								...(creating && draft.ownerId ? { ownerId: draft.ownerId } : {}),
 								installments:
 									draft.movement === "CARD_PURCHASE"
 										? Number(fields.get("recurrence-installments") ?? draft.installments)
@@ -292,6 +296,26 @@ export function CreateRecurringDialog({
 								</p>
 							)}
 							<fieldset className="space-y-5" disabled={completedWrite}>
+								{creating && (
+									<CreateForField
+										disabled={completedWrite}
+										kind="RECURRENCE"
+										onValueChange={ownerId =>
+											setDraft(current =>
+												(current.ownerId ?? "") === ownerId
+													? current
+													: {
+															...current,
+															creditCardId: "",
+															destinationFinancialAccountId: "",
+															originFinancialAccountId: "",
+															ownerId,
+														},
+											)
+										}
+										value={draft.ownerId ?? ""}
+									/>
+								)}
 								<DebouncedFormField
 									id="recurrence-name"
 									label="Descrição"
@@ -353,6 +377,7 @@ export function CreateRecurringDialog({
 									accounts={accounts.data ?? []}
 									disabled={completedWrite}
 									draft={draft}
+									ownerId={creating ? (draft.ownerId ?? "") : undefined}
 									set={set}
 								/>
 								{draft.movement === "CARD_PURCHASE" && (

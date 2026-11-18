@@ -28,6 +28,7 @@ import {
 	type Transaction,
 } from "./api";
 import { SessionChangedError } from "./api/client-api";
+import { withoutGuestOwner } from "./create-owner";
 import { dataService } from "./dataService";
 import { getLocalDateKey } from "./date";
 import { readCurrencyRate } from "./financial-history";
@@ -137,9 +138,10 @@ export const loanContractService = {
 		description?: string;
 		disbursementTransactionId?: string;
 		disbursementAccountId?: string;
+		ownerId?: string;
 	}) {
 		if (!input.institutionId) throw new Error("Selecione instituição");
-		if (!useAuthStore.getState().isGuestMode) return loanContractsApi.create(input);
+		if (!useAuthStore.getState().isGuestMode) return loanContractsApi.create(withoutGuestOwner(input));
 		const identity = owner();
 		const reference = input.terms.rate.indicator
 			? loanReference(await loanIndicatorContext())
