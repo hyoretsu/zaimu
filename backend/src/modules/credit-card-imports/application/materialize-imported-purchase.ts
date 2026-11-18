@@ -276,6 +276,7 @@ async function materializePurchaseInBook(
 			input.purchaseDate,
 			input.statementDate,
 			input.currentInstallment,
+			book.card.statementClosingInclusive ?? false,
 		);
 	} catch (error) {
 		throw new HttpException(
