@@ -245,3 +245,14 @@ BEGIN
  END IF;
  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
 END $function$;
+
+-- Loan and MonthlyBudget were never guarded: without the trigger, only application code decided who may write them,
+-- and a VIEW recipient could create rows for the owner. Fixtures that lack zaimu_record_owner skip this step.
+DO $$ DECLARE entity text; BEGIN
+ IF to_regprocedure('public.zaimu_record_owner(text,jsonb)') IS NULL THEN RETURN; END IF;
+ FOREACH entity IN ARRAY ARRAY['Loan','MonthlyBudget'] LOOP
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='zaimu_ownership_guard' AND tgrelid=format('public.%I',entity)::regclass) THEN
+   EXECUTE format('CREATE TRIGGER zaimu_ownership_guard BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.zaimu_ownership_guard()',entity);
+  END IF;
+ END LOOP;
+END $$;
