@@ -81,12 +81,12 @@ describe("matchesExistingCreditPurchase", () => {
 		).toBe(false);
 	});
 
-	test("matches installments that differ by up to one real due to provider rounding", () => {
+	test("matches installments that differ by up to 50 centavos due to provider rounding", () => {
 		expect(
 			matchesExistingCreditPurchase(imported, {
 				description: imported.description,
 				existingInstallments: 3,
-				installmentAmount: 41.9,
+				installmentAmount: 41.4,
 				installments: imported.installments,
 				purchaseDate: imported.purchaseDate,
 				storeName: null,
@@ -95,12 +95,12 @@ describe("matchesExistingCreditPurchase", () => {
 		).toBe(true);
 	});
 
-	test("rejects installment values outside the one-real rounding margin", () => {
+	test("rejects installment values outside the 50-centavo rounding margin", () => {
 		expect(
 			matchesExistingCreditPurchase(imported, {
 				description: imported.description,
 				existingInstallments: 3,
-				installmentAmount: 41.91,
+				installmentAmount: 41.41,
 				installments: imported.installments,
 				purchaseDate: imported.purchaseDate,
 				storeName: null,
@@ -129,7 +129,7 @@ describe("matchesExistingCreditPurchase", () => {
 				installments: imported.installments,
 				purchaseDate: imported.purchaseDate,
 				storeName: "Outra loja",
-				totalAmount: 448.8,
+				totalAmount: 443.3,
 			}),
 		).toBe(false);
 	});
@@ -148,7 +148,7 @@ describe("matchesExistingCreditPurchase", () => {
 		).toBe(true);
 	});
 
-	test("matches a total up to one real apart when installments are reconstructed", () => {
+	test("matches a total within the per-installment margin when installments are reconstructed", () => {
 		expect(
 			matchesExistingCreditPurchase(
 				{ ...imported, totalAmount: 249.28 },
@@ -188,10 +188,14 @@ describe("isPotentialPurchaseRefinancing", () => {
 		expect(isPotentialPurchaseRefinancing(newPlan, source)).toBe(true);
 	});
 	test("rejects unrelated same-day purchases, credits, same plans and other dates", () => {
-		expect(isPotentialPurchaseRefinancing({ ...newPlan, description: "GOOGLE Youtube" }, source)).toBe(false);
+		expect(isPotentialPurchaseRefinancing({ ...newPlan, description: "GOOGLE Youtube" }, source)).toBe(
+			false,
+		);
 		expect(isPotentialPurchaseRefinancing({ ...newPlan, installmentAmount: -16.66 }, source)).toBe(false);
 		expect(isPotentialPurchaseRefinancing({ ...newPlan, installments: 1 }, source)).toBe(false);
-		expect(isPotentialPurchaseRefinancing({ ...newPlan, purchaseDate: "2026-01-19" }, source)).toBe(false);
+		expect(isPotentialPurchaseRefinancing({ ...newPlan, purchaseDate: "2026-01-19" }, source)).toBe(
+			false,
+		);
 	});
 });
 
