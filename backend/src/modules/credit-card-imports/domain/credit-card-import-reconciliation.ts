@@ -1,5 +1,3 @@
-import { importReconciliationToleranceCents } from "@zaimu/finance/credit-refund";
-
 interface ImportedPurchaseShape {
 	description: string;
 	installmentAmount: number | string;
@@ -20,7 +18,8 @@ interface ExistingPurchaseShape {
 }
 
 const dateKey = (value: Date | string) => new Date(value).toISOString().slice(0, 10);
-const reconciliationToleranceInCents = importReconciliationToleranceCents;
+/** Purchase reconciliation margin: R$ 0.50 per installment (e.g. 15x → R$ 7.50 on the total). */
+const toleranceCentsPerInstallment = 50;
 
 export function hasCompatibleInstallmentAmount(
 	importedAmount: number | string,
@@ -29,18 +28,18 @@ export function hasCompatibleInstallmentAmount(
 ) {
 	return (
 		Math.abs(Math.round(Number(importedAmount) * 100) - Math.round(Number(existingAmount) * 100)) <=
-		reconciliationToleranceInCents
+		toleranceCentsPerInstallment
 	);
 }
 
 function hasCompatibleTotalAmount(
 	importedAmount: number | string,
 	existingAmount: number | string,
-	_installments: number,
+	installments: number,
 ) {
 	return (
 		Math.abs(Math.round(Number(importedAmount) * 100) - Math.round(Number(existingAmount) * 100)) <=
-		reconciliationToleranceInCents
+		toleranceCentsPerInstallment * installments
 	);
 }
 
@@ -54,7 +53,11 @@ export function matchesExistingCreditPurchase(
 		candidate.existingInstallments <= item.installments &&
 		Math.abs(Date.parse(dateKey(candidate.purchaseDate)) - Date.parse(dateKey(item.purchaseDate))) <=
 			dateToleranceDays * 86_400_000 &&
-		hasCompatibleInstallmentAmount(item.installmentAmount, candidate.installmentAmount, item.installments) &&
+		hasCompatibleInstallmentAmount(
+			item.installmentAmount,
+			candidate.installmentAmount,
+			item.installments,
+		) &&
 		hasCompatibleTotalAmount(item.totalAmount, candidate.totalAmount, item.installments)
 	);
 }
@@ -72,7 +75,8 @@ export function isPotentialPurchaseRefinancing(
 			.split(/[^a-z\d]+/u)
 			.filter(
 				token =>
-					token.length >= 5 && !["google", "store", "parcela", "parcelamento", "compra"].includes(token),
+					token.length >= 5 &&
+					!["google", "store", "parcela", "parcelamento", "compra"].includes(token),
 			);
 	const importedTokens = merchantTokens(item.description, item.storeName);
 	const existingTokens = merchantTokens(candidate.description, candidate.storeName);
