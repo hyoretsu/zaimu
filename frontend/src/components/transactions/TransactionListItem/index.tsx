@@ -19,7 +19,6 @@ export function TransactionListItem({
 	forceCompactActions = false,
 	deleting = false,
 	icon,
-	badgesLeading,
 	metadataPrefix,
 	onDelete,
 	onEdit,
@@ -35,7 +34,6 @@ export function TransactionListItem({
 	deleting?: boolean;
 	forceCompactActions?: boolean;
 	icon?: ReactNode;
-	badgesLeading?: ReactNode;
 	metadataPrefix?: ReactNode;
 	onDelete?: () => void;
 	onEdit?: () => void;
@@ -231,7 +229,6 @@ export function TransactionListItem({
 						)}
 						isRecurring={Boolean(transaction.recurrenceId)}
 						isSynced={transaction.isSynced ?? Boolean(transaction.externalIds?.length)}
-						leading={badgesLeading}
 						storeName={transaction.storeName}
 						tags={tags}
 					/>
