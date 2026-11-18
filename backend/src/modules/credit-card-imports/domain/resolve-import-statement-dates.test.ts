@@ -129,3 +129,10 @@ test("next cycle can be created without changing current invoice or marking next
 	expect(state.statements).toHaveLength(2);
 	expect(() => synchronizeNextImportedStatement(state, "2026-05-10", "2026-05-11")).toThrow("posterior");
 });
+
+test("closing alone from a past calendar derives due date after it", () => {
+	expect(resolveImportStatementDates({ statementDate: "2026-06-28" }, { ...book, statements: [] })).toEqual({
+		dueDate: "2026-07-25",
+		statementDate: "2026-06-28",
+	});
+});
