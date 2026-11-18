@@ -614,6 +614,13 @@ export async function mutateLocalBalanceAdjustment(
 	const tx = database.transaction("scoped-accounts", "readwrite");
 	const done = transactionDone(tx);
 	const id = input.id ?? crypto.randomUUID();
+	// Recorded system yields from the earliest touched day onward were computed on the old balance.
+	const staleFrom = new Map<string, string>();
+	const markStale = (accountId: string, date: string) => {
+		const key = date.slice(0, 10);
+		const current = staleFrom.get(accountId);
+		if (!current || key < current) staleFrom.set(accountId, key);
+	};
 	try {
 		const store = tx.objectStore("scoped-accounts");
 		const rows = (
@@ -652,6 +659,10 @@ export async function mutateLocalBalanceAdjustment(
 			)
 				throw new Error("Já existe um ajuste nesta data para esta conta");
 		}
+		for (const row of rows)
+			for (const item of row.data.balanceAdjustments ?? [])
+				if (item.id === id) markStale(row.data.id, item.date);
+		if (!remove && target && input.date) markStale(target.data.id, input.date);
 		for (const row of rows) {
 			const entries = (row.data.balanceAdjustments ?? []).filter(item => item.id !== id);
 			if (!remove && row === target) {
@@ -685,7 +696,27 @@ export async function mutateLocalBalanceAdjustment(
 		await done.catch(() => undefined);
 		throw error;
 	}
+	await discardStaleLocalYields(staleFrom, owner);
 	await reconcileLocalAdjustments(owner);
+}
+
+/** Guest yields are stored, so drop the system-generated ones the local calculation must regenerate. */
+async function discardStaleLocalYields(staleFrom: ReadonlyMap<string, string>, owner: StorageOwner) {
+	if (!staleFrom.size) return;
+	const yields =
+		((await localMeta.get("financial-account-yields", owner)) as
+			import("./api").FinancialAccountYield[] | null) ?? [];
+	const kept = yields.filter(entry => {
+		const from = staleFrom.get(entry.financialAccountId);
+		return (
+			!from ||
+			entry.kind !== "AUTOMATIC" ||
+			entry.origin !== "SYSTEM" ||
+			entry.isExcluded ||
+			entry.date.slice(0, 10) < from
+		);
+	});
+	if (kept.length !== yields.length) await localMeta.set("financial-account-yields", kept, owner);
 }
 
 /** Actual local writes only. IDB serializes source reads and checkpoint updates. */
