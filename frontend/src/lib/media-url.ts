@@ -1,6 +1,6 @@
 const cdnUrl = import.meta.env.VITE_CDN_URL?.replace(/\/+$/, "");
 
-const defaultWidths = [200, 400, 600, 800];
+const defaultWidths = [160, 240, 320, 400, 480, 640, 800];
 
 /** True when the URL points at a file served by the media CDN. */
 export function isCdnMediaUrl(url: string): boolean {
@@ -12,4 +12,10 @@ export function cdnSrcSet(url: string | null | undefined, widths: number[] = def
 	if (!url || !isCdnMediaUrl(url)) return undefined;
 	const base = url.split("?")[0];
 	return widths.map(width => `${base}?width=${width} ${width}w`).join(", ");
+}
+
+/** Single CDN-resized variant of an image (e.g. a logo shown at a known size); other URLs are returned unchanged. */
+export function cdnResizedUrl<T extends string | null | undefined>(url: T, width: number): T | string {
+	if (!url || !isCdnMediaUrl(url)) return url;
+	return `${url.split("?")[0]}?width=${width}`;
 }
