@@ -1148,6 +1148,7 @@ export const LoanReturn = t.Object({
 	needsPaymentReview: t.Optional(t.Boolean()),
 	paidInstallments: t.Optional(t.Number()),
 	principalAmount: t.Number(),
+	recurrenceId: t.Optional(t.Nullable(t.String())),
 	remainingInstallments: t.Optional(t.Number()),
 	remainingPrincipal: t.Optional(t.Number()),
 	remainingTotal: t.Optional(t.Number()),

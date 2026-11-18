@@ -33,6 +33,7 @@ import {
 	saveLoanBook,
 } from "../../application/loan-contracts";
 import { loanPlannerContext } from "../../application/loan-planner-context";
+import { setLoanRecurrence } from "../../application/loan-recurrence";
 import {
 	LoanBookingDTO,
 	LoanContractBookDTO,
@@ -320,6 +321,19 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			}),
 			params: Params,
 			response: LoanContractBookDTO,
+		},
+	)
+	.patch(
+		"/:id/recurrence",
+		async ({ params, body, request }) => {
+			const userId = await requireUserId(request);
+			await withRawTransaction(() => setLoanRecurrence(userId, params.id, body.recurrenceId));
+			return { recurrenceId: body.recurrenceId };
+		},
+		{
+			body: t.Object({ recurrenceId: t.Nullable(t.String({ maxLength: 36, minLength: 1 })) }),
+			params: Params,
+			response: t.Object({ recurrenceId: t.Nullable(t.String()) }),
 		},
 	)
 	.post(

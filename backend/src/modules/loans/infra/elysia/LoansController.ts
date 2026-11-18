@@ -187,9 +187,9 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 		"/",
 		async ({ request, set }) => {
 			const userId = await requireUserId(request);
-			const cached = await distributedCache.remember(userId, "loans:list", { version: 2 }, async () => {
+			const cached = await distributedCache.remember(userId, "loans:list", { version: 3 }, async () => {
 				const loans = await queryRaw<LoanListRow>(
-					`SELECT loan."institutionId", loan."contractBook", loan."currency", loan."id", loan."userId", loan."lender", loan."principalAmount", loan."interestRate", loan."totalInstallments", loan."installmentAmount", loan."dueDay", loan."startDate", loan."firstDueDate", loan."description", loan."amortization", COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "paidInstallments",
+					`SELECT loan."institutionId", loan."recurrenceId", loan."contractBook", loan."currency", loan."id", loan."userId", loan."lender", loan."principalAmount", loan."interestRate", loan."totalInstallments", loan."installmentAmount", loan."dueDay", loan."startDate", loan."firstDueDate", loan."description", loan."amortization", COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "paidInstallments",
 					        loan."totalInstallments" - COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "remainingInstallments",
 					        COALESCE(SUM(payment."totalPaid") FILTER (WHERE payment."paidDate" IS NOT NULL), 0) AS "totalPaid",
 					        COALESCE(SUM(payment."principalPaid") FILTER (WHERE payment."paidDate" IS NULL), 0) AS "remainingPrincipal",

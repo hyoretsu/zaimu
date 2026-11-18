@@ -130,6 +130,11 @@ export const cacheInvalidationMatrix: Record<string, NamespaceResolver> = {
 		"accounts:list",
 		"credit-cards:overview",
 		"dashboard",
+		// Income schedules pay linked loans when they materialize.
+		"loans:detail",
+		"loans:history",
+		"loans:installments",
+		"loans:list",
 		"schedules:detail",
 		"schedules:history",
 		"schedules:overview",
