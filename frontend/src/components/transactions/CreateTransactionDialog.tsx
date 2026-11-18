@@ -428,6 +428,7 @@ export function CreateTransactionDialog({
 							/>
 							{draft.type === "EXPENSE" ? (
 								<CustomSelect
+									autoSelectSingle={false}
 									disabled={payableStatementsQuery.isPending}
 									label="Cartão para pagar"
 									onValueChange={paymentCreditCardId => {

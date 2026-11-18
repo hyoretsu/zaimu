@@ -10,6 +10,7 @@ export interface Option {
 }
 
 export function CustomSelect({
+	autoSelectSingle = true,
 	className,
 	disabled,
 	isLoading = false,
@@ -28,6 +29,7 @@ export function CustomSelect({
 	value,
 	values,
 }: {
+	autoSelectSingle?: boolean;
 	className?: string;
 	disabled?: boolean;
 	isLoading?: boolean;
@@ -53,10 +55,12 @@ export function CustomSelect({
 	const hasValidSelection = enabledOptions.some(option => option.value === value);
 
 	useEffect(() => {
-		if (disabled || isLoading || error || values !== undefined || hasValidSelection) return;
+		if (!autoSelectSingle || disabled || isLoading || error || values !== undefined || hasValidSelection)
+			return;
 		if (clearedOptions.current === optionValues) return;
 		if (singleOptionValue !== undefined) onValueChange(singleOptionValue);
 	}, [
+		autoSelectSingle,
 		disabled,
 		error,
 		hasValidSelection,
