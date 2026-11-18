@@ -9,6 +9,7 @@ import { installContractFixture } from "../../../../../packages/sql/tests/contra
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
 import { enqueueDailyAccountYieldRecalculations } from "../application/daily-account-yield-jobs";
 import {
+	enqueueAccountYieldRecalculation,
 	enqueueDailyReferenceRateFetches,
 	handleAccountYieldRecalculationCommand,
 	handleReferenceRateFetchCommand,
@@ -217,6 +218,29 @@ describe("daily yield recovery", () => {
 		await queryRaw(`UPDATE "FinancialAccount" SET "countryCode"='BR' WHERE "id"='account'`);
 		await replay(new Date("2026-10-17T09:00:00Z"));
 		expect((await yields()).length).toBeGreaterThan(0);
+	});
+});
+
+describe("balance adjustment recalculation", () => {
+	test("yields after a new balance adjustment are rebuilt from the adjusted balance", async () => {
+		await seed("adjusted-live", true);
+		await replay();
+		const before = await yields("adjusted-live");
+		await queryRaw(
+			`INSERT INTO "BalanceAdjustment" ("id","userId","financialAccountId","date","balance","assetCode","updatedAt") VALUES ('live-adjustment','owner','adjusted-live','2026-10-08',2000,'BRL',now())`,
+		);
+		await enqueueAccountYieldRecalculation(
+			"adjusted-live",
+			new Date("2026-10-08T12:00:00Z"),
+			"balance-adjustment:live-adjustment",
+		);
+		for (const event of await commands("command.account-yield-recalculation"))
+			await handleAccountYieldRecalculationCommand(event);
+		const after = await yields("adjusted-live");
+		const amount = (rows: typeof after, date: string) =>
+			Number(rows.find(row => row.date === date)!.amount);
+		expect(amount(after, "2026-10-07")).toBe(amount(before, "2026-10-07"));
+		expect(amount(after, "2026-10-09")).toBeGreaterThan(amount(before, "2026-10-09"));
 	});
 });
 
