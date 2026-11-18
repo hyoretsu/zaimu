@@ -28,7 +28,13 @@ import Elysia, { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { accountCardRules, cardRulesByAccount } from "~/modules/accounts/application/institution-card-rules";
 import { setCardPayer } from "~/modules/accounts/application/payment-preferences";
-import { assertBalanceAccountOwnership, assertCreditCardOwnership, requireUserId } from "~/modules/auth";
+import {
+	assertBalanceAccountOwnership,
+	assertCreditCardOwnership,
+	requireEditableOwner,
+	requireUserId,
+	resolveCreateOwner,
+} from "~/modules/auth";
 import { requireViewContext } from "~/modules/auth/view-context";
 import { resolveCardOwner } from "~/modules/creditCards/application/card-visibility";
 import { rewardSnapshot } from "~/modules/creditCards/application/cashback-snapshot";
@@ -97,6 +103,8 @@ import {
 	PaymentSuggestionReturn,
 } from "./PaymentSuggestionsDTO";
 
+const editableCardOwner = (cardId: string, actorId: string) =>
+	requireEditableOwner("CreditCard", cardId, actorId, "Cartão não encontrado");
 const StatementOwnerReturn = t.Object({ creditCardId: t.Nullable(t.String()) });
 
 const statementColumns = [
@@ -187,7 +195,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 		"/:id/payer",
 		async ({ params, body, request }) =>
 			setCardPayer(
-				await requireUserId(request),
+				await editableCardOwner(params.id, await requireUserId(request)),
 				params.id,
 				body.paymentAccountId,
 				body.paymentSuggestionsEnabled,
@@ -207,7 +215,11 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 	.post(
 		"/:id/payment-suggestions/confirm",
 		async ({ params, body, request }) =>
-			confirmSuggestedPayment(await requireUserId(request), params.id, body),
+			confirmSuggestedPayment(
+				await editableCardOwner(params.id, await requireUserId(request)),
+				params.id,
+				body,
+			),
 		{
 			body: ConfirmPaymentSuggestionDTO,
 			detail: { operationId: "postCreditCardsByIdPaymentSuggestionsConfirm" },
@@ -391,8 +403,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 	.patch(
 		"/:id/statement-cutoff",
 		async ({ body, params, request }) => {
-			const userId = await requireUserId(request);
-			await assertCreditCardOwnership(params.id, userId);
+			await editableCardOwner(params.id, await requireUserId(request));
 			if (body.statementDate) {
 				const statement = await queryFirst(
 					db.sql.public.CreditCardStatement.select("id")
@@ -443,7 +454,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 	.post(
 		"/:id/refund-reviews/:reviewId/approve",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			return withRawTransaction(async query => {
 				const [review] = await query<{
 					id: string;
@@ -634,7 +645,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.patch(
 		"/:id/statements/:statementId/amount",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			await mutateCreditBook(userId, params.id, book =>
 				setBookStatementAmount(book, params.statementId, body.amount, body.dates),
 			);
@@ -658,7 +669,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.patch(
 		"/:id/statements/:statementId",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			await mutateCreditBook(userId, params.id, book => {
 				if (!book.statements.some(statement => statement.id === params.statementId))
 					throw new HttpException("Fatura não encontrada", 404);
@@ -697,7 +708,18 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.post(
 		"/:id/purchases",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, actorId);
+			if (body.recurrenceId)
+				await resolveCreateOwner(actorId, {
+					creditCardId: params.id,
+					recurrenceId: body.recurrenceId,
+				});
+			if (userId !== actorId && (body.debtSplit || body.matchDebtEventId))
+				throw new HttpException(
+					"Rateios e conciliações de dívida só podem ser feitos pelo dono",
+					403,
+				);
 			const targetCurrency = await creditCardCurrency(params.id);
 			const money = await resolveFinancialMoney({
 				amount: body.totalAmount - (body.fees === undefined ? (body.feeAmount ?? 0) : 0),
@@ -792,7 +814,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.post(
 		"/:id/purchases/:purchaseId/refunds",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			const refund = await createNormalizedRefund(
 				{ cardId: params.id, purchaseId: params.purchaseId, userId },
 				{
@@ -821,7 +843,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.patch(
 		"/:id/purchases/:purchaseId/refunds/:refundId",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			await editNormalizedRefund(
 				{ cardId: params.id, purchaseId: params.purchaseId, userId },
 				params.refundId,
@@ -854,7 +876,11 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 		"/:id/purchases/:purchaseId/refunds/:refundId",
 		async ({ params, request }) => {
 			await deleteNormalizedRefund(
-				{ cardId: params.id, purchaseId: params.purchaseId, userId: await requireUserId(request) },
+				{
+					cardId: params.id,
+					purchaseId: params.purchaseId,
+					userId: await editableCardOwner(params.id, await requireUserId(request)),
+				},
 				params.refundId,
 			);
 			return { success: true };
@@ -864,8 +890,19 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.patch(
 		"/:id/purchases/:purchaseId",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, actorId);
 			const destinationCardId = body.creditCardId ?? params.id;
+			if (destinationCardId !== params.id) {
+				const destinationOwner = await editableCardOwner(destinationCardId, actorId);
+				if (destinationOwner !== userId)
+					throw new HttpException(
+						"Não é possível mover compras entre cartões de pessoas diferentes",
+						400,
+					);
+			}
+			if (userId !== actorId && body.debtSplit !== undefined)
+				throw new HttpException("Rateios de dívida só podem ser alterados pelo dono", 403);
 			const targetCurrency = await creditCardCurrency(destinationCardId);
 			const update = async (book: CreditBook) => {
 				const p = resolveBookPurchase(book, params.purchaseId);
@@ -1035,7 +1072,8 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.delete(
 		"/:id/purchases/:purchaseId",
 		async ({ params, request }) => {
-			await mutateCreditBook(await requireUserId(request), params.id, book => {
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
+			await mutateCreditBook(userId, params.id, book => {
 				const refund = book.refunds.find(r => r.id === params.purchaseId);
 				if (refund) {
 					removeBookRefund(book, refund.purchaseId, refund.id);
@@ -1055,7 +1093,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.post(
 		"/:id/purchases/:purchaseId/refinance",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			let settledAmount = 0;
 			let totalAmount = 0;
 			let affectedIds: string[] = [];
@@ -1099,7 +1137,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.post(
 		"/:id/purchases/:purchaseId/anticipate",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
 			await mutateCreditBook(userId, params.id, book => {
 				anticipateBookInstallments(book, resolveBookPurchase(book, params.purchaseId).id, body);
 			});
@@ -1121,9 +1159,11 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 	.post(
 		"/:id/payments",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
-			await assertCreditCardOwnership(params.id, userId);
-			await assertBalanceAccountOwnership(body.financialAccountId, userId);
+			const actorId = await requireUserId(request);
+			const userId = await editableCardOwner(params.id, actorId);
+			await assertBalanceAccountOwnership(body.financialAccountId, actorId);
+			if ((await resolveCreateOwner(actorId, { accountIds: [body.financialAccountId] })) !== userId)
+				throw new HttpException("A conta de pagamento deve pertencer ao dono do cartão", 400);
 			const source = await resolveAccountAsset(body.financialAccountId, body.currency, {
 				create: true,
 				fiatOnly: true,

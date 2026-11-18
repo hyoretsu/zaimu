@@ -2,6 +2,7 @@ import Elysia, { t } from "elysia";
 import { fiatHoldingCodes, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { getAccountBalancesAtDates } from "~/modules/accounts/application/get-monetary-balances-at-dates";
 import { requireUserId } from "~/modules/auth";
+import { requireEditableOwner } from "~/modules/auth/ownership";
 import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import {
@@ -243,7 +244,13 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 	.post(
 		"/",
 		async ({ body, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const userId = await requireEditableOwner(
+				"FinancialAccount",
+				body.financialAccountId,
+				actorId,
+				"Conta não encontrada",
+			);
 			const account = await assertYieldAccount(body.financialAccountId, userId);
 			const fiatCodes = await fiatHoldingCodes(account.id);
 			const defaultCode = fiatCodes.includes(account.yieldCurrency ?? "")
@@ -348,7 +355,7 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 	.patch(
 		"/:id",
 		async ({ body, params, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
 			const existing = await queryFirst(
 				db.sql.public.FinancialAccountYield.select("id", "financialAccountId", "kind", "date")
 					.where((fields, functions) => functions.eq(fields.id, params.id))
@@ -356,6 +363,12 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 					.build(),
 			);
 			if (!existing) throw new HttpException("Rendimento não encontrado", 404);
+			const userId = await requireEditableOwner(
+				"FinancialAccount",
+				existing.financialAccountId,
+				actorId,
+				"Rendimento não encontrado",
+			);
 			await assertYieldAccount(existing.financialAccountId, userId);
 			if (existing.kind !== "MANUAL")
 				throw new HttpException("Use o ajuste automático para este rendimento", 400);
@@ -398,7 +411,7 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 	.delete(
 		"/:id",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
 			const existing = await queryFirst(
 				db.sql.public.FinancialAccountYield.select("id", "financialAccountId", "date")
 					.where((fields, functions) => functions.eq(fields.id, params.id))
@@ -406,6 +419,12 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 					.build(),
 			);
 			if (!existing) throw new HttpException("Rendimento não encontrado", 404);
+			const userId = await requireEditableOwner(
+				"FinancialAccount",
+				existing.financialAccountId,
+				actorId,
+				"Rendimento não encontrado",
+			);
 			await assertYieldAccount(existing.financialAccountId, userId);
 			await executeStatement(
 				db.sql.public.FinancialAccountYield.delete()

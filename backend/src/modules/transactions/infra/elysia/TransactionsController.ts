@@ -6,10 +6,10 @@ import {
 	assertBalanceAccountOwnership,
 	assertCreditCardOwnership,
 	assertDirectOwnership,
-	assertTransactionOwnership,
 	isPointsAccount,
 	requireUserId,
 } from "~/modules/auth";
+import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import {
 	assertTagOwnership,
@@ -183,11 +183,13 @@ export const TransactionsController = new Elysia({
 	.post(
 		"/:id/transfer-suggestions/:counterpartId/accept",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await Promise.all([
-				assertTransactionOwnership(params.id, userId),
-				assertTransactionOwnership(params.counterpartId, userId),
+			const actor = await requireUserId(request);
+			const [ownerId, counterpartOwnerId] = await Promise.all([
+				requireEditableOwner("Transaction", params.id, actor, "Transação não encontrada"),
+				requireEditableOwner("Transaction", params.counterpartId, actor, "Transação não encontrada"),
 			]);
+			if (ownerId !== counterpartOwnerId)
+				throw new HttpException("Sugestão de transferência não encontrada", 404);
 			const transactions = await queryRows(
 				db.sql.public.Transaction.select(...transactionColumns)
 					.where((fields, functions) => functions.in(fields.id, [params.id, params.counterpartId]))
@@ -440,11 +442,13 @@ export const TransactionsController = new Elysia({
 	.post(
 		"/:id/transfer-suggestions/:counterpartId/reject",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await Promise.all([
-				assertTransactionOwnership(params.id, userId),
-				assertTransactionOwnership(params.counterpartId, userId),
+			const actor = await requireUserId(request);
+			const [ownerId, counterpartOwnerId] = await Promise.all([
+				requireEditableOwner("Transaction", params.id, actor, "Transação não encontrada"),
+				requireEditableOwner("Transaction", params.counterpartId, actor, "Transação não encontrada"),
 			]);
+			if (ownerId !== counterpartOwnerId)
+				throw new HttpException("Sugestão de transferência não encontrada", 404);
 			const transactions = await queryRows(
 				db.sql.public.Transaction.select(...transactionColumns)
 					.where((fields, functions) => functions.in(fields.id, [params.id, params.counterpartId]))
@@ -467,7 +471,7 @@ export const TransactionsController = new Elysia({
 				db.sql.public.TransactionTransferSuggestionRejection.select("id")
 					.where((fields, functions) =>
 						functions.and(
-							functions.eq(fields.userId, userId),
+							functions.eq(fields.userId, ownerId),
 							functions.eq(fields.firstTransactionId, firstTransactionId),
 							functions.eq(fields.secondTransactionId, secondTransactionId),
 						),
@@ -478,7 +482,7 @@ export const TransactionsController = new Elysia({
 			if (!existing)
 				await executeStatement(
 					db.sql.public.TransactionTransferSuggestionRejection.insert([
-						{ firstTransactionId, secondTransactionId, userId },
+						{ firstTransactionId, secondTransactionId, userId: ownerId },
 					]).build(),
 				);
 			return { success: true };
@@ -629,13 +633,21 @@ export const TransactionsController = new Elysia({
 	.post(
 		"/",
 		async ({ body, request }) => {
-			const userId = await requireUserId(request);
+			const actor = await requireUserId(request);
+			// The owner follows the accounts, card and recurrence the transaction points at.
+			const userId = await resolveCreateOwner(actor, {
+				accountIds: [body.originFinancialAccountId, body.destinationFinancialAccountId],
+				creditCardId: body.paymentCreditCardId,
+				recurrenceId: body.recurrenceId,
+			});
+			if (userId !== actor && (body.debtSplit || body.matchDebtEventId))
+				throw new HttpException("Dívidas não podem ser alteradas em itens compartilhados", 403);
 			if (body.paymentCreditCardId) {
 				if ((body.type ?? "EXPENSE") !== "EXPENSE")
 					throw new HttpException("Apenas saídas podem pagar um cartão", 400);
-				await assertCreditCardOwnership(body.paymentCreditCardId, userId);
+				await assertCreditCardOwnership(body.paymentCreditCardId, actor);
 			}
-			if (body.recurrenceId) await assertDirectOwnership("Recurrence", body.recurrenceId, userId);
+			if (body.recurrenceId) await assertDirectOwnership("Recurrence", body.recurrenceId, actor);
 			let originFinancialAccountId = body.originFinancialAccountId;
 			let inheritedPaymentAccount = false;
 			let inheritedStoreName: string | null | undefined;
@@ -654,15 +666,15 @@ export const TransactionsController = new Elysia({
 			}
 			if (originFinancialAccountId) {
 				if (inheritedPaymentAccount)
-					await assertDirectOwnership("FinancialAccount", originFinancialAccountId, userId);
+					await assertDirectOwnership("FinancialAccount", originFinancialAccountId, actor);
 				else
-					await assertBalanceAccountOwnership(originFinancialAccountId, userId, {
+					await assertBalanceAccountOwnership(originFinancialAccountId, actor, {
 						allowCashback: (body.type ?? "EXPENSE") === "EXPENSE" || body.type === "TRANSFER",
 						allowPoints: (body.type ?? "EXPENSE") !== "INCOME",
 					});
 			}
 			if (body.destinationFinancialAccountId) {
-				await assertBalanceAccountOwnership(body.destinationFinancialAccountId, userId, {
+				await assertBalanceAccountOwnership(body.destinationFinancialAccountId, actor, {
 					allowCashback: (body.type ?? "EXPENSE") === "INCOME",
 					allowPoints: (body.type ?? "EXPENSE") === "INCOME" || body.type === "TRANSFER",
 				});
@@ -898,8 +910,15 @@ export const TransactionsController = new Elysia({
 	.patch(
 		"/:id",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
-			await assertTransactionOwnership(params.id, userId);
+			const actor = await requireUserId(request);
+			const userId = await requireEditableOwner(
+				"Transaction",
+				params.id,
+				actor,
+				"Transação não encontrada",
+			);
+			if (userId !== actor && (body.debtSplit !== undefined || body.matchDebtEventId))
+				throw new HttpException("Dívidas não podem ser alteradas em itens compartilhados", 403);
 			const tagIds =
 				body.tagIds !== undefined ? await assertTagOwnership(body.tagIds ?? [], userId) : undefined;
 			const existing = await queryFirst(
@@ -1231,8 +1250,13 @@ export const TransactionsController = new Elysia({
 	.delete(
 		"/:id",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await assertTransactionOwnership(params.id, userId);
+			const actor = await requireUserId(request);
+			const userId = await requireEditableOwner(
+				"Transaction",
+				params.id,
+				actor,
+				"Transação não encontrada",
+			);
 			const existing = await queryFirst(
 				db.sql.public.Transaction.select(...transactionColumns)
 					.where((f, fn) => fn.eq(f.id, params.id))

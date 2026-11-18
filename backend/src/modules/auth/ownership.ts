@@ -236,3 +236,42 @@ export const isPointsAccount = async (accountId?: null | string) => {
 	);
 	return rewardsAccount?.kind === "POINTS";
 };
+
+export interface CreateOwnerHint {
+	/** Explicit owner for new root entities (accounts, loans, budgets…); omitted means the actor. */
+	ownerId?: null | string;
+	/** Existing financial accounts the new record points at; the owner follows them. */
+	accountIds?: readonly (null | string | undefined)[];
+	creditCardId?: null | string;
+	recurrenceId?: null | string;
+}
+
+/**
+ * Owner a new record is created for. A write on someone else's data needs an accepted share whose
+ * EDIT rule covers the new row; the database trigger (`zaimu_shared_write_allowed`) enforces the
+ * rule on insert, so this only resolves who the owner is and rejects mixed ownership early.
+ */
+export const resolveCreateOwner = async (actorId: string, hint: CreateOwnerHint = {}) => {
+	const owners = new Set<string>();
+	for (const accountId of hint.accountIds ?? [])
+		if (accountId)
+			owners.add((await requireVisibleOwner("FinancialAccount", accountId, actorId)).ownerId);
+	if (hint.creditCardId)
+		owners.add((await requireVisibleOwner("CreditCard", hint.creditCardId, actorId)).ownerId);
+	if (hint.recurrenceId)
+		owners.add((await requireVisibleOwner("Recurrence", hint.recurrenceId, actorId)).ownerId);
+	if (hint.ownerId && hint.ownerId !== actorId) {
+		const shared = await queryRaw(
+			`SELECT 1 FROM "DataShare" WHERE "ownerId"=$1 AND "recipientId"=$2 AND "status"='ACCEPTED'`,
+			[hint.ownerId, actorId],
+		);
+		if (!shared.length) throw new HttpException("Compartilhamento não encontrado", 404);
+	}
+	if (hint.ownerId) owners.add(hint.ownerId);
+	if (owners.size > 1)
+		throw new HttpException(
+			"Não é possível combinar itens de pessoas diferentes na mesma operação.",
+			400,
+		);
+	return [...owners][0] ?? actorId;
+};

@@ -19,6 +19,11 @@ export const MonthlyBudgetBody = t.Object({
 	startMonth: Month,
 });
 export type MonthlyBudgetBody = typeof MonthlyBudgetBody.static;
+/** Create body: an editor of a share may create the budget for the owner. */
+export const MonthlyBudgetCreateBody = t.Object({
+	...MonthlyBudgetBody.properties,
+	ownerId: t.Optional(t.String({ maxLength: 36 })),
+});
 export const MonthlyBudgetReturn = t.Object({
 	...MonthlyBudgetBody.properties,
 	amount: t.Number({ maximum: 99999999999999, minimum: 0 }),

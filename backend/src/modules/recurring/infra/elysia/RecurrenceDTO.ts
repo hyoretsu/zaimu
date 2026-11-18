@@ -35,6 +35,11 @@ export const RecurrenceBody = t.Object(
 	{ additionalProperties: false },
 );
 export type RecurrenceBody = typeof RecurrenceBody.static;
+/** Create body: an editor of a share may create the recurrence for the owner. */
+export const RecurrenceCreateBody = t.Object(
+	{ ...RecurrenceBody.properties, ownerId: t.Optional(t.String({ maxLength: 36 })) },
+	{ additionalProperties: false },
+);
 export const UpdateRecurrenceBody = t.Partial(RecurrenceBody);
 export type UpdateRecurrenceBody = typeof UpdateRecurrenceBody.static;
 // Presentation includes computed debt split plus tag metadata supplied by existing domain helpers.

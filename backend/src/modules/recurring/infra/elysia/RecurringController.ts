@@ -1,5 +1,6 @@
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { requireViewContext } from "~/modules/auth/view-context";
 import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
@@ -17,7 +18,7 @@ import {
 	AdvanceRecurrenceBody,
 	AdvanceRecurrenceReturn,
 	AssociateRecurrenceBody,
-	RecurrenceBody,
+	RecurrenceCreateBody,
 	RecurrenceHistoryQuery,
 	RecurrenceHistoryReturn,
 	RecurrenceReturn,
@@ -29,11 +30,14 @@ import {
 	UpdateRecurrenceBody,
 } from "./RecurrenceDTO";
 
+const editableOwner = async (request: Request, id: string) =>
+	requireEditableOwner("Recurrence", id, await requireUserId(request));
 const params = t.Object({ id: t.String({ maxLength: 36, minLength: 1 }) });
 export const RecurringController = new Elysia({ prefix: "/recurring" })
 	.onTransform(({ request, body }) => {
 		const path = new URL(request.url).pathname;
-		if (request.method === "POST" && /^\/recurring\/?$/.test(path)) strictJsonBody(body, RecurrenceBody);
+		if (request.method === "POST" && /^\/recurring\/?$/.test(path))
+			strictJsonBody(body, RecurrenceCreateBody);
 		if (request.method === "PATCH" && /^\/recurring\/[^/]+\/?$/.test(path))
 			strictJsonBody(body, UpdateRecurrenceBody);
 	})
@@ -81,14 +85,27 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 		},
 		{ detail: { operationId: "getRecurringById" }, params, response: RecurrenceViewReturn },
 	)
-	.post("/", async ({ request, body }) => saveRecurrence(await requireUserId(request), body), {
-		body: RecurrenceBody,
-		detail: { operationId: "postRecurring" },
-		response: RecurrenceReturn,
-	})
+	.post(
+		"/",
+		async ({ request, body }) => {
+			const { ownerId: requestedOwnerId, ...input } = body;
+			const ownerId = await resolveCreateOwner(await requireUserId(request), {
+				accountIds: [input.originFinancialAccountId, input.destinationFinancialAccountId],
+				creditCardId: input.creditCardId,
+				ownerId: requestedOwnerId,
+			});
+			return saveRecurrence(ownerId, input);
+		},
+		{
+			body: RecurrenceCreateBody,
+			detail: { operationId: "postRecurring" },
+			response: RecurrenceReturn,
+		},
+	)
 	.patch(
 		"/:id",
-		async ({ request, params, body }) => saveRecurrence(await requireUserId(request), body, params.id),
+		async ({ request, params, body }) =>
+			saveRecurrence(await editableOwner(request, params.id), body, params.id),
 		{
 			body: UpdateRecurrenceBody,
 			detail: { operationId: "patchRecurringById" },
@@ -99,7 +116,7 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 	.delete(
 		"/:id",
 		async ({ request, params, query }) =>
-			deleteRecurrence(await requireUserId(request), params.id, query.deleteTransactions),
+			deleteRecurrence(await editableOwner(request, params.id), params.id, query.deleteTransactions),
 		{
 			detail: { operationId: "deleteRecurringById" },
 			params,
@@ -137,7 +154,7 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 	.post(
 		"/:id/associate",
 		async ({ request, params, body }) =>
-			associateRecurrence(await requireUserId(request), params.id, body),
+			associateRecurrence(await editableOwner(request, params.id), params.id, body),
 		{
 			body: AssociateRecurrenceBody,
 			params,
@@ -148,7 +165,7 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 		"/:id/advance",
 		async ({ request, params, body }) => ({
 			created: await materializeRecurrence(
-				await requireUserId(request),
+				await editableOwner(request, params.id),
 				params.id,
 				undefined,
 				undefined,
@@ -165,7 +182,12 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 	.post(
 		"/:id/replay",
 		async ({ request, params, body }) => ({
-			created: await materializeRecurrence(await requireUserId(request), params.id, body.through, body),
+			created: await materializeRecurrence(
+				await editableOwner(request, params.id),
+				params.id,
+				body.through,
+				body,
+			),
 		}),
 		{
 			body: ReplayRecurrenceBody,

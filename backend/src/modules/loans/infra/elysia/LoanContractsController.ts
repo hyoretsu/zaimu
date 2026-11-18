@@ -14,6 +14,7 @@ import { businessNow } from "@zaimu/finance/time-zone";
 import { Elysia, t } from "elysia";
 import { assertFiatHolding, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { assertBalanceAccountOwnership, requireUserId } from "~/modules/auth";
+import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { ownView, requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
@@ -203,7 +204,10 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.post(
 		"/contracts",
 		async ({ body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await resolveCreateOwner(await requireUserId(request), {
+				accountIds: [body.disbursementAccountId],
+				ownerId: body.ownerId,
+			});
 			const context = await loanReferenceContext(businessNow().toISOString().slice(0, 10));
 			return withRawTransaction(async () => {
 				const book = await insertLoanBook(
@@ -279,6 +283,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 				disbursementAccountId: t.Optional(t.String({ maxLength: 36 })),
 				disbursementTransactionId: t.Optional(t.String({ maxLength: 36 })),
 				institutionId: t.String({ maxLength: 36, minLength: 1 }),
+				ownerId: t.Optional(t.String({ maxLength: 36 })),
 				terms: LoanContractTermsDTO,
 			}),
 			response: LoanContractBookDTO,
@@ -287,7 +292,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.patch(
 		"/:id/contract",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			const effectiveDate = businessNow().toISOString().slice(0, 10);
 			const context = await loanReferenceContext(effectiveDate);
 			return withRawTransaction(async () => {
@@ -331,7 +336,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.post(
 		"/:id/restructure",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			const context = await loanReferenceContext(body.terms.startDate);
 			return withRawTransaction(async () => {
 				const book = await loadLoanBook(userId, params.id, true);
@@ -379,7 +384,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.post(
 		"/:id/execute",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			const context = await loanReferenceContext(businessNow().toISOString().slice(0, 10));
 			return withRawTransaction(async () => {
 				const book = await loadLoanBook(userId, params.id, true);
@@ -406,7 +411,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.post(
 		"/:id/receipts",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			return withRawTransaction(async () => {
 				const book = await loadLoanBook(userId, params.id, true);
 				const payment = await booking(
@@ -442,7 +447,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 	.post(
 		"/:id/reverse",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			return withRawTransaction(async () => {
 				const book = await loadLoanBook(userId, params.id, true);
 				const next = reverseLoanReceipt(

@@ -2,6 +2,7 @@ import { businessNow } from "@zaimu/finance/time-zone";
 import { startOfDay } from "date-fns";
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { requireViewContext } from "~/modules/auth/view-context";
 import { defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { dateKey } from "~/modules/dashboard/application";
@@ -14,6 +15,7 @@ import {
 } from "../application/monthly-budgets";
 import {
 	MonthlyBudgetBody,
+	MonthlyBudgetCreateBody,
 	MonthlyBudgetReturn,
 	MonthlyBudgetSummaryQuery,
 	MonthlyBudgetSummaryReturn,
@@ -64,14 +66,28 @@ export const MonthlyBudgetsController = new Elysia({ prefix: "/monthly-budgets" 
 			response: { 200: MonthlyBudgetSummaryReturn, 304: t.Null() },
 		},
 	)
-	.post("/", async ({ request, body }) => saveMonthlyBudget(await requireUserId(request), body), {
-		body: MonthlyBudgetBody,
-		detail: { operationId: "postMonthlyBudgets", tags: ["MonthlyBudgets"] },
-		response: MonthlyBudgetReturn,
-	})
+	.post(
+		"/",
+		async ({ request, body }) => {
+			const actor = await requireUserId(request);
+			return saveMonthlyBudget(await resolveCreateOwner(actor, { ownerId: body.ownerId }), body);
+		},
+		{
+			body: MonthlyBudgetCreateBody,
+			detail: { operationId: "postMonthlyBudgets", tags: ["MonthlyBudgets"] },
+			response: MonthlyBudgetReturn,
+		},
+	)
 	.put(
 		"/:id",
-		async ({ request, body, params }) => saveMonthlyBudget(await requireUserId(request), body, params.id),
+		async ({ request, body, params }) => {
+			const ownerId = await requireEditableOwner(
+				"MonthlyBudget",
+				params.id,
+				await requireUserId(request),
+			);
+			return saveMonthlyBudget(ownerId, body, params.id);
+		},
 		{
 			body: MonthlyBudgetBody,
 			detail: { operationId: "putMonthlyBudgetsById", tags: ["MonthlyBudgets"] },
@@ -81,7 +97,14 @@ export const MonthlyBudgetsController = new Elysia({ prefix: "/monthly-budgets" 
 	)
 	.delete(
 		"/:id",
-		async ({ request, params }) => deleteMonthlyBudget(await requireUserId(request), params.id),
+		async ({ request, params }) => {
+			const ownerId = await requireEditableOwner(
+				"MonthlyBudget",
+				params.id,
+				await requireUserId(request),
+			);
+			return deleteMonthlyBudget(ownerId, params.id);
+		},
 		{
 			detail: { operationId: "deleteMonthlyBudgetsById", tags: ["MonthlyBudgets"] },
 			params,

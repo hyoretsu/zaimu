@@ -85,6 +85,11 @@ export const GlobalPlugin = new Elysia({ name: "GlobalPlugin" })
 			};
 		}
 		if (error && typeof error === "object" && "code" in error && error.code === "42501") {
+			// Raised by the ownership trigger when no accepted EDIT share covers the written row.
+			if ("message" in error && error.message === "Financial ownership changed") {
+				set.status = 403;
+				return { error: "Você não tem permissão para alterar este item compartilhado." };
+			}
 			set.status = 409;
 			return {
 				error: "Titularidade alterada ou histórico separado protegido. Atualize os dados antes de continuar.",

@@ -33,7 +33,8 @@ import { assertCashbackSettings } from "~/modules/accounts/domain/assert-cashbac
 import { assertFinancialAccountYieldSettings } from "~/modules/accounts/domain/assert-financial-account-yield-settings";
 import { assertRewardsAccountDetails } from "~/modules/accounts/domain/assert-rewards-account-details";
 import type { YieldPeriod } from "~/modules/accounts/domain/calculate-financial-account-yields";
-import { assertDirectOwnership, requireUserId } from "~/modules/auth";
+import { requireUserId } from "~/modules/auth";
+import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { requireViewContext } from "~/modules/auth/view-context";
 import { recalculateCreditCardDueDates } from "~/modules/creditCards/application/normalized-credit-book";
 import { CardCalendarPeriodDTO } from "~/modules/creditCards/infra/elysia/CardCalendarPeriodDTO";
@@ -156,7 +157,12 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 		"/:id/recalculate-yields",
 		async ({ body, params, request }) =>
 			recalculateHistoricalAccountYields(
-				await requireUserId(request),
+				await requireEditableOwner(
+					"FinancialAccount",
+					params.id,
+					await requireUserId(request),
+					"Conta não encontrada",
+				),
 				params.id,
 				body.profileId,
 				body.customSettings,
@@ -544,7 +550,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 		"/",
 		async ({ body, request }) =>
 			withRawTransaction(async () => {
-				const userId = await requireUserId(request);
+				const actorId = await requireUserId(request);
+				const userId = await resolveCreateOwner(actorId, { ownerId: body.ownerId });
 				await queryRaw(`SELECT "id" FROM "user" WHERE "id"=$1 FOR UPDATE`, [userId]);
 				const type = body.type ?? "CHECKING";
 				const name = body.name?.trim() || null;
@@ -578,10 +585,11 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						await assertPayerOwnership(body.creditCard.paymentAccountId, userId);
 				}
 				const effectiveCurrency = await defaultCurrency(userId, request.headers.get("x-currency"));
+				// The institution catalogue and the user-institution link belong to whoever acts.
 				const institution = body.institutionId
-					? await visibleInstitution(userId, body.institutionId)
-					: await resolveFinancialInstitution(userId, body.institutionName);
-				if (institution) await ensureInstitutionLink(userId, institution.id);
+					? await visibleInstitution(actorId, body.institutionId)
+					: await resolveFinancialInstitution(actorId, body.institutionName);
+				if (institution && userId === actorId) await ensureInstitutionLink(userId, institution.id);
 				const institutionAlias = resolveInstitutionAlias(institution, body.institutionAlias);
 				const [countryPreference] = await queryRaw<{ preferredCountry: string | null }>(
 					'SELECT "preferredCountry" FROM "user" WHERE "id"=$1',
@@ -851,6 +859,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				isDefaultForStatements: t.Optional(t.Boolean()),
 				isPrimary: t.Optional(t.Boolean()),
 				name: t.Optional(t.Union([t.String({ maxLength: 70 }), t.Null()])),
+				ownerId: t.Optional(t.String({ maxLength: 36 })),
 				rewardsAccount: t.Optional(RewardsAccountCreate),
 				type: t.Optional(FinancialAccountType),
 				/** @deprecated Ignored: the server derives the primary currency from fiat holdings. */
@@ -887,9 +896,14 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 		"/:id",
 		async ({ params, body, request }) =>
 			withRawTransaction(async () => {
-				const userId = await requireUserId(request);
+				const actorId = await requireUserId(request);
+				const userId = await requireEditableOwner(
+					"FinancialAccount",
+					params.id,
+					actorId,
+					"Recurso não encontrado",
+				);
 				await queryRaw(`SELECT "id" FROM "user" WHERE "id"=$1 FOR UPDATE`, [userId]);
-				await assertDirectOwnership("FinancialAccount", params.id, userId);
 				const existing = await queryFirst(
 					db.sql.public.FinancialAccount.select(
 						"id",
@@ -975,17 +989,18 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						: body.yieldTaxModes) as Record<string, string> | null,
 					yieldTaxRate: body.yieldTaxRate === undefined ? existing.yieldTaxRate : body.yieldTaxRate,
 				});
+				// The catalogue belongs to whoever acts; the account's current institution stays visible to its owner.
 				const institution =
 					body.institutionId !== undefined
 						? body.institutionId
-							? await visibleInstitution(userId, body.institutionId)
+							? await visibleInstitution(actorId, body.institutionId)
 							: null
 						: body.institutionName === undefined
 							? existing.institutionId
 								? await visibleInstitution(userId, existing.institutionId)
 								: null
-							: await resolveFinancialInstitution(userId, body.institutionName);
-				if (institution) await ensureInstitutionLink(userId, institution.id);
+							: await resolveFinancialInstitution(actorId, body.institutionName);
+				if (institution && userId === actorId) await ensureInstitutionLink(userId, institution.id);
 				const institutionChanged =
 					body.institutionName !== undefined || body.institutionId !== undefined;
 				const institutionAlias = resolveInstitutionAlias(
@@ -1470,8 +1485,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 	.delete(
 		"/:id",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await assertDirectOwnership("FinancialAccount", params.id, userId);
+			await requireEditableOwner("FinancialAccount", params.id, await requireUserId(request));
 			const existing = await queryFirst(
 				db.sql.public.FinancialAccount.select("id")
 					.where((fields, functions) => functions.eq(fields.id, params.id))

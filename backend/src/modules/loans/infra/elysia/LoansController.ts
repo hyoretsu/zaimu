@@ -11,6 +11,7 @@ import Elysia, { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { visibleInstitution } from "~/modules/accounts/application/universal-institutions";
 import { assertBalanceAccountOwnership, assertDirectOwnership, requireUserId } from "~/modules/auth";
+import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { requireViewContext } from "~/modules/auth/view-context";
 import { assertSupportedCurrency, defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
@@ -445,7 +446,7 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.post(
 		"/",
 		async ({ body, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await resolveCreateOwner(await requireUserId(request), { ownerId: body.ownerId });
 			return withRawTransaction(async () => {
 				await visibleInstitution(userId, body.institutionId);
 				const currency = body.currency
@@ -512,6 +513,7 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 				institutionId: t.String({ maxLength: 36, minLength: 1 }),
 				interestRate: t.Number({ minimum: 0 }),
 				lender: t.String({ maxLength: 100, minLength: 1 }),
+				ownerId: t.Optional(t.String({ maxLength: 36 })),
 				principalAmount: t.Number({ exclusiveMinimum: 0 }),
 				startDate: t.String(),
 				totalInstallments: t.Integer({ maximum: 1200, minimum: 1 }),
@@ -583,7 +585,8 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.post(
 		"/:id/payments/:installmentNumber/pay",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			// Owner of the loan: the actor, or the owner who shared it with EDIT permission.
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			return withRawTransaction(async () => {
 				await assertDirectOwnership("Loan", params.id, userId);
 				await queryRows(
@@ -694,7 +697,8 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 	.post(
 		"/:id/advance",
 		async ({ params, body, request }) => {
-			const userId = await requireUserId(request);
+			// Owner of the loan: the actor, or the owner who shared it with EDIT permission.
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
 			return withRawTransaction(async () => {
 				await assertDirectOwnership("Loan", params.id, userId);
 				await queryRows(

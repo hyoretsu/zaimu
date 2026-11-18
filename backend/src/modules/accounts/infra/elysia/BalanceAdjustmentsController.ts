@@ -2,6 +2,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { format } from "date-fns";
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { requireEditableOwner } from "~/modules/auth/ownership";
 import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { accessSql, accountScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
@@ -57,6 +58,17 @@ async function assertEligibleAccount(userId: string, accountId: string) {
 	)
 		throw new HttpException("Selecione uma conta com saldo válido", 400);
 	return account;
+}
+
+/** Owner of an account the actor may adjust; an invisible account keeps the eligibility error. */
+async function adjustmentOwner(accountId: string, actorId: string) {
+	try {
+		return await requireEditableOwner("FinancialAccount", accountId, actorId);
+	} catch (error) {
+		if (error instanceof HttpException && error.statusCode === 404)
+			throw new HttpException("Selecione uma conta com saldo válido", 400);
+		throw error;
+	}
 }
 
 /** Accounts the view can read, with the viewer's access level; own view keeps the userId predicate. */
@@ -138,7 +150,8 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 	.post(
 		"/",
 		async ({ body, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const userId = await adjustmentOwner(body.financialAccountId, actorId);
 			await assertEligibleAccount(userId, body.financialAccountId);
 			const asset = await resolveAccountAsset(body.financialAccountId, body.assetCode, {
 				create: true,
@@ -185,7 +198,8 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 	.patch(
 		"/:id",
 		async ({ body, params, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const userId = await adjustmentOwner(body.financialAccountId, actorId);
 			await assertEligibleAccount(userId, body.financialAccountId);
 			const asset = await resolveAccountAsset(body.financialAccountId, body.assetCode, {
 				create: true,
@@ -256,7 +270,19 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 	.delete(
 		"/:id",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const [target] = await queryRows(
+				db.sql.public.BalanceAdjustment.select("financialAccountId")
+					.where((f, fn) => fn.eq(f.id, params.id))
+					.build(),
+			);
+			if (!target) throw new HttpException("Ajuste não encontrado", 404);
+			const userId = await requireEditableOwner(
+				"FinancialAccount",
+				target.financialAccountId,
+				actorId,
+				"Ajuste não encontrado",
+			);
 			const deleted = await queryRows(
 				db.sql.public.BalanceAdjustment.delete()
 					.where((f, fn) => fn.and(fn.eq(f.id, params.id), fn.eq(f.userId, userId)))
