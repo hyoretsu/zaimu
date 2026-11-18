@@ -151,16 +151,20 @@ const purchaseScope = (view: ViewContext, alias: string) =>
 		: movementScopeSql(view, alias, scopeParams, "CREDIT_PURCHASE");
 
 const buildListSql = (view: ViewContext) => {
-	const originName = maskedAccount(view, "origin", `COALESCE(origin."name", origin_institution."name")`);
+	const originName = maskedAccount(
+		view,
+		"origin",
+		`COALESCE(origin."name", origin."institutionAlias", origin_institution."name")`,
+	);
 	const destinationName = maskedAccount(
 		view,
 		"destination",
-		`COALESCE(destination."name", destination_institution."name")`,
+		`COALESCE(destination."name", destination."institutionAlias", destination_institution."name")`,
 	);
 	const paymentName = maskedAccount(
 		view,
 		"payment_account",
-		`COALESCE(payment_account."name", payment_institution."name")`,
+		`COALESCE(payment_account."name", payment_account."institutionAlias", payment_institution."name")`,
 	);
 	const purchaseAccountName = maskedAccount(
 		view,
@@ -203,9 +207,9 @@ WITH combined AS (
       CASE t."type" WHEN 'INCOME' THEN 'Entrada' WHEN 'EXPENSE' THEN 'Saída'
         WHEN 'TRANSFER' THEN 'Transferência' ELSE 'Reembolso' END,
       CASE WHEN t."isHidden" THEN 'Oculta' ELSE 'Visível' END,
-      ${nullable("origin", `origin."name"`)}, ${nullable("origin", `origin_institution."name"`)},
-      ${nullable("destination", `destination."name"`)}, ${nullable("destination", `destination_institution."name"`)},
-      ${nullable("payment_account", `payment_account."name"`)}, ${nullable("payment_account", `payment_institution."name"`)},
+      ${nullable("origin", `origin."name"`)}, ${nullable("origin", `origin."institutionAlias"`)}, ${nullable("origin", `origin_institution."name"`)},
+      ${nullable("destination", `destination."name"`)}, ${nullable("destination", `destination."institutionAlias"`)}, ${nullable("destination", `destination_institution."name"`)},
+      ${nullable("payment_account", `payment_account."name"`)}, ${nullable("payment_account", `payment_account."institutionAlias"`)}, ${nullable("payment_account", `payment_institution."name"`)},
       CASE WHEN debt_split."id" IS NOT NULL THEN 'Dívida' END,
       (SELECT string_agg(concat_ws(' ', person."name", participant."description"), ' ')
        FROM "DebtSplitParticipant" participant

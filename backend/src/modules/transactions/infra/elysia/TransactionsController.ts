@@ -33,6 +33,7 @@ import {
 	syncTransactionDebtEvent,
 } from "~/modules/debts/application";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
+import { followSourceTransactionDate } from "~/modules/loans/application/loan-payment-transactions";
 import { materializeRecurrence } from "~/modules/recurring/application/recurrences";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import {
@@ -1149,6 +1150,12 @@ export const TransactionsController = new Elysia({
 					.build(),
 			);
 			if (!transaction) throw new HttpException("Transaction not found", 404);
+			if (body.date && String(transaction.date).slice(0, 10) !== String(existing.date).slice(0, 10))
+				await followSourceTransactionDate(
+					userId,
+					transaction.id,
+					String(transaction.date).slice(0, 10),
+				);
 			const changedCards = [
 				...new Set(
 					[existing.paymentCreditCardId, transaction.paymentCreditCardId].filter(

@@ -14,9 +14,6 @@ export function nativeDashboardBooks(
 		.filter(account => !["CREDIT_CARD", "REWARDS"].includes(account.type))
 		.map(account => ({
 			access: account.access ?? "OWNER",
-			assets: loaded.balanceRows
-				.filter(row => row.accountId === account.id && row.date === asOf && row.assetCode)
-				.map(row => ({ assetCode: row.assetCode!, balance: String(row.balance) })),
 			balance:
 				balances?.get(account.id) ??
 				(loaded.balanceRows.some(row => row.accountId === account.id && row.assetCode)
@@ -35,11 +32,6 @@ export function nativeDashboardBooks(
 		}));
 	const creditCards = loaded.cards.map(card => {
 		const statements = loaded.statements.filter(statement => statement.creditCardId === card.id);
-		const statement =
-			statements
-				.filter(row => dateKey(row.dueDate) >= asOf)
-				.toSorted((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0] ??
-			statements.toSorted((a, b) => b.dueDate.getTime() - a.dueDate.getTime())[0];
 		const denomination = card.currency ?? "BRL";
 		const used = roundMoney(
 			statements.reduce((sum, row) => sum + Number(row.balanceAmount), 0),
@@ -48,21 +40,11 @@ export function nativeDashboardBooks(
 		return {
 			access: card.access ?? "OWNER",
 			availableLimit: Math.max(0, Number(card.creditLimit) - used),
-			creditLimit: Number(card.creditLimit),
 			currency: denomination,
-			excludeFromTotals: card.excludeFromTotals,
-			financialAccountId: card.financialAccountId,
 			id: card.id,
 			institutionName: card.institutionName,
 			name: card.name,
 			ownerId: card.ownerId ?? "",
-			statement: statement
-				? {
-						balanceAmount: Math.max(0, statement.balanceAmount),
-						dueDate: dateKey(statement.dueDate),
-						id: statement.id,
-					}
-				: null,
 		};
 	});
 	return { accounts, creditCards, nativeAsOf: asOf };

@@ -84,7 +84,14 @@ import {
 } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
+import { pickDeclared } from "~/shared/infra/elysia/pick-declared";
 import { rejectLegacyFinancialFields } from "~/shared/infra/elysia/strict-json-body";
+import {
+	CreditCardStatementDetailReturn,
+	CreditCardStatementReturn,
+	CreditPurchaseReturn,
+	TransactionReturn,
+} from "~/shared/infra/elysia/transport-contracts";
 import {
 	db,
 	executeStatement,
@@ -94,7 +101,7 @@ import {
 	withRawTransaction,
 	withTransaction,
 } from "~/shared/infra/sql";
-import { CreditBookDTO } from "./CreditBookDTO";
+import { CreditBookViewDTO } from "./CreditBookDTO";
 import { CreditCardOverviewReturn, CreditStatementPageReturn } from "./CreditCardReadReturn";
 import { CreditPurchaseEditReturn } from "./CreditPurchaseEditReturn";
 import {
@@ -123,6 +130,32 @@ const toCents = (amount: number | string) => Math.round(Number(amount) * 100);
 function resolvePurchaseTime(value?: string | null) {
 	return value === undefined ? businessNow().toTimeString().slice(0, 5) : value;
 }
+/** The overview card shows the current invoice's balance and due date; the replayed statement carries many more fields. */
+const overviewStatement = (statement: {
+	balanceAmount: number;
+	calculatedTotalAmount: number;
+	chargesAmount: number;
+	creditCardId: string;
+	dueDate: string | Date;
+	id: string;
+	paidAmount: number;
+	statementDate: string | Date;
+	totalAmount: number;
+}) => ({
+	balanceAmount: statement.balanceAmount,
+	calculatedTotalAmount: statement.calculatedTotalAmount,
+	chargesAmount: statement.chargesAmount,
+	creditCardId: statement.creditCardId,
+	dueDate: statement.dueDate,
+	id: statement.id,
+	paidAmount: statement.paidAmount,
+	statementDate: statement.statementDate,
+	totalAmount: statement.totalAmount,
+});
+const pickStatement = pickDeclared(CreditCardStatementReturn);
+const pickStatementDetail = pickDeclared(CreditCardStatementDetailReturn);
+const pickStatementPayment = pickDeclared(TransactionReturn);
+const pickStatementPurchase = pickDeclared(CreditPurchaseReturn);
 const RefundPolicyDTO = t.Union([t.Literal("KEEP_INSTALLMENTS"), t.Literal("CANCEL_FUTURE_INSTALLMENTS")]);
 const PurchaseFields = {
 	currency: t.Optional(CurrencyDTO),
@@ -250,7 +283,6 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						cashbackYieldPeriod: string | null;
 						cashbackYieldReferencePercentage: number | null;
 						cashbackYieldReferenceRate: number | null;
-						createdAt: Date;
 						creditLimit: number;
 						currency: string;
 						dueDay: number;
@@ -268,7 +300,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						`SELECT COALESCE(account."name", institution."name", 'Cartão de crédito') AS "accountName",
 card."calendarHistory", card."cashbackAccountId", card."cashbackRate"::float8 AS "cashbackRate", card."cashbackYieldPeriod",
 card."cashbackYieldReferencePercentage"::float8 AS "cashbackYieldReferencePercentage", card."cashbackYieldReferenceRate"::float8 AS "cashbackYieldReferenceRate",
-card."createdAt", card."creditLimit"::float8 AS "creditLimit", card."currency", card."dueDay", card."excludeFromTotals", card."financialAccountId", card."id",
+card."creditLimit"::float8 AS "creditLimit", card."currency", card."dueDay", card."excludeFromTotals", card."financialAccountId", card."id",
 card."ignoreStatementsBefore", card."paymentAccountId", card."paymentSuggestionsEnabled", card."securityDeposit"::float8 AS "securityDeposit", card."statementDay", card."workingDueDate",
 account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", scope)} AS "access"
 FROM "CreditCard" card JOIN "FinancialAccount" account ON account."id"=card."financialAccountId"
@@ -312,7 +344,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						return {
 							...normalizeCardCalendar(resolvedCard),
 							cashbackYieldPeriod: period,
-							currentStatement,
+							currentStatement: currentStatement && overviewStatement(currentStatement),
 							limit: creditLimitOverview(
 								Number(card.creditLimit),
 								card.currency,
@@ -601,17 +633,44 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 		async ({ params, request }) => {
 			const view = await requireViewContext(request);
 			const book = await readCreditBook(view.actorId, params.id, true, view);
-			const response: CreditBookDTO = {
-				...book,
-				purchases: book.purchases.map(p => ({
-					...p,
-					installmentAmountsCents: [...p.installmentAmountsCents],
-					tagIds: [...p.tagIds],
+			const response: CreditBookViewDTO = {
+				card: book.card,
+				installments: book.installments.map(item => ({
+					amountCents: item.amountCents,
+					id: item.id,
+					// Unsettled is the default the plan assumes, so only settled installments say so.
+					...(item.isSettled ? { isSettled: true as const } : {}),
+					number: item.number,
+					purchaseId: item.purchaseId,
+					...(item.settledByPurchaseId ? { settledByPurchaseId: item.settledByPurchaseId } : {}),
+					statementId: item.statementId,
 				})),
+				purchases: book.purchases.map(purchase => ({
+					bookingCurrency: purchase.bookingCurrency,
+					creditCardId: purchase.creditCardId,
+					description: purchase.description,
+					id: purchase.id,
+					installmentAmountsCents: [...purchase.installmentAmountsCents],
+					installmentStatementDates: purchase.installmentStatementDates,
+					purchaseDate: purchase.purchaseDate,
+					totalAmountCents: purchase.totalAmountCents,
+				})),
+				refunds: book.refunds.map(refund => ({
+					amountCents: refund.amountCents,
+					canceledInstallmentNumbers: refund.canceledInstallmentNumbers,
+					cancellationEligible: refund.cancellationEligible,
+					creditDate: refund.creditDate,
+					creditStatementId: refund.creditStatementId,
+					deletedAt: refund.deletedAt,
+					id: refund.id,
+					policy: refund.policy,
+					purchaseId: refund.purchaseId,
+				})),
+				statements: book.statements,
 			};
 			return response;
 		},
-		{ detail: { operationId: "getCreditCardsByIdBook" }, response: CreditBookDTO },
+		{ detail: { operationId: "getCreditCardsByIdBook" }, response: CreditBookViewDTO },
 	)
 	.get(
 		"/:id/statements",
@@ -622,7 +681,10 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				userId,
 				`credit-cards:${params.id}:statements`,
 				viewCacheParameters(view, { kind: "page", ...query }),
-				() => readStatementPage(userId, params.id, query, view),
+				async () => {
+					const page = await readStatementPage(userId, params.id, query, view);
+					return { ...page, items: page.items.map(pickStatement) };
+				},
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -693,7 +755,17 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				userId,
 				`credit-cards:${params.id}:statements`,
 				viewCacheParameters(view, { kind: "detail", statementId: params.statementId }),
-				() => readStatementDetail(userId, params.id, params.statementId, view),
+				async () => {
+					const detail = await readStatementDetail(userId, params.id, params.statementId, view);
+					return {
+						...pickStatementDetail(detail),
+						payments: detail.payments.map(pickStatementPayment),
+						// Shared entries keep the owner and the viewer's access the transport contract leaves out.
+						purchases: detail.purchases.map(purchase => ({
+							...pickStatementPurchase(purchase),
+						})),
+					};
+				},
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";

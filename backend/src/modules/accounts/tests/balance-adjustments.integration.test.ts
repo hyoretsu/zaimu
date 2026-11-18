@@ -39,6 +39,12 @@ beforeAll(async () => {
 	await client.connect();
 	try {
 		await installContractFixture(client, contract);
+		// Ownership resolution (owner or shared editor) relies on the guard functions.
+		await client.query(
+			await Bun.file(
+				new URL("../../../../../packages/sql/scripts/account-transfer-guards.sql", import.meta.url),
+			).text(),
+		);
 		await client.query(
 			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('BRL','FIAT','Brazilian real',2),('USD','FIAT','US dollar',2) ON CONFLICT DO NOTHING`,
 		);

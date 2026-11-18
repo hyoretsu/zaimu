@@ -23,21 +23,23 @@ export function AccountDefaultsForm({
 }) {
 	const primary = accounts.find(account => account.isPrimary)?.id ?? "none";
 	const statements = accounts.find(account => account.isDefaultForStatements)?.id ?? "none";
+	const defaultCard = accounts.find(account => account.isDefaultCard)?.id ?? "none";
+	const [cardId, setCardId] = useState(initialDraft?.cardId ?? defaultCard);
 	const [primaryId, setPrimaryId] = useState(initialDraft?.primaryId ?? primary);
 	const [statementId, setStatementId] = useState(initialDraft?.statementId ?? statements);
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const save = () => {
-		const draft = { primaryId, statementId };
+		const draft = { cardId, primaryId, statementId };
 		runBackgroundModalAction({
 			cache: { client: queryClient, operations: ["account"] },
 			close: onClose,
 			conflictKey: "account-defaults",
-			failureMessage: "Não foi possível atualizar as contas padrão.",
-			loadingMessage: "Atualizando contas padrão...",
+			failureMessage: "Não foi possível atualizar as contas e o cartão padrão.",
+			loadingMessage: "Atualizando contas e cartão padrão...",
 			recovery: { kind: "account-defaults", payload: draft },
 			run: () => saveAccountDefaults(draft, dataService.accounts),
-			successMessage: "Contas padrão atualizadas.",
+			successMessage: "Contas e cartão padrão atualizados.",
 		});
 	};
 	const optionLabel = useAccountOptionLabel();
@@ -69,6 +71,22 @@ export function AccountDefaultsForm({
 					<p className="text-muted-foreground text-sm">
 						Usada em novas despesas. A primeira conta corrente ou dinheiro cadastrada é escolhida
 						automaticamente.
+					</p>
+				</div>
+				<div className="grid gap-2">
+					<CustomSelect
+						label="Cartão padrão"
+						onValueChange={setCardId}
+						options={[
+							{ label: "Sem cartão padrão", special: true, value: "none" },
+							...options(["CREDIT_CARD"]),
+						]}
+						placeholder="Selecione o cartão padrão"
+						searchable
+						value={cardId}
+					/>
+					<p className="text-muted-foreground text-sm">
+						Usado como cartão sugerido em novas despesas e importações de fatura.
 					</p>
 				</div>
 				<div className="grid gap-2">

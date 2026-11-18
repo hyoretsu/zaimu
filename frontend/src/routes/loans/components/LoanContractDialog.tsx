@@ -5,7 +5,7 @@ import {
 	outstandingLoanSchedule,
 } from "@zaimu/finance/loan-contract";
 import { useState } from "react";
-import { LuArrowRightLeft, LuPencil, LuUndo2 } from "react-icons/lu";
+import { LuArrowRightLeft, LuFastForward, LuPencil, LuUndo2 } from "react-icons/lu";
 import { isReadOnly, type Ownable } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
@@ -14,10 +14,10 @@ import {
 	DialogBody,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { FormSection } from "@/components/ui/FormSection";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { loanContractService } from "@/lib/loan-contract-service";
@@ -43,6 +43,7 @@ export function LoanContractDialog({
 	const identity = useCacheIdentity();
 	const client = useQueryClient();
 	const [edit, setEdit] = useState(false);
+	const [operating, setOperating] = useState(!!initial);
 	const [restructure, setRestructure] = useState<"RENEGOTIATE" | "PORTABILITY" | undefined>();
 	const [reversing, setReversing] = useState(false);
 	const book = useQuery({
@@ -71,11 +72,9 @@ export function LoanContractDialog({
 				<DialogContent className="flex flex-col sm:max-w-3xl">
 					<DialogHeader>
 						<DialogTitle>Contrato do empréstimo</DialogTitle>
-						<DialogDescription>
-							Parcelas, pagamentos e simulação de antecipação.
-						</DialogDescription>
+						<DialogDescription>Parcelas, pagamentos e antecipações.</DialogDescription>
 					</DialogHeader>
-					<DialogBody>
+					<DialogBody className={readOnly ? undefined : "pb-16"}>
 						{book.isPending ? (
 							<div className="space-y-4">
 								<Skeleton className="h-28" />
@@ -93,59 +92,13 @@ export function LoanContractDialog({
 							</div>
 						) : book.data && version ? (
 							<div className="space-y-4">
-								{!readOnly && (
-									<ActionGroup>
-										<Button onClick={() => setEdit(true)} variant="outline">
-											<LuPencil />
-											Editar contrato
-										</Button>
-										{rows.length > 0 && (
-											<>
-												<Button
-													onClick={() => setRestructure("RENEGOTIATE")}
-													variant="outline"
-												>
-													<LuArrowRightLeft />
-													Renegociar
-												</Button>
-												<Button
-													onClick={() => setRestructure("PORTABILITY")}
-													variant="outline"
-												>
-													<LuArrowRightLeft />
-													Portabilidade
-												</Button>
-											</>
-										)}
-									</ActionGroup>
-								)}
 								<p>
 									{version.terms.amortization} | {version.terms.totalInstallments} parcelas
-									| Revisão {book.data.revision}
 								</p>
 								{!book.data.institutionId && (
 									<p className="text-muted-foreground">
 										Credor legado preservado. Associe instituição em Editar contrato.
 									</p>
-								)}
-								{!readOnly && (
-									<FormSection
-										defaultExpanded
-										summary={
-											rows.length
-												? `${rows.length} parcelas pendentes`
-												: "Contrato quitado"
-										}
-										title="Pagamentos e antecipação"
-									>
-										<LoanOperationForm
-											book={book.data}
-											initial={initial}
-											key={book.data.revision}
-											onChanged={refresh}
-											owner={loan}
-										/>
-									</FormSection>
 								)}
 								<FormSection summary={`${rows.length} parcelas pendentes`} title="Cronograma">
 									{rows.map(row => (
@@ -220,13 +173,68 @@ export function LoanContractDialog({
 							</div>
 						) : null}
 					</DialogBody>
-					<DialogFooter>
-						<Button onClick={onClose} variant="outline">
-							Fechar
-						</Button>
-					</DialogFooter>
+					{!readOnly && book.data && version && (
+						<ActionGroup className="absolute right-6 bottom-6 z-10">
+							<FloatingActionMenu
+								actions={[
+									...(rows.length > 0
+										? [
+												{
+													icon: LuFastForward,
+													label: "Antecipar ou pagar",
+													onClick: () => setOperating(true),
+												},
+											]
+										: []),
+									{
+										icon: LuPencil,
+										label: "Editar contrato",
+										onClick: () => setEdit(true),
+									},
+									...(rows.length > 0
+										? [
+												{
+													icon: LuArrowRightLeft,
+													label: "Renegociar",
+													onClick: () => setRestructure("RENEGOTIATE"),
+												},
+												{
+													icon: LuArrowRightLeft,
+													label: "Portabilidade",
+													onClick: () => setRestructure("PORTABILITY"),
+												},
+											]
+										: []),
+								]}
+							/>
+						</ActionGroup>
+					)}
 				</DialogContent>
 			</Dialog>
+			{!readOnly && operating && book.data && (
+				<Dialog modal onOpenChange={open => !open && setOperating(false)} open>
+					<DialogContent className="flex flex-col sm:max-w-2xl">
+						<DialogHeader>
+							<DialogTitle>Antecipar ou pagar</DialogTitle>
+							<DialogDescription>
+								Pague um valor, antecipe parcelas ou quite o contrato.
+							</DialogDescription>
+						</DialogHeader>
+						<DialogBody>
+							<LoanOperationForm
+								book={book.data}
+								initial={initial}
+								key={book.data.revision}
+								onChanged={async () => {
+									await refresh();
+									setOperating(false);
+								}}
+								owner={loan}
+							/>
+						</DialogBody>
+					</DialogContent>
+				</Dialog>
+			)}
 			{restructure === "PORTABILITY" && book.data && (
 				<LoanPortabilityEditor book={book.data} onClose={() => setRestructure(undefined)} />
 			)}

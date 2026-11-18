@@ -132,6 +132,12 @@ async function booking(book: LoanContractBook, amount: number, date: string, inp
 	};
 }
 export const loanContractService = {
+	/** Registers an existing account expense as a payment of the loan; the server owns the allocation. */
+	async associateTransaction(id: string, transactionId: string) {
+		if (useAuthStore.getState().isGuestMode) throw new Error("Associar empréstimo exige conta conectada");
+		const book = await loanContractsApi.get(id);
+		return loanContractsApi.associateTransaction(id, { expectedRevision: book.revision, transactionId });
+	},
 	async create(input: {
 		institutionId: string;
 		terms: LoanContractTerms;
@@ -291,6 +297,11 @@ export const loanContractService = {
 			revision,
 			identity,
 		);
+	},
+	/** Payroll deduction is applied by the server when the income recurrence materializes. */
+	async setRecurrence(id: string, recurrenceId: string | null, backfill = true) {
+		if (useAuthStore.getState().isGuestMode) throw new Error("Desconto em folha exige conta conectada");
+		return loanContractsApi.setRecurrence(id, recurrenceId, backfill);
 	},
 
 	async simulate(id: string, input: LoanSimulationInput) {

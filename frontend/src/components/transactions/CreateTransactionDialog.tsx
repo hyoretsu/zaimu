@@ -3,7 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
-import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import { rowsOwnedBy, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -31,9 +31,11 @@ import {
 	getPointsConversion,
 	getTransactionSourceAccounts,
 } from "@/lib/financial-account";
+import { loanContractService } from "@/lib/loan-contract-service";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
+import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { TransactionDetailsFields } from "./TransactionDetailsFields";
 
@@ -71,6 +73,7 @@ interface CreateTransactionInput {
 	description: string;
 	draft: ReturnType<typeof initialDraft>;
 	isDebt: boolean;
+	loanId?: string;
 }
 
 export function CreateTransactionDialog({
@@ -89,6 +92,7 @@ export function CreateTransactionDialog({
 	const currencyExplicit = useRef(false);
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
 	const [isDebt, setIsDebt] = useState(false);
+	const [loanId, setLoanId] = useState("");
 	const [debtSplit, setDebtSplit] = useState<DebtSplitInput>({
 		mode: "SHARES",
 		ownerShares: null,
@@ -147,6 +151,28 @@ export function CreateTransactionDialog({
 		queryFn: () => dataService.creditCards.getAll(),
 		queryKey: queryKeys.creditCards.list(identity!),
 	});
+	const defaultCardInitialized = useRef(false);
+	useEffect(() => {
+		if (!open) {
+			defaultCardInitialized.current = false;
+			return;
+		}
+		if (!accountsQuery.data || !payableStatementsQuery.data || defaultCardInitialized.current) return;
+		defaultCardInitialized.current = true;
+		// The default card is the actor's own preference; shared owners' defaults never apply here.
+		const defaultAccountId = rowsOwnedBy(accountsQuery.data, "").find(
+			candidate => candidate.isDefaultCard && candidate.type === "CREDIT_CARD" && !candidate.isHidden,
+		)?.id;
+		const defaultCard = payableStatementsQuery.data.find(
+			card => defaultAccountId && card.financialAccountId === defaultAccountId,
+		);
+		if (!account && defaultCard)
+			setDraft(current =>
+				current.type === "EXPENSE" && !current.paymentCreditCardId
+					? { ...current, paymentCreditCardId: defaultCard.id }
+					: current,
+			);
+	}, [open, accountsQuery.data, payableStatementsQuery.data, account]);
 	const writableAccounts = writableRows(accountsQuery.data ?? []);
 	const balanceDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
@@ -225,15 +251,27 @@ export function CreateTransactionDialog({
 		setDraft(initialDraft(account));
 		setDescription("");
 		setIsDebt(false);
+		setLoanId("");
 		setDebtSplit({ mode: "SHARES", ownerShares: null, participants: [{ debtPersonId: "", shares: 1 }] });
 	};
 	useDialogCloseReset(open, reset);
 	const handleOpenChange = (nextOpen: boolean) => {
 		onOpenChange(nextOpen);
 	};
+	const loansQuery = useQuery({
+		enabled:
+			identity !== null && open && draft.type === "EXPENSE" && !useAuthStore.getState().isGuestMode,
+		queryFn: () => dataService.loans.getAll(),
+		queryKey: queryKeys.loans.list(identity!),
+	});
+	// The receipt is written on the loan, so only offer loans the user can edit, owned by the expense's owner.
+	const payableLoans = sameOwnerRows(
+		writableRows(loansQuery.data ?? []).filter(loan => (loan.remainingInstallments ?? 0) > 0),
+		accountsQuery.data?.find(item => item.id === (account?.id ?? draft.originFinancialAccountId)),
+	);
 	const create = useMutation({
 		meta: { cacheOperations: ["yield", "transaction"] },
-		mutationFn: async ({ debtSplit, description, draft, isDebt }: CreateTransactionInput) => {
+		mutationFn: async ({ debtSplit, description, draft, isDebt, loanId }: CreateTransactionInput) => {
 			const amount = isCryptoAsset(draft.currency) ? draft.amount : Number.parseFloat(draft.amount);
 			const originFinancialAccountId =
 				account && draft.type !== "TRANSFER" ? account.id : draft.originFinancialAccountId;
@@ -293,6 +331,8 @@ export function CreateTransactionDialog({
 				time: draft.time || null,
 				type: draft.type,
 			});
+			// The expense stays the cash movement; the loan receipt just references it.
+			if (loanId) await loanContractService.associateTransaction(loanId, transaction.id);
 			return { statement: null, transaction };
 		},
 		onError: (error, variables, context) => {
@@ -428,6 +468,7 @@ export function CreateTransactionDialog({
 							/>
 							{draft.type === "EXPENSE" ? (
 								<CustomSelect
+									autoSelectSingle={false}
 									disabled={payableStatementsQuery.isPending}
 									label="Cartão para pagar"
 									onValueChange={paymentCreditCardId => {
@@ -450,6 +491,25 @@ export function CreateTransactionDialog({
 									placeholder="Nenhum cartão selecionado"
 									searchable
 									value={draft.paymentCreditCardId}
+								/>
+							) : null}
+							{draft.type === "EXPENSE" &&
+							!draft.paymentCreditCardId &&
+							!isCryptoAsset(draft.currency) &&
+							payableLoans.length > 0 ? (
+								<CustomSelect
+									label="Pagamento de empréstimo"
+									onValueChange={setLoanId}
+									options={[
+										{ label: "Não associar", special: true, value: "" },
+										...payableLoans.map(loan => ({
+											label: ownerLabel(loan.description?.trim() || loan.lender, loan),
+											value: loan.id,
+										})),
+									]}
+									placeholder="Ex: Consignado"
+									searchable
+									value={loanId}
 								/>
 							) : null}
 							{draft.type !== "TRANSFER" && draft.type !== "YIELD" && !selectedStatement ? (
@@ -623,6 +683,7 @@ export function CreateTransactionDialog({
 											: undefined) ?? draft.paymentAmount,
 								},
 								isDebt,
+								loanId: loanId || undefined,
 							});
 						}}
 					>

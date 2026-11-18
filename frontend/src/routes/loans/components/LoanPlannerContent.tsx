@@ -490,6 +490,7 @@ export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot
 			{review && (
 				<LoanContractDialog
 					initial={review}
+					loan={loans.data?.find(loan => loan.id === review.loanId)}
 					loanId={review.loanId}
 					onClose={() => {
 						setReview(null);

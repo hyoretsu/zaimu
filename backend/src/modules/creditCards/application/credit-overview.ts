@@ -74,7 +74,7 @@ SELECT 'card' AS kind, jsonb_build_object(
   'calendarHistory', card."calendarHistory", 'dueDay', card."dueDay", 'statementDay', card."statementDay",
   'financialAccountId', card."financialAccountId", 'id', card."id",
   'ignoreStatementsBefore', card."ignoreStatementsBefore", 'institutionId', card."institutionId",
-  'institutionName', institution."name", 'name', account."name", 'refundPolicy', card."refundPolicy",
+  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'name', account."name", 'refundPolicy', card."refundPolicy",
   'statementClosingInclusive', card."statementClosingInclusive",
   'installmentRemainderOnFirst', card."installmentRemainderOnFirst",
   'workingDueDate', ${workingDueDateSql("account")}

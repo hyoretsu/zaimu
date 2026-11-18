@@ -13,7 +13,6 @@ test("category pages validate nullable fields after cache serialization", async 
 				id: "tag",
 				name: "Alimentação",
 				ownerId: "owner",
-				parentId: null,
 				userId: "owner",
 			},
 		],

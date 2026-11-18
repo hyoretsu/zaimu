@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'17bdda7e6edd261e7e2db0cb86e03b86bf5f40fe0816bce0666cc138d8fad176'>;
+  StorageHashBase<'d1a3105c018c84b2b997e13fb9ed29c8fc41e9219ec8708c644847f83c4269d6'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -1127,36 +1127,6 @@ export namespace Models {
     rates: FieldOutputTypes['public']['CurrencyRateSnapshot']['rates'];
     readonly [RelationKeys]?: never;
   };
-  export type public_DataShare = {
-    createdAt: FieldOutputTypes['public']['DataShare']['createdAt'];
-    id: FieldOutputTypes['public']['DataShare']['id'];
-    ownerId: FieldOutputTypes['public']['DataShare']['ownerId'];
-    recipientId: FieldOutputTypes['public']['DataShare']['recipientId'];
-    respondedAt: FieldOutputTypes['public']['DataShare']['respondedAt'];
-    revokedAt: FieldOutputTypes['public']['DataShare']['revokedAt'];
-    revokedById: FieldOutputTypes['public']['DataShare']['revokedById'];
-    status: FieldOutputTypes['public']['DataShare']['status'];
-    updatedAt: FieldOutputTypes['public']['DataShare']['updatedAt'];
-    owner: public_User;
-    recipient: public_User;
-    rules: public_DataShareRule[];
-    readonly [RelationKeys]?: 'owner' | 'recipient' | 'rules';
-  };
-  export type public_DataShareRule = {
-    categoryId: FieldOutputTypes['public']['DataShareRule']['categoryId'];
-    createdAt: FieldOutputTypes['public']['DataShareRule']['createdAt'];
-    entityId: FieldOutputTypes['public']['DataShareRule']['entityId'];
-    entityType: FieldOutputTypes['public']['DataShareRule']['entityType'];
-    id: FieldOutputTypes['public']['DataShareRule']['id'];
-    institutionId: FieldOutputTypes['public']['DataShareRule']['institutionId'];
-    permission: FieldOutputTypes['public']['DataShareRule']['permission'];
-    resourceType: FieldOutputTypes['public']['DataShareRule']['resourceType'];
-    scope: FieldOutputTypes['public']['DataShareRule']['scope'];
-    shareId: FieldOutputTypes['public']['DataShareRule']['shareId'];
-    updatedAt: FieldOutputTypes['public']['DataShareRule']['updatedAt'];
-    share: public_DataShare;
-    readonly [RelationKeys]?: 'share';
-  };
   export type public_DebtConnection = {
     createdAt: FieldOutputTypes['public']['DebtConnection']['createdAt'];
     id: FieldOutputTypes['public']['DebtConnection']['id'];
@@ -1651,6 +1621,7 @@ export namespace Models {
     interestRate: FieldOutputTypes['public']['Loan']['interestRate'];
     lender: FieldOutputTypes['public']['Loan']['lender'];
     principalAmount: FieldOutputTypes['public']['Loan']['principalAmount'];
+    recurrenceId: FieldOutputTypes['public']['Loan']['recurrenceId'];
     startDate: FieldOutputTypes['public']['Loan']['startDate'];
     totalInstallments: FieldOutputTypes['public']['Loan']['totalInstallments'];
     updatedAt: FieldOutputTypes['public']['Loan']['updatedAt'];
@@ -1658,8 +1629,10 @@ export namespace Models {
     institution: public_FinancialInstitution | null;
     loanHistories: public_LoanHistory[];
     loanPayments: public_LoanPayment[];
+    recurrence: public_Recurrence | null;
     user: public_User;
-    readonly [RelationKeys]?: 'institution' | 'loanHistories' | 'loanPayments' | 'user';
+    readonly [RelationKeys]?:
+      'institution' | 'loanHistories' | 'loanPayments' | 'recurrence' | 'user';
   };
   export type public_LoanHistory = {
     changedAt: FieldOutputTypes['public']['LoanHistory']['changedAt'];
@@ -1872,6 +1845,7 @@ export namespace Models {
     debtSplit: public_DebtSplit | null;
     destination: public_FinancialAccount | null;
     histories: public_RecurrenceHistory[];
+    loans: public_Loan[];
     occurrences: public_RecurrenceOccurrence[];
     origin: public_FinancialAccount | null;
     purchases: public_CreditPurchaseRecord[];
@@ -1882,6 +1856,7 @@ export namespace Models {
       | 'debtSplit'
       | 'destination'
       | 'histories'
+      | 'loans'
       | 'occurrences'
       | 'origin'
       | 'purchases'
@@ -2182,10 +2157,8 @@ export namespace Models {
     openFinanceConnections: public_OpenFinanceConnection[];
     openFinanceRecords: public_OpenFinanceRecord[];
     openFinanceRuns: public_OpenFinanceRun[];
-    ownedDataShares: public_DataShare[];
     pushDevices: public_PushDevice[];
     receivedAccountTransfers: public_AccountTransfer[];
-    receivedDataShares: public_DataShare[];
     receivedDebtConnections: public_DebtConnection[];
     recurrences: public_Recurrence[];
     requestedDebtConnections: public_DebtConnection[];
@@ -2226,10 +2199,8 @@ export namespace Models {
       | 'openFinanceConnections'
       | 'openFinanceRecords'
       | 'openFinanceRuns'
-      | 'ownedDataShares'
       | 'pushDevices'
       | 'receivedAccountTransfers'
-      | 'receivedDataShares'
       | 'receivedDebtConnections'
       | 'recurrences'
       | 'requestedDebtConnections'
@@ -2357,8 +2328,6 @@ export declare const models: {
     CreditStatementCharge: Models.public_CreditStatementCharge;
     CurrencyCountryAssociation: Models.public_CurrencyCountryAssociation;
     CurrencyRateSnapshot: Models.public_CurrencyRateSnapshot;
-    DataShare: Models.public_DataShare;
-    DataShareRule: Models.public_DataShareRule;
     DebtConnection: Models.public_DebtConnection;
     DebtEvent: Models.public_DebtEvent;
     DebtEventVisibility: Models.public_DebtEventVisibility;
@@ -5571,238 +5540,6 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [];
               foreignKeys: readonly [];
-            };
-            readonly DataShare: {
-              columns: {
-                readonly createdAt: {
-                  readonly dataType: 'pg/timestamp';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly ownerId: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly recipientId: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly respondedAt: {
-                  readonly dataType: 'pg/timestamp';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly revokedAt: {
-                  readonly dataType: 'pg/timestamp';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly revokedById: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly status: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'sql/varchar@1', 'PENDING'>;
-                  };
-                  readonly typeParams: { readonly length: 16 };
-                  readonly many: false;
-                };
-                readonly updatedAt: {
-                  readonly dataType: 'pg/timestamp';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'DataShare_ownerId_status_idx_616923ce';
-                  readonly prefix: 'DataShare_ownerId_status_idx';
-                  readonly columns: readonly ['ownerId', 'status'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'DataShare_recipientId_status_idx_06c03403';
-                  readonly prefix: 'DataShare_recipientId_status_idx';
-                  readonly columns: readonly ['recipientId', 'status'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'DataShare';
-                    readonly columns: readonly ['ownerId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'user';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'DataShare';
-                    readonly columns: readonly ['recipientId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'user';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
-            };
-            readonly DataShareRule: {
-              columns: {
-                readonly categoryId: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly createdAt: {
-                  readonly dataType: 'pg/timestamp';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-                readonly entityId: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly entityType: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly length: 24 };
-                  readonly many: false;
-                };
-                readonly id: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly institutionId: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly permission: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly default: {
-                    readonly kind: 'literal';
-                    readonly value: DefaultLiteralValue<'sql/varchar@1', 'VIEW'>;
-                  };
-                  readonly typeParams: { readonly length: 8 };
-                  readonly many: false;
-                };
-                readonly resourceType: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: true;
-                  readonly typeParams: { readonly length: 24 };
-                  readonly many: false;
-                };
-                readonly scope: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 16 };
-                  readonly many: false;
-                };
-                readonly shareId: {
-                  readonly dataType: 'pg/varchar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly nullable: false;
-                  readonly typeParams: { readonly length: 36 };
-                  readonly many: false;
-                };
-                readonly updatedAt: {
-                  readonly dataType: 'pg/timestamp';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly nullable: false;
-                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
-                  readonly typeParams: { readonly precision: 3 };
-                  readonly many: false;
-                };
-              };
-              primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'DataShareRule_entityId_idx_18814ca5';
-                  readonly prefix: 'DataShareRule_entityId_idx';
-                  readonly columns: readonly ['entityId'];
-                  readonly unique: false;
-                },
-                {
-                  readonly name: 'DataShareRule_shareId_idx_7d44be61';
-                  readonly prefix: 'DataShareRule_shareId_idx';
-                  readonly columns: readonly ['shareId'];
-                  readonly unique: false;
-                },
-              ];
-              foreignKeys: readonly [
-                {
-                  readonly source: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'DataShareRule';
-                    readonly columns: readonly ['shareId'];
-                  };
-                  readonly target: {
-                    readonly namespaceId: 'public' & NamespaceId;
-                    readonly tableName: 'DataShare';
-                    readonly columns: readonly ['id'];
-                  };
-                },
-              ];
             };
             readonly DebtConnection: {
               columns: {
@@ -9063,6 +8800,13 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 20; readonly scale: 6 };
                   readonly many: false;
                 };
+                readonly recurrenceId: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 36 };
+                  readonly many: false;
+                };
                 readonly startDate: {
                   readonly dataType: 'pg/date';
                   readonly codecId: 'pg/date-string@1';
@@ -9100,6 +8844,11 @@ type ContractBase = Omit<
                   readonly unique: false;
                 },
                 {
+                  readonly name: 'Loan_recurrenceId_idx';
+                  readonly columns: readonly ['recurrenceId'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'Loan_userId_startDate_id_idx';
                   readonly columns: readonly ['userId', 'startDate', 'id'];
                   readonly unique: false;
@@ -9117,6 +8866,19 @@ type ContractBase = Omit<
                     readonly tableName: 'FinancialInstitution';
                     readonly columns: readonly ['id'];
                   };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Loan';
+                    readonly columns: readonly ['recurrenceId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Recurrence';
+                    readonly columns: readonly ['id'];
+                  };
+                  readonly name: 'Loan_recurrence_fkey';
                 },
                 {
                   readonly source: {
@@ -13407,11 +13169,6 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'CurrencyRateSnapshot';
     };
-    readonly DataShare: { readonly namespace: 'public' & NamespaceId; readonly model: 'DataShare' };
-    readonly DataShareRule: {
-      readonly namespace: 'public' & NamespaceId;
-      readonly model: 'DataShareRule';
-    };
     readonly DebtConnection: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'DebtConnection';
@@ -17106,251 +16863,6 @@ type ContractBase = Omit<
               };
             };
           };
-          readonly DataShare: {
-            readonly fields: {
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly ownerId: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly recipientId: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly respondedAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly revokedAt: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly revokedById: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly status: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 16 };
-                };
-              };
-              readonly updatedAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-            };
-            readonly relations: {
-              readonly owner: {
-                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['ownerId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-              readonly recipient: {
-                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['recipientId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-              readonly rules: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'DataShareRule';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['shareId'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'DataShare';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly createdAt: { readonly column: 'createdAt' };
-                readonly id: { readonly column: 'id' };
-                readonly ownerId: { readonly column: 'ownerId' };
-                readonly recipientId: { readonly column: 'recipientId' };
-                readonly respondedAt: { readonly column: 'respondedAt' };
-                readonly revokedAt: { readonly column: 'revokedAt' };
-                readonly revokedById: { readonly column: 'revokedById' };
-                readonly status: { readonly column: 'status' };
-                readonly updatedAt: { readonly column: 'updatedAt' };
-              };
-            };
-          };
-          readonly DataShareRule: {
-            readonly fields: {
-              readonly categoryId: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly createdAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-              readonly entityId: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly entityType: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 24 };
-                };
-              };
-              readonly id: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly institutionId: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly permission: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 8 };
-                };
-              };
-              readonly resourceType: {
-                readonly nullable: true;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 24 };
-                };
-              };
-              readonly scope: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 16 };
-                };
-              };
-              readonly shareId: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'sql/varchar@1';
-                  readonly typeParams: { readonly length: 36 };
-                };
-              };
-              readonly updatedAt: {
-                readonly nullable: false;
-                readonly type: {
-                  readonly kind: 'scalar';
-                  readonly codecId: 'pg/timestamp-date@1';
-                  readonly typeParams: { readonly precision: 3 };
-                };
-              };
-            };
-            readonly relations: {
-              readonly share: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'DataShare';
-                };
-                readonly cardinality: 'N:1';
-                readonly nullable: false;
-                readonly on: {
-                  readonly localFields: readonly ['shareId'];
-                  readonly targetFields: readonly ['id'];
-                };
-              };
-            };
-            readonly storage: {
-              readonly table: 'DataShareRule';
-              readonly namespaceId: 'public';
-              readonly fields: {
-                readonly categoryId: { readonly column: 'categoryId' };
-                readonly createdAt: { readonly column: 'createdAt' };
-                readonly entityId: { readonly column: 'entityId' };
-                readonly entityType: { readonly column: 'entityType' };
-                readonly id: { readonly column: 'id' };
-                readonly institutionId: { readonly column: 'institutionId' };
-                readonly permission: { readonly column: 'permission' };
-                readonly resourceType: { readonly column: 'resourceType' };
-                readonly scope: { readonly column: 'scope' };
-                readonly shareId: { readonly column: 'shareId' };
-                readonly updatedAt: { readonly column: 'updatedAt' };
-              };
-            };
-          };
           readonly DebtConnection: {
             readonly fields: {
               readonly createdAt: {
@@ -20929,6 +20441,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 20; readonly scale: 6 };
                 };
               };
+              readonly recurrenceId: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 36 };
+                };
+              };
               readonly startDate: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/date-string@1' };
@@ -20989,6 +20509,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['loanId'];
                 };
               };
+              readonly recurrence: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Recurrence';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['recurrenceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
               readonly user: {
                 readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
                 readonly cardinality: 'N:1';
@@ -21016,6 +20548,7 @@ type ContractBase = Omit<
                 readonly interestRate: { readonly column: 'interestRate' };
                 readonly lender: { readonly column: 'lender' };
                 readonly principalAmount: { readonly column: 'principalAmount' };
+                readonly recurrenceId: { readonly column: 'recurrenceId' };
                 readonly startDate: { readonly column: 'startDate' };
                 readonly totalInstallments: { readonly column: 'totalInstallments' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
@@ -22542,6 +22075,14 @@ type ContractBase = Omit<
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'RecurrenceHistory';
                 };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['recurrenceId'];
+                };
+              };
+              readonly loans: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'Loan' };
                 readonly cardinality: '1:N';
                 readonly on: {
                   readonly localFields: readonly ['id'];
@@ -24905,17 +24446,6 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
-              readonly ownedDataShares: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'DataShare';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['ownerId'];
-                };
-              };
               readonly pushDevices: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -24931,17 +24461,6 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'AccountTransfer';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['recipientId'];
-                };
-              };
-              readonly receivedDataShares: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'DataShare';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {

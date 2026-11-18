@@ -106,7 +106,7 @@ export async function installContractFixture(client: Client, input: unknown) {
 	if (tables.DataShare)
 		await client.query(
 			readFileSync(
-				new URL("../migrations/app/20261116T1910_data_sharing/sharing.sql", import.meta.url),
+				new URL("../migrations/app/20261118T2010_data_sharing/sharing.sql", import.meta.url),
 				"utf8",
 			),
 		);

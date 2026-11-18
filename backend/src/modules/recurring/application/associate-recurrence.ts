@@ -3,6 +3,7 @@ import {
 	recurrenceDateKey,
 	validateRecurrenceAssociation,
 } from "@zaimu/finance/recurrence";
+import { payLinkedLoans } from "~/modules/loans/application/loan-recurrence";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import type { AssociateRecurrenceBody } from "../infra/elysia/RecurrenceDTO";
@@ -69,6 +70,32 @@ export async function associateRecurrence(userId: string, id: string, input: Ass
 			`UPDATE "${table}" SET "recurrenceId"=$1,"recurrenceOccurrenceDate"=$2,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=$3 AND "userId"=$4`,
 			[id, recurrenceDateKey(input.date), row.id, userId],
 		);
+		await payAssociatedIncome(userId, recurrence, row, input);
 		return { success: true as const };
 	});
+}
+
+/** An income associated after the fact still deducts the payroll loans linked to its recurrence. */
+async function payAssociatedIncome(
+	userId: string,
+	recurrence: Awaited<ReturnType<typeof getStoredRecurrence>>,
+	row: RecurrenceAssociationTarget & { id: string },
+	input: AssociateRecurrenceBody,
+) {
+	const accountId = row.destinationFinancialAccountId ?? recurrence.destinationFinancialAccountId;
+	if (
+		input.kind !== "TRANSACTION" ||
+		recurrence.movement !== "INCOME" ||
+		row.type !== "INCOME" ||
+		!accountId
+	)
+		return;
+	await payLinkedLoans(
+		userId,
+		recurrence.id,
+		accountId,
+		recurrenceDateKey(String((row as { date?: unknown }).date ?? input.date)),
+		row.id,
+		input.date,
+	);
 }

@@ -60,8 +60,6 @@ const loanColumns = [
 	"firstDueDate",
 	"description",
 	"amortization",
-	"createdAt",
-	"updatedAt",
 ] as const;
 const loanPaymentColumns = [
 	"accountAmount",
@@ -78,8 +76,7 @@ const loanPaymentColumns = [
 	"paidDate",
 	"isAdvanced",
 	"advanceType",
-	"createdAt",
-	"updatedAt",
+	"transactionId",
 ] as const;
 
 const AmortizationType = t.Union([t.Literal("PRICE"), t.Literal("SAC")]);
@@ -210,10 +207,10 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 			const cached = await distributedCache.remember(
 				userId,
 				"loans:list",
-				viewCacheParameters(view, {}),
+				viewCacheParameters(view, { version: 3 }),
 				async () => {
 					const loans = await queryRaw<LoanListRow>(
-						`SELECT loan.*, loan."userId" AS "ownerId", ${accessSql("loan", "Loan", scope)} AS "access", COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "paidInstallments",
+						`SELECT loan."institutionId", loan."recurrenceId", loan."contractBook", loan."currency", loan."id", loan."userId", loan."lender", loan."principalAmount", loan."interestRate", loan."totalInstallments", loan."installmentAmount", loan."dueDay", loan."startDate", loan."firstDueDate", loan."description", loan."amortization", loan."userId" AS "ownerId", ${accessSql("loan", "Loan", scope)} AS "access", COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "paidInstallments",
 					        loan."totalInstallments" - COUNT(payment."id") FILTER (WHERE payment."paidDate" IS NOT NULL) AS "remainingInstallments",
 					        COALESCE(SUM(payment."totalPaid") FILTER (WHERE payment."paidDate" IS NOT NULL), 0) AS "totalPaid",
 					        COALESCE(SUM(payment."principalPaid") FILTER (WHERE payment."paidDate" IS NULL), 0) AS "remainingPrincipal",
@@ -345,13 +342,11 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 							accountAmount:
 								payment.accountAmount === null ? null : Number(payment.accountAmount),
 							advanceType: payment.advanceType as "FRONT" | "BACK" | null,
-							createdAt: payment.createdAt.toISOString(),
 							dueDate: new Date(payment.dueDate).toISOString(),
 							interestPaid: Number(payment.interestPaid),
 							paidDate: payment.paidDate ? new Date(payment.paidDate).toISOString() : null,
 							principalPaid: Number(payment.principalPaid),
 							totalPaid: Number(payment.totalPaid),
-							updatedAt: payment.updatedAt.toISOString(),
 						})),
 						limit,
 						filterHash,
@@ -556,13 +551,11 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 						...payment,
 						accountAmount: payment.accountAmount === null ? null : Number(payment.accountAmount),
 						advanceType: payment.advanceType as "FRONT" | "BACK" | null,
-						createdAt: payment.createdAt.toISOString(),
 						dueDate: new Date(payment.dueDate).toISOString(),
 						interestPaid: Number(payment.interestPaid),
 						paidDate: payment.paidDate ? new Date(payment.paidDate).toISOString() : null,
 						principalPaid: Number(payment.principalPaid),
 						totalPaid: Number(payment.totalPaid),
-						updatedAt: payment.updatedAt.toISOString(),
 					};
 				},
 			);

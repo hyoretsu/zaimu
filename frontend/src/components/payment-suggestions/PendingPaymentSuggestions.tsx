@@ -46,6 +46,9 @@ export function PendingPaymentSuggestions() {
 		queryFn: () => dataService.accounts.getAll(),
 		queryKey: queryKeys.accounts.list(identity!),
 	});
+	const sortedSuggestions = [...(suggestions.data ?? [])].sort(
+		(a, b) => a.dueDate.localeCompare(b.dueDate) || a.cardName.localeCompare(b.cardName, "pt-BR"),
+	);
 	if (!identity) return null;
 	if (suggestions.isPending && !selected) return null;
 	if (suggestions.isError && !selected)
@@ -79,7 +82,7 @@ export function PendingPaymentSuggestions() {
 								Não foi possível carregar contas pagadoras.
 							</p>
 						) : (
-							(suggestions.data ?? []).map(suggestion => (
+							sortedSuggestions.map(suggestion => (
 								<div
 									className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
 									key={`${suggestion.creditCardId}:${suggestion.statementId}`}

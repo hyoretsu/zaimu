@@ -60,7 +60,7 @@ export const transportResponses = {
 		updatedAt: t.String(),
 		userId: t.String(),
 	}),
-	"get /categories/lookup": t.Array(contracts.CategoryReturn),
+	"get /categories/lookup": t.Array(contracts.CategoryPageItemReturn),
 	"get /credit-card-imports": t.Array(contracts.CreditCardImportSummaryReturn),
 	"get /credit-card-imports/{}": contracts.CreditCardImportReturn,
 	"get /credit-card-imports/{}/refund-sources": t.Array(
@@ -70,6 +70,7 @@ export const transportResponses = {
 			installments: t.Number(),
 			purchaseDate: t.String(),
 			refundableAmount: t.Number(),
+			storeName: t.Union([t.Null(), t.String()]),
 			totalAmount: t.Number(),
 		}),
 	),

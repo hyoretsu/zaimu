@@ -8,7 +8,6 @@ export const CategorySummaryReturn = t.Object({
 	id: t.String(),
 	name: t.String(),
 	ownerId: t.String(),
-	parentId: t.Union([t.String(), t.Null()]),
 	userId: t.String(),
 });
 export const CategoryPageReturn = t.Object({

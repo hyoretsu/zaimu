@@ -1,4 +1,5 @@
 import { type CreditBook, synchronizeImportedStatementDates } from "@zaimu/finance/credit-book";
+import { statementDueDate } from "@zaimu/finance/credit-card";
 import { purchaseStatementDates } from "@zaimu/finance/credit-purchase";
 
 /** Missing PDF dates retain the registered cycle, or the card calendar for a new cycle. */
@@ -11,8 +12,9 @@ export function resolveImportStatementDates(
 	if (!reference) throw new Error("Não foi possível identificar o período da fatura");
 	const candidates = book.statements.filter(statement => !statement.isForecast);
 	const exact =
-		candidates.find(statement => dates.statementDate && statement.statementDate === dates.statementDate) ??
-		candidates.find(statement => dates.dueDate && statement.dueDate === dates.dueDate);
+		candidates.find(
+			statement => dates.statementDate && statement.statementDate === dates.statementDate,
+		) ?? candidates.find(statement => dates.dueDate && statement.dueDate === dates.dueDate);
 	const field = dates.statementDate ? "statementDate" : "dueDate";
 	const sameMonth = candidates.filter(statement => statement[field].slice(0, 7) === reference.slice(0, 7));
 	if (!statementId && !exact && (!dates.statementDate || !dates.dueDate) && sameMonth.length > 0)
@@ -29,6 +31,26 @@ export function resolveImportStatementDates(
 		);
 		const nominal = calendars.find(calendar => calendar[field].slice(0, 7) === reference.slice(0, 7));
 		if (!nominal) throw new Error("Não foi possível identificar o calendário da fatura");
+		// The card calendar may have changed since this cycle, so one reported date cannot be
+		// paired with the other nominal date blindly: due must never precede closing.
+		if (dates.statementDate && !dates.dueDate) {
+			let dueDate = statementDueDate(book.card, dates.statementDate);
+			if (dueDate < dates.statementDate) {
+				const next = new Date(`${dates.statementDate.slice(0, 7)}-01T12:00:00Z`);
+				next.setUTCMonth(next.getUTCMonth() + 1);
+				dueDate = statementDueDate(book.card, next);
+			}
+			return { dueDate, statementDate: dates.statementDate };
+		}
+		if (dates.dueDate && !dates.statementDate && nominal.statementDate > dates.dueDate) {
+			const closing = calendars
+				.map(calendar => calendar.statementDate)
+				.filter(date => date <= dates.dueDate!)
+				.toSorted()
+				.at(-1);
+			if (!closing) throw new Error("Não foi possível identificar o calendário da fatura");
+			return { dueDate: dates.dueDate, statementDate: closing };
+		}
 		return {
 			dueDate: dates.dueDate ?? nominal.dueDate,
 			statementDate: dates.statementDate ?? nominal.statementDate,

@@ -37,6 +37,8 @@ async function request<T>(
 	return (await client<T, unknown, unknown>({ authenticated, data, method, url })).data;
 }
 export const loanContractsApi = {
+	associateTransaction: (id: string, input: { expectedRevision: number; transactionId: string }) =>
+		request<LoanContractBook>("POST", `/loans/${encodeURIComponent(id)}/associate-transaction`, input),
 	context: (currency: string) =>
 		request<LoanPlannerSnapshot>(
 			"GET",
@@ -91,6 +93,12 @@ export const loanContractsApi = {
 	saveScenario: (input: Omit<SavedLoanScenario, "updatedAt">) =>
 		request<{ id: string }>("POST", "/loans/scenarios", input),
 	scenarios: () => request<SavedLoanScenario[]>("GET", "/loans/scenarios"),
+	setRecurrence: (id: string, recurrenceId: string | null, backfill = true) =>
+		request<{ backfilled: number; recurrenceId: string | null }>(
+			"PATCH",
+			`/loans/${encodeURIComponent(id)}/recurrence`,
+			{ backfill, recurrenceId },
+		),
 	simulate: (id: string, input: LoanSimulationInput) =>
 		request<LoanSimulation>("POST", `/loans/${encodeURIComponent(id)}/simulate`, input),
 	update: (

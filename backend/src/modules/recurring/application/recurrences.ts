@@ -33,6 +33,7 @@ import {
 	linkTransactionToDebt,
 	replaceDebtSplit,
 } from "~/modules/debts/application";
+import { payLinkedLoans } from "~/modules/loans/application/loan-recurrence";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { accessSql, recurrenceScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
@@ -483,6 +484,15 @@ export async function materializeRecurrence(
 					await query(
 						'UPDATE "RecurrenceOccurrence" SET "transactionId"=$1 WHERE "recurrenceId"=$2 AND "date"=$3',
 						[transaction!.id, id, date],
+					);
+				// Payroll-deducted loans linked to this income are paid from the account that receives it.
+				if (recurrence.movement === "INCOME" && !advance)
+					await payLinkedLoans(
+						userId,
+						id,
+						recurrence.destinationFinancialAccountId!,
+						financialDate,
+						transaction!.id,
 					);
 				if (recurrence.movement === "CARD_PAYMENT")
 					await withTransaction(executor =>

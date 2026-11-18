@@ -687,6 +687,7 @@ namespace public {
     isHidden                Boolean                      @default(false)
     isPrimary               Boolean                      @default(false)
     isDefaultForStatements  Boolean                      @default(false)
+    isDefaultCard           Boolean                      @default(false)
     institutionId           VarChar(36)?
     institutionAlias        VarChar(100)?
     yieldReferenceType       pg.enum(ReferenceRateType)?
@@ -1423,6 +1424,9 @@ namespace public {
     institutionId VarChar(36)?
     institution FinancialInstitution? @relation(fields: [institutionId], references: [id], onDelete: Restrict, index: false)
     contractBook Json?
+    recurrenceId VarChar(36)?
+    recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_recurrence_fkey", index: false)
+    @@index([recurrenceId], map: "Loan_recurrenceId_idx")
     @@index([institutionId], map: "Loan_institutionId_idx")
     currency VarChar(3) @default("BRL")
 
@@ -1478,6 +1482,9 @@ namespace public {
     currency VarChar(3) @default("BRL")
     accountAmount Numeric(20, 6)?
     accountCurrency VarChar(3)?
+    transactionId VarChar(36)?
+    transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "LoanPayment_transactionId_fkey", index: false)
+    @@index([transactionId], map: "LoanPayment_transactionId_idx")
 
     id                 VarChar(100)           @id(map: "LoanPayment_pkey") @default(sql`cuid2()`)
     loanId             VarChar(36)
@@ -1554,6 +1561,7 @@ namespace public {
     creditCard CreditCard? @relation(fields: [creditCardId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Recurrence_card_fkey", index: false)
     histories RecurrenceHistory[]
     occurrences RecurrenceOccurrence[]
+    loans Loan[]
     transactions Transaction[]
     purchases CreditPurchaseRecord[]
     debtSplit DebtSplit?
@@ -1641,6 +1649,7 @@ namespace public {
     paymentCreditCard             CreditCard?     @relation(fields: [paymentCreditCardId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_paymentCreditCardId_fkey", index: false)
     destinationFinancialAccount   FinancialAccount?        @relation(name: "Transaction_destinationId_fkey", fields: [destinationFinancialAccountId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_destinationId_fkey", index: false)
     originFinancialAccount        FinancialAccount?        @relation(name: "Transaction_originId_fkey", fields: [originFinancialAccountId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_originId_fkey", index: false)
+    loanPayments                  LoanPayment[]
     recurrence                    Recurrence?        @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Transaction_recurrenceId_fkey", index: false)
     user                          User                     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Transaction_userId_fkey", index: false)
     externalReferences            TransactionExternalReference[]

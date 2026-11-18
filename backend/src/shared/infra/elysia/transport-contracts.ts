@@ -339,6 +339,7 @@ export const FinancialAccountReturn = t.Object({
 			}),
 		),
 	),
+	isDefaultCard: t.Optional(t.Boolean()),
 	isDefaultForStatements: t.Optional(t.Boolean()),
 	isHidden: t.Optional(t.Boolean()),
 	isPrimary: t.Optional(t.Boolean()),
@@ -401,9 +402,19 @@ export const CategoryReturn = t.Object({
 });
 export type CategoryReturn = typeof CategoryReturn.static;
 
+// Catalog pages only feed pickers; parentId is never read by the client (userId stays: pages are typed as Category).
+export const CategoryPageItemReturn = t.Object({
+	color: t.Optional(t.Union([t.Null(), t.String()])),
+	icon: t.Optional(t.Union([t.Null(), t.String()])),
+	id: t.String(),
+	name: t.String(),
+	userId: t.String(),
+});
+export type CategoryPageItemReturn = typeof CategoryPageItemReturn.static;
+
 export const CategoryPageReturn = t.Object({
 	hasMore: t.Boolean(),
-	items: t.Array(CategoryReturn),
+	items: t.Array(CategoryPageItemReturn),
 	nextCursor: t.Union([t.Null(), t.String()]),
 });
 export type CategoryPageReturn = typeof CategoryPageReturn.static;
@@ -477,7 +488,6 @@ export const CreditCardImportPurchaseDuplicateReturn = t.Object({
 	installments: t.Number(),
 	purchaseDate: t.String(),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Array(t.String()),
 	tags: t.Array(TagReturn),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	totalAmount: t.Number(),
@@ -617,6 +627,7 @@ export const FinancialFeeReturn = t.Object({
 export type FinancialFeeReturn = typeof FinancialFeeReturn.static;
 
 export const CreditPurchaseReturn = t.Object({
+	...sharedOwnership,
 	bookingCurrency: t.Optional(t.String()),
 	cashbackAccountId: t.Optional(t.Union([t.Null(), t.String()])),
 	cashbackAmount: t.Optional(t.Union([t.Null(), t.String(), t.Number()])),
@@ -1149,6 +1160,7 @@ export const LoanReturn = t.Object({
 	needsPaymentReview: t.Optional(t.Boolean()),
 	paidInstallments: t.Optional(t.Number()),
 	principalAmount: t.Number(),
+	recurrenceId: t.Optional(t.Nullable(t.String())),
 	remainingInstallments: t.Optional(t.Number()),
 	remainingPrincipal: t.Optional(t.Number()),
 	remainingTotal: t.Optional(t.Number()),
@@ -1186,6 +1198,7 @@ export const LoanPaymentReturn = t.Object({
 	paidDate: t.Optional(t.Union([t.Null(), t.String()])),
 	principalPaid: t.Number(),
 	totalPaid: t.Number(),
+	transactionId: t.Optional(t.Union([t.Null(), t.String()])),
 });
 export type LoanPaymentReturn = typeof LoanPaymentReturn.static;
 
@@ -1203,9 +1216,15 @@ export const StoreReturn = t.Object({
 });
 export type StoreReturn = typeof StoreReturn.static;
 
+export const StorePageItemReturn = t.Object({
+	id: t.String(),
+	name: t.String(),
+});
+export type StorePageItemReturn = typeof StorePageItemReturn.static;
+
 export const StorePageReturn = t.Object({
 	hasMore: t.Boolean(),
-	items: t.Array(StoreReturn),
+	items: t.Array(StorePageItemReturn),
 	nextCursor: t.Union([t.Null(), t.String()]),
 });
 export type StorePageReturn = typeof StorePageReturn.static;

@@ -24,7 +24,10 @@ const resilientHmrPlugin = {
 	name: "resilient-vite-hmr",
 	transformIndexHtml: {
 		handler: (html: string) =>
-			html.replace("<head>", '<head><script type="module" src="/src/dev/resilient-vite-hmr.ts"></script>'),
+			html.replace(
+				"<head>",
+				'<head><script type="module" src="/src/dev/resilient-vite-hmr.ts"></script>',
+			),
 		order: "post" as const,
 	},
 };
@@ -32,6 +35,31 @@ const resilientHmrPlugin = {
 export default defineConfig(({ command }) => ({
 	build: {
 		minify: process.env.TAURI_ENV_DEBUG ? false : "esbuild",
+		rolldownOptions: {
+			output: {
+				// Stable vendor chunks: cached across deploys and fetched in parallel with the entry.
+				codeSplitting: {
+					groups: [
+						{
+							name: "vendor-react",
+							priority: 40,
+							test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
+						},
+						{ name: "vendor-tanstack", priority: 30, test: /node_modules[\\/]@tanstack[\\/]/ },
+						{
+							name: "vendor-i18n",
+							priority: 20,
+							test: /node_modules[\\/](?:i18next|i18next-browser-languagedetector|react-i18next)[\\/]/,
+						},
+						{
+							name: "vendor-ui",
+							priority: 10,
+							test: /node_modules[\\/](?:@radix-ui|radix-ui|@floating-ui|react-remove-scroll|aria-hidden)[\\/]/,
+						},
+					],
+				},
+			},
+		},
 		sourcemap: !!process.env.TAURI_ENV_DEBUG,
 		target: "es2022",
 	},

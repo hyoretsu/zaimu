@@ -57,6 +57,10 @@ export interface LoanReceipt {
 	kind: "PAYMENT" | "ADVANCE" | "PAYOFF" | "REVERSAL" | "REFINANCE";
 	reversesId?: string;
 	lateCharges: number;
+	/** Transaction that carries the cash movement; the account is then debited by it, not by the receipt. */
+	transactionId?: string | null;
+	/** Income transaction (salary) this payment was deducted from; the payment follows its date. */
+	sourceTransactionId?: string | null;
 }
 export interface LoanContractVersion {
 	revision: number;
@@ -532,10 +536,8 @@ export function loanInstallmentLateCharges(
 				),
 			),
 	);
-	const lastDate = earlier.reduce(
-		(date, receipt) => (receipt.date > date ? receipt.date : date),
-		row.dueDate,
-	);
+	// ISO civil dates sort lexicographically.
+	const lastDate = [row.dueDate, ...earlier.map(receipt => receipt.date)].sort().at(-1)!;
 	const days = Math.max(0, civilDays(lastDate, date));
 	return days
 		? round(
@@ -726,6 +728,7 @@ export function loanContractSummary(book: LoanContractBook) {
 			terms.currency,
 		),
 		remainingTotal: loanScheduleTotal(rows, terms.currency),
+		totalInstallments: terms.totalInstallments,
 		totalPaid: roundMoney(
 			book.receipts.filter(row => row.kind !== "REFINANCE").reduce((sum, row) => sum + row.amount, 0),
 			terms.currency,

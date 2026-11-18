@@ -24,7 +24,6 @@ export interface DashboardForecast {
 	id: string;
 	name: string;
 	ownerId: string;
-	sourceId: string;
 	type: ForecastType;
 }
 

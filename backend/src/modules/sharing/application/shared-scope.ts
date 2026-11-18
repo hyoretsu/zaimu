@@ -6,7 +6,7 @@ import type { ViewContext } from "~/modules/auth/view-context";
  * `view.ownerIds`; both are always referenced so callers bind the same values for every view. For
  * the own view each fragment collapses to the historical `"userId"=actor` predicate (plus a
  * constant check on `owners`), so existing query plans are unchanged.
- * The `zaimu_shared_*` SQL functions (migration 20261116T1910_data_sharing) are the single source
+ * The `zaimu_shared_*` SQL functions (migration 20261118T2010_data_sharing) are the single source
  * of truth for rule evaluation; never reimplement rule matching in TypeScript.
  */
 export interface ScopeParams {
@@ -95,4 +95,5 @@ export const accessSql = (alias: string, entity: string, params: Pick<ScopeParam
 
 /** Cache parameters must include the view so shared and own reads never share entries. */
 export const viewCacheParameters = <T extends object>(view: ViewContext, parameters: T) =>
-	view.includeShared ? { ...parameters, view: view.key } : parameters;
+	// A dedicated key: many callers already version their cache entries under `view`.
+	view.includeShared ? { ...parameters, sharedView: view.key } : parameters;

@@ -39,7 +39,7 @@ beforeAll(async () => {
 	);
 	await client.query(await sql("../../../../../packages/sql/scripts/account-transfer-guards.sql"));
 	await client.query(
-		await sql("../../../../../packages/sql/migrations/app/20261116T1910_data_sharing/sharing.sql"),
+		await sql("../../../../../packages/sql/migrations/app/20261118T2010_data_sharing/sharing.sql"),
 	);
 	await client.end();
 	for (const id of [owner, recipient])

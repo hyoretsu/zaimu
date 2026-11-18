@@ -27,6 +27,8 @@ import { showToast } from "@/stores";
 import { submittedNumber } from "./loan-contract-form";
 import { formatCurrency } from "./loan-format";
 import { LoanInstallmentRow } from "./LoanInstallmentRow";
+type Operation = "AMOUNT" | "FRONT" | "BACK" | "SELECTED" | "PAYOFF";
+
 export function LoanOperationForm({
 	book,
 	onChanged,
@@ -43,9 +45,18 @@ export function LoanOperationForm({
 	const formRef = useRef<HTMLFormElement>(null);
 	const { terms } = activeLoanVersion(book);
 	const rows = outstandingLoanSchedule(book);
-	const [mode, setMode] = useState<LoanSimulationInput["mode"] | "PAYMENT">(
-		initial?.input.mode ?? "PAYMENT",
+	const manual = terms.amortization === "MANUAL";
+	const initialMode = initial?.input.mode;
+	const [mode, setMode] = useState<Operation>(
+		!initialMode || initialMode === "REDUCE_TERM" || initialMode === "REDUCE_PAYMENT"
+			? "AMOUNT"
+			: initialMode,
 	);
+	const [effect, setEffect] = useState<"REDUCE_TERM" | "REDUCE_PAYMENT">(
+		initialMode === "REDUCE_PAYMENT" ? "REDUCE_PAYMENT" : "REDUCE_TERM",
+	);
+	// Manual schedules cannot be re-amortized, so a value is recorded as a plain payment.
+	const direct = mode === "AMOUNT" && manual;
 	const [date, setDate] = useState(initial?.input.date ?? getLocalDateKey());
 	const [count, setCount] = useState(String(initial?.input.count ?? 1));
 	const [amount, setAmount] = useState(initial?.input.amount ? String(initial.input.amount) : "");
@@ -81,7 +92,7 @@ export function LoanOperationForm({
 			if (accountId && primaryCurrency(account) !== terms.currency && booking.accountAmount === null)
 				throw new Error("Informe débito efetivo na moeda da conta");
 			setPending(true);
-			if (mode === "PAYMENT") {
+			if (direct) {
 				await loanContractService.pay(book.loanId, {
 					amount: entered,
 					booking,
@@ -103,7 +114,7 @@ export function LoanOperationForm({
 						count: quantity,
 						date,
 						installmentIds: selected,
-						mode,
+						mode: mode === "AMOUNT" ? effect : mode,
 						quotedAmount: quoted > 0 ? quoted : undefined,
 					}),
 				);
@@ -130,27 +141,17 @@ export function LoanOperationForm({
 				<CustomSelect
 					label="Operação"
 					onValueChange={v => {
-						setMode(v as typeof mode);
+						setMode(v as Operation);
 						invalidate();
 					}}
 					options={[
-						{ label: "Pagamento integral ou parcial", value: "PAYMENT" },
+						{ label: manual ? "Pagar um valor" : "Antecipar um valor", value: "AMOUNT" },
 						{ label: "Antecipar primeiras parcelas", value: "FRONT" },
 						{ label: "Antecipar últimas parcelas", value: "BACK" },
 						{ label: "Escolher parcelas", value: "SELECTED" },
-						{
-							disabled: terms.amortization === "MANUAL",
-							label: "Amortizar reduzindo prazo",
-							value: "REDUCE_TERM",
-						},
-						{
-							disabled: terms.amortization === "MANUAL",
-							label: "Amortizar reduzindo prestação",
-							value: "REDUCE_PAYMENT",
-						},
-						{ label: "Quitar empréstimo", value: "PAYOFF" },
+						{ label: "Todas as parcelas (quitar)", value: "PAYOFF" },
 					]}
-					placeholder="Ex: Antecipar últimas"
+					placeholder="Ex: Antecipar um valor"
 					value={mode}
 				/>
 				<DateField
@@ -165,17 +166,32 @@ export function LoanOperationForm({
 					value={date}
 				/>
 			</FormFieldRow>
-			{(mode === "PAYMENT" || mode === "REDUCE_TERM" || mode === "REDUCE_PAYMENT") && (
+			{mode === "AMOUNT" && (
 				<MoneyField
 					currencyCode={terms.currency}
 					id="operation-amount"
-					label={mode === "PAYMENT" ? "Valor pago" : "Amortização extra"}
+					label={manual ? "Valor pago" : "Valor a antecipar"}
 					onValueChange={v => {
 						setAmount(v);
 						invalidate();
 					}}
 					required
 					value={amount}
+				/>
+			)}
+			{mode === "AMOUNT" && !manual && (
+				<CustomSelect
+					label="Efeito no contrato"
+					onValueChange={v => {
+						setEffect(v as typeof effect);
+						invalidate();
+					}}
+					options={[
+						{ label: "Reduzir prazo", value: "REDUCE_TERM" },
+						{ label: "Reduzir prestação", value: "REDUCE_PAYMENT" },
+					]}
+					placeholder="Ex: Reduzir prazo"
+					value={effect}
 				/>
 			)}
 			{(mode === "FRONT" || mode === "BACK") && (
@@ -214,7 +230,7 @@ export function LoanOperationForm({
 					))}
 				</FormSection>
 			)}
-			{mode !== "PAYMENT" && (
+			{!direct && (
 				<MoneyField
 					currencyCode={terms.currency}
 					id="operation-quote"
@@ -292,8 +308,8 @@ export function LoanOperationForm({
 					type="submit"
 					variant="outline"
 				>
-					{mode === "PAYMENT" ? <LuCheck /> : <LuCalculator />}
-					{mode === "PAYMENT" ? "Registrar pagamento" : "Simular"}
+					{direct ? <LuCheck /> : <LuCalculator />}
+					{direct ? "Registrar pagamento" : "Simular"}
 				</Button>
 				{preview && (
 					<Button

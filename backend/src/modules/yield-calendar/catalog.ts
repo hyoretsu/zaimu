@@ -15,8 +15,8 @@ export async function loadYieldCalendar(): Promise<{
 	const currencies = await queryRaw<{ countryCode: string; currency: string }>(
 		`SELECT "countryCode","currency" FROM "YieldCalendarCurrency" ORDER BY "currency"`,
 	);
-	const holidays = await queryRaw<{ id: string; countryCode: string; date: string; name: string }>(
-		`SELECT "id","countryCode","date"::text,"name" FROM "YieldCalendarHoliday" ORDER BY "date","name"`,
+	const holidays = await queryRaw<{ countryCode: string; date: string }>(
+		`SELECT "countryCode","date"::text FROM "YieldCalendarHoliday" ORDER BY "date"`,
 	);
 	const coverage = await queryRaw<{ countryCode: string; year: number; status: string }>(
 		`SELECT "countryCode","year","status" FROM "YieldCalendarCoverage"`,
@@ -25,9 +25,7 @@ export async function loadYieldCalendar(): Promise<{
 		countries: countries.map(country => ({
 			...country,
 			currencies: currencies.filter(row => row.countryCode === country.code).map(row => row.currency),
-			holidays: holidays
-				.filter(row => row.countryCode === country.code)
-				.map(({ id, date, name }) => ({ date, id, name })),
+			holidays: holidays.filter(row => row.countryCode === country.code).map(({ date }) => ({ date })),
 			name: new Intl.DisplayNames("pt-BR", { type: "region" }).of(country.code) ?? country.code,
 		})),
 		coverage,

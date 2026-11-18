@@ -17,6 +17,7 @@ import { assertBalanceAccountOwnership, requireUserId } from "~/modules/auth";
 import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { ownView, requireViewContext, type ViewContext } from "~/modules/auth/view-context";
 import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
+import { backfillLinkedLoan } from "~/modules/recurring/application/backfill-linked-loan";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
@@ -36,7 +37,14 @@ import {
 	loanReferenceContext,
 	saveLoanBook,
 } from "../../application/loan-contracts";
+import {
+	attachTransactionToLatestReceipt,
+	createLoanPaymentTransaction,
+	deleteLoanPaymentTransaction,
+} from "../../application/loan-payment-transactions";
 import { loanPlannerContext } from "../../application/loan-planner-context";
+import { setLoanRecurrence } from "../../application/loan-recurrence";
+import { associateTransactionWithLoan } from "../../application/loan-transaction-association";
 import {
 	LoanBookingDTO,
 	LoanContractBookDTO,
@@ -45,6 +53,14 @@ import {
 	LoanSimulationReturn,
 } from "./LoanContractDTO";
 
+const lenderName = async (userId: string, loanId: string) =>
+	(
+		await queryFirst(
+			db.sql.public.Loan.select("lender")
+				.where((fields, ops) => ops.and(ops.eq(fields.id, loanId), ops.eq(fields.userId, userId)))
+				.build(),
+		)
+	)?.lender ?? "Empréstimo";
 const Params = t.Object({ id: t.String({ maxLength: 36, minLength: 1 }) });
 const booking = async (
 	userId: string,
@@ -86,7 +102,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v1" }),
+				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v2" }),
 				() => loanPlannerContext(userId, query.currency, view),
 			);
 			set.headers.etag = cached.etag;
@@ -333,6 +349,28 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			response: LoanContractBookDTO,
 		},
 	)
+	.patch(
+		"/:id/recurrence",
+		async ({ params, body, request }) => {
+			const userId = await requireUserId(request);
+			const backfilled = await withRawTransaction(async () => {
+				await setLoanRecurrence(userId, params.id, body.recurrenceId);
+				// Linking posts the payments the salary already covered, unless explicitly declined.
+				return body.recurrenceId && body.backfill !== false
+					? backfillLinkedLoan(userId, params.id)
+					: 0;
+			});
+			return { backfilled, recurrenceId: body.recurrenceId };
+		},
+		{
+			body: t.Object({
+				backfill: t.Optional(t.Boolean()),
+				recurrenceId: t.Nullable(t.String({ maxLength: 36, minLength: 1 })),
+			}),
+			params: Params,
+			response: t.Object({ backfilled: t.Integer(), recurrenceId: t.Nullable(t.String()) }),
+		},
+	)
 	.post(
 		"/:id/restructure",
 		async ({ params, body, request }) => {
@@ -398,6 +436,19 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 				if (body.simulation.input.quotedAmount === undefined)
 					throw new HttpException("Informe valor confirmado pelo credor", 400);
 				const next = applyLoanSimulation(book, body.simulation, payment, context.reference);
+				if (payment.accountId && payment.accountAmount !== null && payment.accountCurrency)
+					attachTransactionToLatestReceipt(
+						next,
+						await createLoanPaymentTransaction({
+							accountId: payment.accountId,
+							amount: payment.accountAmount,
+							currency: payment.accountCurrency,
+							date: body.simulation.input.date,
+							hidden: true,
+							lender: await lenderName(userId, params.id),
+							userId,
+						}),
+					);
 				await saveLoanBook(userId, next);
 				return next;
 			});
@@ -428,6 +479,19 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 					expectedRevision: body.expectedRevision,
 					installmentIds: body.installmentIds,
 				});
+				if (payment.accountId && payment.accountAmount !== null && payment.accountCurrency)
+					attachTransactionToLatestReceipt(
+						next,
+						await createLoanPaymentTransaction({
+							accountId: payment.accountId,
+							amount: payment.accountAmount,
+							currency: payment.accountCurrency,
+							date: body.date,
+							hidden: true,
+							lender: await lenderName(userId, params.id),
+							userId,
+						}),
+					);
 				await saveLoanBook(userId, next);
 				return next;
 			});
@@ -439,6 +503,23 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 				date: t.String(),
 				expectedRevision: t.Integer(),
 				installmentIds: t.Optional(t.Array(t.String())),
+			}),
+			params: Params,
+			response: LoanContractBookDTO,
+		},
+	)
+	.post(
+		"/:id/associate-transaction",
+		async ({ params, body, request }) => {
+			const userId = await requireUserId(request);
+			return withRawTransaction(() =>
+				associateTransactionWithLoan(userId, params.id, body.transactionId, body.expectedRevision),
+			);
+		},
+		{
+			body: t.Object({
+				expectedRevision: t.Integer(),
+				transactionId: t.String({ maxLength: 36, minLength: 1 }),
 			}),
 			params: Params,
 			response: LoanContractBookDTO,
@@ -457,7 +538,11 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 					body.date,
 					body.expectedRevision,
 				);
+				const original = book.receipts.find(row => row.id === body.receiptId);
 				await saveLoanBook(userId, next);
+				// Deleting last lets the FK fall back both rows of the pair to the account, netting zero.
+				if (original?.transactionId)
+					await deleteLoanPaymentTransaction(userId, original.transactionId);
 				return next;
 			});
 		},

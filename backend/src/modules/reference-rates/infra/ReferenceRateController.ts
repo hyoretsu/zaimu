@@ -1,4 +1,3 @@
-import { financialIndicators } from "@zaimu/finance/financial-indicators";
 import { businessNow } from "@zaimu/finance/time-zone";
 import Elysia, { t } from "elysia";
 import { HistoryProgressReturn } from "~/modules/financial-history/infra/FinancialHistoryController";
@@ -25,13 +24,10 @@ export const ReferenceRateController = new Elysia({ prefix: "/reference-rates" }
 		"/indicators",
 		async () => {
 			const context = await financialIndicatorContext(businessNow().toISOString().slice(0, 10));
-			return {
-				catalog: financialIndicators,
-				observations: context.observations,
-				projections: context.projections,
-			};
+			// The indicator catalog is static (@zaimu/finance) and bundled by the frontend: it never travels.
+			return { observations: context.observations, projections: context.projections };
 		},
-		{ response: t.Object({ catalog: t.Unknown(), observations: t.Unknown(), projections: t.Unknown() }) },
+		{ response: t.Object({ observations: t.Unknown(), projections: t.Unknown() }) },
 	)
 	.get("/averages", () => getReferenceRateAverages(), {
 		detail: { operationId: "getReferenceRatesAverages", tags: ["Reference rates"] },

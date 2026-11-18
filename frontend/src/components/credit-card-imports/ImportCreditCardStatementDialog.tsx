@@ -84,6 +84,14 @@ export function ImportCreditCardStatementDialog({
 		setPassword("");
 		setInstitutionId("");
 	}, [open]);
+	const defaultCardAccountId = accountList.find(
+		account => account.isDefaultCard && account.type === "CREDIT_CARD" && !account.isHidden,
+	)?.id;
+	const defaultCardId = selectableCards.find(card => card.financialAccountId === defaultCardAccountId)?.id;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: only preselect when the dialog opens or the default resolves
+	useEffect(() => {
+		if (open && defaultCardId) selectCard(defaultCardId);
+	}, [open, defaultCardId]);
 	const createImport = useMutation({
 		meta: { cacheOperations: ["statement"] },
 		mutationFn: () => {

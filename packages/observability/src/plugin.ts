@@ -12,7 +12,7 @@ export const instrumentationPlugin = (root: string, runtime = false): BunPlugin 
 				normalized.endsWith("/shared/infra/elysia/global.ts") ||
 				/\/(scripts|generated|tests|observability)\/|\.(test|spec)\.ts$/.test(normalized)
 			)
-				return;
+				return { contents: await Bun.file(path).text(), loader: "ts" };
 			const contents = transform(await Bun.file(path).text(), path, root);
 			registerTransformedSource(path, contents, runtime);
 			return { contents, loader: "js" };

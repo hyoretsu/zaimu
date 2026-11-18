@@ -89,9 +89,12 @@ export function legacyLoanBook(loan: LegacyLoanRow, payments: LegacyLoanPaymentR
 	};
 }
 /** Compatibility ledger feeds existing balances/reports without duplicating receipts or forecast installments. */
-export function loanBookPaymentRows(
-	book: LoanContractBook,
-): (LegacyLoanPaymentRow & { currency: string; isAdvanced: boolean; advanceType: null })[] {
+export function loanBookPaymentRows(book: LoanContractBook): (LegacyLoanPaymentRow & {
+	currency: string;
+	isAdvanced: boolean;
+	advanceType: null;
+	transactionId: string | null;
+})[] {
 	const currency = activeLoanVersion(book).terms.currency;
 	return [
 		...book.receipts
@@ -111,6 +114,7 @@ export function loanBookPaymentRows(
 				paidDate: receipt.date,
 				principalPaid: receipt.allocations.reduce((sum, row) => sum + row.principal, 0),
 				totalPaid: receipt.amount,
+				transactionId: receipt.transactionId ?? null,
 			})),
 		...outstandingLoanSchedule(book).map(row => ({
 			accountAmount: null,
@@ -127,6 +131,7 @@ export function loanBookPaymentRows(
 			paidDate: null,
 			principalPaid: row.principal,
 			totalPaid: row.principal + row.interest + row.charges,
+			transactionId: null,
 		})),
 	];
 }

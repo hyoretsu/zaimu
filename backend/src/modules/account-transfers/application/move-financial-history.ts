@@ -363,7 +363,7 @@ export async function moveFinancialHistory(input: {
 		);
 	for (const account of names)
 		await queryRaw(
-			`UPDATE "FinancialAccount" SET "userId"=$1,"name"=$2,"isPrimary"=false,"isDefaultForStatements"=false,"transferredProfileContext"=$4::json,"updatedAt"=now() WHERE "id"=$3`,
+			`UPDATE "FinancialAccount" SET "userId"=$1,"name"=$2,"isPrimary"=false,"isDefaultForStatements"=false,"isDefaultCard"=false,"transferredProfileContext"=$4::json,"updatedAt"=now() WHERE "id"=$3`,
 			[
 				recipientId,
 				account.destinationName,

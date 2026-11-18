@@ -22,7 +22,7 @@ export const listStoreRows = (
 	rowLimit: number,
 ) =>
 	queryRows(
-		db.sql.public.Store.select("id", "name", "userId")
+		db.sql.public.Store.select("id", "name")
 			.where((fields, functions) => {
 				const cName = functions.raw`${fields.name} COLLATE "C"`.returns(textCodec);
 				const cId = functions.raw`${fields.id} COLLATE "C"`.returns(textCodec);
@@ -77,7 +77,7 @@ export const StoresController = new Elysia({ prefix: "/stores" })
 			const cached = await distributedCache.remember(
 				userId,
 				"stores:list",
-				{ cursor: query.cursor, limit, search, version: 2 },
+				{ cursor: query.cursor, limit, search, version: 3 },
 				async () => {
 					const rows = await listStoreRows(userId, search, cursor ?? undefined, limit + 1);
 					return catalogPage(rows, limit, hash);
@@ -100,7 +100,7 @@ export const StoresController = new Elysia({ prefix: "/stores" })
 			}),
 			response: t.Object({
 				hasMore: t.Boolean(),
-				items: t.Array(t.Object({ id: t.String(), name: t.String(), userId: t.String() })),
+				items: t.Array(t.Object({ id: t.String(), name: t.String() })),
 				nextCursor: t.Union([t.String(), t.Null()]),
 			}),
 		},

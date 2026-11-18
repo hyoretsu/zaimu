@@ -50,7 +50,7 @@ beforeAll(async () => {
 		await installContractFixture(client, contract);
 		await client.query(await sql("../../../../../packages/sql/scripts/account-transfer-guards.sql"));
 		await client.query(
-			await sql("../../../../../packages/sql/migrations/app/20261116T1910_data_sharing/sharing.sql"),
+			await sql("../../../../../packages/sql/migrations/app/20261118T2010_data_sharing/sharing.sql"),
 		);
 		await client.query(
 			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('BRL','FIAT','Brazilian real',2) ON CONFLICT DO NOTHING`,

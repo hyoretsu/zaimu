@@ -120,6 +120,7 @@ const accountColumns = [
 	"userId",
 	"isHidden",
 	"isPrimary",
+	"isDefaultCard",
 	"isDefaultForStatements",
 	"name",
 	"type",
@@ -398,6 +399,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							userId,
 							id,
 							{
+								isDefaultCard: value<boolean | undefined>(entity, "isDefaultCard"),
 								isDefaultForStatements: value<boolean | undefined>(
 									entity,
 									"isDefaultForStatements",

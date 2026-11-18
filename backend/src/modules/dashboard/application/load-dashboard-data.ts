@@ -168,7 +168,7 @@ WITH visible_cards AS (
   GROUP BY purchase."id"
 )
 SELECT 'account' AS kind, jsonb_build_object(
-  'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', institution."name",
+  'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', COALESCE(account."institutionAlias", institution."name"),
   'name', account."name", 'ownerId', account."userId", 'access', ${accessSql("account", "FinancialAccount", s)}, 'type', CASE WHEN rewards."kind" = 'CASHBACK' THEN 'CASHBACK' ELSE account."type"::text END, 'isPrimary', account."isPrimary", 'isDefaultForStatements', account."isDefaultForStatements", 'isHidden', account."isHidden"
 ) AS data
 FROM "FinancialAccount" account
@@ -182,7 +182,7 @@ SELECT 'card', jsonb_build_object(
   'dueDay', card."dueDay", 'statementDay', card."statementDay",
   'financialAccountId', card."financialAccountId", 'id', card."id",
   'ignoreStatementsBefore', card."ignoreStatementsBefore", 'institutionId', card."institutionId",
-  'institutionName', institution."name", 'name', account."name", 'refundPolicy', card."refundPolicy",
+  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'name', account."name", 'refundPolicy', card."refundPolicy",
   'statementClosingInclusive', card."statementClosingInclusive",
   'installmentRemainderOnFirst', card."installmentRemainderOnFirst",
   'workingDueDate', ${workingDueDateSql("account")}
@@ -281,7 +281,7 @@ AND fee->>'assetCode' IS NOT NULL AND fee->>'assetCode'<>transaction."currency"
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency',COALESCE(payment."accountCurrency",payment."currency"),'originAccountId',payment."financialAccountId",'amount',COALESCE(payment."accountAmount",payment."totalPaid"),'date',payment."paidDate",'type','EXPENSE','recurring',false)
 FROM "LoanPayment" payment JOIN "Loan" loan ON loan."id"=payment."loanId"
-WHERE ${loanScopeSql(view, "loan", s)} AND payment."paidDate" BETWEEN $2::date AND $3::date
+WHERE ${loanScopeSql(view, "loan", s)} AND payment."transactionId" IS NULL AND payment."paidDate" BETWEEN $2::date AND $3::date
 UNION ALL
 SELECT 'flow', jsonb_build_object('yieldIncome', true, 'currency', entry."assetCode", 'destinationAccountId', entry."financialAccountId", 'amount', entry."amount", 'date', entry."date", 'type', 'INCOME', 'recurring', false)
 FROM "FinancialAccountYield" entry
@@ -318,7 +318,7 @@ UNION ALL
 SELECT 'forecastTransaction', jsonb_build_object(
   'currency', transaction."bookingCurrency", 'amount', transaction."amount"::text, 'date', transaction."date", 'description', COALESCE(
     NULLIF(NULLIF(BTRIM(transaction."description"), ''), 'Compra'), NULLIF(BTRIM(transaction."storeName"), ''), NULLIF(BTRIM(transaction."description"), ''),
-    CASE WHEN transaction."paymentCreditCardId" IS NOT NULL THEN 'Pagamento do cartão - ' || COALESCE(payment_account."name", payment_institution."name", 'Cartão de crédito') END
+    CASE WHEN transaction."paymentCreditCardId" IS NOT NULL THEN 'Pagamento do cartão - ' || COALESCE(payment_account."name", payment_account."institutionAlias", payment_institution."name", 'Cartão de crédito') END
   ),
   'id', transaction."id", 'type', transaction."type"::text,
   'ownerId', transaction."userId", 'access', ${accessSql("transaction", "Transaction", s)}

@@ -14,6 +14,7 @@ import { db, executeStatement, queryFirst, queryRaw } from "~/shared/infra/sql";
 import { categoryLookupIds } from "../../application/category-lookup";
 import { CategoryPageReturn, CategorySummaryReturn } from "./CategoriesDTO";
 
+// The catalog only feeds pickers: the unused parentId is not selected.
 interface CategoryRow {
 	access: "OWNER" | "EDIT" | "VIEW";
 	color: string | null;
@@ -21,7 +22,6 @@ interface CategoryRow {
 	id: string;
 	name: string;
 	ownerId: string;
-	parentId: string | null;
 	userId: string;
 }
 
@@ -40,7 +40,7 @@ export const listCategoryRows = (
 	view: ViewContext = ownView(userId),
 ) =>
 	queryRaw<CategoryRow & Record<string, unknown>>(
-		`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon",category."parentId"
+		`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon"
  FROM "Category" category
  WHERE ${categoryScope(view)}
  AND strpos(public.normalize_search(category."name"), public.normalize_search($3::text)) > 0
@@ -66,7 +66,7 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:list",
-				viewCacheParameters(view, { cursor: query.cursor, limit, search, version: 2 }),
+				viewCacheParameters(view, { cursor: query.cursor, limit, search, version: 3 }),
 				async () => {
 					const rows = await listCategoryRows(userId, search, cursor ?? undefined, limit + 1, view);
 					return catalogPage(rows, limit, hash);
@@ -99,11 +99,11 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 			const cached = await distributedCache.remember(
 				userId,
 				"categories:detail",
-				viewCacheParameters(view, { ids, version: 1 }),
+				viewCacheParameters(view, { ids, version: 2 }),
 				async () => {
 					if (!ids.length) return [];
 					return queryRaw<CategoryRow & Record<string, unknown>>(
-						`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon",category."parentId"
+						`SELECT category."id",category."name",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."color",category."icon"
  FROM "Category" category WHERE ${categoryScope(view)} AND category."id"=ANY($3::varchar[])
  ORDER BY category."name" COLLATE "C" ASC, category."id" COLLATE "C" ASC`,
 						[...scopeValues(view), ids],
@@ -135,7 +135,10 @@ export const CategoriesController = new Elysia({ prefix: "/categories" })
 				viewCacheParameters(view, { id: params.id }),
 				async () => {
 					const [category] = await queryRaw<
-						CategoryRow & { createdAt: Date; updatedAt: Date } & Record<string, unknown>
+						CategoryRow & { createdAt: Date; parentId: string | null; updatedAt: Date } & Record<
+								string,
+								unknown
+							>
 					>(
 						`SELECT category."id",category."userId",category."userId" AS "ownerId",${categoryAccess} AS "access",category."name",category."color",category."icon",category."parentId",category."createdAt",category."updatedAt"
  FROM "Category" category WHERE category."id"=$3 AND ${categoryScope(view)}`,

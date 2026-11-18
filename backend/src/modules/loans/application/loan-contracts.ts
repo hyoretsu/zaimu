@@ -155,6 +155,7 @@ export async function saveLoanBook(userId: string, book: LoanContractBook): Prom
 			institutionId: book.institutionId,
 			...(institution ? { lender: institution.name } : {}),
 			currency: terms.currency,
+			totalInstallments: terms.totalInstallments,
 			updatedAt: new Date(),
 		})
 			.where((fields, ops) => ops.and(ops.eq(fields.id, book.loanId), ops.eq(fields.userId, userId)))
@@ -166,6 +167,18 @@ export async function saveLoanBook(userId: string, book: LoanContractBook): Prom
 			.build(),
 	);
 	const rows = loanBookPaymentRows(book);
+	// A transaction deleted elsewhere falls back to the receipt debiting the account itself.
+	const linked = [...new Set(rows.map(row => row.transactionId).filter((id): id is string => !!id))];
+	const existing = new Set(
+		linked.length
+			? (
+					await queryRaw<{ id: string }>(
+						'SELECT "id" FROM "Transaction" WHERE "id"=ANY($1::text[])',
+						[linked],
+					)
+				).map(row => row.id)
+			: [],
+	);
 	if (rows.length)
 		await executeStatement(
 			db.sql.public.LoanPayment.insert(
@@ -183,6 +196,8 @@ export async function saveLoanBook(userId: string, book: LoanContractBook): Prom
 					paidDate: row.paidDate ?? null,
 					principalPaid: String(row.principalPaid),
 					totalPaid: String(row.totalPaid),
+					transactionId:
+						row.transactionId && existing.has(row.transactionId) ? row.transactionId : null,
 					updatedAt: new Date(),
 				})),
 			).build(),

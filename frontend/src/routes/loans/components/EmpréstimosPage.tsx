@@ -7,6 +7,7 @@ import { isReadOnly } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { FormSection } from "@/components/ui/FormSection";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -69,6 +70,10 @@ export function EmpréstimosPage() {
 			?.filter(loan => !institution || loan.institutionId === institution)
 			.filter(loan => (paid ? remaining(loan) === 0 : remaining(loan) > 0))
 			.toSorted((a, b) => a.lender.localeCompare(b.lender, "pt-BR")) ?? [];
+	const activeFilters = [
+		institution ? loans.data?.find(loan => loan.institutionId === institution)?.lender : undefined,
+		paid ? "Quitados" : undefined,
+	].filter(Boolean);
 	return (
 		<div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
 			<PageHeader
@@ -98,39 +103,59 @@ export function EmpréstimosPage() {
 				description="Acompanhe empréstimos, financiamentos e suas parcelas."
 				title="Empréstimos"
 			/>
-			<CustomSelect
-				label="Instituição"
-				onValueChange={setInstitution}
-				options={[
-					{ label: "Todas as instituições", special: true, value: "" },
-					...[
-						...new Map(
-							(loans.data ?? [])
-								.filter(row => row.institutionId)
-								.map(row => [row.institutionId!, row.lender]),
-						).entries(),
-					].map(([value, label]) => ({ label, value })),
-				]}
-				placeholder="Todas as instituições"
-				searchable
-				value={institution}
-			/>
-			<ActionGroup>
-				<Button
-					className="cursor-pointer"
-					onClick={() => setPaid(false)}
-					variant={paid ? "outline" : "default"}
-				>
-					Ativos
-				</Button>
-				<Button
-					className="cursor-pointer"
-					onClick={() => setPaid(true)}
-					variant={paid ? "default" : "outline"}
-				>
-					Quitados
-				</Button>
-			</ActionGroup>
+			{!loans.isPending && !(loans.isError && loans.data === undefined) && (
+				<div className="space-y-1">
+					<p className="text-muted-foreground text-sm">Restante</p>
+					<div className="text-3xl font-bold">
+						<PreferredMoneyAmount
+							values={(loans.data ?? [])
+								.filter(loan => !institution || loan.institutionId === institution)
+								.filter(loan => remaining(loan) > 0)
+								.map(loan => ({
+									amount: loan.remainingTotal ?? remaining(loan) * loan.installmentAmount,
+									currency: loan.currency ?? "BRL",
+								}))}
+						/>
+					</div>
+				</div>
+			)}
+			<FormSection
+				summary={activeFilters.length ? activeFilters.join(" · ") : undefined}
+				title="Filtros"
+			>
+				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					<CustomSelect
+						className="min-w-0"
+						label="Instituição"
+						onValueChange={setInstitution}
+						options={[
+							{ label: "Todas as instituições", special: true, value: "" },
+							...[
+								...new Map(
+									(loans.data ?? [])
+										.filter(row => row.institutionId)
+										.map(row => [row.institutionId!, row.lender]),
+								).entries(),
+							].map(([value, label]) => ({ label, value })),
+						]}
+						placeholder="Todas as instituições"
+						searchable
+						value={institution}
+					/>
+					<CustomSelect
+						className="min-w-0"
+						label="Situação"
+						onValueChange={value => setPaid(value === "paid")}
+						options={[
+							{ label: "Ativos", value: "active" },
+							{ label: "Quitados", value: "paid" },
+						]}
+						placeholder="Situação"
+						sortOptions={false}
+						value={paid ? "paid" : "active"}
+					/>
+				</div>
+			</FormSection>
 			<QueryRefreshStatus
 				error={loans.isError && loans.data !== undefined}
 				onRetry={() => loans.refetch()}
@@ -155,38 +180,23 @@ export function EmpréstimosPage() {
 						</Button>
 					</ActionGroup>
 				</div>
-			) : (
-				<>
-					<div className="text-muted-foreground">
-						Principal restante:{" "}
-						<PreferredMoneyAmount
-							values={(loans.data ?? []).map(loan => ({
-								amount:
-									loan.remainingPrincipal ??
-									(loan.principalAmount * remaining(loan)) / loan.totalInstallments,
-								currency: loan.currency ?? "BRL",
-							}))}
+			) : items.length ? (
+				<div className="grid gap-4 sm:grid-cols-2">
+					{items.map(loan => (
+						<LoanCard
+							isPaid={paid}
+							key={loan.id}
+							loan={loan}
+							onPayments={
+								isReadOnly(loan) && loan.needsPaymentReview
+									? undefined
+									: () => setSelected(loan)
+							}
 						/>
-					</div>
-					{items.length ? (
-						<div className="grid gap-4 sm:grid-cols-2">
-							{items.map(loan => (
-								<LoanCard
-									isPaid={paid}
-									key={loan.id}
-									loan={loan}
-									onPayments={
-										isReadOnly(loan) && loan.needsPaymentReview
-											? undefined
-											: () => setSelected(loan)
-									}
-								/>
-							))}
-						</div>
-					) : (
-						<p>{paid ? "Nenhum empréstimo quitado." : "Nenhum empréstimo ativo."}</p>
-					)}
-				</>
+					))}
+				</div>
+			) : (
+				<p>{paid ? "Nenhum empréstimo quitado." : "Nenhum empréstimo ativo."}</p>
 			)}
 			{plannerOpen && (
 				<Suspense fallback={null}>

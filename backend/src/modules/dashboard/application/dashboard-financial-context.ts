@@ -234,8 +234,20 @@ export function dashboardFinancialContext(
 			? virtualId(id)
 			: id;
 	const plannerMovements = comparisonTransactions
-		.filter(row => dateKey(row.date) > todayKey)
-		.map(row => ({ ...row, date: dateKey(row.date) }));
+		.filter(row => dateKey(row.date) > todayKey && !(row.type === "INCOME" && row.yieldIncome))
+		// Only the fields the loan planner engine and screen read; descriptions, tags and native amounts stay out.
+		.map((row): ForecastMovement => ({
+			amount: row.amount,
+			currency: row.currency,
+			date: dateKey(row.date),
+			destinationAccountId: row.destinationAccountId,
+			destinationAmount: row.destinationAmount,
+			id: row.id,
+			originAccountId: row.originAccountId,
+			recurring: row.recurring,
+			recurringAmount: row.recurringAmount,
+			type: row.type,
+		}));
 	const realAccountIds = new Set(monetaryAccounts.map(account => account.id));
 	const forecastDays =
 		money && !money.forecastAvailable

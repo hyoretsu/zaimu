@@ -148,7 +148,7 @@ Cada compartilhamento é revogável a qualquer momento, e a interface sempre dei
 
 ## Progresso
 
-- [x] 1. Schema, migration `20261116T1910_data_sharing`, funções SQL e trigger (teste `packages/sql/tests/data-sharing.integration.test.ts`).
+- [x] 1. Schema, migration `20261118T2010_data_sharing`, funções SQL e trigger (teste `packages/sql/tests/data-sharing.integration.test.ts`).
 - [x] 2. Módulo `backend/src/modules/sharing` (convites, regras, aceite, recusa, revogação, notificações) e invalidação de cache para os envolvidos.
 - [x] 3. `requireViewContext` (`X-Zaimu-View`), helpers `shared-scope.ts`, `resolveAccess`/`requireEditableOwner` e asserts de propriedade aceitando EDIT compartilhado.
 - [x] 4. Leituras com escopo de visão em contas, categorias, cartões, transações, empréstimos, orçamentos, recorrências e dashboard, com `ownerId`/`access` nos DTOs e contratos de transporte. Pendentes: saldos diários da lista de transações, resumo de orçamentos e contexto do planejador de empréstimos ainda só do próprio usuário.

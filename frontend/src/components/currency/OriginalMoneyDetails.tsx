@@ -18,17 +18,6 @@ export function OriginalMoneyDetails({
 	return (
 		<div className="text-muted-foreground text-xs">
 			<p>Valor original: {format(originalAmount)}</p>
-			{fees?.length ? (
-				<p>
-					Taxas:{" "}
-					{fees
-						.map(
-							fee =>
-								`${fee.name}: ${fee.type === "PERCENTAGE" ? `${new Intl.NumberFormat("pt-BR").format(Number(fee.amount))}%` : format(fee.amount, fee.assetCode ?? currency)}`,
-						)
-						.join(" + ")}
-				</p>
-			) : null}
 		</div>
 	);
 }

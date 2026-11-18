@@ -1,0 +1,162 @@
+[
+  {
+    "id": "column.public.Loan.recurrenceId",
+    "label": "Add column \"recurrenceId\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "recurrenceId",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"recurrenceId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "recurrenceId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"recurrenceId\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"recurrenceId\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"recurrenceId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"recurrenceId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "recurrenceId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"recurrenceId\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"recurrenceId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "recurrenceId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Loan.Loan_recurrenceId_idx",
+    "label": "Create index \"Loan_recurrenceId_idx\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Loan_recurrenceId_idx",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Loan_recurrenceId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Loan_recurrenceId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Loan_recurrenceId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Loan_recurrenceId_idx\"",
+        "sql": "CREATE INDEX \"Loan_recurrenceId_idx\" ON \"public\".\"Loan\" (\"recurrenceId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Loan_recurrenceId_idx\" exists on \"Loan\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Loan_recurrenceId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"Loan\"",
+          "btree",
+          "[\"recurrenceId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Loan.Loan_recurrence_fkey",
+    "label": "Add foreign key \"Loan_recurrence_fkey\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Loan_recurrence_fkey",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Loan_recurrence_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Loan_recurrence_fkey",
+          "public",
+          "\"public\".\"Loan\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Loan_recurrence_fkey\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Loan_recurrence_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\"\nADD CONSTRAINT \"Loan_recurrence_fkey\"\nFOREIGN KEY (\"recurrenceId\")\nREFERENCES \"public\".\"Recurrence\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Loan_recurrence_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Loan_recurrence_fkey",
+          "public",
+          "\"public\".\"Loan\"",
+          "f",
+          "[\"recurrenceId\"]",
+          "\"public\".\"Recurrence\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]

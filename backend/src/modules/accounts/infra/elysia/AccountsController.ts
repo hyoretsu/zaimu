@@ -12,8 +12,10 @@ import {
 } from "~/modules/accounts/application/institution-alias";
 import { listFinancialAccountOptions } from "~/modules/accounts/application/list-financial-account-options";
 import {
+	getDefaultCard,
 	getPrimaryAccount,
 	saveAccountDefaults,
+	setDefaultCard,
 	setPrimaryAccount,
 } from "~/modules/accounts/application/payment-preferences";
 import {
@@ -149,6 +151,31 @@ async function assertRewardsAccountOwnership(accountId: string, userId: string) 
 	if (!account) throw new HttpException("Selecione uma conta de pontos ou cashback válida", 400);
 }
 
+/** Institution columns the frontend never reads: owner, audit stamps and the search key. */
+const INSTITUTION_HIDDEN_COLUMNS = [
+	"createdAt",
+	"creditRefundPolicy",
+	"normalizedName",
+	"updatedAt",
+	"userId",
+];
+function accountInstitutionPayload<T extends object>(institution: T): T {
+	const result = { ...institution } as Record<string, unknown>;
+	for (const column of INSTITUTION_HIDDEN_COLUMNS) delete result[column];
+	return result as T;
+}
+
+/** The per-account context row also carries internal keys (join id, transferred snapshot) the SDK never exposes. */
+function accountProfilePayload(context: object | undefined) {
+	if (!context) return undefined;
+	const {
+		accountId: _accountId,
+		transferredProfileContext: _transferred,
+		...rest
+	} = context as Record<string, unknown>;
+	return rest;
+}
+
 export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 	.onTransform(({ body }) => {
 		rejectLegacyFinancialFields(body);
@@ -207,6 +234,39 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 		{
 			body: t.Object({ financialAccountId: t.Nullable(Id) }),
 			detail: { operationId: "putFinancialAccountsPrimary" },
+			response: t.Object({ financialAccountId: t.Nullable(Id) }),
+		},
+	)
+	.get(
+		"/default-card",
+		async ({ request, set }) => {
+			const userId = await requireUserId(request);
+			// Default-card flag, visibility and type changes all invalidate `accounts:list`.
+			const cached = await distributedCache.remember(
+				userId,
+				"accounts:list",
+				{ view: "default-card-v1" },
+				() => getDefaultCard(userId),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			if (request.headers.get("if-none-match") === cached.etag) {
+				set.status = 304;
+				return null;
+			}
+			return cached.value;
+		},
+		{
+			detail: { operationId: "getFinancialAccountsDefaultCard" },
+			response: { 200: t.Object({ financialAccountId: t.Nullable(Id) }), 304: t.Null() },
+		},
+	)
+	.put(
+		"/default-card",
+		async ({ body, request }) => setDefaultCard(await requireUserId(request), body.financialAccountId),
+		{
+			body: t.Object({ financialAccountId: t.Nullable(Id) }),
+			detail: { operationId: "putFinancialAccountsDefaultCard" },
 			response: t.Object({ financialAccountId: t.Nullable(Id) }),
 		},
 	)
@@ -296,7 +356,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						rows.map(async ({ account, institution, card, rewards }) => ({
 							...account,
 							assets: holdings.get(account.id) ?? [],
-							...profileContext.get(account.id),
+							...accountProfilePayload(profileContext.get(account.id)),
 							balance:
 								account.type === "REWARDS" && rewards?.kind === "POINTS"
 									? (balances.get(account.id) ?? 0)
@@ -345,6 +405,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"userId",
 							"isHidden",
 							"isPrimary",
+							"isDefaultCard",
 							"isDefaultForStatements",
 							"name",
 							"type",
@@ -396,7 +457,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						return institution
 							? {
 									...withInstitutionAlias(
-										institution,
+										accountInstitutionPayload(institution),
 										(account as { institutionAlias?: string | null }).institutionAlias,
 									),
 									yieldPolicies:
@@ -459,8 +520,6 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 									"statementDay",
 									"dueDay",
 									"workingDueDate",
-									"createdAt",
-									"updatedAt",
 								)
 									.where((fields, functions) =>
 										functions.eq(fields.financialAccountId, account.id),
@@ -473,7 +532,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						return {
 							...account,
 							assets,
-							...profileContext.get(account.id),
+							...accountProfilePayload(profileContext.get(account.id)),
 							balance,
 							creditCard,
 							institution: institutionWithYieldPolicies,
@@ -494,8 +553,6 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 										"initialBalance",
 										"conversionPoints",
 										"conversionAmount",
-										"createdAt",
-										"updatedAt",
 									)
 										.where((fields, functions) =>
 											functions.eq(fields.financialAccountId, account.id),
@@ -856,6 +913,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				institutionAlias: t.Optional(t.Nullable(t.String({ maxLength: 100 }))),
 				institutionId: t.Optional(t.Nullable(Id)),
 				institutionName: t.Optional(t.String({ maxLength: 100 })),
+				isDefaultCard: t.Optional(t.Boolean()),
 				isDefaultForStatements: t.Optional(t.Boolean()),
 				isPrimary: t.Optional(t.Boolean()),
 				name: t.Optional(t.Union([t.String({ maxLength: 70 }), t.Null()])),
@@ -1085,6 +1143,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"userId",
 							"isHidden",
 							"isPrimary",
+							"isDefaultCard",
 							"isDefaultForStatements",
 							"name",
 							"type",
@@ -1431,6 +1490,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				institutionAlias: t.Optional(t.Nullable(t.String({ maxLength: 100 }))),
 				institutionId: t.Optional(t.Nullable(Id)),
 				institutionName: t.Optional(t.String({ maxLength: 100 })),
+				isDefaultCard: t.Optional(t.Boolean()),
 				isDefaultForStatements: t.Optional(t.Boolean()),
 				isHidden: t.Optional(t.Boolean()),
 				isPrimary: t.Optional(t.Boolean()),

@@ -614,6 +614,13 @@ export async function mutateLocalBalanceAdjustment(
 	const tx = database.transaction("scoped-accounts", "readwrite");
 	const done = transactionDone(tx);
 	const id = input.id ?? crypto.randomUUID();
+	// Recorded system yields from the earliest touched day onward were computed on the old balance.
+	const staleFrom = new Map<string, string>();
+	const markStale = (accountId: string, date: string) => {
+		const key = date.slice(0, 10);
+		const current = staleFrom.get(accountId);
+		if (!current || key < current) staleFrom.set(accountId, key);
+	};
 	try {
 		const store = tx.objectStore("scoped-accounts");
 		const rows = (
@@ -652,6 +659,10 @@ export async function mutateLocalBalanceAdjustment(
 			)
 				throw new Error("Já existe um ajuste nesta data para esta conta");
 		}
+		for (const row of rows)
+			for (const item of row.data.balanceAdjustments ?? [])
+				if (item.id === id) markStale(row.data.id, item.date);
+		if (!remove && target && input.date) markStale(target.data.id, input.date);
 		for (const row of rows) {
 			const entries = (row.data.balanceAdjustments ?? []).filter(item => item.id !== id);
 			if (!remove && row === target) {
@@ -685,7 +696,27 @@ export async function mutateLocalBalanceAdjustment(
 		await done.catch(() => undefined);
 		throw error;
 	}
+	await discardStaleLocalYields(staleFrom, owner);
 	await reconcileLocalAdjustments(owner);
+}
+
+/** Guest yields are stored, so drop the system-generated ones the local calculation must regenerate. */
+async function discardStaleLocalYields(staleFrom: ReadonlyMap<string, string>, owner: StorageOwner) {
+	if (!staleFrom.size) return;
+	const yields =
+		((await localMeta.get("financial-account-yields", owner)) as
+			import("./api").FinancialAccountYield[] | null) ?? [];
+	const kept = yields.filter(entry => {
+		const from = staleFrom.get(entry.financialAccountId);
+		return (
+			!from ||
+			entry.kind !== "AUTOMATIC" ||
+			entry.origin !== "SYSTEM" ||
+			entry.isExcluded ||
+			entry.date.slice(0, 10) < from
+		);
+	});
+	if (kept.length !== yields.length) await localMeta.set("financial-account-yields", kept, owner);
 }
 
 /** Actual local writes only. IDB serializes source reads and checkpoint updates. */
@@ -1817,7 +1848,12 @@ export async function createLocalDebtOrigins(events: StoredDebtEvent[], ownerKey
 
 export async function saveLocalAccountDefaults(
 	account: FinancialAccount,
-	options: { create?: boolean; isPrimary?: boolean; isDefaultForStatements?: boolean } = {},
+	options: {
+		create?: boolean;
+		isPrimary?: boolean;
+		isDefaultCard?: boolean;
+		isDefaultForStatements?: boolean;
+	} = {},
 ) {
 	const owner = requireOwner();
 	const database = await initLocalDb();
@@ -1831,11 +1867,15 @@ export async function saveLocalAccountDefaults(
 		const eligible = !account.isHidden && ["CHECKING", "CASH"].includes(account.type);
 		const statementEligible =
 			!account.isHidden && ["CHECKING", "CASH", "SAVINGS", "INVESTMENT"].includes(account.type);
+		const cardEligible = !account.isHidden && account.type === "CREDIT_CARD";
 		if ((!eligible && options.isPrimary) || (!statementEligible && options.isDefaultForStatements))
 			throw new Error("Selecione uma conta corrente ou dinheiro disponível");
+		if (!cardEligible && options.isDefaultCard)
+			throw new Error("Selecione um cartão de crédito disponível");
 		const previous = rows.find(row => row.localId === account.id);
 		const updated = {
 			...account,
+			isDefaultCard: cardEligible && (options.isDefaultCard ?? previous?.data.isDefaultCard ?? false),
 			isDefaultForStatements:
 				statementEligible &&
 				(options.isDefaultForStatements ?? previous?.data.isDefaultForStatements ?? false),
@@ -1848,6 +1888,7 @@ export async function saveLocalAccountDefaults(
 			if (row.localId === account.id) continue;
 			if (
 				!(updated.isPrimary && row.data.isPrimary) &&
+				!(updated.isDefaultCard && row.data.isDefaultCard) &&
 				!(updated.isDefaultForStatements && row.data.isDefaultForStatements)
 			)
 				continue;
@@ -1856,6 +1897,7 @@ export async function saveLocalAccountDefaults(
 					...row,
 					data: {
 						...row.data,
+						isDefaultCard: updated.isDefaultCard ? false : row.data.isDefaultCard,
 						isDefaultForStatements: updated.isDefaultForStatements
 							? false
 							: row.data.isDefaultForStatements,
@@ -1879,6 +1921,46 @@ export async function saveLocalAccountDefaults(
 		);
 		await done;
 		return updated;
+	} catch (error) {
+		tx.abort();
+		await done.catch(() => undefined);
+		throw error;
+	}
+}
+
+export async function setLocalDefaultCard(accountId: string | null) {
+	const owner = requireOwner();
+	const database = await initLocalDb();
+	const tx = database.transaction("scoped-accounts", "readwrite");
+	const done = transactionDone(tx);
+	try {
+		const store = tx.objectStore("scoped-accounts");
+		const rows = (await requestResult(
+			store.index("ownerKey").getAll(owner),
+		)) as LocalData<FinancialAccount>[];
+		if (
+			accountId &&
+			!rows.some(
+				row =>
+					row.localId === accountId &&
+					!row.deleted &&
+					!row.data.isHidden &&
+					row.data.type === "CREDIT_CARD",
+			)
+		)
+			throw new Error("Selecione um cartão de crédito disponível");
+		for (const row of rows) {
+			await requestResult(
+				store.put({
+					...row,
+					data: { ...row.data, isDefaultCard: row.localId === accountId },
+					modifiedAt: Date.now(),
+					syncedAt: undefined,
+				}),
+			);
+		}
+		await done;
+		return { financialAccountId: accountId };
 	} catch (error) {
 		tx.abort();
 		await done.catch(() => undefined);

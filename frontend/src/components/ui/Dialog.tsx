@@ -9,7 +9,7 @@ import { useRouteDismissableOpen } from "@/hooks/use-route-dismissable-open";
 import { useScrollBoundary } from "@/hooks/use-scroll-boundary";
 import type { DialogUrl } from "@/lib/dialog-url";
 import { cn } from "@/lib/utils";
-import { PopupLayerContext } from "./popup-layer-context";
+import { DialogOpenContext, PopupLayerContext } from "./popup-layer-context";
 
 const DialogStackContext = createContext<{
 	depth: number;
@@ -27,7 +27,9 @@ function Dialog({
 	const stack = useDialogHistory(openProps.open, openProps.onOpenChange, url);
 	return (
 		<DialogStackContext.Provider value={stack}>
-			<DialogPrimitive.Root data-slot="dialog" modal={modal} {...props} {...openProps} />
+			<DialogOpenContext.Provider value={openProps.open}>
+				<DialogPrimitive.Root data-slot="dialog" modal={modal} {...props} {...openProps} />
+			</DialogOpenContext.Provider>
 		</DialogStackContext.Provider>
 	);
 }

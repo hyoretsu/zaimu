@@ -159,7 +159,7 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 						ownerId: string;
 						access: "OWNER" | "EDIT" | "VIEW";
 					}>(
-						`SELECT account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", { actor: "$1" })} AS "access", entry."assetCode", entry."id", entry."financialAccountId", entry."date", entry."amount", entry."kind", entry."isExcluded", entry."isHidden", entry."origin", entry."time", (entry."externalId" IS NOT NULL) AS "isSynced", COALESCE(account."name", institution."name", 'Conta') AS "accountName"
+						`SELECT account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", { actor: "$1" })} AS "access", entry."assetCode", entry."id", entry."financialAccountId", entry."date", entry."amount", entry."kind", entry."isExcluded", entry."isHidden", entry."origin", entry."time", (entry."externalId" IS NOT NULL) AS "isSynced", COALESCE(account."name", account."institutionAlias", institution."name", 'Conta') AS "accountName"
  FROM "FinancialAccountYield" entry JOIN "FinancialAccount" account ON account."id" = entry."financialAccountId"
  LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
  WHERE ${accountScopeSql(view, "account", { actor: "$1", owners: "$11" })} AND ($2::text IS NULL OR entry."financialAccountId" = $2)

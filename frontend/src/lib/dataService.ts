@@ -9,6 +9,7 @@ import {
 	creditBookConsumption,
 	creditBookEntries,
 	creditBookRewards,
+	type CreditBookView,
 	ensureBookStatement,
 	moneyCents,
 	newBookPurchase,
@@ -141,6 +142,7 @@ import {
 	postUpgradesDebtOrigins,
 	postUpgradesRecurrenceIds,
 	putCreditCardsByIdPayer,
+	putFinancialAccountsDefaultCard,
 	putFinancialAccountsPrimary,
 } from "@/lib/api";
 import { showToast } from "@/stores";
@@ -288,6 +290,7 @@ import {
 	payLocalLoanInstallment,
 	readLocalCreditBook,
 	saveLocalAccountDefaults,
+	setLocalDefaultCard,
 	setLocalPrimaryAccount,
 	toPurchasePresentation,
 	transferLocalCreditBookPurchase,
@@ -389,6 +392,7 @@ export interface FinancialAccountUpdateDraft {
 	countryCode?: string;
 	yieldCurrency?: string | null;
 	isPrimary?: boolean;
+	isDefaultCard?: boolean;
 	isDefaultForStatements?: boolean;
 	isHidden?: boolean;
 	creditCard?: FinancialAccountDraft["creditCard"];
@@ -560,6 +564,7 @@ export const dataService = {
 				}
 				newAccount = await saveLocalAccountDefaults(newAccount, {
 					create: true,
+					isDefaultCard: data.isDefaultCard,
 					isDefaultForStatements: data.isDefaultForStatements,
 					isPrimary: data.isPrimary,
 				});
@@ -692,6 +697,12 @@ export const dataService = {
 					}));
 			}
 			return getFinancialAccountsOptions({ query: type ? { type } : undefined }).then(
+				result => result.data,
+			);
+		},
+		async setDefaultCard(financialAccountId: string | null) {
+			if (isGuestMode()) return setLocalDefaultCard(financialAccountId);
+			return putFinancialAccountsDefaultCard({ body: { financialAccountId } }).then(
 				result => result.data,
 			);
 		},
@@ -892,6 +903,7 @@ export const dataService = {
 				)
 					throw new Error("Informe a vigência e as datas da transição");
 				updated = await saveLocalAccountDefaults(updated, {
+					isDefaultCard: data.isDefaultCard,
 					isDefaultForStatements: data.isDefaultForStatements,
 					isPrimary: data.isPrimary,
 				});
@@ -969,7 +981,10 @@ export const dataService = {
 			throw new Error("Feriados são gerenciados por administradores");
 		},
 		async getAll(): Promise<FinancialAccountYieldHoliday[]> {
-			return cachedYieldCalendar().holidays;
+			return cachedYieldCalendar().holidays.map(({ countryCode, date }) => ({
+				date,
+				id: `${countryCode}:${date}`,
+			}));
 		},
 	},
 	accountYields: {
@@ -1886,7 +1901,7 @@ export const dataService = {
 			);
 			return cards;
 		},
-		async getBook(cardId: string): Promise<CreditBook> {
+		async getBook(cardId: string): Promise<CreditBookView> {
 			return isGuestMode()
 				? readLocalCreditBook(cardId)
 				: getCreditCardsByIdBook({ path: { id: cardId } }).then(result => result.data);
@@ -2827,7 +2842,10 @@ export const dataService = {
 						.filter(person => person.balance < 0)
 						.reduce((sum, person) => sum - person.balance, 0);
 					const forecastCurrency = (
-						row: Omit<Dashboard["forecasts"][number], "amount"> & { amount: string | number },
+						row: Omit<Dashboard["forecasts"][number], "amount"> & {
+							amount: string | number;
+							sourceId: string;
+						},
 					) =>
 						row.type === "CARD"
 							? (cards.find(card => card.id === row.sourceId)?.currency ?? "BRL")
@@ -2854,19 +2872,6 @@ export const dataService = {
 						consolidation: financialContext.consolidation,
 						creditCards,
 						currency: financialContext.currency,
-						dailyBalances: [
-							...new Set(
-								financialContext.movements
-									.filter(item => item.date >= rangeStart && item.date <= rangeEnd)
-									.map(item => dateKey(item.date)),
-							),
-						]
-							.toSorted()
-							.map(date => ({
-								balance: financialContext.balanceAt(new Date(`${date}T12:00:00`))
-									.endingBalance,
-								date,
-							})),
 						debts: {
 							iOwe,
 							net: owedToMe - iOwe,
@@ -2897,7 +2902,6 @@ export const dataService = {
 						projectedCashFlowUntilMonthEnd: financialContext.consolidation.forecastAvailable
 							? projectedCashFlowUntilMonthEnd
 							: null,
-						referenceRatesAvailable: financialContext.referenceRatesAvailable,
 						totalAvailableCredit: creditCards.reduce(
 							(sum, card) =>
 								sum +
@@ -2936,13 +2940,11 @@ export const dataService = {
 								},
 						creditCards,
 						currency: activeCurrency(),
-						dailyBalances: [],
 						debts: null,
 						forecasts: [],
 						nativeAsOf: dateKey(now),
 						period: null,
 						projectedCashFlowUntilMonthEnd: null,
-						referenceRatesAvailable: false,
 						totalAvailableCredit: null,
 					};
 				}

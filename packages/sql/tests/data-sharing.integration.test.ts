@@ -16,7 +16,7 @@ async function fixture(run: (client: Client) => Promise<void>) {
 			await Bun.file(new URL("../out/prisma/contract.json", import.meta.url)).json(),
 		);
 		await client.query(await read("../scripts/account-transfer-guards.sql"));
-		await client.query(await read("../migrations/app/20261116T1910_data_sharing/sharing.sql"));
+		await client.query(await read("../migrations/app/20261118T2010_data_sharing/sharing.sql"));
 		await client.query(`
 INSERT INTO "user" ("id","email","name") VALUES ('owner','owner@example.test','Owner'),('viewer','viewer@example.test','Viewer'),('stranger','stranger@example.test','Stranger');
 INSERT INTO "FinancialInstitution" ("id","name","normalizedName") VALUES ('bank','Bank','bank');

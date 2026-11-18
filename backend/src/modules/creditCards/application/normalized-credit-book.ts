@@ -193,12 +193,14 @@ export async function loadCreditBook(
 			row =>
 				({
 					...row,
+					// The column defaults to BRL, but a statement always uses its card's currency.
+					currency: card.currency ?? "BRL",
 					dueDate: date(row.dueDate),
 					manualTotalAmount: row.manualTotalAmount == null ? null : Number(row.manualTotalAmount),
 					paidAmount: Number(row.paidAmount),
 					statementDate: date(row.statementDate),
 					totalAmount: Number(row.totalAmount),
-				}) as CreditBook["statements"][number],
+				}) as unknown as CreditBook["statements"][number],
 		),
 	};
 }

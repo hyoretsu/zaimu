@@ -7,7 +7,9 @@ import type { InstitutionCatalogResult } from "../infra/dto/institution-catalog"
 /** Publish identity only. Private yield policies and profile history remain on the legacy source. */
 export async function consolidateLegacyInstitution(reviewerId: string, sourceId: string, targetId?: string) {
 	return withRawTransaction(async query => {
-		const [source] = await query(`SELECT * FROM "FinancialInstitution" WHERE "id"=$1 FOR UPDATE`, [sourceId]);
+		const [source] = await query(`SELECT * FROM "FinancialInstitution" WHERE "id"=$1 FOR UPDATE`, [
+			sourceId,
+		]);
 		if (source?.status !== "LEGACY_PRIVATE" || !source.userId)
 			throw new HttpException("Selecione uma instituição antiga ainda não consolidada", 409);
 		const accounts = await query<{ id: string; userId: string }>(
@@ -145,7 +147,7 @@ export async function consolidateLegacyInstitution(reviewerId: string, sourceId:
 /** Archived private sources stay for history, never as duplicate selectable institutions. */
 export async function listInstitutionCatalog(userId: string, admin = false) {
 	return queryRaw<InstitutionCatalogResult>(
-		`SELECT i.*,COALESCE((SELECT json_agg(json_build_object('id',p.id,'isDefault',p."isDefault",'creditCardRules',p."creditCardRules")) FROM "FinancialInstitutionProfile" p WHERE p."institutionId"=i.id),'[]'::json) AS "cardRulesProfiles" FROM "FinancialInstitution" i WHERE i."status"='APPROVED' OR ((i."userId"=$1 OR $2::boolean) AND (i."status"<>'LEGACY_PRIVATE' OR i."userId" IS NOT NULL)) ORDER BY i."name",i."id"`,
+		`SELECT i."id",i."name",i."currency",i."status",i."userId",i."version",i."aliases",i."accountCurrenciesByCountry",i."creditCardRules",i."creditInstallmentRemainderOnFirst",i."creditStatementClosingInclusive",i."operatingCountryCodes",COALESCE((SELECT json_agg(json_build_object('id',p.id,'isDefault',p."isDefault",'creditCardRules',p."creditCardRules")) FROM "FinancialInstitutionProfile" p WHERE p."institutionId"=i.id),'[]'::json) AS "cardRulesProfiles" FROM "FinancialInstitution" i WHERE i."status"='APPROVED' OR ((i."userId"=$1 OR $2::boolean) AND (i."status"<>'LEGACY_PRIVATE' OR i."userId" IS NOT NULL)) ORDER BY i."name",i."id"`,
 		[userId, admin],
 	);
 }

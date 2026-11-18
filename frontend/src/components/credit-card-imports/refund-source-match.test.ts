@@ -18,13 +18,18 @@ const source = {
 test("identifies the unique full refund, but leaves ambiguous or unrelated credits to manual selection", () => {
 	expect(matchingRefundSource(item, [source])?.id).toBe("purchase");
 	expect(matchingRefundSource(item, [source, { ...source, id: "other" }])).toBeUndefined();
-	for (const changes of [
-		{ refundableAmount: 100 },
-		{ totalAmount: 200 },
-		{ purchaseDate: "2026-04-29" },
-		{ description: "OUTRA LOJA" },
-	])
+	for (const changes of [{ refundableAmount: 100 }, { totalAmount: 200 }, { purchaseDate: "2026-05-01" }])
 		expect(matchingRefundSource(item, [{ ...source, ...changes }])).toBeUndefined();
+	expect(
+		matchingRefundSource(item, [{ ...source, description: "Capinha Galaxy", storeName: "Amazon" }])?.id,
+	).toBe("purchase");
+	expect(matchingRefundSource(item, [{ ...source, description: "Capinha Galaxy" }])).toBeUndefined();
+	expect(
+		matchingRefundSource(item, [
+			{ ...source, description: "Capinha Galaxy", storeName: "Amazon" },
+			{ ...source, description: "Outra", id: "other", storeName: "Amazon" },
+		]),
+	).toBeUndefined();
 	expect(matchingRefundSource(item, [])).toBeUndefined();
 });
 
@@ -49,7 +54,10 @@ test("matches the unique 176.03 purchase in eight installments despite different
 		...item,
 		description: withImportedAnticipation(
 			"CREDITO LOJA",
-			Array.from({ length: 8 }, (_, index) => ({ amountCents: index < 3 ? 2201 : 2200, number: index + 1 })),
+			Array.from({ length: 8 }, (_, index) => ({
+				amountCents: index < 3 ? 2201 : 2200,
+				number: index + 1,
+			})),
 		),
 		installments: 8,
 		purchaseDate: "2026-05-20",
@@ -99,7 +107,11 @@ test("filters cancellation choices by any matching sum while preserving exact au
 });
 
 test("suggests the unique full purchase before a generic bank refund, including pending purchases", () => {
-	const generic = { description: "Crédito concedido", installmentAmount: -257.8, purchaseDate: "2026-10-10" };
+	const generic = {
+		description: "Crédito concedido",
+		installmentAmount: -257.8,
+		purchaseDate: "2026-10-10",
+	};
 	const before = {
 		...source,
 		description: "ASA*HAPPY TECNOLOGIA E",
@@ -115,7 +127,9 @@ test("suggests the unique full purchase before a generic bank refund, including 
 	expect(matchingRefundSource(generic, [{ ...before, refundableAmount: 100 }])).toBeUndefined();
 	expect(matchingRefundSource(generic, [{ ...before, totalAmount: 300 }])).toBeUndefined();
 	expect(matchingRefundSource({ ...generic, description: "Cashback" }, [before])).toBeUndefined();
-	expect(matchingRefundSource({ ...generic, description: "Crédito parcelamento" }, [before])).toBeUndefined();
+	expect(
+		matchingRefundSource({ ...generic, description: "Crédito parcelamento" }, [before]),
+	).toBeUndefined();
 });
 
 test("partial refund choices include purchases without matching installment sums", () => {
@@ -134,14 +148,9 @@ test("partial refund choices include purchases without matching installment sums
 	const near = { ...base, id: "near", refundableAmount: 258.8, totalAmount: 258.8 };
 	const outside = { ...base, id: "outside", refundableAmount: 258.81, totalAmount: 258.81 };
 	const wrong = { ...base, id: "wrong", installments: 12, refundableAmount: 300, totalAmount: 300 };
-	expect(eligibleRefundSources(refund, [old, subset, skipped, near, outside, wrong]).map(p => p.id)).toEqual([
-		"old",
-		"subset",
-		"skipped",
-		"near",
-		"outside",
-		"wrong",
-	]);
+	expect(
+		eligibleRefundSources(refund, [old, subset, skipped, near, outside, wrong]).map(p => p.id),
+	).toEqual(["old", "subset", "skipped", "near", "outside", "wrong"]);
 	expect(eligibleRefundSources(refund, [{ ...old, id: "pending:old" }])).toHaveLength(1);
 });
 
@@ -200,9 +209,9 @@ test("manual refund choices exclude later purchases, including pending sources a
 			{ amountCents: 5000, number: 3 },
 		]),
 	]) {
-		expect(eligibleRefundSources({ ...refund, description }, [before, sameDay, after, pendingAfter])).toEqual(
-			[before, sameDay],
-		);
+		expect(
+			eligibleRefundSources({ ...refund, description }, [before, sameDay, after, pendingAfter]),
+		).toEqual([before, sameDay]);
 		expect(matchingRefundSource({ ...refund, description }, [after])).toBeUndefined();
 	}
 });

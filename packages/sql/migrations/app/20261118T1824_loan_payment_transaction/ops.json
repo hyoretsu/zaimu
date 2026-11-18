@@ -1,0 +1,162 @@
+[
+  {
+    "id": "column.public.LoanPayment.transactionId",
+    "label": "Add column \"transactionId\" to \"LoanPayment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "transactionId",
+        "table": "LoanPayment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"transactionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "LoanPayment",
+          "transactionId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"transactionId\" on \"LoanPayment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"transactionId\"",
+        "sql": "ALTER TABLE \"public\".\"LoanPayment\" ADD COLUMN \"transactionId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"transactionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "LoanPayment",
+          "transactionId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"transactionId\" on \"LoanPayment\""
+        }
+      },
+      {
+        "description": "verify column \"transactionId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "LoanPayment",
+          "transactionId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.LoanPayment.LoanPayment_transactionId_idx",
+    "label": "Create index \"LoanPayment_transactionId_idx\" on \"LoanPayment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "LoanPayment_transactionId_idx",
+        "table": "LoanPayment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"LoanPayment_transactionId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"LoanPayment_transactionId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"LoanPayment_transactionId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"LoanPayment_transactionId_idx\"",
+        "sql": "CREATE INDEX \"LoanPayment_transactionId_idx\" ON \"public\".\"LoanPayment\" (\"transactionId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"LoanPayment_transactionId_idx\" exists on \"LoanPayment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"LoanPayment_transactionId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"LoanPayment\"",
+          "btree",
+          "[\"transactionId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.LoanPayment.LoanPayment_transactionId_fkey",
+    "label": "Add foreign key \"LoanPayment_transactionId_fkey\" on \"LoanPayment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "LoanPayment_transactionId_fkey",
+        "table": "LoanPayment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"LoanPayment_transactionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "LoanPayment_transactionId_fkey",
+          "public",
+          "\"public\".\"LoanPayment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"LoanPayment_transactionId_fkey\" on \"LoanPayment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"LoanPayment_transactionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"LoanPayment\"\nADD CONSTRAINT \"LoanPayment_transactionId_fkey\"\nFOREIGN KEY (\"transactionId\")\nREFERENCES \"public\".\"Transaction\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"LoanPayment_transactionId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "LoanPayment_transactionId_fkey",
+          "public",
+          "\"public\".\"LoanPayment\"",
+          "f",
+          "[\"transactionId\"]",
+          "\"public\".\"Transaction\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]

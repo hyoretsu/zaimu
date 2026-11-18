@@ -135,3 +135,27 @@ test("selects the earliest closing when multiple cycles share a due month", () =
 	const second = { ...first, id: "second", statementDate: "2026-11-15" };
 	expect(getSelectedStatement([second, first], null, "2026-10", "2026-10-25")).toBe(first);
 });
+
+test("auto-selection skips an invoice whose full payment is already scheduled", () => {
+	const october = {
+		...actual,
+		balanceAmount: 100,
+		dueDate: "2026-10-15",
+		id: "october",
+		isPaid: false,
+		paidAmount: 0,
+		scheduledPaymentAmount: 100,
+		statementDate: "2026-10-05",
+		totalAmount: 100,
+	};
+	const november = {
+		...october,
+		dueDate: "2026-11-15",
+		id: "november",
+		scheduledPaymentAmount: 0,
+		statementDate: "2026-11-05",
+	};
+	expect(getSelectedStatement([october, november], null, "2026-10", "2026-10-10")).toBe(november);
+	const partial = { ...october, scheduledPaymentAmount: 40 };
+	expect(getSelectedStatement([partial, november], null, "2026-10", "2026-10-10")).toBe(partial);
+});

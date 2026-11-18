@@ -14,6 +14,7 @@ interface RefundSource {
 	refundableAmount: number;
 	installments?: number;
 	installmentAmountsCents?: readonly number[];
+	storeName?: string | null;
 	totalAmount: number;
 }
 
@@ -49,21 +50,31 @@ export function matchingRefundSource(
 					matchingAnticipatedTail(
 						item.description,
 						source.installmentAmountsCents ??
-							distributePurchaseCents(Math.round(source.totalAmount * 100), source.installments ?? 1),
+							distributePurchaseCents(
+								Math.round(source.totalAmount * 100),
+								source.installments ?? 1,
+							),
 					),
 				),
 		);
 		return eligible.length === 1 && exact.length === 1 ? exact[0] : undefined;
 	}
 	if (isGenericImportedRefund(item.description)) return matchingGenericRefundSource(item, eligible);
-	const matches = eligible.filter(
+	const sameTotal = eligible.filter(source => Math.round(source.totalAmount * 100) === cents);
+	const named = sameTotal.filter(
 		source =>
-			Math.round(source.totalAmount * 100) === cents &&
 			merchant(source.description).length >= 3 &&
 			merchant(source.description) === merchant(item.description) &&
 			source.purchaseDate.slice(0, 10) === item.purchaseDate.slice(0, 10),
 	);
-	return matches.length === 1 ? matches[0] : undefined;
+	if (named.length) return named.length === 1 ? named[0] : undefined;
+	// Renamed originals no longer carry the bank's merchant text: accept the full total only when
+	// the bank text starts with the purchase's store (e.g. "AMAZONMKTPLC*..." for store "Amazon").
+	const byStore = sameTotal.filter(source => {
+		const store = source.storeName ? merchant(source.storeName) : "";
+		return store.length >= 3 && merchant(item.description).startsWith(store);
+	});
+	return byStore.length === 1 ? byStore[0] : undefined;
 }
 
 /** Refunds need sufficient corrected balance and enough installments for imported evidence. */
