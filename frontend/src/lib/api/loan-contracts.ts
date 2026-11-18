@@ -92,10 +92,12 @@ export const loanContractsApi = {
 	saveScenario: (input: Omit<SavedLoanScenario, "updatedAt">) =>
 		request<{ id: string }>("POST", "/loans/scenarios", input),
 	scenarios: () => request<SavedLoanScenario[]>("GET", "/loans/scenarios"),
-	setRecurrence: (id: string, recurrenceId: string | null) =>
-		request<{ recurrenceId: string | null }>("PATCH", `/loans/${encodeURIComponent(id)}/recurrence`, {
-			recurrenceId,
-		}),
+	setRecurrence: (id: string, recurrenceId: string | null, backfill = true) =>
+		request<{ backfilled: number; recurrenceId: string | null }>(
+			"PATCH",
+			`/loans/${encodeURIComponent(id)}/recurrence`,
+			{ backfill, recurrenceId },
+		),
 	simulate: (id: string, input: LoanSimulationInput) =>
 		request<LoanSimulation>("POST", `/loans/${encodeURIComponent(id)}/simulate`, input),
 	update: (

@@ -9,6 +9,7 @@ import {
 } from "@zaimu/finance/loan-contract";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
 	Dialog,
@@ -97,6 +98,8 @@ export function LoanContractEditor({
 	const [disbursementAccountId, setDisbursementAccountId] = useState("");
 	// Payroll deduction (consignado): undefined = untouched, "" = none.
 	const [recurrenceChoice, setRecurrenceChoice] = useState<string | undefined>();
+	// Linking posts the payments the salary already covered, by default.
+	const [backfill, setBackfill] = useState(true);
 	const [settlement, setSettlement] = useState(payoffEstimate ? String(payoffEstimate) : "");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState("");
@@ -161,6 +164,7 @@ export function LoanContractEditor({
 						if (pending) return;
 						setError("");
 						try {
+							let backfilled = 0;
 							const terms = submittedLoanTerms(event.currentTarget, draft);
 							validateLoanTerms(terms);
 							if (!institutionId) throw new Error("Selecione instituição financeira");
@@ -184,10 +188,13 @@ export function LoanContractEditor({
 									terms,
 								});
 								if (payrollEnabled && recurrenceId !== currentRecurrenceId)
-									await loanContractService.setRecurrence(
-										book.loanId,
-										recurrenceId || null,
-									);
+									backfilled = (
+										await loanContractService.setRecurrence(
+											book.loanId,
+											recurrenceId || null,
+											backfill,
+										)
+									).backfilled;
 							} else {
 								const created = await loanContractService.create({
 									disbursementAccountId:
@@ -201,11 +208,22 @@ export function LoanContractEditor({
 									terms,
 								});
 								if (payrollEnabled && recurrenceId)
-									await loanContractService.setRecurrence(created.loanId, recurrenceId);
+									backfilled = (
+										await loanContractService.setRecurrence(
+											created.loanId,
+											recurrenceId,
+											backfill,
+										)
+									).backfilled;
 							}
 							await client.invalidateQueries({ queryKey: queryKeys.loans.all(identity!) });
 							await client.invalidateQueries({ queryKey: queryKeys.accounts.all(identity!) });
-							showToast("Contrato salvo", "positive");
+							showToast(
+								backfilled
+									? `Contrato salvo; ${backfilled} ${backfilled === 1 ? "pagamento anterior lançado" : "pagamentos anteriores lançados"}`
+									: "Contrato salvo",
+								"positive",
+							);
 							onClose();
 						} catch (error) {
 							setError(error instanceof Error ? error.message : "Falha ao salvar contrato");
@@ -313,6 +331,17 @@ export function LoanContractEditor({
 											searchable
 											value={recurrenceId}
 										/>
+										{recurrenceId && recurrenceId !== currentRecurrenceId && (
+											<CheckboxField
+												checkboxProps={{
+													checked: backfill,
+													id: "loan-backfill",
+													onCheckedChange: checked => setBackfill(checked === true),
+												}}
+											>
+												Lançar pagamentos anteriores (uma parcela por entrada passada)
+											</CheckboxField>
+										)}
 										<p className="text-muted-foreground text-xs">
 											A cada entrada da recorrência, a próxima parcela é paga na conta
 											que a recebe.

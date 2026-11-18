@@ -38,10 +38,88 @@ export async function setLoanRecurrence(userId: string, loanId: string, recurren
 const occurrenceReceiptId = (recurrenceId: string, date: string, loanId: string) =>
 	`rc${new Bun.CryptoHasher("sha256").update(`${recurrenceId}|${date}|${loanId}`).digest("hex").slice(0, 32)}`;
 
+interface LinkedLoan {
+	id: string;
+	lender: string;
+}
+type PaymentAccount = Awaited<ReturnType<typeof resolveAccountAsset>>;
+
+/** Pays the loan's next installment for one salary occurrence; false when nothing was payable. */
+export async function payLoanOnOccurrence(input: {
+	userId: string;
+	loan: LinkedLoan;
+	recurrenceId: string;
+	accountId: string;
+	account: PaymentAccount;
+	/** Scheduled date: the stable identity of the occurrence. */
+	occurrenceDate: string;
+	/** Actual date of the salary transaction; the payment lands on it. */
+	date: string;
+	sourceTransactionId: string | null;
+}) {
+	const { userId, loan, recurrenceId, accountId, account, date, sourceTransactionId } = input;
+	const book = await loadLoanBook(userId, loan.id, true);
+	const receiptId = occurrenceReceiptId(recurrenceId, input.occurrenceDate, loan.id);
+	const { terms, effectiveDate } = activeLoanVersion(book);
+	const next = outstandingLoanSchedule(book)[0];
+	const reversed = new Set(book.receipts.filter(r => r.kind === "REVERSAL").map(r => r.reversesId));
+	if (
+		!next ||
+		book.successorLoanId ||
+		date < effectiveDate ||
+		book.receipts.some(
+			r =>
+				r.id === receiptId ||
+				(sourceTransactionId &&
+					r.sourceTransactionId === sourceTransactionId &&
+					r.kind !== "REVERSAL" &&
+					!reversed.has(r.id)),
+		)
+	)
+		return false;
+	const amount = roundMoney(
+		next.principal + next.interest + next.charges + loanInstallmentLateCharges(book, next, date),
+		terms.currency,
+	);
+	if (amount <= 0) return false;
+	const [accountAmount] = await loanAccountAmounts(
+		[amount],
+		terms.currency,
+		account.assetCode,
+		undefined,
+		(from, to) => getCurrencyRate(new Date(date), from, to),
+	);
+	const payment = recordLoanPayment(book, {
+		accountAmount: accountAmount ?? null,
+		accountCurrency: account.assetCode,
+		accountId,
+		amount,
+		date,
+		expectedRevision: book.revision,
+		id: receiptId,
+		installmentIds: [next.id],
+	});
+	attachTransactionToLatestReceipt(
+		payment,
+		await createLoanPaymentTransaction({
+			accountId,
+			amount: accountAmount ?? amount,
+			currency: account.assetCode,
+			date,
+			hidden: true,
+			lender: loan.lender ?? "Empréstimo",
+			userId,
+		}),
+	);
+	payment.receipts.at(-1)!.sourceTransactionId = sourceTransactionId;
+	await saveLoanBook(userId, payment);
+	return true;
+}
+
 /**
  * Pays the next outstanding installment of every loan linked to the recurrence, debiting the
  * account that receives the income through a hidden EXPENSE transaction (the receipt references it,
- * so balances are not debited twice). Runs inside the materialization transaction.
+ * so balances are not debited twice). Runs for materialization, replays and associated transactions.
  */
 export async function payLinkedLoans(
 	userId: string,
@@ -49,63 +127,28 @@ export async function payLinkedLoans(
 	accountId: string,
 	date: string,
 	sourceTransactionId: string,
+	occurrenceDate = date,
 ) {
-	const loans = await queryRaw<{ id: string; lender: string }>(
+	const loans = await queryRaw<LinkedLoan>(
 		'SELECT "id","lender" FROM "Loan" WHERE "recurrenceId"=$1 AND "userId"=$2 ORDER BY "startDate","id"',
 		[recurrenceId, userId],
 	);
 	if (!loans.length) return 0;
 	const account = await resolveAccountAsset(accountId, undefined, { fiatOnly: true, userId });
 	let paid = 0;
-	for (const { id, lender } of loans) {
-		const book = await loadLoanBook(userId, id, true);
-		const receiptId = occurrenceReceiptId(recurrenceId, date, id);
-		const { terms, effectiveDate } = activeLoanVersion(book);
-		const next = outstandingLoanSchedule(book)[0];
+	for (const loan of loans)
 		if (
-			!next ||
-			book.successorLoanId ||
-			date < effectiveDate ||
-			book.receipts.some(r => r.id === receiptId)
-		)
-			continue;
-		const amount = roundMoney(
-			next.principal + next.interest + next.charges + loanInstallmentLateCharges(book, next, date),
-			terms.currency,
-		);
-		if (amount <= 0) continue;
-		const [accountAmount] = await loanAccountAmounts(
-			[amount],
-			terms.currency,
-			account.assetCode,
-			undefined,
-			(from, to) => getCurrencyRate(new Date(date), from, to),
-		);
-		const payment = recordLoanPayment(book, {
-			accountAmount: accountAmount ?? null,
-			accountCurrency: account.assetCode,
-			accountId,
-			amount,
-			date,
-			expectedRevision: book.revision,
-			id: receiptId,
-			installmentIds: [next.id],
-		});
-		attachTransactionToLatestReceipt(
-			payment,
-			await createLoanPaymentTransaction({
+			await payLoanOnOccurrence({
+				account,
 				accountId,
-				amount: accountAmount ?? amount,
-				currency: account.assetCode,
 				date,
-				hidden: true,
-				lender: lender ?? "Empréstimo",
+				loan,
+				occurrenceDate,
+				recurrenceId,
+				sourceTransactionId,
 				userId,
-			}),
-		);
-		payment.receipts.at(-1)!.sourceTransactionId = sourceTransactionId;
-		await saveLoanBook(userId, payment);
-		paid++;
-	}
+			})
+		)
+			paid++;
 	return paid;
 }

@@ -15,6 +15,7 @@ import { Elysia, t } from "elysia";
 import { assertFiatHolding, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
 import { assertBalanceAccountOwnership, requireUserId } from "~/modules/auth";
 import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
+import { backfillLinkedLoan } from "~/modules/recurring/application/backfill-linked-loan";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
@@ -341,13 +342,22 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 		"/:id/recurrence",
 		async ({ params, body, request }) => {
 			const userId = await requireUserId(request);
-			await withRawTransaction(() => setLoanRecurrence(userId, params.id, body.recurrenceId));
-			return { recurrenceId: body.recurrenceId };
+			const backfilled = await withRawTransaction(async () => {
+				await setLoanRecurrence(userId, params.id, body.recurrenceId);
+				// Linking posts the payments the salary already covered, unless explicitly declined.
+				return body.recurrenceId && body.backfill !== false
+					? backfillLinkedLoan(userId, params.id)
+					: 0;
+			});
+			return { backfilled, recurrenceId: body.recurrenceId };
 		},
 		{
-			body: t.Object({ recurrenceId: t.Nullable(t.String({ maxLength: 36, minLength: 1 })) }),
+			body: t.Object({
+				backfill: t.Optional(t.Boolean()),
+				recurrenceId: t.Nullable(t.String({ maxLength: 36, minLength: 1 })),
+			}),
 			params: Params,
-			response: t.Object({ recurrenceId: t.Nullable(t.String()) }),
+			response: t.Object({ backfilled: t.Integer(), recurrenceId: t.Nullable(t.String()) }),
 		},
 	)
 	.post(
