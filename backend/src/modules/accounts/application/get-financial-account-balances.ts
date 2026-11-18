@@ -92,7 +92,7 @@ export async function loadFinancialAccountBalanceInput(
 			`
  SELECT COALESCE(payment."accountAmount",payment."totalPaid") AS amount,payment."paidDate" AS date,payment."financialAccountId" AS "originFinancialAccountId",COALESCE(payment."accountCurrency",payment."currency") AS "assetCode"
  FROM "LoanPayment" payment
- WHERE payment."financialAccountId"=ANY($1::text[]) AND payment."paidDate" IS NOT NULL`,
+ WHERE payment."financialAccountId"=ANY($1::text[]) AND payment."paidDate" IS NOT NULL AND payment."transactionId" IS NULL`,
 			[accountIds],
 		)
 	).filter(payment => payment.assetCode === currencyOf.get(payment.originFinancialAccountId));

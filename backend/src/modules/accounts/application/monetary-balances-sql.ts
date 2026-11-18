@@ -45,7 +45,7 @@ WITH requested_dates AS (
  SELECT payment."financialAccountId",COALESCE(payment."accountCurrency",payment."currency"),payment."paidDate",-COALESCE(payment."accountAmount",payment."totalPaid")
  FROM "LoanPayment" payment JOIN "Loan" loan ON loan."id"=payment."loanId"
  JOIN owned_accounts account ON account."id"=payment."financialAccountId" AND account."assetCode"=COALESCE(payment."accountCurrency",payment."currency")
- WHERE loan."userId"=$1 AND payment."paidDate" <= (SELECT max(date) FROM requested_dates)
+ WHERE loan."userId"=$1 AND payment."transactionId" IS NULL AND payment."paidDate" <= (SELECT max(date) FROM requested_dates)
  UNION ALL
  SELECT yield."financialAccountId",yield."assetCode",yield."date",yield."amount"
  FROM "FinancialAccountYield" yield JOIN owned_accounts account ON account."id"=yield."financialAccountId" AND account."assetCode"=yield."assetCode" AND account."assetKind"='FIAT'

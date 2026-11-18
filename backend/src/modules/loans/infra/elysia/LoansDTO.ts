@@ -15,6 +15,7 @@ export const LoanPaymentReturn = t.Object({
 	paidDate: t.Union([t.String(), t.Null()]),
 	principalPaid: t.Number(),
 	totalPaid: t.Number(),
+	transactionId: t.Optional(t.Nullable(t.String())),
 });
 
 export const LoanPaymentPageReturn = t.Object({

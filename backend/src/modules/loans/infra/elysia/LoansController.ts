@@ -68,6 +68,7 @@ const loanPaymentColumns = [
 	"paidDate",
 	"isAdvanced",
 	"advanceType",
+	"transactionId",
 ] as const;
 
 const AmortizationType = t.Union([t.Literal("PRICE"), t.Literal("SAC")]);

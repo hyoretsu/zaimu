@@ -253,7 +253,7 @@ AND fee->>'assetCode' IS NOT NULL AND fee->>'assetCode'<>transaction."currency"
 UNION ALL
 SELECT 'flow', jsonb_build_object('currency',COALESCE(payment."accountCurrency",payment."currency"),'originAccountId',payment."financialAccountId",'amount',COALESCE(payment."accountAmount",payment."totalPaid"),'date',payment."paidDate",'type','EXPENSE','recurring',false)
 FROM "LoanPayment" payment JOIN "Loan" loan ON loan."id"=payment."loanId"
-WHERE loan."userId"=$1 AND payment."paidDate" BETWEEN $2::date AND $3::date
+WHERE loan."userId"=$1 AND payment."transactionId" IS NULL AND payment."paidDate" BETWEEN $2::date AND $3::date
 UNION ALL
 SELECT 'flow', jsonb_build_object('yieldIncome', true, 'currency', entry."assetCode", 'destinationAccountId', entry."financialAccountId", 'amount', entry."amount", 'date', entry."date", 'type', 'INCOME', 'recurring', false)
 FROM "FinancialAccountYield" entry

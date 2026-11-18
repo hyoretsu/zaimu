@@ -1186,6 +1186,7 @@ export const LoanPaymentReturn = t.Object({
 	paidDate: t.Optional(t.Union([t.Null(), t.String()])),
 	principalPaid: t.Number(),
 	totalPaid: t.Number(),
+	transactionId: t.Optional(t.Union([t.Null(), t.String()])),
 });
 export type LoanPaymentReturn = typeof LoanPaymentReturn.static;
 

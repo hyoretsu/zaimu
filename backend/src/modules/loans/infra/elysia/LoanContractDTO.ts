@@ -74,6 +74,7 @@ export const LoanReceiptDTO = t.Object({
 	]),
 	lateCharges: t.Number(),
 	reversesId: t.Optional(t.String()),
+	transactionId: t.Optional(t.Nullable(t.String())),
 });
 export const LoanContractBookDTO = t.Object({
 	disbursementTransactionId: t.Optional(t.Nullable(t.String())),
