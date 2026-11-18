@@ -30,7 +30,7 @@ export function SharingBar() {
 	if (!pending.length && !incoming.length) return null;
 	const activeOwner = incoming.find(share => `user:${share.ownerId}` === scope)?.ownerName;
 	return (
-		<div className="grid gap-2">
+		<div className="grid gap-3 px-4 pt-4 lg:px-8">
 			{pending.length > 0 && (
 				<aside
 					aria-label="Convites de compartilhamento"
@@ -49,24 +49,29 @@ export function SharingBar() {
 				</aside>
 			)}
 			{incoming.length > 0 && (
-				<section aria-label="Visão dos dados" className="grid gap-2">
-					<CustomSelect
-						label="Visão dos dados"
-						onValueChange={value => setActiveViewScope(value as ViewScope)}
-						options={[
-							{ label: "Meus dados", value: "own" },
-							{ label: "Meus dados e compartilhados", value: "all" },
-							...incoming.map(share => ({
-								label: `Meus dados e de ${share.ownerName}`,
-								value: `user:${share.ownerId}`,
-							})),
-						]}
-						placeholder="Escolha a visão"
-						sortOptions={false}
-						value={scope}
-					/>
+				<section aria-label="Visão dos dados" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+					<div className="w-full sm:w-80">
+						<CustomSelect
+							label="Visão dos dados"
+							onValueChange={value => setActiveViewScope(value as ViewScope)}
+							options={[
+								{ label: "Meus dados", value: "own" },
+								{ label: "Meus dados e compartilhados", value: "all" },
+								...incoming.map(share => ({
+									label: `Meus dados e de ${share.ownerName}`,
+									value: `user:${share.ownerId}`,
+								})),
+							]}
+							placeholder="Escolha a visão"
+							sortOptions={false}
+							value={scope}
+						/>
+					</div>
 					{scope !== "own" && (
-						<p className="text-muted-foreground flex items-center gap-2 text-xs" role="status">
+						<p
+							className="text-muted-foreground flex min-w-0 flex-1 basis-64 items-center gap-2 text-xs"
+							role="status"
+						>
 							<LuUsers aria-hidden className="size-4 shrink-0" />
 							{activeOwner
 								? `Exibindo também os dados compartilhados por ${activeOwner}.`

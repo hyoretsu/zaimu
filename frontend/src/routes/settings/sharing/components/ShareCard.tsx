@@ -48,7 +48,8 @@ export function ShareCard({ direction, share }: { direction: "in" | "out"; share
 					<li className="flex flex-wrap items-center gap-2" key={rule.id}>
 						<span>{ruleTarget(rule)}</span>
 						<span className="text-muted-foreground text-xs">
-							({label(scopeLabels, rule.scope)}) · {label(permissionLabels, rule.permission)}
+							{rule.scope === "ALL" ? "" : `(${label(scopeLabels, rule.scope)}) · `}
+							{label(permissionLabels, rule.permission)}
 						</span>
 					</li>
 				))}
