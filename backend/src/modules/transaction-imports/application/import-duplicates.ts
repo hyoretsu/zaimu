@@ -102,7 +102,7 @@ export async function getPotentialDuplicates(
 	const dates = [...new Set(checkable.map(item => toDateKey(item.date)))];
 	const externalIds = [...new Set(checkable.flatMap(item => (item.externalId ? [item.externalId] : [])))];
 	const [accountTransactions, cardPayments, pendingItems] = await Promise.all([
-		queryRaw<TransactionRow>(
+		queryRaw<Record<string, unknown> & TransactionRow>(
 			`SELECT ${transactionColumns}
 			 FROM "Transaction" t
 			 WHERE (t."originFinancialAccountId"=$1 OR t."destinationFinancialAccountId"=$1)
@@ -112,7 +112,7 @@ export async function getPotentialDuplicates(
 			[financialAccountId, dates, externalIds],
 		),
 		// Invoice payments are usually paid from another account of the user (e.g. a dedicated savings pot).
-		queryRaw<TransactionRow>(
+		queryRaw<Record<string, unknown> & TransactionRow>(
 			`SELECT ${transactionColumns}
 			 FROM "Transaction" t
 			 JOIN "FinancialAccount" o ON o."id"=t."originFinancialAccountId"

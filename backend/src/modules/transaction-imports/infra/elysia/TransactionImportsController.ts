@@ -28,7 +28,7 @@ import { applyRecurrenceToImportItem } from "~/modules/recurring/application/app
 import { associateRecurrence } from "~/modules/recurring/application/associate-recurrence";
 import { getStoredRecurrence } from "~/modules/recurring/application/recurrences";
 import { ApproveImportItemBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
-import { enqueueUserYieldRecalculations } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { enqueueAccountsYieldRecalculations } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import { enqueueImportBatch, getImportBatch } from "~/modules/transaction-imports/application/jobs";
 import {
@@ -142,7 +142,7 @@ async function getTransferSuggestionPairs(userId: string, itemIds: string[]) {
 		transactionImportId: row.transactionImportId ?? null,
 		type: row.type as ImportItemType,
 	});
-	const activeRows = await queryRaw<TransferSuggestionRow>(
+	const activeRows = await queryRaw<Record<string, unknown> & TransferSuggestionRow>(
 		`${importItemSelect} AND i."id"=ANY($2::text[]) AND i."type" IN ('INCOME','EXPENSE')`,
 		[userId, itemIds],
 	);
@@ -151,11 +151,11 @@ async function getTransferSuggestionPairs(userId: string, itemIds: string[]) {
 	const dates = [...new Set(activeRows.map(item => toDateKey(item.date)))];
 	const amounts = [...new Set(activeRows.map(item => String(item.amount)))];
 	const [pendingRows, transactionRows, rejections] = await Promise.all([
-		queryRaw<TransferSuggestionRow>(
+		queryRaw<Record<string, unknown> & TransferSuggestionRow>(
 			`${importItemSelect} AND i."date"=ANY($2::date[]) AND i."amount"=ANY($3::numeric[]) AND i."type" IN ('INCOME','EXPENSE')`,
 			[userId, dates, amounts],
 		),
-		queryRaw<TransferSuggestionRow>(
+		queryRaw<Record<string, unknown> & TransferSuggestionRow>(
 			`SELECT t."id", t."amount", t."createdAt", t."date", t."description", t."destinationFinancialAccountId",
 			        r."externalId", r."financialAccountId", t."isHidden", t."originFinancialAccountId", t."storeName", t."time", t."type"
 			 FROM "TransactionExternalReference" r
@@ -642,8 +642,9 @@ async function approveImport(userId: string, importId: string) {
 			(result.reconciledTarget?.entityType === "TRANSACTION" ? result.reconciledTarget.entityId : null);
 		if (localId) await refreshAppliedSnapshots(userId, localId);
 	}
-	await enqueueUserYieldRecalculations(
+	await enqueueAccountsYieldRecalculations(
 		userId,
+		approvableItems.flatMap(item => [item.originFinancialAccountId, item.destinationFinancialAccountId]),
 		new Date(Math.min(...approvableItems.map(item => item.date.valueOf()))),
 		`import:${importId}:${crypto.randomUUID()}`,
 	);
@@ -676,12 +677,19 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 			"time",
 			"type",
 		)
-			.where((fields, functions) => functions.eq(fields.transactionImportId, transactionImport.id))
+			.where((fields, functions) =>
+				functions.and(
+					functions.eq(fields.transactionImportId, transactionImport.id),
+					functions.eq(fields.date, date),
+				),
+			)
 			.build(),
 	);
-	const itemsForDay = items
-		.filter(item => toDateKey(item.date) === date)
-		.map(item => ({ ...item, date: new Date(item.date), type: item.type as ImportItemType }));
+	const itemsForDay = items.map(item => ({
+		...item,
+		date: new Date(item.date),
+		type: item.type as ImportItemType,
+	}));
 	const duplicates = await getPotentialDuplicates(transactionImport.financialAccountId, itemsForDay);
 	const reconciliationTargetIds = await getReconciliationTargetIds(itemsForDay.map(item => item.id));
 	const approvableItems = itemsForDay.filter(
@@ -763,8 +771,9 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 			(result.reconciledTarget?.entityType === "TRANSACTION" ? result.reconciledTarget.entityId : null);
 		if (localId) await refreshAppliedSnapshots(userId, localId);
 	}
-	await enqueueUserYieldRecalculations(
+	await enqueueAccountsYieldRecalculations(
 		userId,
+		approvableItems.flatMap(item => [item.originFinancialAccountId, item.destinationFinancialAccountId]),
 		new Date(Math.min(...approvableItems.map(item => item.date.valueOf()))),
 		`import:${importId}:${crypto.randomUUID()}`,
 	);
@@ -1334,8 +1343,9 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 						? result.reconciledTarget.entityId
 						: null);
 				if (localId) await refreshAppliedSnapshots(userId, localId);
-				await enqueueUserYieldRecalculations(
+				await enqueueAccountsYieldRecalculations(
 					userId,
+					[importItem.originFinancialAccountId, importItem.destinationFinancialAccountId],
 					importItem.date,
 					`import:${params.id}:${crypto.randomUUID()}`,
 				);

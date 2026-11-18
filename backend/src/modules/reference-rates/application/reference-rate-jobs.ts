@@ -130,6 +130,21 @@ export async function enqueueUserYieldRecalculations(userId: string, fromDate: D
 	);
 	for (const account of accounts) await enqueueAccountYieldRecalculation(account.id, fromDate, cause);
 }
+/** Yields only depend on the account's own movements, so only the accounts a change touched are replayed. */
+export async function enqueueAccountsYieldRecalculations(
+	userId: string,
+	accountIds: readonly (string | null | undefined)[],
+	fromDate: Date,
+	cause: string,
+) {
+	const ids = [...new Set(accountIds.filter((id): id is string => !!id))];
+	if (!ids.length) return;
+	const accounts = await queryRaw<{ id: string }>(
+		`SELECT "id" FROM "FinancialAccount" WHERE "userId"=$1 AND "id"=ANY($2::text[]) AND "type"<>'CREDIT_CARD'`,
+		[userId, ids],
+	);
+	for (const account of accounts) await enqueueAccountYieldRecalculation(account.id, fromDate, cause);
+}
 export async function ensureReferenceRateBootstrapJobs(now = businessNow()) {
 	return requestHistoryCollection(
 		"INTEREST",
