@@ -142,6 +142,7 @@ import {
 	postUpgradesDebtOrigins,
 	postUpgradesRecurrenceIds,
 	putCreditCardsByIdPayer,
+	putFinancialAccountsDefaultCard,
 	putFinancialAccountsPrimary,
 } from "@/lib/api";
 import { showToast } from "@/stores";
@@ -288,6 +289,7 @@ import {
 	payLocalLoanInstallment,
 	readLocalCreditBook,
 	saveLocalAccountDefaults,
+	setLocalDefaultCard,
 	setLocalPrimaryAccount,
 	toPurchasePresentation,
 	transferLocalCreditBookPurchase,
@@ -389,6 +391,7 @@ export interface FinancialAccountUpdateDraft {
 	countryCode?: string;
 	yieldCurrency?: string | null;
 	isPrimary?: boolean;
+	isDefaultCard?: boolean;
 	isDefaultForStatements?: boolean;
 	isHidden?: boolean;
 	creditCard?: FinancialAccountDraft["creditCard"];
@@ -558,6 +561,7 @@ export const dataService = {
 				}
 				newAccount = await saveLocalAccountDefaults(newAccount, {
 					create: true,
+					isDefaultCard: data.isDefaultCard,
 					isDefaultForStatements: data.isDefaultForStatements,
 					isPrimary: data.isPrimary,
 				});
@@ -690,6 +694,12 @@ export const dataService = {
 					}));
 			}
 			return getFinancialAccountsOptions({ query: type ? { type } : undefined }).then(
+				result => result.data,
+			);
+		},
+		async setDefaultCard(financialAccountId: string | null) {
+			if (isGuestMode()) return setLocalDefaultCard(financialAccountId);
+			return putFinancialAccountsDefaultCard({ body: { financialAccountId } }).then(
 				result => result.data,
 			);
 		},
@@ -890,6 +900,7 @@ export const dataService = {
 				)
 					throw new Error("Informe a vigência e as datas da transição");
 				updated = await saveLocalAccountDefaults(updated, {
+					isDefaultCard: data.isDefaultCard,
 					isDefaultForStatements: data.isDefaultForStatements,
 					isPrimary: data.isPrimary,
 				});

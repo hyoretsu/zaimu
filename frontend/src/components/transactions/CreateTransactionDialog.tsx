@@ -149,6 +149,27 @@ export function CreateTransactionDialog({
 		queryFn: () => dataService.creditCards.getAll(),
 		queryKey: queryKeys.creditCards.list(identity!),
 	});
+	const defaultCardInitialized = useRef(false);
+	useEffect(() => {
+		if (!open) {
+			defaultCardInitialized.current = false;
+			return;
+		}
+		if (!accountsQuery.data || !payableStatementsQuery.data || defaultCardInitialized.current) return;
+		defaultCardInitialized.current = true;
+		const defaultAccountId = accountsQuery.data.find(
+			candidate => candidate.isDefaultCard && candidate.type === "CREDIT_CARD" && !candidate.isHidden,
+		)?.id;
+		const defaultCard = payableStatementsQuery.data.find(
+			card => defaultAccountId && card.financialAccountId === defaultAccountId,
+		);
+		if (!account && defaultCard)
+			setDraft(current =>
+				current.type === "EXPENSE" && !current.paymentCreditCardId
+					? { ...current, paymentCreditCardId: defaultCard.id }
+					: current,
+			);
+	}, [open, accountsQuery.data, payableStatementsQuery.data, account]);
 	const balanceDestinationAccounts =
 		accountsQuery.data
 			?.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
