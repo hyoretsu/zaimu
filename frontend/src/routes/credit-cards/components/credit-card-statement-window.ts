@@ -1,7 +1,14 @@
+import { toCents } from "@zaimu/finance/credit-card";
 import type { CreditCard, CreditCardStatement } from "@/lib/api";
+import { getCreditCardStatementDisplayBalance } from "@/lib/credit-card-statement-balance";
 import { getLocalDateKey, getLocalMonthKey } from "@/lib/date";
 
 export type StatementWindowItem = CreditCardStatement & { isEmptyCycle?: boolean };
+
+function isFullyScheduled(statement: StatementWindowItem) {
+	const remaining = toCents(getCreditCardStatementDisplayBalance(statement));
+	return remaining > 0 && toCents(statement.scheduledPaymentAmount ?? 0) >= remaining;
+}
 
 export function getSelectedStatement(
 	statements: StatementWindowItem[],
@@ -16,6 +23,7 @@ export function getSelectedStatement(
 				statement =>
 					!statement.isPaid &&
 					!statement.isForecast &&
+					!isFullyScheduled(statement) &&
 					statement.status !== "CARRIED" &&
 					statement.dueDate.slice(0, 10) >= today,
 			)
