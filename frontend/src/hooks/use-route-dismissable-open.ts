@@ -1,6 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { DialogOpenContext } from "@/components/ui/popup-layer-context";
 
 export function useRouteDismissableOpen({
 	open,
@@ -20,7 +21,9 @@ export function useRouteDismissableOpen({
 		},
 		[onOpenChange],
 	);
-	const isOpen = open ?? internalOpen;
+	const ownerOpen = useContext(DialogOpenContext);
+	// A popup cannot stay open once the dialog that owns it has closed.
+	const isOpen = (open ?? internalOpen) && ownerOpen;
 	useLayoutEffect(() => {
 		if (!router || !isOpen) return;
 		return router.subscribe("onBeforeNavigate", ({ fromLocation, toLocation }) => {
