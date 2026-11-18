@@ -1385,6 +1385,9 @@ namespace public {
     institutionId VarChar(36)?
     institution FinancialInstitution? @relation(fields: [institutionId], references: [id], onDelete: Restrict, index: false)
     contractBook Json?
+    recurrenceId VarChar(36)?
+    recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_recurrence_fkey", index: false)
+    @@index([recurrenceId], map: "Loan_recurrenceId_idx")
     @@index([institutionId], map: "Loan_institutionId_idx")
     currency VarChar(3) @default("BRL")
 
@@ -1516,6 +1519,7 @@ namespace public {
     creditCard CreditCard? @relation(fields: [creditCardId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Recurrence_card_fkey", index: false)
     histories RecurrenceHistory[]
     occurrences RecurrenceOccurrence[]
+    loans Loan[]
     transactions Transaction[]
     purchases CreditPurchaseRecord[]
     debtSplit DebtSplit?
