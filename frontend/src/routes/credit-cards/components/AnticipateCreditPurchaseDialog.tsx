@@ -1,6 +1,6 @@
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { CheckboxField } from "@/components/ui/CheckboxField";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
 import {
 	Dialog,
@@ -41,7 +41,9 @@ export function AnticipateCreditPurchaseDialog({
 		{ length: Math.max(0, purchase.installments - purchase.currentInstallment) },
 		(_, index) => purchase.currentInstallment + index + 1,
 	);
-	const [selected, setSelected] = useState<number[]>(initialValues?.installmentNumbers ?? []);
+	// Prepaying always consumes the end of the plan, so only a quantity is chosen.
+	const [count, setCount] = useState(initialValues?.installmentNumbers?.length ?? 0);
+	const selected = count > 0 ? remaining.slice(-count) : [];
 	const [anticipationDate, setAnticipationDate] = useState(
 		initialValues?.anticipationDate ?? getLocalDateKey(),
 	);
@@ -53,10 +55,6 @@ export function AnticipateCreditPurchaseDialog({
 		Boolean(anticipationDate) &&
 		(discountValue === undefined ||
 			(Number.isFinite(discountValue) && discountValue > 0 && discountValue < estimated));
-	const toggle = (number: number, checked: boolean) =>
-		setSelected(current =>
-			checked ? [...current, number].toSorted((a, b) => a - b) : current.filter(n => n !== number),
-		);
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (!valid || pending) return;
@@ -73,29 +71,24 @@ export function AnticipateCreditPurchaseDialog({
 				<DialogHeader>
 					<DialogTitle>Antecipar parcelas</DialogTitle>
 					<DialogDescription>
-						As parcelas escolhidas passam para a fatura da data da antecipação. O desconto, se
-						houver, é lançado como crédito nessa mesma data.
+						As parcelas antecipadas são retiradas do final do parcelamento e passam para a fatura
+						da data da antecipação. O desconto, se houver, é lançado como crédito nessa mesma
+						data.
 					</DialogDescription>
 				</DialogHeader>
 				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={submit}>
 					<DialogBody>
-						<div className="grid gap-1">
-							<span className="text-sm font-medium">Parcelas a antecipar</span>
-							<div className="flex flex-wrap gap-1">
-								{remaining.map(number => (
-									<CheckboxField
-										checkboxProps={{
-											checked: selected.includes(number),
-											id: `anticipate-installment-${number}`,
-											onCheckedChange: checked => toggle(number, checked === true),
-										}}
-										key={number}
-									>
-										{number}/{purchase.installments}
-									</CheckboxField>
-								))}
-							</div>
-						</div>
+						<CustomSelect
+							label="Quantidade de parcelas a antecipar"
+							onValueChange={value => setCount(Number(value))}
+							options={remaining.map((_, index) => ({
+								label: String(index + 1),
+								value: String(index + 1),
+							}))}
+							placeholder="Selecione"
+							sortOptions={false}
+							value={count > 0 ? String(count) : undefined}
+						/>
 						<DateField
 							autoComplete="off"
 							id="anticipate-credit-purchase-date"
