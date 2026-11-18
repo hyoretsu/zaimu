@@ -142,6 +142,7 @@ export function LoanPaymentsDialog({
 					loanId={loan.id}
 					onClose={() => setSelection(null)}
 					onSave={submitPayment}
+					owner={loan}
 					payment={selection.payment}
 				/>
 			)}

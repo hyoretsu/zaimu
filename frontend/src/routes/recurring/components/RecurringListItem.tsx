@@ -78,6 +78,8 @@ export function RecurringListItem({
 		},
 	];
 	const transaction: Transaction = {
+		...(item.access && { access: item.access }),
+		...(item.ownerId && { ownerId: item.ownerId }),
 		amount: item.amount,
 		bookingCurrency: item.recurrence?.currency ?? "BRL",
 		createdAt: item.startDate,

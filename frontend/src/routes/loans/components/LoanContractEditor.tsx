@@ -8,6 +8,7 @@ import {
 	validateLoanTerms,
 } from "@zaimu/finance/loan-contract";
 import { useState } from "react";
+import { useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -106,6 +107,7 @@ export function LoanContractEditor({
 		queryFn: () => dataService.transactions.getAll(),
 		queryKey: [...queryKeys.loans.all(identity!), "available-disbursements"],
 	});
+	const ownerLabel = useOwnerLabel();
 	const accounts = useQuery({
 		enabled: !!identity && !book,
 		queryFn: () => dataService.accounts.getAll(),
@@ -226,7 +228,7 @@ export function LoanContractEditor({
 											onValueChange={setDisbursementAccountId}
 											options={[
 												{ label: "Não registrar", special: true, value: "" },
-												...(accounts.data ?? [])
+												...writableRows(accounts.data ?? [])
 													.filter(
 														row =>
 															["CASH", "CHECKING"].includes(row.type) &&
@@ -235,7 +237,10 @@ export function LoanContractEditor({
 													)
 													.toSorted(compareFinancialAccountsByDisplayName)
 													.map(row => ({
-														label: getFinancialAccountDisplayName(row),
+														label: ownerLabel(
+															getFinancialAccountDisplayName(row),
+															row,
+														),
 														value: row.id,
 													})),
 												...(transactions.data ?? [])

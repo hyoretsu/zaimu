@@ -58,6 +58,7 @@ export function CreditCardStatementDetails({
 	onAddPurchase: () => void;
 }) {
 	const currencyCode = card.currency ?? "BRL";
+	const readOnly = card.access === "VIEW";
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [editingStatement, setEditingStatement] = useState(false);
@@ -377,6 +378,7 @@ export function CreditCardStatementDetails({
 						<ActionGroup>
 							<Button
 								disabled={
+									readOnly ||
 									detail.isPending ||
 									Boolean(backgroundPending[`${identity}:credit-statement:${statement.id}`])
 								}
@@ -384,6 +386,7 @@ export function CreditCardStatementDetails({
 									setRecoveredAction(null);
 									setEditingStatement(true);
 								}}
+								title={readOnly ? "Somente leitura" : undefined}
 								variant="outline"
 							>
 								<LuPencil aria-hidden="true" />
@@ -418,6 +421,7 @@ export function CreditCardStatementDetails({
 										onRefinance={() => {}}
 										onRefund={() => {}}
 										purchase={purchase}
+										readOnly={readOnly}
 										refinanceDisabled
 										refundDisabled
 									/>
@@ -442,6 +446,7 @@ export function CreditCardStatementDetails({
 									entry.kind === "payment" ? (
 										<CreditCardPaymentRow
 											deleteDisabled={
+												readOnly ||
 												statement.isForecast === true ||
 												pendingDeleteIds.has(entry.payment.id)
 											}
@@ -454,15 +459,20 @@ export function CreditCardStatementDetails({
 									) : (
 										<CreditPurchaseRow
 											anticipateDisabled={
+												readOnly ||
 												displayedStatement.isPaid ||
 												statement.isForecast === true ||
 												rowPending(entry.purchase)
 											}
 											deleteDisabled={
-												statement.isForecast === true || rowPending(entry.purchase)
+												readOnly ||
+												statement.isForecast === true ||
+												rowPending(entry.purchase)
 											}
 											editDisabled={
-												statement.isForecast === true || rowPending(entry.purchase)
+												readOnly ||
+												statement.isForecast === true ||
+												rowPending(entry.purchase)
 											}
 											key={entry.id}
 											onAnticipate={() => {
@@ -498,7 +508,9 @@ export function CreditCardStatementDetails({
 											}}
 											onRefund={() => setManagingRefunds(entry.purchase)}
 											purchase={entry.purchase}
+											readOnly={readOnly}
 											refinanceDisabled={
+												readOnly ||
 												displayedStatement.isPaid ||
 												statement.isForecast === true ||
 												rowPending(entry.purchase) ||
@@ -506,7 +518,9 @@ export function CreditCardStatementDetails({
 												entry.purchase.isSettled === true
 											}
 											refundDisabled={
-												statement.isForecast === true || rowPending(entry.purchase)
+												readOnly ||
+												statement.isForecast === true ||
+												rowPending(entry.purchase)
 											}
 										/>
 									),
@@ -524,21 +538,33 @@ export function CreditCardStatementDetails({
 			</DialogBody>
 			<ActionGroup className="absolute right-3 bottom-3 z-10">
 				<FloatingActionMenu
-					actions={[
-						{ icon: LuPlus, label: "Nova compra", onClick: onAddPurchase },
-						{ icon: LuFileUp, label: "Importar fatura", onClick: () => setIsImportOpen(true) },
-						{
-							disabled:
-								detail.isPending ||
-								Boolean(backgroundPending[`${identity}:credit-statement:${statement.id}`]),
-							icon: LuPencil,
-							label: "Editar fatura",
-							onClick: () => {
-								setRecoveredAction(null);
-								setEditingStatement(true);
-							},
-						},
-					]}
+					actions={
+						readOnly
+							? []
+							: [
+									{ icon: LuPlus, label: "Nova compra", onClick: onAddPurchase },
+									{
+										icon: LuFileUp,
+										label: "Importar fatura",
+										onClick: () => setIsImportOpen(true),
+									},
+									{
+										disabled:
+											detail.isPending ||
+											Boolean(
+												backgroundPending[
+													`${identity}:credit-statement:${statement.id}`
+												],
+											),
+										icon: LuPencil,
+										label: "Editar fatura",
+										onClick: () => {
+											setRecoveredAction(null);
+											setEditingStatement(true);
+										},
+									},
+								]
+					}
 				/>
 			</ActionGroup>
 			<ImportCreditCardStatementDialog

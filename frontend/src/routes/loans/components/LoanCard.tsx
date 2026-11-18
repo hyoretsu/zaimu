@@ -1,7 +1,9 @@
 import { HiBanknotes, HiCheckCircle, HiClock } from "react-icons/hi2";
 import { LuListChecks } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
 import type { Loan } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { formatCurrency } from "./loan-format";
 export function LoanCard({
 	loan,
@@ -28,7 +30,7 @@ export function LoanCard({
 		: `${loan.interestRate * 100}% p.m.`;
 
 	return (
-		<div className="card space-y-4 p-4">
+		<div className={cn("card space-y-4 p-4", ownerStripeClass(loan))}>
 			{/* Header */}
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 flex-1 items-center gap-3">
@@ -40,7 +42,12 @@ export function LoanCard({
 						{isPaid ? <HiCheckCircle className="h-6 w-6" /> : <HiBanknotes className="h-6 w-6" />}
 					</div>
 					<div className="min-w-0 flex-1">
-						<p className="text-foreground truncate font-semibold">{loan.lender}</p>
+						<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+							<p className="text-foreground truncate font-semibold">{loan.lender}</p>
+							{isForeign(loan) && (
+								<OwnerBadge access={loan.access ?? "OWNER"} ownerId={loan.ownerId ?? ""} />
+							)}
+						</div>
 						<p className="text-foreground-muted text-xs">{loan.description || rate}</p>
 					</div>
 				</div>

@@ -102,7 +102,9 @@ export function CardAdjustmentForm({
 								setStatementDate(null);
 							}}
 							options={cards
-								.filter(item => card || !item.ignoreStatementsBefore)
+								.filter(
+									item => item.access !== "VIEW" && (card || !item.ignoreStatementsBefore),
+								)
 								.map(item => ({
 									label: getCreditCardDisplayName(item),
 									value: item.id,

@@ -12,6 +12,8 @@ export interface ItemAction {
 	icon: ReactNode;
 	onClick?: () => void;
 	onConfirm?: () => void | Promise<void>;
+	/** Kept visible on records the user can only read (non-mutating actions). */
+	readOnlyAllowed?: boolean;
 	text: string;
 }
 

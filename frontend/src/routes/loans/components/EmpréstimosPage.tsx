@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 import { LuChartNoAxesCombined, LuPlus, LuScale } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { isReadOnly } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -174,7 +175,11 @@ export function EmpréstimosPage() {
 									isPaid={paid}
 									key={loan.id}
 									loan={loan}
-									onPayments={() => setSelected(loan)}
+									onPayments={
+										isReadOnly(loan) && loan.needsPaymentReview
+											? undefined
+											: () => setSelected(loan)
+									}
 								/>
 							))}
 						</div>
@@ -199,7 +204,7 @@ export function EmpréstimosPage() {
 				/>
 			)}
 			{selected && !selected.needsPaymentReview && (
-				<LoanContractDialog loanId={selected.id} onClose={() => setSelected(null)} />
+				<LoanContractDialog loan={selected} loanId={selected.id} onClose={() => setSelected(null)} />
 			)}
 			{selected?.needsPaymentReview && (
 				<LoanPaymentsDialog

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { FinancialAccount } from "@/lib/api";
@@ -17,9 +18,25 @@ export function RecurrenceAccountFields({
 	disabled?: boolean;
 	set: <K extends keyof UnifiedRecurringDraft>(key: K, value: UnifiedRecurringDraft[K]) => void;
 }) {
-	const balanceOptions = accounts
-		.filter(account => ["CHECKING", "SAVINGS", "CASH"].includes(account.type))
-		.map(account => ({ label: getFinancialAccountOptionLabel(account), value: account.id }));
+	const ownerLabel = useOwnerLabel();
+	const balanceAccounts = writableRows(accounts).filter(account =>
+		["CHECKING", "SAVINGS", "CASH"].includes(account.type),
+	);
+	const toOption = (account: FinancialAccount) => ({
+		label: ownerLabel(getFinancialAccountOptionLabel(account), account),
+		value: account.id,
+	});
+	// Items of different owners cannot be combined in one recurrence.
+	const originAccount = accounts.find(account => account.id === draft.originFinancialAccountId);
+	const destinationAccount = accounts.find(account => account.id === draft.destinationFinancialAccountId);
+	const originOptions = sameOwnerRows(
+		balanceAccounts,
+		draft.movement === "TRANSFER" ? destinationAccount : undefined,
+	).map(toOption);
+	const destinationOptions = sameOwnerRows(
+		balanceAccounts,
+		draft.movement === "TRANSFER" ? originAccount : undefined,
+	).map(toOption);
 	const identity = useCacheIdentity();
 	const needsCard = ["CARD_PURCHASE", "CARD_PAYMENT"].includes(draft.movement);
 	const cards = useQuery({
@@ -33,12 +50,18 @@ export function RecurrenceAccountFields({
 	const currentCardOption = currentCardAccount
 		? [{ label: getFinancialAccountOptionLabel(currentCardAccount), value: draft.creditCardId }]
 		: [];
-	const cardOptions = (cards.data ?? []).map(card => ({
-		label: accounts.find(account => account.id === card.financialAccountId)
-			? getFinancialAccountOptionLabel(
-					accounts.find(account => account.id === card.financialAccountId)!,
-				)
-			: (card.accountName ?? "Cartão"),
+	const cardOptions = sameOwnerRows(
+		writableRows(cards.data ?? []),
+		draft.movement === "CARD_PAYMENT" ? originAccount : undefined,
+	).map(card => ({
+		label: ownerLabel(
+			accounts.find(account => account.id === card.financialAccountId)
+				? getFinancialAccountOptionLabel(
+						accounts.find(account => account.id === card.financialAccountId)!,
+					)
+				: (card.accountName ?? "Cartão"),
+			card,
+		),
 		value: card.id,
 	}));
 
@@ -59,7 +82,7 @@ export function RecurrenceAccountFields({
 									primaryCurrency(accounts.find(account => account.id === value)) ?? "BRL",
 								);
 						}}
-						options={balanceOptions}
+						options={originOptions}
 						placeholder="Selecione conta de saída"
 						required
 						searchable
@@ -80,7 +103,7 @@ export function RecurrenceAccountFields({
 									primaryCurrency(accounts.find(account => account.id === value)) ?? "BRL",
 								);
 						}}
-						options={balanceOptions.filter(
+						options={destinationOptions.filter(
 							option =>
 								draft.movement !== "TRANSFER" ||
 								option.value !== draft.originFinancialAccountId,

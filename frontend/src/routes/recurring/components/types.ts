@@ -5,6 +5,9 @@ export type RecurringSource = "recurring";
 export type RecurringDirection = "INCOME" | "EXPENSE" | "TRANSFER";
 
 export interface RecurringListItemData {
+	/** Present only on other people's records; absent means the signed-in user's own. */
+	access?: "EDIT" | "OWNER" | "VIEW";
+	ownerId?: string;
 	recurrence?: Recurrence;
 	financialAccountId?: string;
 	destinationName?: string;

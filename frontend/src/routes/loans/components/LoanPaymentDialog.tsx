@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { roundMoney } from "@zaimu/finance/money";
 import { useState } from "react";
 import { LuCopy } from "react-icons/lu";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
@@ -38,6 +39,7 @@ export interface LoanPaymentDraft {
 }
 export function LoanPaymentDialog({
 	loanId,
+	owner,
 	payment,
 	advanceType,
 	initialDate,
@@ -48,6 +50,8 @@ export function LoanPaymentDialog({
 	initialDate?: string;
 	initialDraft?: LoanPaymentDraft;
 	loanId: string;
+	/** The loan's ownership, to offer only accounts of the same owner. */
+	owner?: object;
 	payment?: LoanPayment;
 	advanceType?: "FRONT" | "BACK";
 	onSave: (input: LoanPaymentInput, draft: LoanPaymentDraft) => void;
@@ -59,6 +63,7 @@ export function LoanPaymentDialog({
 	);
 	const [accountId, setAccountId] = useState(initialDraft?.accountId ?? "");
 	const [amount, setAmount] = useState(initialDraft?.amount ?? "");
+	const ownerLabel = useOwnerLabel();
 	const accounts = useQuery({
 		enabled: !!identity,
 		queryFn: () => dataService.accounts.getAll(),
@@ -130,14 +135,17 @@ export function LoanPaymentDialog({
 										}}
 										options={[
 											{ label: "Sem conta específica", special: true, value: "" },
-											...(accounts.data ?? [])
+											...sameOwnerRows(writableRows(accounts.data ?? []), owner)
 												.filter(account =>
 													["CHECKING", "CASH", "SAVINGS", "INVESTMENT"].includes(
 														account.type,
 													),
 												)
 												.map(account => ({
-													label: `${account.name} (${primaryCurrency(account) ?? "BRL"})`,
+													label: ownerLabel(
+														`${account.name} (${primaryCurrency(account) ?? "BRL"})`,
+														account,
+													),
 													value: account.id,
 												})),
 										]}

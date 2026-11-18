@@ -8,6 +8,7 @@ import {
 } from "@zaimu/finance/loan-contract";
 import { useRef, useState } from "react";
 import { LuCalculator, LuCheck } from "react-icons/lu";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -30,8 +31,11 @@ export function LoanOperationForm({
 	book,
 	onChanged,
 	initial,
+	owner,
 }: {
 	book: LoanContractBook;
+	/** The loan's ownership, to offer only accounts of the same owner. */
+	owner?: object;
 	onChanged: () => Promise<void>;
 	initial?: { input: LoanSimulationInput; accountId: string };
 }) {
@@ -52,6 +56,7 @@ export function LoanOperationForm({
 	const [preview, setPreview] = useState<LoanSimulation | null>(null);
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState("");
+	const ownerLabel = useOwnerLabel();
 	const accounts = useQuery({
 		enabled: !!identity,
 		queryFn: () => dataService.accounts.getAll(),
@@ -239,10 +244,10 @@ export function LoanOperationForm({
 					}}
 					options={[
 						{ label: "Sem conta específica", special: true, value: "" },
-						...(accounts.data ?? [])
+						...sameOwnerRows(writableRows(accounts.data ?? []), owner)
 							.filter(row => ["CASH", "CHECKING", "SAVINGS", "INVESTMENT"].includes(row.type))
 							.map(row => ({
-								label: `${row.name} (${primaryCurrency(row) ?? "BRL"})`,
+								label: ownerLabel(`${row.name} (${primaryCurrency(row) ?? "BRL"})`, row),
 								value: row.id,
 							})),
 					]}

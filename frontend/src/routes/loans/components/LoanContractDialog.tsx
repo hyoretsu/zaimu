@@ -6,6 +6,7 @@ import {
 } from "@zaimu/finance/loan-contract";
 import { useState } from "react";
 import { LuArrowRightLeft, LuPencil, LuUndo2 } from "react-icons/lu";
+import { isReadOnly, type Ownable } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import {
@@ -31,7 +32,10 @@ export function LoanContractDialog({
 	loanId,
 	onClose,
 	initial,
+	loan,
 }: {
+	/** Ownership of the loan; `access === "VIEW"` turns the dialog read-only. */
+	loan?: Ownable;
 	loanId: string;
 	onClose: () => void;
 	initial?: { input: LoanSimulationInput; accountId: string };
@@ -51,6 +55,7 @@ export function LoanContractDialog({
 		await client.invalidateQueries({ queryKey: queryKeys.accounts.all(identity!) });
 		await client.invalidateQueries({ queryKey: ["identity", identity, "dashboard"] });
 	};
+	const readOnly = isReadOnly(loan);
 	const version = book.data ? activeLoanVersion(book.data) : null;
 	const rows = book.data ? outstandingLoanSchedule(book.data) : [];
 	return (
@@ -88,30 +93,32 @@ export function LoanContractDialog({
 							</div>
 						) : book.data && version ? (
 							<div className="space-y-4">
-								<ActionGroup>
-									<Button onClick={() => setEdit(true)} variant="outline">
-										<LuPencil />
-										Editar contrato
-									</Button>
-									{rows.length > 0 && (
-										<>
-											<Button
-												onClick={() => setRestructure("RENEGOTIATE")}
-												variant="outline"
-											>
-												<LuArrowRightLeft />
-												Renegociar
-											</Button>
-											<Button
-												onClick={() => setRestructure("PORTABILITY")}
-												variant="outline"
-											>
-												<LuArrowRightLeft />
-												Portabilidade
-											</Button>
-										</>
-									)}
-								</ActionGroup>
+								{!readOnly && (
+									<ActionGroup>
+										<Button onClick={() => setEdit(true)} variant="outline">
+											<LuPencil />
+											Editar contrato
+										</Button>
+										{rows.length > 0 && (
+											<>
+												<Button
+													onClick={() => setRestructure("RENEGOTIATE")}
+													variant="outline"
+												>
+													<LuArrowRightLeft />
+													Renegociar
+												</Button>
+												<Button
+													onClick={() => setRestructure("PORTABILITY")}
+													variant="outline"
+												>
+													<LuArrowRightLeft />
+													Portabilidade
+												</Button>
+											</>
+										)}
+									</ActionGroup>
+								)}
 								<p>
 									{version.terms.amortization} | {version.terms.totalInstallments} parcelas
 									| Revisão {book.data.revision}
@@ -121,20 +128,25 @@ export function LoanContractDialog({
 										Credor legado preservado. Associe instituição em Editar contrato.
 									</p>
 								)}
-								<FormSection
-									defaultExpanded
-									summary={
-										rows.length ? `${rows.length} parcelas pendentes` : "Contrato quitado"
-									}
-									title="Pagamentos e antecipação"
-								>
-									<LoanOperationForm
-										book={book.data}
-										initial={initial}
-										key={book.data.revision}
-										onChanged={refresh}
-									/>
-								</FormSection>
+								{!readOnly && (
+									<FormSection
+										defaultExpanded
+										summary={
+											rows.length
+												? `${rows.length} parcelas pendentes`
+												: "Contrato quitado"
+										}
+										title="Pagamentos e antecipação"
+									>
+										<LoanOperationForm
+											book={book.data}
+											initial={initial}
+											key={book.data.revision}
+											onChanged={refresh}
+											owner={loan}
+										/>
+									</FormSection>
+								)}
 								<FormSection summary={`${rows.length} parcelas pendentes`} title="Cronograma">
 									{rows.map(row => (
 										<LoanInstallmentRow
@@ -168,7 +180,8 @@ export function LoanContractDialog({
 											<strong>
 												{formatCurrency(row.amount, version.terms.currency)}
 											</strong>
-											{book.data!.versions.at(-1)?.receiptId === row.id &&
+											{!readOnly &&
+												book.data!.versions.at(-1)?.receiptId === row.id &&
 												!book.data!.receipts.some(
 													receipt => receipt.reversesId === row.id,
 												) &&

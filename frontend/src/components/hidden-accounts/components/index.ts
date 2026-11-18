@@ -1,1 +1,1 @@
-export { HiddenAccountRow } from "./HiddenAccountRow";
+export { type HiddenAccount, HiddenAccountRow } from "./HiddenAccountRow";

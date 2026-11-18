@@ -1,13 +1,6 @@
-import type { FinancialAccountLabel } from "@/lib/financial-account";
-import { HiddenAccountRow } from "./components";
+import { type HiddenAccount, HiddenAccountRow } from "./components";
 
-export function HiddenAccountsList({
-	accounts,
-	title,
-}: {
-	accounts: (FinancialAccountLabel & { id: string })[];
-	title: string;
-}) {
+export function HiddenAccountsList({ accounts, title }: { accounts: HiddenAccount[]; title: string }) {
 	if (!accounts.length) return null;
 	return (
 		<section className="grid gap-3">

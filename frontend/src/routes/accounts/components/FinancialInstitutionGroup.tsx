@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { LuLandmark, LuList, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { ownerAccent, OwnerBadge } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
@@ -49,11 +50,18 @@ export function FinancialInstitutionGroup({
 	const groupId = institution?.id ?? "unassigned";
 	const listOpen = openInstitutionId === groupId && !hasStatement;
 	const balances = accounts.flatMap(getFinancialAccountMoneyPositions);
+	const allReadOnly = accounts.every(account => account.access === "VIEW");
+	const owners = new Set(accounts.map(account => account.ownerId ?? ""));
+	const groupOwnerId = owners.size === 1 ? [...owners][0] : "";
+	const groupAccess = accounts[0]?.access;
+	const sharedGroup = Boolean(groupOwnerId) && groupAccess !== undefined && groupAccess !== "OWNER";
 	const Icon = institution ? LuLandmark : LuWalletCards;
 	const title = institution?.name ?? "Sem instituição";
 
 	return (
-		<article className="bg-card shadow-card hover:border-primary/30 flex min-w-0 flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5">
+		<article
+			className={`bg-card shadow-card hover:border-primary/30 flex min-w-0 flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${sharedGroup ? `border-l-4 ${ownerAccent(groupOwnerId).stripe}` : ""}`}
+		>
 			<div className="flex min-w-0 items-start justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">
 					<span className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-2xl">
@@ -61,13 +69,18 @@ export function FinancialInstitutionGroup({
 					</span>
 					<div className="min-w-0">
 						<h2 className="truncate text-lg font-bold">{title}</h2>
-						<AppBadge className="mt-1" variant="secondary">
-							{accounts.length} {accounts.length === 1 ? "conta" : "contas"}
-						</AppBadge>
+						<div className="mt-1 flex flex-wrap items-center gap-1.5">
+							<AppBadge variant="secondary">
+								{accounts.length} {accounts.length === 1 ? "conta" : "contas"}
+							</AppBadge>
+							{sharedGroup && (
+								<OwnerBadge access={groupAccess ?? "OWNER"} ownerId={groupOwnerId} />
+							)}
+						</div>
 					</div>
 				</div>
 				<ActionGroup className="shrink-0 justify-end">
-					{institution && (
+					{institution && !allReadOnly && (
 						<InstitutionActions institution={institution} onDelete={onDeleteInstitution} />
 					)}
 				</ActionGroup>
@@ -79,14 +92,16 @@ export function FinancialInstitutionGroup({
 				</p>
 			</div>
 			<div className="grid gap-2 [&>button]:w-full">
-				<CreateFinancialAccountDialog
-					contextual
-					defaultInstitutionId={institution?.id ?? null}
-					institutions={institutions}
-					onCreate={onCreate}
-					pending={pending}
-					rewardAccounts={rewardAccounts}
-				/>
+				{!allReadOnly && (
+					<CreateFinancialAccountDialog
+						contextual
+						defaultInstitutionId={institution?.id ?? null}
+						institutions={institutions}
+						onCreate={onCreate}
+						pending={pending}
+						rewardAccounts={rewardAccounts}
+					/>
+				)}
 				<Button
 					className="w-full cursor-pointer"
 					onClick={() =>

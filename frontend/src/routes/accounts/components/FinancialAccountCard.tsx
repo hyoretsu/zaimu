@@ -17,6 +17,7 @@ import {
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { ownerAccent, OwnerBadge } from "@/components/sharing";
 import {
 	ImportTransactionsDialog,
 	supportsTransactionImport,
@@ -26,6 +27,7 @@ import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
@@ -82,20 +84,23 @@ export function FinancialAccountCard({
 	const [adjustingBalance, setAdjustingBalance] = useState(false);
 	const [importOpen, setImportOpen] = useState(false);
 	const [reviewingImportId, setReviewingImportId] = useState<string | null>(null);
+	const readOnly = account.access === "VIEW";
+	const shared = account.access !== undefined && account.access !== "OWNER" && Boolean(account.ownerId);
 	const config = accountType[account.type];
 	const Icon = config.icon;
 	const displayName = getFinancialAccountDisplayName(account);
 	const typeLabel = getFinancialAccountTypeLabel(account.type);
 	const listName = getFinancialAccountTitle(account);
 	const canAdjustBalance =
+		!readOnly &&
 		account.type !== "CREDIT_CARD" &&
 		(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK");
-	const canImport = account.type !== "CREDIT_CARD" && account.type !== "REWARDS";
+	const canImport = !readOnly && account.type !== "CREDIT_CARD" && account.type !== "REWARDS";
 	const importSupported = supportsTransactionImport(account);
 	const accountHasCustomTitle = Boolean(account.name?.trim() && listName !== typeLabel);
 	return (
 		<article
-			className={`group bg-card shadow-card hover:border-primary/30 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
+			className={`group bg-card shadow-card hover:border-primary/30 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${shared ? `border-l-4 ${ownerAccent(account.ownerId!).stripe}` : ""} ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
 		>
 			<div className="flex min-h-16 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 				<div className="flex min-w-0 flex-1 items-start gap-3">
@@ -104,6 +109,13 @@ export function FinancialAccountCard({
 					</span>
 					<div className="min-w-0">
 						<h2 className="text-base leading-snug font-bold break-words">{listName}</h2>
+						{shared && (
+							<OwnerBadge
+								access={account.access ?? "OWNER"}
+								className="mt-1"
+								ownerId={account.ownerId ?? ""}
+							/>
+						)}
 						{institutionName && (
 							<p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-sm">
 								<LuLandmark className="size-3.5 shrink-0" />
@@ -118,89 +130,106 @@ export function FinancialAccountCard({
 					</div>
 				</div>
 				<div className="flex shrink-0 items-center gap-2 self-end sm:self-start">
-					<CreateFinancialAccountDialog
-						account={account}
-						contextual
-						iconOnly
-						institutions={institutions}
-						onCreate={async () => undefined}
-						onUpdate={onUpdate}
-						pending={false}
-						rewardAccounts={rewardAccounts}
-					/>
-					<Popover onOpenChange={setMenuOpen} open={menuOpen}>
-						<PopoverTrigger asChild>
-							<Button
-								aria-label={`Mais ações de ${displayName}`}
-								className="cursor-pointer"
-								size="icon-sm"
-								variant="outline"
-							>
-								<LuEllipsis />
-							</Button>
-						</PopoverTrigger>
-						<PopoverContent align="end" className="flex w-56 flex-col gap-2 p-2">
-							<Button
-								className="w-full cursor-pointer justify-start"
-								onClick={() => {
-									setMenuOpen(false);
-									setTransferOpen(true);
-								}}
-								size="sm"
-								variant="outline"
-							>
-								<LuSend /> Transferir conta
-							</Button>
-							{canAdjustBalance && (
+					{readOnly ? (
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<span
+									aria-label="Somente leitura"
+									className="text-muted-foreground inline-flex size-8 items-center justify-center"
+									role="img"
+								>
+									<LuEye aria-hidden className="size-4" />
+								</span>
+							</TooltipTrigger>
+							<TooltipContent>Somente leitura</TooltipContent>
+						</Tooltip>
+					) : (
+						<CreateFinancialAccountDialog
+							account={account}
+							contextual
+							iconOnly
+							institutions={institutions}
+							onCreate={async () => undefined}
+							onUpdate={onUpdate}
+							pending={false}
+							rewardAccounts={rewardAccounts}
+						/>
+					)}
+					{!readOnly && (
+						<Popover onOpenChange={setMenuOpen} open={menuOpen}>
+							<PopoverTrigger asChild>
+								<Button
+									aria-label={`Mais ações de ${displayName}`}
+									className="cursor-pointer"
+									size="icon-sm"
+									variant="outline"
+								>
+									<LuEllipsis />
+								</Button>
+							</PopoverTrigger>
+							<PopoverContent align="end" className="flex w-56 flex-col gap-2 p-2">
 								<Button
 									className="w-full cursor-pointer justify-start"
 									onClick={() => {
 										setMenuOpen(false);
-										setAdjustingBalance(true);
+										setTransferOpen(true);
 									}}
 									size="sm"
 									variant="outline"
 								>
-									<LuScale /> Ajustes de saldo
+									<LuSend /> Transferir conta
 								</Button>
-							)}
-							{canImport && (
+								{canAdjustBalance && (
+									<Button
+										className="w-full cursor-pointer justify-start"
+										onClick={() => {
+											setMenuOpen(false);
+											setAdjustingBalance(true);
+										}}
+										size="sm"
+										variant="outline"
+									>
+										<LuScale /> Ajustes de saldo
+									</Button>
+								)}
+								{canImport && (
+									<Button
+										className="w-full cursor-pointer justify-start disabled:cursor-not-allowed"
+										disabled={!importSupported}
+										onClick={() => {
+											setMenuOpen(false);
+											setImportOpen(true);
+										}}
+										size="sm"
+										variant="outline"
+									>
+										<LuFileUp /> Importar extrato
+									</Button>
+								)}
+								{account.type !== "CREDIT_CARD" && (
+									<RecalculateAccountYieldButton account={account} />
+								)}
 								<Button
-									className="w-full cursor-pointer justify-start disabled:cursor-not-allowed"
-									disabled={!importSupported}
-									onClick={() => {
-										setMenuOpen(false);
-										setImportOpen(true);
-									}}
+									className="w-full cursor-pointer justify-start"
+									onClick={onHide}
 									size="sm"
 									variant="outline"
 								>
-									<LuFileUp /> Importar extrato
+									{account.isHidden ? <LuEye /> : <LuEyeOff />}
+									{account.isHidden ? "Mostrar conta" : "Esconder conta"}
 								</Button>
-							)}
-							{account.type !== "CREDIT_CARD" && (
-								<RecalculateAccountYieldButton account={account} />
-							)}
-							<Button
-								className="w-full cursor-pointer justify-start"
-								onClick={onHide}
-								size="sm"
-								variant="outline"
-							>
-								{account.isHidden ? <LuEye /> : <LuEyeOff />}
-								{account.isHidden ? "Mostrar conta" : "Esconder conta"}
-							</Button>
-							<ConfirmActionButton
-								className="w-full cursor-pointer justify-start"
-								confirmation={`Excluir ${displayName} permanentemente?`}
-								onConfirm={onDelete}
-								size="sm"
-								variant="destructive"
-							>
-								<LuTrash2 /> Excluir conta
-							</ConfirmActionButton>
-						</PopoverContent>
-					</Popover>
+								<ConfirmActionButton
+									className="w-full cursor-pointer justify-start"
+									confirmation={`Excluir ${displayName} permanentemente?`}
+									onConfirm={onDelete}
+									size="sm"
+									variant="destructive"
+								>
+									<LuTrash2 /> Excluir conta
+								</ConfirmActionButton>
+							</PopoverContent>
+						</Popover>
+					)}
 				</div>
 			</div>
 			<div className="border-border/70 mt-6 border-t pt-4">
@@ -289,12 +318,14 @@ export function FinancialAccountCard({
 						/>
 					</>
 				) : null}
-				<AccountTransferDialog
-					accountId={account.id}
-					hideTrigger
-					onOpenChange={setTransferOpen}
-					open={transferOpen}
-				/>
+				{!readOnly && (
+					<AccountTransferDialog
+						accountId={account.id}
+						hideTrigger
+						onOpenChange={setTransferOpen}
+						open={transferOpen}
+					/>
+				)}
 				{canAdjustBalance && (
 					<BalanceAdjustmentsDialog
 						account={account}

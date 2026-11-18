@@ -3,6 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -82,6 +83,7 @@ export function EditTransactionForm({
 		currency: transaction?.bookingCurrency ?? "BRL",
 	}));
 	const [description, setDescription] = useDebouncedInput(transaction?.description ?? "", () => undefined);
+	const ownerLabel = useOwnerLabel();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
 		queryFn: () => dataService.accounts.getAll(),
@@ -179,10 +181,14 @@ export function EditTransactionForm({
 	});
 
 	if (!transaction || !draft) return null;
-	const balanceDestinationAccounts =
-		accountsQuery.data
-			?.filter(account => account.type !== "CREDIT_CARD")
-			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
+	const writableAccounts = writableRows(accountsQuery.data ?? []);
+	const selectedOrigin = accountsQuery.data?.find(item => item.id === draft.originFinancialAccountId);
+	const balanceDestinationAccounts = sameOwnerRows(
+		writableAccounts
+			.filter(account => account.type !== "CREDIT_CARD")
+			.toSorted(compareFinancialAccountsByOptionLabel),
+		draft.type === "TRANSFER" ? selectedOrigin : undefined,
+	);
 	const pointsConversion = getPointsConversion({
 		destination: accountsQuery.data?.find(item => item.id === draft.destinationFinancialAccountId),
 		hasCard: Boolean(draft.paymentCreditCardId),
@@ -191,18 +197,24 @@ export function EditTransactionForm({
 	});
 	const counterpartValue =
 		pointsConversion.counterpart === "payment" ? draft.paymentAmount : draft.destinationAmount;
-	const incomeDestinationAccounts =
-		accountsQuery.data
-			?.filter(account => account.type !== "CREDIT_CARD")
-			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
-	const sourceAccounts = getTransactionSourceAccounts(accountsQuery.data ?? [])
-		.filter(account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId)
+	const incomeDestinationAccounts = writableAccounts
+		.filter(account => account.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
+	const sourceAccounts = sameOwnerRows(
+		getTransactionSourceAccounts(writableAccounts)
+			.filter(
+				account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId,
+			)
+			.toSorted(compareFinancialAccountsByOptionLabel),
+		draft.type === "TRANSFER"
+			? accountsQuery.data?.find(item => item.id === draft.destinationFinancialAccountId)
+			: undefined,
+	);
 	const primaryAccounts = draft.type === "INCOME" ? incomeDestinationAccounts : sourceAccounts;
 	const primaryAccountId =
 		draft.type === "INCOME" ? draft.destinationFinancialAccountId : draft.originFinancialAccountId;
 	const primaryAccountOptions = primaryAccounts.map(account => ({
-		label: getFinancialAccountOptionLabel(account),
+		label: ownerLabel(getFinancialAccountOptionLabel(account), account),
 		value: account.id,
 	}));
 	if (primaryAccountId && !primaryAccountOptions.some(option => option.value === primaryAccountId)) {
@@ -213,8 +225,11 @@ export function EditTransactionForm({
 			value: primaryAccountId,
 		});
 	}
-	const paymentCardOptions = (payableStatementsQuery.data ?? []).map(card => ({
-		label: getCreditCardDisplayName(card),
+	const paymentCardOptions = sameOwnerRows(
+		writableRows(payableStatementsQuery.data ?? []),
+		accountsQuery.data?.find(item => item.id === draft.originFinancialAccountId),
+	).map(card => ({
+		label: ownerLabel(getCreditCardDisplayName(card), card),
 		value: card.id,
 	}));
 	if (
@@ -461,7 +476,10 @@ export function EditTransactionForm({
 										...balanceDestinationAccounts
 											.filter(account => account.id !== draft.originFinancialAccountId)
 											.map(account => ({
-												label: getFinancialAccountOptionLabel(account),
+												label: ownerLabel(
+													getFinancialAccountOptionLabel(account),
+													account,
+												),
 												value: account.id,
 											})),
 										...(draft.destinationFinancialAccountId &&

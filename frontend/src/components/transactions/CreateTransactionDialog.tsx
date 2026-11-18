@@ -3,6 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -118,6 +119,7 @@ export function CreateTransactionDialog({
 			};
 		});
 	}, [account?.id, open]);
+	const ownerLabel = useOwnerLabel();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
 		queryFn: () => dataService.accounts.getAll(),
@@ -145,21 +147,32 @@ export function CreateTransactionDialog({
 		queryFn: () => dataService.creditCards.getAll(),
 		queryKey: queryKeys.creditCards.list(identity!),
 	});
-	const balanceDestinationAccounts =
-		accountsQuery.data
-			?.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
-			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
-	const transferDestinationAccounts =
-		accountsQuery.data
-			?.filter(account => account.type !== "CREDIT_CARD")
-			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
-	const incomeDestinationAccounts =
-		accountsQuery.data
-			?.filter(account => account.type !== "CREDIT_CARD")
-			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
-	const sourceAccounts = getTransactionSourceAccounts(accountsQuery.data ?? [])
-		.filter(account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId)
+	const writableAccounts = writableRows(accountsQuery.data ?? []);
+	const balanceDestinationAccounts = writableAccounts
+		.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
 		.toSorted(compareFinancialAccountsByOptionLabel);
+	const transferOriginAccount = writableAccounts.find(
+		item => item.id === (account?.id ?? draft.originFinancialAccountId),
+	);
+	const transferDestinationAccounts = sameOwnerRows(
+		writableAccounts
+			.filter(account => account.type !== "CREDIT_CARD")
+			.toSorted(compareFinancialAccountsByOptionLabel),
+		draft.type === "TRANSFER" ? transferOriginAccount : undefined,
+	);
+	const incomeDestinationAccounts = writableAccounts
+		.filter(account => account.type !== "CREDIT_CARD")
+		.toSorted(compareFinancialAccountsByOptionLabel);
+	const sourceAccounts = sameOwnerRows(
+		getTransactionSourceAccounts(writableAccounts)
+			.filter(
+				account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId,
+			)
+			.toSorted(compareFinancialAccountsByOptionLabel),
+		draft.type === "TRANSFER"
+			? writableAccounts.find(item => item.id === draft.destinationFinancialAccountId)
+			: undefined,
+	);
 	const primaryAccounts =
 		draft.type === "INCOME"
 			? incomeDestinationAccounts
@@ -424,8 +437,14 @@ export function CreateTransactionDialog({
 										}));
 										setIsDebt(false);
 									}}
-									options={(payableStatementsQuery.data ?? []).map(card => ({
-										label: getCreditCardDisplayName(card),
+									options={sameOwnerRows(
+										writableRows(payableStatementsQuery.data ?? []),
+										accountsQuery.data?.find(
+											item =>
+												item.id === (account?.id ?? draft.originFinancialAccountId),
+										),
+									).map(card => ({
+										label: ownerLabel(getCreditCardDisplayName(card), card),
 										value: card.id,
 									}))}
 									placeholder="Nenhum cartão selecionado"
@@ -498,7 +517,10 @@ export function CreateTransactionDialog({
 											)
 										}
 										options={primaryAccounts.map(account => ({
-											label: getFinancialAccountOptionLabel(account),
+											label: ownerLabel(
+												getFinancialAccountOptionLabel(account),
+												account,
+											),
 											value: account.id,
 										}))}
 										placeholder="Selecione a conta"
@@ -525,7 +547,10 @@ export function CreateTransactionDialog({
 										options={transferDestinationAccounts
 											.filter(account => account.id !== draft.originFinancialAccountId)
 											.map(account => ({
-												label: getFinancialAccountOptionLabel(account),
+												label: ownerLabel(
+													getFinancialAccountOptionLabel(account),
+													account,
+												),
 												value: account.id,
 											}))}
 										placeholder="Selecione o destino"

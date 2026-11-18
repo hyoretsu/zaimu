@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { LuCalendarClock, LuPlus, LuReceiptText, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { ownerAccent, OwnerBadge } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Progress } from "@/components/ui/Progress";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import type { CreditCard } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { formatLocalDate } from "@/lib/date";
@@ -20,6 +22,8 @@ export function CreditCardOverviewCard({
 	managementActions?: ReactNode;
 }) {
 	const currencyCode = card.currency ?? "BRL";
+	const readOnly = card.access === "VIEW";
+	const shared = card.access !== undefined && card.access !== "OWNER";
 	const statement = card.currentStatement;
 	const currentBill = Math.max(0, statement?.balanceAmount ?? 0);
 	const limit = card.limit;
@@ -27,7 +31,9 @@ export function CreditCardOverviewCard({
 		limit.effectiveLimit > 0 ? Math.min(100, (limit.usedLimit / limit.effectiveLimit) * 100) : 0;
 
 	return (
-		<article className="bg-card shadow-card flex h-full flex-col overflow-hidden rounded-3xl border">
+		<article
+			className={`bg-card shadow-card flex h-full flex-col overflow-hidden rounded-3xl border ${shared && card.ownerId ? `border-l-4 ${ownerAccent(card.ownerId).stripe}` : ""}`}
+		>
 			<div className="bg-brand-indigo relative min-h-44 overflow-hidden p-6 text-white">
 				<div className="bg-brand-yellow/25 absolute -top-16 -right-12 size-48 rounded-full" />
 				<div className="absolute -bottom-20 -left-12 size-44 rounded-full border-[28px] border-white/10" />
@@ -41,6 +47,11 @@ export function CreditCardOverviewCard({
 				</div>
 				<div className="relative mt-7">
 					<h2 className="text-xl font-bold">{getCreditCardDisplayName(card)}</h2>
+					{shared && (
+						<span className="bg-card mt-1 inline-flex rounded-full">
+							<OwnerBadge access={card.access ?? "OWNER"} ownerId={card.ownerId ?? ""} />
+						</span>
+					)}
 					<div className="mt-1 flex items-center justify-between gap-2">
 						<p className="text-sm text-white/65">vencimento dia {card.dueDay}</p>
 					</div>
@@ -109,9 +120,22 @@ export function CreditCardOverviewCard({
 						>
 							<LuReceiptText /> Ver faturas
 						</Button>
-						<Button className="w-full cursor-pointer" onClick={onAddPurchase}>
-							<LuPlus /> Registrar compra
-						</Button>
+						{readOnly ? (
+							<Tooltip>
+								<TooltipTrigger asChild>
+									<span className="w-full">
+										<Button className="w-full" disabled>
+											<LuPlus /> Registrar compra
+										</Button>
+									</span>
+								</TooltipTrigger>
+								<TooltipContent>Somente leitura</TooltipContent>
+							</Tooltip>
+						) : (
+							<Button className="w-full cursor-pointer" onClick={onAddPurchase}>
+								<LuPlus /> Registrar compra
+							</Button>
+						)}
 					</div>
 				</div>
 			</div>

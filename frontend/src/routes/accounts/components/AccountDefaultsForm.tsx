@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { isReadOnly, useAccountOptionLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
@@ -7,7 +8,6 @@ import { type AccountDefaultsDraft, saveAccountDefaults } from "@/lib/account-de
 import type { FinancialAccount } from "@/lib/api";
 import { runBackgroundModalAction } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { useCacheIdentity } from "@/lib/query-cache";
 
 export type { AccountDefaultsDraft } from "@/lib/account-defaults";
@@ -40,10 +40,11 @@ export function AccountDefaultsForm({
 			successMessage: "Contas padrão atualizadas.",
 		});
 	};
+	const optionLabel = useAccountOptionLabel();
 	const options = (types: string[]) =>
 		accounts
-			.filter(account => !account.isHidden && types.includes(account.type))
-			.map(account => ({ label: getFinancialAccountOptionLabel(account), value: account.id }));
+			.filter(account => !account.isHidden && !isReadOnly(account) && types.includes(account.type))
+			.map(account => ({ label: optionLabel(account), value: account.id }));
 	return (
 		<form
 			className="flex min-h-0 min-w-0 flex-1 flex-col gap-5"

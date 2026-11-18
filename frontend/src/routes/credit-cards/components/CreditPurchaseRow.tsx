@@ -22,6 +22,7 @@ export function CreditPurchaseRow({
 	onRefinance,
 	onRefund,
 	purchase,
+	readOnly = false,
 }: {
 	anticipateDisabled: boolean;
 	deleteDisabled: boolean;
@@ -34,7 +35,10 @@ export function CreditPurchaseRow({
 	onRefinance: () => void;
 	onRefund: () => void;
 	purchase: CreditPurchase;
+	/** Card shared with view-only access: every mutating control stays disabled. */
+	readOnly?: boolean;
 }) {
+	const readOnlyTip = (text: string) => (readOnly ? "Somente leitura" : text);
 	const currencyCode = purchase.bookingCurrency ?? "BRL";
 	const currency = createCurrencyFormatter(currencyCode);
 	const tags = purchase.tags;
@@ -142,7 +146,7 @@ export function CreditPurchaseRow({
 									<LuUndo2 />
 								</Button>
 							</TooltipTrigger>
-							<TooltipContent>Gerenciar reembolsos</TooltipContent>
+							<TooltipContent>{readOnlyTip("Gerenciar reembolsos")}</TooltipContent>
 						</Tooltip>
 					) : null}
 					<Tooltip>
@@ -158,7 +162,7 @@ export function CreditPurchaseRow({
 								<LuPencil />
 							</Button>
 						</TooltipTrigger>
-						<TooltipContent>Editar</TooltipContent>
+						<TooltipContent>{readOnlyTip("Editar")}</TooltipContent>
 					</Tooltip>
 					{!purchase.isRefund &&
 					!purchase.isStatementCharge &&
@@ -180,7 +184,7 @@ export function CreditPurchaseRow({
 									<LuFastForward />
 								</Button>
 							</TooltipTrigger>
-							<TooltipContent>Antecipar parcelas</TooltipContent>
+							<TooltipContent>{readOnlyTip("Antecipar parcelas")}</TooltipContent>
 						</Tooltip>
 					) : null}
 					{!purchase.isRefund &&
@@ -202,7 +206,7 @@ export function CreditPurchaseRow({
 									<LuRefreshCw />
 								</Button>
 							</TooltipTrigger>
-							<TooltipContent>Reparcelar</TooltipContent>
+							<TooltipContent>{readOnlyTip("Reparcelar")}</TooltipContent>
 						</Tooltip>
 					) : null}
 					<Tooltip>
@@ -230,13 +234,15 @@ export function CreditPurchaseRow({
 							</span>
 						</TooltipTrigger>
 						<TooltipContent>
-							{purchase.refinancedFromPurchaseId
-								? "Excluir reparcelamento"
-								: hasRefinancing
-									? "Excluir compra e todos os reparcelamentos"
-									: purchase.installments > 1
-										? "Excluir compra e todas as parcelas"
-										: "Excluir"}
+							{readOnly
+								? "Somente leitura"
+								: purchase.refinancedFromPurchaseId
+									? "Excluir reparcelamento"
+									: hasRefinancing
+										? "Excluir compra e todos os reparcelamentos"
+										: purchase.installments > 1
+											? "Excluir compra e todas as parcelas"
+											: "Excluir"}
 						</TooltipContent>
 					</Tooltip>
 				</div>

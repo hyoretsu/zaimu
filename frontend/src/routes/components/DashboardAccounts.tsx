@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { LuArrowRight, LuLandmark } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import {
@@ -71,16 +72,21 @@ export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps)
 				<CardContent className="space-y-3">
 					{ordered.map((account, index) => (
 						<div
-							className={
+							className={`${
 								index >= desktopPreviewLimit
 									? "hidden"
 									: index >= mobilePreviewLimit
 										? "hidden items-center justify-between rounded-xl border p-3 lg:flex"
 										: "flex items-center justify-between rounded-xl border p-3"
-							}
+							} ${ownerStripeClass(account)}`}
 							key={account.id}
 						>
-							<span>{getName(account)}</span>
+							<span className="flex min-w-0 flex-wrap items-center gap-2">
+								{getName(account)}
+								{isForeign(account) && (
+									<OwnerBadge access={account.access} ownerId={account.ownerId} />
+								)}
+							</span>
 							<strong>
 								<PreferredMoneyAmount
 									currency={getDisplayCurrency(account)}
@@ -114,11 +120,19 @@ export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps)
 								)}
 								{ordered.map(account => (
 									<div
-										className="flex items-center justify-between gap-3 rounded-xl border p-3"
+										className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${ownerStripeClass(account)}`}
 										key={account.id}
 									>
 										<div className="min-w-0">
-											<p className="font-medium">{getName(account)}</p>
+											<p className="flex flex-wrap items-center gap-2 font-medium">
+												{getName(account)}
+												{isForeign(account) && (
+													<OwnerBadge
+														access={account.access}
+														ownerId={account.ownerId}
+													/>
+												)}
+											</p>
 											<p className="text-muted-foreground text-xs">
 												{account.type === "SAVINGS"
 													? "Renda fixa"

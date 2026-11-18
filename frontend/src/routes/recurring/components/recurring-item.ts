@@ -1,11 +1,12 @@
 import { recurrenceDates } from "@zaimu/finance/recurrence";
+import type { Ownable } from "@/components/sharing";
 import type { FinancialAccount } from "@/lib/api";
 import { getFinancialAccountDisplayName } from "@/lib/financial-account";
 import type { Recurrence } from "@/lib/recurrence";
 import type { RecurringListItemData } from "./types";
 
 export function recurrenceToListItem(
-	recurrence: Recurrence,
+	recurrence: Recurrence & Ownable,
 	accounts: FinancialAccount[],
 	forecastStart: string,
 	monthEnd: string,
@@ -24,6 +25,8 @@ export function recurrenceToListItem(
 				: "EXPENSE";
 	const destination = accounts.find(account => account.id === recurrence.destinationFinancialAccountId);
 	return {
+		...(recurrence.access && { access: recurrence.access }),
+		...(recurrence.ownerId && { ownerId: recurrence.ownerId }),
 		accountName: account ? getFinancialAccountDisplayName(account) : undefined,
 		accountType: account?.type,
 		active: recurrence.isActive,

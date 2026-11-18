@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LuArrowRight, LuCreditCard } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -32,9 +33,15 @@ export function DashboardCreditCards({
 	const ordered = creditCards.toSorted((left, right) => right.availableLimit - left.availableLimit);
 	const rows = (items: typeof ordered) =>
 		items.map(card => (
-			<div className="flex items-start justify-between gap-5 rounded-xl border p-3" key={card.id}>
+			<div
+				className={`flex items-start justify-between gap-5 rounded-xl border p-3 ${ownerStripeClass(card)}`}
+				key={card.id}
+			>
 				<div className="min-w-0">
 					<p className="truncate font-medium">{getName(card)}</p>
+					{isForeign(card) && (
+						<OwnerBadge access={card.access} className="mt-1" ownerId={card.ownerId} />
+					)}
 				</div>
 				<div className="shrink-0 space-y-1 text-right text-xs">
 					<p className="text-muted-foreground">Limite disponível</p>

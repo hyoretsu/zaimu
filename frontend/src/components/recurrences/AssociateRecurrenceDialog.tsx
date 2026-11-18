@@ -6,6 +6,7 @@ import {
 } from "@zaimu/finance/recurrence";
 import { useId, useState } from "react";
 import { LuLink } from "react-icons/lu";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -55,7 +56,10 @@ export default function AssociateRecurrenceDialog({
 		queryFn: () => dataService.recurrences.getAll(),
 		queryKey: queryKeys.recurring.all(identity!),
 	});
+	const ownerLabel = useOwnerLabel();
 	const recurrences = query.data ?? [];
+	// A record can only be linked to a recurrence of its own owner that the user may edit.
+	const recurrenceOptions = sameOwnerRows(writableRows(recurrences), target);
 	const selected = recurrences.find(item => item.id === recurrenceId);
 	const unit = (periodUnit || selected?.unit) as RecurrenceUnit | undefined;
 	const mutation = useMutation({
@@ -167,8 +171,8 @@ export default function AssociateRecurrenceDialog({
 												setRecurrenceId(value);
 												setPeriodUnit("");
 											}}
-											options={recurrences.map(item => ({
-												label: item.name,
+											options={recurrenceOptions.map(item => ({
+												label: ownerLabel(item.name, item),
 												value: item.id,
 											}))}
 											placeholder="Selecione uma recorrência"
@@ -177,7 +181,7 @@ export default function AssociateRecurrenceDialog({
 											value={recurrenceId}
 										/>
 									</div>
-									{!recurrences.length && (
+									{!recurrenceOptions.length && (
 										<p className="text-muted-foreground text-sm">
 											Nenhuma recorrência cadastrada.
 										</p>

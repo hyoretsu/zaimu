@@ -31,12 +31,14 @@ export const CreditCardsGrid = memo(function CreditCardsGrid({
 					card={card}
 					key={card.id}
 					managementActions={
-						<CreditCardManagementActions
-							card={card}
-							onDelete={onDelete}
-							onHide={onHide}
-							onUpdate={onUpdate}
-						/>
+						card.access === "VIEW" ? undefined : (
+							<CreditCardManagementActions
+								card={card}
+								onDelete={onDelete}
+								onHide={onHide}
+								onUpdate={onUpdate}
+							/>
+						)
 					}
 					onAddPurchase={() => onAddPurchase(card.id)}
 					onViewStatements={() => onViewStatements(card.id)}

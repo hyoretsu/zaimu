@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { isReadOnly, useAccountOptionLabel } from "@/components/sharing";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormSection } from "@/components/ui/FormSection";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 
 export function CardPayerFields({
@@ -19,6 +19,7 @@ export function CardPayerFields({
 	payer: string | null;
 }) {
 	const identity = useCacheIdentity();
+	const optionLabel = useAccountOptionLabel();
 	const accounts = useQuery({
 		queryFn: () => dataService.accounts.getAll(),
 		queryKey: queryKeys.accounts.list(identity!),
@@ -29,9 +30,7 @@ export function CardPayerFields({
 	const payerAccount = (accounts.data ?? []).find(account => account.id === payer);
 	return (
 		<FormSection
-			summary={
-				payerAccount ? getFinancialAccountOptionLabel(payerAccount) : "Usar conta padrão para faturas"
-			}
+			summary={payerAccount ? optionLabel(payerAccount) : "Usar conta padrão para faturas"}
 			title="Conta pagadora"
 		>
 			<CustomSelect
@@ -41,9 +40,12 @@ export function CardPayerFields({
 				options={[
 					{ label: "Usar conta padrão para faturas", special: true, value: "primary" },
 					...(accounts.data ?? [])
-						.filter(account => !["CREDIT_CARD", "REWARDS"].includes(account.type))
+						.filter(
+							account =>
+								!["CREDIT_CARD", "REWARDS"].includes(account.type) && !isReadOnly(account),
+						)
 						.map(account => ({
-							label: getFinancialAccountOptionLabel(account),
+							label: optionLabel(account),
 							value: account.id,
 						})),
 				]}

@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { LuDollarSign, LuLandmark, LuPencil, LuTrash2 } from "react-icons/lu";
 import { OriginalMoneyDetails } from "@/components/currency";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
+import { isForeign, isReadOnly, OwnerBadge, ownerStripeClass } from "@/components/sharing";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
 import type { Transaction } from "@/lib/api";
 import { formatDebtSplitBadge } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { getTransactionTitle } from "@/lib/transaction-title";
+import { cn } from "@/lib/utils";
 import { InstallmentPurchaseDetails } from "./InstallmentPurchaseDetails";
 import { type ItemAction, ItemActions } from "./ItemActions";
 import { type TransactionBadgeAccount, TransactionBadges } from "./TransactionBadges";
@@ -139,9 +141,12 @@ export function TransactionListItem({
 				]
 			: []),
 	];
-	const allActionItems = actionItems ?? [...(additionalActionItems ?? []), ...defaultActionItems];
+	const readOnly = isReadOnly(transaction);
+	const allActionItems = readOnly
+		? (actionItems ?? [...(additionalActionItems ?? [])]).filter(action => action.readOnlyAllowed)
+		: (actionItems ?? [...(additionalActionItems ?? []), ...defaultActionItems]);
 	const showAssociateRecurrence =
-		Boolean(onEdit || onDelete) && !transaction.isRefund && !transaction.detachedKind;
+		!readOnly && Boolean(onEdit || onDelete) && !transaction.isRefund && !transaction.detachedKind;
 	// The recurrence link button is always icon-only, so it counts toward the 3+ actions rule.
 	const compactActions =
 		forceCompactActions || allActionItems.length + (showAssociateRecurrence ? 1 : 0) >= 3;
@@ -189,7 +194,7 @@ export function TransactionListItem({
 					</p>
 				))
 			}
-			className={className}
+			className={cn(className, ownerStripeClass(transaction))}
 			icon={
 				icon ?? (
 					<div
@@ -237,11 +242,19 @@ export function TransactionListItem({
 				</div>
 			}
 			title={
-				title ?? (
-					<p className="min-w-0 flex-1 truncate leading-6 font-semibold">
-						{getTransactionTitle(transaction)}
-					</p>
-				)
+				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+					{title ?? (
+						<p className="min-w-0 flex-1 truncate leading-6 font-semibold">
+							{getTransactionTitle(transaction)}
+						</p>
+					)}
+					{isForeign(transaction) && (
+						<OwnerBadge
+							access={transaction.access ?? "OWNER"}
+							ownerId={transaction.ownerId ?? ""}
+						/>
+					)}
+				</div>
 			}
 		/>
 	);

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { isMonthlyAdjustment, sameBudgetPlan, validateBudgetHierarchy } from "@zaimu/finance/monthly-budget";
 import { useState } from "react";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
+import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
@@ -22,8 +23,8 @@ import { dataService } from "@/lib/dataService";
 import type { MonthlyBudget, MonthlyBudgetInput } from "@/lib/monthly-budget-service";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useCurrencyStore } from "@/stores/currency";
-import { BudgetAmountField } from "./BudgetAmountField";
 import { budgetSourceLabel } from "./budget-display";
+import { BudgetAmountField } from "./BudgetAmountField";
 
 type BudgetInput = MonthlyBudgetInput;
 
@@ -44,6 +45,7 @@ export function BudgetDialog({
 	onClose: () => void;
 	onSave: (value: BudgetInput) => void;
 }) {
+	const ownerLabel = useOwnerLabel();
 	const currency = useCurrencyStore(state => state.currency);
 	const identity = useCacheIdentity();
 	const [draft, setDraft] = useState<BudgetInput>(() =>
@@ -97,7 +99,8 @@ export function BudgetDialog({
 				candidate.startMonth <= (budget.endMonth ?? "9999-12"),
 		);
 	const unavailable = isUnavailable(draft);
-	const parentOptions = budgets.filter(candidate => {
+	// Items of different owners cannot be combined, so new budgets only nest under the user's own plan.
+	const parentOptions = sameOwnerRows(writableRows(budgets), item ?? {}).filter(candidate => {
 		if (isMonthlyAdjustment(candidate)) return false;
 		try {
 			validateBudgetHierarchy(
@@ -170,7 +173,11 @@ export function BudgetDialog({
 											}))
 										}
 										options={[
-											...(!isUnavailable({ ...draft, categoryId: null, source: "STATEMENTS" })
+											...(!isUnavailable({
+												...draft,
+												categoryId: null,
+												source: "STATEMENTS",
+											})
 												? [{ label: "Faturas", value: "STATEMENTS" }]
 												: []),
 											{ label: "Etiqueta", value: "TAG" },
@@ -180,7 +187,9 @@ export function BudgetDialog({
 										]}
 										placeholder="Ex: Faturas de cartão"
 										required
-										value={draft.source === "STATEMENTS" && unavailable ? "" : draft.source}
+										value={
+											draft.source === "STATEMENTS" && unavailable ? "" : draft.source
+										}
 									/>
 									{draft.source === "UNCATEGORIZED" && (
 										<p className="text-muted-foreground text-sm">
@@ -189,19 +198,29 @@ export function BudgetDialog({
 									)}
 									{draft.source === "CUSTOM" && (
 										<p className="text-muted-foreground text-sm">
-											Despesas e transferências com descrição igual ao nome abatem este orçamento.
+											Despesas e transferências com descrição igual ao nome abatem este
+											orçamento.
 										</p>
 									)}
 									{draft.source === "TAG" && (
 										<CustomSelect
 											disabled={pending}
-											error={categories.isError ? "Falha ao carregar etiquetas." : undefined}
+											error={
+												categories.isError
+													? "Falha ao carregar etiquetas."
+													: undefined
+											}
 											isLoading={categories.isPending}
 											label="Etiqueta"
 											onRetry={() => void categories.refetch()}
-											onValueChange={categoryId => setDraft(current => ({ ...current, categoryId }))}
+											onValueChange={categoryId =>
+												setDraft(current => ({ ...current, categoryId }))
+											}
 											options={(categories.data ?? [])
-												.filter(category => !isUnavailable({ ...draft, categoryId: category.id }))
+												.filter(
+													category =>
+														!isUnavailable({ ...draft, categoryId: category.id }),
+												)
 												.map(category => ({
 													label: category.name,
 													value: category.id,
@@ -220,12 +239,18 @@ export function BudgetDialog({
 										disabled={pending}
 										label="Dentro de outro orçamento"
 										onValueChange={value =>
-											setDraft(current => ({ ...current, parentBudgetId: value === "none" ? null : value }))
+											setDraft(current => ({
+												...current,
+												parentBudgetId: value === "none" ? null : value,
+											}))
 										}
 										options={[
 											{ label: "Independente", special: true, value: "none" },
 											...parentOptions.map(parent => ({
-												label: parent.name || budgetSourceLabel(parent),
+												label: ownerLabel(
+													parent.name || budgetSourceLabel(parent),
+													parent,
+												),
 												value: parent.id,
 											})),
 										]}
@@ -234,20 +259,23 @@ export function BudgetDialog({
 										value={draft.parentBudgetId ?? "none"}
 									/>
 									<p className="text-muted-foreground text-xs">
-										Valor incluído no orçamento principal. Somente excedentes aumentam o total.
+										Valor incluído no orçamento principal. Somente excedentes aumentam o
+										total.
 									</p>
 								</div>
 							)}
 							{adjustment && (
 								<p className="text-muted-foreground text-sm">
-									{item?.name || "Planejamento"}: ajuste somente para {month}. Outros meses mantêm orçamento
-									padrão.
+									{item?.name || "Planejamento"}: ajuste somente para {month}. Outros meses
+									mantêm orçamento padrão.
 								</p>
 							)}
 							<FormFieldRow>
 								<CurrencySelect
 									disabled={pending || adjustment}
-									onValueChange={currency => setDraft(current => ({ ...current, currency }))}
+									onValueChange={currency =>
+										setDraft(current => ({ ...current, currency }))
+									}
 									value={draft.currency}
 								/>
 								<BudgetAmountField
@@ -267,7 +295,10 @@ export function BudgetDialog({
 										label="Início"
 										name="budget-start"
 										onValueChange={value =>
-											setDraft(current => ({ ...current, startMonth: value.slice(0, 7) }))
+											setDraft(current => ({
+												...current,
+												startMonth: value.slice(0, 7),
+											}))
 										}
 										required
 										value={draft.startMonth ? `${draft.startMonth}-01` : ""}
@@ -280,7 +311,10 @@ export function BudgetDialog({
 										min={draft.startMonth ? `${draft.startMonth}-01` : undefined}
 										name="budget-end"
 										onValueChange={value =>
-											setDraft(current => ({ ...current, endMonth: value ? value.slice(0, 7) : null }))
+											setDraft(current => ({
+												...current,
+												endMonth: value ? value.slice(0, 7) : null,
+											}))
 										}
 										value={draft.endMonth ? `${draft.endMonth}-01` : ""}
 									/>
@@ -294,7 +328,10 @@ export function BudgetDialog({
 						</Button>
 						<Button
 							disabled={
-								pending || unavailable || !draft.startMonth || (draft.source === "TAG" && !draft.categoryId)
+								pending ||
+								unavailable ||
+								!draft.startMonth ||
+								(draft.source === "TAG" && !draft.categoryId)
 							}
 							type="submit"
 						>

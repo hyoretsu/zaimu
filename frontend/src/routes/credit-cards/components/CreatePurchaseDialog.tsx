@@ -20,6 +20,7 @@ import {
 import { FormField } from "@/components/ui/FormField";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { TimeField } from "@/components/ui/TimeField";
+import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import type { CreditCard, DebtSplitInput, FinancialFee } from "@/lib/api";
@@ -91,6 +92,14 @@ export function CreatePurchaseDialog({
 	const [tagIds, setTagIds] = useState<string[]>([]);
 	const [storeName, setStoreName] = useState("");
 	const [cardId, setCardId] = useState(initialCardId ?? "");
+	const incomingShares = useIncomingShares();
+	const writableCards = cards.filter(card => card.access !== "VIEW");
+	const cardLabel = (card: CreditCard) => {
+		const name = getCreditCardDisplayName(card);
+		if (!card.ownerId || card.access === "OWNER") return name;
+		const owner = incomingShares.find(share => share.ownerId === card.ownerId)?.ownerName;
+		return `${name} — ${owner ?? "Outra pessoa"}`;
+	};
 	const currencyCode =
 		selectedCurrency ?? cards.find(card => card.id === cardId)?.currency ?? effectiveCurrency;
 	const currency = createCurrencyFormatter(currencyCode);
@@ -165,11 +174,11 @@ export function CreatePurchaseDialog({
 							}
 							card={
 								<CustomSelect
-									disabled={cardsLoading || cardsError || cards.length === 0}
+									disabled={cardsLoading || cardsError || writableCards.length === 0}
 									label="Cartão"
 									onValueChange={setCardId}
-									options={cards.map(card => ({
-										label: getCreditCardDisplayName(card),
+									options={writableCards.map(card => ({
+										label: cardLabel(card),
 										value: card.id,
 									}))}
 									placeholder={

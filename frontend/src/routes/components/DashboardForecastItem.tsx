@@ -1,3 +1,4 @@
+import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
@@ -27,10 +28,16 @@ export function DashboardForecastItem({
 	const name = forecast.type === "CARD" ? `Fatura ${forecast.name}` : forecast.name;
 	const isIncome = forecast.direction === "INCOME";
 	const amount = `${forecast.amount === 0 ? "" : isIncome ? "+" : "-"}${currency.format(Math.abs(forecast.amount))}`;
+	const badge = isForeign(forecast) ? (
+		<OwnerBadge access={forecast.access} className="mt-1" ownerId={forecast.ownerId} />
+	) : null;
+	const stripe = ownerStripeClass(forecast);
 	const amountClassName = isIncome ? "text-emerald-600" : "text-rose-600";
 	if (variant === "detailed") {
 		return (
-			<article className="bg-card grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-3">
+			<article
+				className={`bg-card grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border p-3 ${stripe}`}
+			>
 				<time
 					className="bg-muted flex min-w-12 flex-col rounded-lg px-2 py-1.5 text-center leading-tight"
 					dateTime={forecast.date}
@@ -44,6 +51,7 @@ export function DashboardForecastItem({
 				</time>
 				<div className="min-w-0">
 					<p className="truncate font-medium">{name}</p>
+					{badge}
 					<p className="text-muted-foreground mt-0.5 text-xs">
 						{forecastTypeLabels[forecast.type]} ·{" "}
 						{formatLocalDate(forecast.date, {
@@ -58,9 +66,10 @@ export function DashboardForecastItem({
 		);
 	}
 	return (
-		<article className="flex items-center justify-between gap-5 rounded-xl border p-3">
+		<article className={`flex items-center justify-between gap-5 rounded-xl border p-3 ${stripe}`}>
 			<div className="min-w-0">
 				<p className="truncate font-medium">{name}</p>
+				{badge}
 				<p className="text-muted-foreground text-xs">
 					{forecastTypeLabels[forecast.type]} · {compactDate.format(occurrence)}
 				</p>

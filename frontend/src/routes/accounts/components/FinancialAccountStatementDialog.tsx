@@ -283,84 +283,97 @@ export function FinancialAccountStatementDialog({
 				</DialogBody>
 				<ActionGroup className="absolute right-6 bottom-6 z-10">
 					<FloatingActionMenu
-						actions={[
-							{
-								icon: LuSend,
-								label: "Transferir conta",
-								onClick: () => setTransferOpen(true),
-							},
-							...(account.type !== "CREDIT_CARD" &&
-							(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK")
+						actions={
+							account.access === "VIEW"
 								? [
 										{
-											icon: LuScale,
-											label: "Ajustar saldo",
-											onClick: () => setAdjustingBalance(true),
+											icon: LuDownload,
+											label: "Exportar CSV",
+											onClick: () => setExportOpen(true),
 										},
 									]
-								: []),
-							...(account.type !== "REWARDS"
-								? [
+								: [
 										{
-											disabled: !supportsTransactionImport(account),
-											icon: LuFileUp,
-											label: "Importar extrato",
-											onClick: () => setImportOpen(true),
+											icon: LuSend,
+											label: "Transferir conta",
+											onClick: () => setTransferOpen(true),
 										},
-									]
-								: []),
-							...(account.type !== "CREDIT_CARD"
-								? [
+										...(account.type !== "CREDIT_CARD" &&
+										(account.type !== "REWARDS" ||
+											account.rewardsAccount?.kind === "CASHBACK")
+											? [
+													{
+														icon: LuScale,
+														label: "Ajustar saldo",
+														onClick: () => setAdjustingBalance(true),
+													},
+												]
+											: []),
+										...(account.type !== "REWARDS"
+											? [
+													{
+														disabled: !supportsTransactionImport(account),
+														icon: LuFileUp,
+														label: "Importar extrato",
+														onClick: () => setImportOpen(true),
+													},
+												]
+											: []),
+										...(account.type !== "CREDIT_CARD"
+											? [
+													{
+														disabled: recalculateYield.isPending,
+														icon: LuRefreshCw,
+														label: "Recalcular rendimentos",
+														onClick: () => recalculateYield.mutate(),
+													},
+												]
+											: []),
 										{
-											disabled: recalculateYield.isPending,
-											icon: LuRefreshCw,
-											label: "Recalcular rendimentos",
-											onClick: () => recalculateYield.mutate(),
+											icon: LuDownload,
+											label: "Exportar CSV",
+											onClick: () => setExportOpen(true),
 										},
-									]
-								: []),
-							{
-								icon: LuDownload,
-								label: "Exportar CSV",
-								onClick: () => setExportOpen(true),
-							},
-							{
-								icon: LuPlus,
-								label: "Nova transação",
-								onClick: () => setCreatingTransaction(true),
-							},
-							...(onUpdate
-								? [
 										{
-											icon: LuPencil,
-											label: "Editar conta",
-											onClick: () => setEditingAccount(true),
+											icon: LuPlus,
+											label: "Nova transação",
+											onClick: () => setCreatingTransaction(true),
 										},
+										...(onUpdate
+											? [
+													{
+														icon: LuPencil,
+														label: "Editar conta",
+														onClick: () => setEditingAccount(true),
+													},
+												]
+											: []),
+										...(onHide
+											? [
+													{
+														icon: account.isHidden ? LuEye : LuEyeOff,
+														label: account.isHidden
+															? "Mostrar conta"
+															: "Esconder conta",
+														onClick: onHide,
+													},
+												]
+											: []),
+										...(onDelete
+											? [
+													{
+														confirmation: `Excluir ${displayName} permanentemente?`,
+														icon: LuTrash2,
+														label: "Excluir conta",
+														onClick: () => {
+															onOpenChange(false);
+															void onDelete();
+														},
+													},
+												]
+											: []),
 									]
-								: []),
-							...(onHide
-								? [
-										{
-											icon: account.isHidden ? LuEye : LuEyeOff,
-											label: account.isHidden ? "Mostrar conta" : "Esconder conta",
-											onClick: onHide,
-										},
-									]
-								: []),
-							...(onDelete
-								? [
-										{
-											confirmation: `Excluir ${displayName} permanentemente?`,
-											icon: LuTrash2,
-											label: "Excluir conta",
-											onClick: () => {
-												onOpenChange(false);
-												void onDelete();
-											},
-										},
-									]
-								: []),
-						]}
+						}
 					/>
 				</ActionGroup>
 				{account.type !== "REWARDS" && (
