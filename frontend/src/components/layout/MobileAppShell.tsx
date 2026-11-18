@@ -67,6 +67,11 @@ const OpenFinancePage = lazy(() =>
 		default: module.OpenFinancePage,
 	})),
 );
+const SharingPage = lazy(() =>
+	import("@/routes/settings/sharing/components/SharingPage").then(module => ({
+		default: module.SharingPage,
+	})),
+);
 const TransactionsPage = lazy(() =>
 	import("@/routes/transactions/components/TransactionsPage").then(module => ({
 		default: module.TransactionsPage,
@@ -104,6 +109,7 @@ const screenByPath = {
 	"/recurring": RecurringPage,
 	"/settings": AjustesPage,
 	"/settings/open-finance": OpenFinancePage,
+	"/settings/sharing": SharingPage,
 	"/tools": ToolsPage,
 	"/tools/loan-comparison": LoanComparisonPage,
 	"/transactions": TransactionsPage,

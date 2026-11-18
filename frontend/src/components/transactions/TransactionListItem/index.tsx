@@ -244,7 +244,7 @@ export function TransactionListItem({
 			title={
 				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 					{title ?? (
-						<p className="min-w-0 flex-1 truncate leading-6 font-semibold">
+						<p className="min-w-0 flex-1 basis-32 truncate leading-6 font-semibold">
 							{getTransactionTitle(transaction)}
 						</p>
 					)}

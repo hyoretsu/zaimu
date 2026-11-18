@@ -20,6 +20,7 @@ export const mobileScreenPaths = [
 	"/budget",
 	"/settings",
 	"/settings/open-finance",
+	"/settings/sharing",
 	"/tools",
 	"/tools/loan-comparison",
 ] as const;
@@ -52,6 +53,7 @@ const tabByScreen = {
 	"/recurring": "more",
 	"/settings": "more",
 	"/settings/open-finance": "more",
+	"/settings/sharing": "more",
 	"/tools": "more",
 	"/tools/loan-comparison": "more",
 	"/transactions": "transactions",
