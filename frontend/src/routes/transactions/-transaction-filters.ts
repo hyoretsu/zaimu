@@ -19,7 +19,7 @@ export const initialTransactionFilters: TransactionFilters = {
 	search: "",
 	source: "all",
 	type: "all",
-	visibility: "all",
+	visibility: "visible",
 };
 
 export interface TransactionQueryFilters {

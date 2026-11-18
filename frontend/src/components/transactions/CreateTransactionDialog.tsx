@@ -30,9 +30,11 @@ import {
 	getPointsConversion,
 	getTransactionSourceAccounts,
 } from "@/lib/financial-account";
+import { loanContractService } from "@/lib/loan-contract-service";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
+import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { TransactionDetailsFields } from "./TransactionDetailsFields";
 
@@ -70,6 +72,7 @@ interface CreateTransactionInput {
 	description: string;
 	draft: ReturnType<typeof initialDraft>;
 	isDebt: boolean;
+	loanId?: string;
 }
 
 export function CreateTransactionDialog({
@@ -88,6 +91,7 @@ export function CreateTransactionDialog({
 	const currencyExplicit = useRef(false);
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
 	const [isDebt, setIsDebt] = useState(false);
+	const [loanId, setLoanId] = useState("");
 	const [debtSplit, setDebtSplit] = useState<DebtSplitInput>({
 		mode: "SHARES",
 		ownerShares: null,
@@ -212,15 +216,22 @@ export function CreateTransactionDialog({
 		setDraft(initialDraft(account));
 		setDescription("");
 		setIsDebt(false);
+		setLoanId("");
 		setDebtSplit({ mode: "SHARES", ownerShares: null, participants: [{ debtPersonId: "", shares: 1 }] });
 	};
 	useDialogCloseReset(open, reset);
 	const handleOpenChange = (nextOpen: boolean) => {
 		onOpenChange(nextOpen);
 	};
+	const loansQuery = useQuery({
+		enabled:
+			identity !== null && open && draft.type === "EXPENSE" && !useAuthStore.getState().isGuestMode,
+		queryFn: () => dataService.loans.getAll(),
+		queryKey: queryKeys.loans.list(identity!),
+	});
 	const create = useMutation({
 		meta: { cacheOperations: ["yield", "transaction"] },
-		mutationFn: async ({ debtSplit, description, draft, isDebt }: CreateTransactionInput) => {
+		mutationFn: async ({ debtSplit, description, draft, isDebt, loanId }: CreateTransactionInput) => {
 			const amount = isCryptoAsset(draft.currency) ? draft.amount : Number.parseFloat(draft.amount);
 			const originFinancialAccountId =
 				account && draft.type !== "TRANSFER" ? account.id : draft.originFinancialAccountId;
@@ -280,6 +291,8 @@ export function CreateTransactionDialog({
 				time: draft.time || null,
 				type: draft.type,
 			});
+			// The expense stays the cash movement; the loan receipt just references it.
+			if (loanId) await loanContractService.associateTransaction(loanId, transaction.id);
 			return { statement: null, transaction };
 		},
 		onError: (error, variables, context) => {
@@ -431,6 +444,27 @@ export function CreateTransactionDialog({
 									placeholder="Nenhum cartão selecionado"
 									searchable
 									value={draft.paymentCreditCardId}
+								/>
+							) : null}
+							{draft.type === "EXPENSE" &&
+							!draft.paymentCreditCardId &&
+							!isCryptoAsset(draft.currency) &&
+							(loansQuery.data ?? []).some(loan => (loan.remainingInstallments ?? 0) > 0) ? (
+								<CustomSelect
+									label="Pagamento de empréstimo"
+									onValueChange={setLoanId}
+									options={[
+										{ label: "Não associar", special: true, value: "" },
+										...(loansQuery.data ?? [])
+											.filter(loan => (loan.remainingInstallments ?? 0) > 0)
+											.map(loan => ({
+												label: loan.description?.trim() || loan.lender,
+												value: loan.id,
+											})),
+									]}
+									placeholder="Ex: Consignado"
+									searchable
+									value={loanId}
 								/>
 							) : null}
 							{draft.type !== "TRANSFER" && draft.type !== "YIELD" && !selectedStatement ? (
@@ -598,6 +632,7 @@ export function CreateTransactionDialog({
 											: undefined) ?? draft.paymentAmount,
 								},
 								isDebt,
+								loanId: loanId || undefined,
 							});
 						}}
 					>

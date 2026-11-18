@@ -131,6 +131,12 @@ async function booking(book: LoanContractBook, amount: number, date: string, inp
 	};
 }
 export const loanContractService = {
+	/** Registers an existing account expense as a payment of the loan; the server owns the allocation. */
+	async associateTransaction(id: string, transactionId: string) {
+		if (useAuthStore.getState().isGuestMode) throw new Error("Associar empréstimo exige conta conectada");
+		const book = await loanContractsApi.get(id);
+		return loanContractsApi.associateTransaction(id, { expectedRevision: book.revision, transactionId });
+	},
 	async create(input: {
 		institutionId: string;
 		terms: LoanContractTerms;
