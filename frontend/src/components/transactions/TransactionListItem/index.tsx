@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { LuDollarSign, LuLandmark, LuPencil, LuTrash2 } from "react-icons/lu";
-import { OriginalMoneyDetails } from "@/components/currency";
+import { MoneyFees } from "@/components/currency";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
 import type { Transaction } from "@/lib/api";
@@ -121,7 +121,14 @@ export function TransactionListItem({
 
 	const defaultActionItems: ItemAction[] = [
 		...(onEdit && !transaction.detachedKind
-			? [{ disabled: deleting, icon: <LuPencil />, onClick: onEdit, text: "Editar" }]
+			? [
+					{
+						disabled: deleting,
+						icon: <LuPencil />,
+						onClick: onEdit,
+						text: "Editar",
+					},
+				]
 			: []),
 		...(onDelete
 			? [
@@ -167,25 +174,30 @@ export function TransactionListItem({
 				) : undefined
 			}
 			amount={
-				amount ??
-				(isCreditCardPurchase && transaction.isRefund ? (
-					<p className="font-bold whitespace-nowrap text-emerald-600">
-						{Number(transaction.amount) === 0 ? "" : "+"}
-						{formatCurrency(Number(transaction.amount))}
-					</p>
-				) : isCreditCardPurchase && transaction.installments && transaction.installmentAmount ? (
-					<InstallmentPurchaseDetails
-						currencyCode={currencyCode}
-						installmentAmount={Number(transaction.installmentAmount)}
-						installments={transaction.installments}
-						totalAmount={Number(transaction.amount)}
-					/>
-				) : (
-					<p className={`font-bold whitespace-nowrap ${amountColor}`}>
-						{amountPrefix}
-						{formatCurrency(Number(transaction.amount))}
-					</p>
-				))
+				<div className="flex flex-col items-end">
+					{amount ??
+						(isCreditCardPurchase && transaction.isRefund ? (
+							<p className="font-bold whitespace-nowrap text-emerald-600">
+								{Number(transaction.amount) === 0 ? "" : "+"}
+								{formatCurrency(Number(transaction.amount))}
+							</p>
+						) : isCreditCardPurchase &&
+						  transaction.installments &&
+						  transaction.installmentAmount ? (
+							<InstallmentPurchaseDetails
+								currencyCode={currencyCode}
+								installmentAmount={Number(transaction.installmentAmount)}
+								installments={transaction.installments}
+								totalAmount={Number(transaction.amount)}
+							/>
+						) : (
+							<p className={`font-bold whitespace-nowrap ${amountColor}`}>
+								{amountPrefix}
+								{formatCurrency(Number(transaction.amount))}
+							</p>
+						))}
+					<MoneyFees currency={transaction.currency ?? currencyCode} fees={transaction.fees} />
+				</div>
 			}
 			className={className}
 			icon={
@@ -215,12 +227,6 @@ export function TransactionListItem({
 							)}
 						</div>
 					) : null}
-					<OriginalMoneyDetails
-						bookingCurrency={currencyCode}
-						currency={transaction.currency}
-						fees={transaction.fees}
-						originalAmount={transaction.originalAmount}
-					/>
 					<TransactionBadges
 						accounts={showAccountBadge ? accounts : []}
 						creditCardPayment={creditCardPayment}

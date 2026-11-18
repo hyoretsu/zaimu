@@ -1,5 +1,5 @@
 import { LuFastForward, LuPencil, LuRefreshCw, LuTrash2, LuUndo2 } from "react-icons/lu";
-import { OriginalMoneyDetails } from "@/components/currency";
+import { MoneyFees, OriginalMoneyDetails } from "@/components/currency";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
 import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
 import { Button } from "@/components/ui/Button";
@@ -113,6 +113,7 @@ export function CreditPurchaseRow({
 				>
 					{currency.format(purchase.installmentAmount)}
 				</strong>
+				<MoneyFees currency={purchase.currency ?? currencyCode} fees={purchase.fees} />
 				<div className="flex flex-wrap justify-end gap-2">
 					{!purchase.isRefund &&
 						!purchase.isForecast &&

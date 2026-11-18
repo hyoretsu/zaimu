@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { MoneyFees } from "./MoneyFees";
 import { OriginalMoneyDetails } from "./OriginalMoneyDetails";
 
 test("same-currency transactions without applied fees hide redundant original amounts", () => {
@@ -39,5 +40,10 @@ test("same-currency fees preserve original principal and fee details", () => {
 	);
 	expect(html).toContain("Valor original:");
 	expect(html).toContain("100,00");
-	expect(html).toContain("IOF: 3,5%");
+	expect(html).not.toContain("IOF");
+	expect(
+		renderToStaticMarkup(
+			<MoneyFees currency="BRL" fees={[{ amount: 3.5, name: "IOF", type: "PERCENTAGE" }]} />,
+		),
+	).toContain("IOF: 3,5%");
 });
