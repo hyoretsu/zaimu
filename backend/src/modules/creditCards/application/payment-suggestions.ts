@@ -16,7 +16,7 @@ import { recalculateStatementPayments } from "./statement-payments";
 export async function getPaymentSuggestions(userId: string) {
 	const cards = await queryRaw<{ id: string; paymentAccountId: string; cardName: string }>(
 		`
-SELECT c."id", COALESCE(c."paymentAccountId",s."id",p."id") AS "paymentAccountId", COALESCE(a."name",i."name",'Cartão de crédito') AS "cardName"
+SELECT c."id", COALESCE(c."paymentAccountId",s."id",p."id") AS "paymentAccountId", COALESCE(a."name",a."institutionAlias",i."name",'Cartão de crédito') AS "cardName"
 FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id"=c."financialAccountId"
 LEFT JOIN "FinancialInstitution" i ON i."id"=a."institutionId"
 LEFT JOIN "FinancialAccount" s ON s."userId"=a."userId" AND s."isDefaultForStatements" AND NOT s."isHidden" AND s."type" IN ('CHECKING','CASH','SAVINGS','INVESTMENT')

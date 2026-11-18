@@ -129,7 +129,7 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 						origin: string;
 						time: null | string;
 					}>(
-						`SELECT entry."assetCode", entry."id", entry."financialAccountId", entry."date", entry."amount", entry."kind", entry."isExcluded", entry."isHidden", entry."origin", entry."time", (entry."externalId" IS NOT NULL) AS "isSynced", COALESCE(account."name", institution."name", 'Conta') AS "accountName"
+						`SELECT entry."assetCode", entry."id", entry."financialAccountId", entry."date", entry."amount", entry."kind", entry."isExcluded", entry."isHidden", entry."origin", entry."time", (entry."externalId" IS NOT NULL) AS "isSynced", COALESCE(account."name", account."institutionAlias", institution."name", 'Conta') AS "accountName"
  FROM "FinancialAccountYield" entry JOIN "FinancialAccount" account ON account."id" = entry."financialAccountId"
  LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
  WHERE account."userId" = $1 AND ($2::text IS NULL OR entry."financialAccountId" = $2)

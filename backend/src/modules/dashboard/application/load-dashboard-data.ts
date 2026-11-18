@@ -145,7 +145,7 @@ WITH visible_cards AS (
   GROUP BY purchase."id"
 )
 SELECT 'account' AS kind, jsonb_build_object(
-  'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', institution."name",
+  'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', COALESCE(account."institutionAlias", institution."name"),
   'name', account."name", 'type', CASE WHEN rewards."kind" = 'CASHBACK' THEN 'CASHBACK' ELSE account."type"::text END, 'isPrimary', account."isPrimary", 'isDefaultForStatements', account."isDefaultForStatements", 'isHidden', account."isHidden"
 ) AS data
 FROM "FinancialAccount" account
@@ -158,7 +158,7 @@ SELECT 'card', jsonb_build_object(
   'dueDay', card."dueDay", 'statementDay', card."statementDay",
   'financialAccountId', card."financialAccountId", 'id', card."id",
   'ignoreStatementsBefore', card."ignoreStatementsBefore", 'institutionId', card."institutionId",
-  'institutionName', institution."name", 'name', account."name", 'refundPolicy', card."refundPolicy",
+  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'name', account."name", 'refundPolicy', card."refundPolicy",
   'statementClosingInclusive', card."statementClosingInclusive",
   'installmentRemainderOnFirst', card."installmentRemainderOnFirst",
   'workingDueDate', ${workingDueDateSql("account")}
@@ -290,7 +290,7 @@ UNION ALL
 SELECT 'forecastTransaction', jsonb_build_object(
   'currency', transaction."bookingCurrency", 'amount', transaction."amount"::text, 'date', transaction."date", 'description', COALESCE(
     NULLIF(NULLIF(BTRIM(transaction."description"), ''), 'Compra'), NULLIF(BTRIM(transaction."storeName"), ''), NULLIF(BTRIM(transaction."description"), ''),
-    CASE WHEN transaction."paymentCreditCardId" IS NOT NULL THEN 'Pagamento do cartão - ' || COALESCE(payment_account."name", payment_institution."name", 'Cartão de crédito') END
+    CASE WHEN transaction."paymentCreditCardId" IS NOT NULL THEN 'Pagamento do cartão - ' || COALESCE(payment_account."name", payment_account."institutionAlias", payment_institution."name", 'Cartão de crédito') END
   ),
   'id', transaction."id", 'type', transaction."type"::text
 )

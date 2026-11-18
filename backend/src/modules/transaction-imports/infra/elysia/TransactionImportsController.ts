@@ -616,7 +616,7 @@ async function getPendingImports(userId: string, accountId: string) {
 	}>(
 		`SELECT import."id", import."fileName", import."createdAt", import."updatedAt", import."provider",
 		        import."periodStart", import."periodEnd", import."financialAccountId",
-		        account."name" AS "accountName", institution."name" AS "institutionName"
+		        account."name" AS "accountName", COALESCE(account."institutionAlias", institution."name") AS "institutionName"
 		 FROM "TransactionImport" import
 		 JOIN "FinancialAccount" account ON account."id" = import."financialAccountId"
 		 LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
@@ -1152,7 +1152,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 							pendingItemCount: number;
 						} & Record<string, unknown>
 					>(
-						`SELECT import."financialAccountId", account."name" AS "accountName", institution."name" AS "institutionName",
+						`SELECT import."financialAccountId", account."name" AS "accountName", COALESCE(account."institutionAlias", institution."name") AS "institutionName",
 						        max(import."createdAt") AS "createdAt", count(item."id")::integer AS "pendingItemCount",
 						        to_char(min(item."date"), 'YYYY-MM-DD') AS "firstDate",
 						        to_char(max(item."date"), 'YYYY-MM-DD') AS "lastDate"
@@ -1161,7 +1161,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 						 LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
 						 LEFT JOIN "TransactionImportItem" item ON item."transactionImportId" = import."id"
 						 WHERE import."userId" = $1 AND import."status" = 'PENDING'
-						 GROUP BY import."financialAccountId", account."name", institution."name"
+						 GROUP BY import."financialAccountId", account."name", account."institutionAlias", institution."name"
 						 ORDER BY "pendingItemCount" ASC, max(import."createdAt") DESC`,
 						[userId],
 					).then(rows =>

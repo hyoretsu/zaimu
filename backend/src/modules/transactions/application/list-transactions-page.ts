@@ -126,18 +126,18 @@ WITH combined AS (
     origin."type"::text AS "originAccountType", destination."type"::text AS "destinationAccountType",
     origin_rewards."kind"::text AS "originAccountRewardsKind",
     destination_rewards."kind"::text AS "destinationAccountRewardsKind",
-    COALESCE(origin."name", origin_institution."name") AS "originName",
-    COALESCE(destination."name", destination_institution."name") AS "destinationName",
+    COALESCE(origin."name", origin."institutionAlias", origin_institution."name") AS "originName",
+    COALESCE(destination."name", destination."institutionAlias", destination_institution."name") AS "destinationName",
     t."recurrenceId", t."recurrenceOccurrenceDate", t."paymentCreditCardId",
     NULL::date AS "creditCardStatementDate",
     payment_card."id" AS "creditCardId",
-    COALESCE(payment_account."name", payment_institution."name") AS "creditCardName",
+    COALESCE(payment_account."name", payment_account."institutionAlias", payment_institution."name") AS "creditCardName",
     CASE WHEN t."type" <> 'TRANSFER'
       AND COALESCE(destination."type", origin."type") = 'CREDIT_CARD'
       AND t."recurrenceId" IS NULL
       THEN 'CREDIT_CARD' ELSE 'FINANCIAL_ACCOUNT' END AS "source",
-    CASE WHEN t."type" = 'INCOME' THEN COALESCE(destination."name", destination_institution."name")
-      ELSE COALESCE(origin."name", origin_institution."name") END AS "sourceName",
+    CASE WHEN t."type" = 'INCOME' THEN COALESCE(destination."name", destination."institutionAlias", destination_institution."name")
+      ELSE COALESCE(origin."name", origin."institutionAlias", origin_institution."name") END AS "sourceName",
     NULL::numeric AS "feeAmount", NULL::text AS "feeDescription", NULL::boolean AS "isRefund",
     NULL::boolean AS "hasRefund", NULL::text AS "refundOfPurchaseId", NULL::smallint AS "currentInstallment",
     NULL::smallint AS "installments", NULL::numeric AS "installmentAmount", NULL::text AS "parentId",
@@ -149,8 +149,8 @@ WITH combined AS (
       CASE t."type" WHEN 'INCOME' THEN 'Entrada' WHEN 'EXPENSE' THEN 'Saída'
         WHEN 'TRANSFER' THEN 'Transferência' ELSE 'Reembolso' END,
       CASE WHEN t."isHidden" THEN 'Oculta' ELSE 'Visível' END,
-      origin."name", origin_institution."name", destination."name", destination_institution."name",
-      payment_account."name", payment_institution."name",
+      origin."name", origin."institutionAlias", origin_institution."name", destination."name", destination."institutionAlias", destination_institution."name",
+      payment_account."name", payment_account."institutionAlias", payment_institution."name",
       CASE WHEN debt_split."id" IS NOT NULL THEN 'Dívida' END,
       (SELECT string_agg(concat_ws(' ', person."name", participant."description"), ' ')
        FROM "DebtSplitParticipant" participant
