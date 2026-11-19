@@ -16,6 +16,10 @@ import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { DashboardForecastItem } from "./DashboardForecastItem";
 
+function nextMonthStart(now = new Date()) {
+	return new Date(now.getFullYear(), now.getMonth() + 1, 1);
+}
+
 export function DashboardForecasts({
 	forecasts,
 	currencyCode = "BRL",
@@ -23,6 +27,13 @@ export function DashboardForecasts({
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "forecasts";
 	const setOpen = (open: boolean) => setPanel(open ? "forecasts" : null);
+	const nextMonth = nextMonthStart();
+	const nextMonthKey = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, "0")}`;
+	const nextMonthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(nextMonth);
+	const scheduled = forecasts.filter(
+		forecast => forecast.type === "TRANSACTION" && forecast.date.startsWith(nextMonthKey),
+	);
+	const others = forecasts.filter(forecast => !scheduled.includes(forecast));
 	return (
 		<>
 			<Card>
@@ -75,7 +86,30 @@ export function DashboardForecasts({
 										Nenhum compromisso futuro.
 									</p>
 								)}
-								{forecasts.map(forecast => (
+								{scheduled.length > 0 && (
+									<section
+										aria-label={`Movimentações agendadas de ${nextMonthLabel}`}
+										className="space-y-3"
+									>
+										<h3 className="text-muted-foreground text-xs font-semibold uppercase">
+											Agendadas para {nextMonthLabel}
+										</h3>
+										{scheduled.map(forecast => (
+											<DashboardForecastItem
+												currencyCode={currencyCode}
+												forecast={forecast}
+												key={forecast.id}
+												variant="detailed"
+											/>
+										))}
+										{others.length > 0 && (
+											<h3 className="text-muted-foreground pt-2 text-xs font-semibold uppercase">
+												Demais previsões
+											</h3>
+										)}
+									</section>
+								)}
+								{others.map(forecast => (
 									<DashboardForecastItem
 										currencyCode={currencyCode}
 										forecast={forecast}
