@@ -55,6 +55,7 @@ export interface StatementInput {
 	preClosingPaymentAmount?: number;
 }
 export interface CardPayment {
+	id?: string;
 	amount: number | string;
 	date: FinancialDate;
 }
@@ -74,6 +75,8 @@ export interface StatementBalance {
 	creditInAmount: number;
 	paidAmount: number;
 	periodPaymentAmount: number;
+	/** Identified payments applied to this invoice, after later payments of a settled invoice move on. */
+	paymentIds: string[];
 	isPaid: boolean;
 	status: StatementStatus;
 }
@@ -254,18 +257,24 @@ export function calculateStatementBalances<T extends StatementInput>(
 		(a, b) => dateKey(a.dueDate).localeCompare(dateKey(b.dueDate)) || a.id.localeCompare(b.id),
 	);
 	const scheduledByStatement = new Map<string, number>();
-	const dueByStatement = new Map<string, { amount: number; date: string }[]>();
+	const dueByStatement = new Map<string, { amount: number; date: string; id?: string }[]>();
+	const scheduledIdsByStatement = new Map<string, string[]>();
 	const resolvePayment = createStatementPaymentResolver(chronological);
 	if (payments)
 		for (const payment of payments) {
 			const target = resolvePayment(payment.date);
 			if (!target) continue;
 			const cents = toCents(payment.amount, currency);
-			if (dateKey(payment.date) > dateKey(asOf))
+			if (dateKey(payment.date) > dateKey(asOf)) {
 				scheduledByStatement.set(target.id, (scheduledByStatement.get(target.id) ?? 0) + cents);
-			else {
+				if (payment.id)
+					scheduledIdsByStatement.set(target.id, [
+						...(scheduledIdsByStatement.get(target.id) ?? []),
+						payment.id,
+					]);
+			} else {
 				const list = dueByStatement.get(target.id) ?? [];
-				list.push({ amount: cents, date: dateKey(payment.date) });
+				list.push({ amount: cents, date: dateKey(payment.date), id: payment.id });
 				dueByStatement.set(target.id, list);
 			}
 		}
@@ -343,6 +352,10 @@ export function calculateStatementBalances<T extends StatementInput>(
 			paidAmount:
 				Math.max(0, Math.min(Math.max(0, amountDue), incomingCredit + periodPayment)) /
 				currencyScale(currency),
+			paymentIds: [
+				...kept.flatMap(payment => (payment.id ? [payment.id] : [])),
+				...(scheduledIdsByStatement.get(statement.id) ?? []),
+			],
 			periodPaymentAmount: periodPayment / currencyScale(currency),
 			preClosingPaymentAmount: preClosingPayment / currencyScale(currency),
 			scheduledPaymentAmount: (scheduledByStatement.get(statement.id) ?? 0) / currencyScale(currency),

@@ -60,13 +60,14 @@ describe("due-date card ledger", () => {
 		const balances = calculateStatementBalances(
 			rows,
 			[
-				{ amount: 100, date: "2024-07-24" },
-				{ amount: 30, date: "2024-07-25" },
+				{ amount: 100, date: "2024-07-24", id: "a" },
+				{ amount: 30, date: "2024-07-25", id: "b" },
 			],
 			"2024-09-30",
 		);
 		expect(balances[0]).toMatchObject({ isPaid: true, periodPaymentAmount: 100, status: "PAID" });
-		expect(balances[1]).toMatchObject({ balanceAmount: 20, periodPaymentAmount: 30 });
+		expect(balances[1]).toMatchObject({ balanceAmount: 20, paymentIds: ["b"], periodPaymentAmount: 30 });
+		expect(balances[0]?.paymentIds).toEqual(["a"]);
 	});
 	test("ignores the chosen invoice and isolates later installments and payments", () => {
 		const rows = [invoice("07", 100), invoice("08", 50), invoice("09", 20)];

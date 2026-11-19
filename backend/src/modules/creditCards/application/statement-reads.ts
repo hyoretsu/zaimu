@@ -1,5 +1,4 @@
 import { replayCreditBook } from "@zaimu/finance/credit-book";
-import { paymentStatement } from "@zaimu/finance/credit-card";
 import { listedRecurrenceStatements } from "@zaimu/finance/recurrence-projection";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
@@ -114,9 +113,7 @@ export async function readStatementDetail(
 	const statements = replayCreditBook(book).statements;
 	const statement = statements.find(s => s.id === statementId);
 	if (!statement) throw new HttpException("Fatura não encontrada", 404);
-	const paymentIds = book.payments
-		.filter(payment => paymentStatement(statements, new Date(payment.date))?.id === statement.id)
-		.map(payment => payment.id);
+	const paymentIds = statement.paymentIds;
 	const paymentRows = paymentIds.length
 		? await queryRaw<{
 				id: string;
@@ -134,17 +131,15 @@ export async function readStatementDetail(
 		: [];
 	return {
 		...statement,
-		payments: paymentRows
-			.filter(p => paymentStatement(statements, p.date)?.id === statement.id)
-			.map(p => ({
-				...p,
-				amount: Number(p.amount),
-				// Show the payment in the card's currency, as the statement counts it.
-				destinationAmount: String(cardPaymentAmount(p, book.card.currency)),
-				destinationCurrency: book.card.currency ?? "BRL",
-				paymentCreditCardId: cardId,
-				type: "EXPENSE",
-			})),
+		payments: paymentRows.map(p => ({
+			...p,
+			amount: Number(p.amount),
+			// Show the payment in the card's currency, as the statement counts it.
+			destinationAmount: String(cardPaymentAmount(p, book.card.currency)),
+			destinationCurrency: book.card.currency ?? "BRL",
+			paymentCreditCardId: cardId,
+			type: "EXPENSE",
+		})),
 		purchases: await withPurchaseAccess(
 			await presentCreditBook(book, statement.id),
 			book.card,

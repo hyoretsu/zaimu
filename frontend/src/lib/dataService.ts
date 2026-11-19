@@ -2041,7 +2041,7 @@ export const dataService = {
 					row =>
 						!row.deleted &&
 						row.data.paymentCreditCardId === cardId &&
-						paymentStatement(statements, row.data.date)?.id === statement.id,
+						statement.paymentIds.includes(row.data.id),
 				)
 				.map(row => row.data);
 			return {
