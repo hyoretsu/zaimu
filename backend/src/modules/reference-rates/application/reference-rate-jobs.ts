@@ -362,14 +362,45 @@ async function processAccountRecalculation(job: ClaimedJob) {
 /** Regenerates the automatic yields of one fiat holding and returns its first day lacking published rates. */
 async function replayAccountCurrency(account: YieldAccount, currency: string, fromDate: Date, endDate: Date) {
 	await loadTaxCatalog();
-	await executeRaw(
-		`DELETE FROM "public"."FinancialAccountYield" WHERE "financialAccountId" = $1 AND "assetCode" = $4 AND "kind" = 'AUTOMATIC' AND "origin" = 'SYSTEM' AND "date" >= $2 AND "date" <= $3`,
-		[account.id, dateKey(fromDate), dateKey(endDate), currency],
+	const rangeStart = dateKey(fromDate);
+	const rangeEnd = dateKey(endDate);
+	// Existing automatic yields are kept when the recomputed day lands on the same total, so only changed days are written.
+	const existingRows = await queryRaw<{ amount: string; date: string }>(
+		`SELECT "amount"::text AS "amount", to_char("date",'YYYY-MM-DD') AS "date" FROM "public"."FinancialAccountYield" WHERE "financialAccountId" = $1 AND "assetCode" = $4 AND "kind" = 'AUTOMATIC' AND "origin" = 'SYSTEM' AND "date" >= $2 AND "date" <= $3`,
+		[account.id, rangeStart, rangeEnd, currency],
 	);
+	const existingByDay = Map.groupBy(existingRows, row => row.date);
+	const settledDays: string[] = [];
+	const dropStaleDays = () =>
+		executeRaw(
+			`DELETE FROM "public"."FinancialAccountYield" WHERE "financialAccountId" = $1 AND "assetCode" = $4 AND "kind" = 'AUTOMATIC' AND "origin" = 'SYSTEM' AND "date" >= $2 AND "date" <= $3 AND NOT ("date"::text = ANY($5::text[]))`,
+			[account.id, rangeStart, rangeEnd, currency, settledDays],
+		);
+	const deleteDay = (key: string) =>
+		executeRaw(
+			`DELETE FROM "public"."FinancialAccountYield" WHERE "financialAccountId" = $1 AND "assetCode" = $3 AND "kind" = 'AUTOMATIC' AND "origin" = 'SYSTEM' AND "date" = $2`,
+			[account.id, key, currency],
+		);
 	const holidayKeys = await getCountryHolidays(account.countryCode!);
 	const loaded = await loadFinancialAccountBalanceInput([account.id], new Map([[account.id, currency]]));
-	if (!loaded.input) return null;
-	const input = { ...loaded.input, yields: [...loaded.input.yields] };
+	if (!loaded.input) {
+		await dropStaleDays();
+		return null;
+	}
+	// The stored automatic yields in range are being recomputed, so they must not feed their own balance.
+	const input = {
+		...loaded.input,
+		yields: loaded.input.yields.filter(
+			entry =>
+				!(
+					entry.kind === "AUTOMATIC" &&
+					entry.origin === "SYSTEM" &&
+					entry.assetCode === currency &&
+					dateKey(entry.date) >= rangeStart &&
+					dateKey(entry.date) <= rangeEnd
+				),
+		),
+	};
 	let firstGap: string | null = null;
 	let carry = 0;
 	for (let day = fromDate; day <= endDate; day = addDays(day, 1)) {
@@ -439,6 +470,10 @@ async function replayAccountCurrency(account: YieldAccount, currency: string, fr
 			kind: "AUTOMATIC",
 			origin: "SYSTEM",
 		});
+		const previous = existingByDay.get(key);
+		settledDays.push(key);
+		if (previous?.length === 1 && Number(Number(previous[0]!.amount).toFixed(4)) === amount) continue;
+		if (previous) await deleteDay(key);
 		await executeStatement(
 			db.sql.public.FinancialAccountYield.insert([
 				{
@@ -453,6 +488,8 @@ async function replayAccountCurrency(account: YieldAccount, currency: string, fr
 			]).build(),
 		);
 	}
+	// Days that no longer yield anything (new holiday, override, zero balance) lose their stale automatic row.
+	await dropStaleDays();
 	return firstGap;
 }
 
