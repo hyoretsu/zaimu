@@ -33,31 +33,62 @@ export async function resolveFinancialMoney(
 		amount: number;
 		currency?: string;
 		targetCurrency: string;
+		targetAmount?: number;
+		feeCurrency?: string;
 		date: string | Date;
 		fees?: FinancialFee[];
 	},
 	convert: typeof convertCurrencyAmount = convertCurrencyAmount,
 ) {
 	const currency = (input.currency ?? input.targetCurrency).toUpperCase();
+	const targetCurrency = input.targetCurrency.toUpperCase();
+	const defaultFeeCurrency = (input.feeCurrency ?? currency).toUpperCase();
 	const fees = input.fees ?? [];
 	if (!Number.isFinite(input.amount) || input.amount <= 0)
 		throw new HttpException("Informe um valor maior que zero", 400);
 	toMinorUnits(input.amount, currency, 1);
-	for (const fee of fees)
-		if (fee.type === "FIXED") toMinorUnits(fee.amount, (fee.assetCode ?? currency).toUpperCase());
-	const originalFeeAmount = calculateFinancialFees(input.amount, fees, currency);
-	const converted = await convert(
-		input.amount + originalFeeAmount,
-		input.date,
-		currency,
-		input.targetCurrency,
-	);
+	for (const fee of fees) {
+		if (!fee.name.trim() || !Number.isFinite(fee.amount) || fee.amount < 0)
+			throw new HttpException("Taxa inválida", 400);
+		if (fee.type === "FIXED")
+			toMinorUnits(fee.amount, (fee.assetCode ?? defaultFeeCurrency).toUpperCase());
+	}
+	const normalizedFees = fees.map(fee => ({
+		...fee,
+		assetCode: (fee.assetCode ?? defaultFeeCurrency).toUpperCase(),
+	}));
+	const sourceFees = normalizedFees.filter(fee => fee.assetCode === currency);
+	const targetFees =
+		targetCurrency === currency ? [] : normalizedFees.filter(fee => fee.assetCode === targetCurrency);
+	const sourceFeeAmount = calculateFinancialFees(input.amount, sourceFees, currency);
+	let convertedPrincipal: number;
+	let convertedSourceFees: number;
+	let convertedTotalBeforeTargetFees: number;
+	let rate: number;
+	if (input.targetAmount != null && currency !== targetCurrency) {
+		if (!Number.isFinite(input.targetAmount) || input.targetAmount <= 0)
+			throw new HttpException("Informe um valor alvo maior que zero", 400);
+		toMinorUnits(input.targetAmount, targetCurrency, 1);
+		convertedPrincipal = roundMoney(input.targetAmount, targetCurrency);
+		rate = convertedPrincipal / input.amount;
+		convertedSourceFees = roundMoney(sourceFeeAmount * rate, targetCurrency);
+		convertedTotalBeforeTargetFees = roundMoney(convertedPrincipal + convertedSourceFees, targetCurrency);
+	} else {
+		const converted = await convert(input.amount + sourceFeeAmount, input.date, currency, targetCurrency);
+		rate = converted.rate;
+		convertedSourceFees = roundMoney(sourceFeeAmount * rate, targetCurrency);
+		convertedPrincipal = roundMoney(input.amount * rate, targetCurrency);
+		convertedTotalBeforeTargetFees = converted.amount;
+	}
+	const targetFeeAmount = targetFees.length
+		? roundMoney(calculateFinancialFees(convertedPrincipal, targetFees, targetCurrency), targetCurrency)
+		: 0;
 	return {
-		amount: converted.amount,
-		bookingCurrency: input.targetCurrency.toUpperCase(),
+		amount: roundMoney(convertedTotalBeforeTargetFees + targetFeeAmount, targetCurrency),
+		bookingCurrency: targetCurrency,
 		currency,
-		exchangeRate: converted.rate,
-		feeAmount: roundMoney(originalFeeAmount * converted.rate, input.targetCurrency),
+		exchangeRate: rate,
+		feeAmount: roundMoney(convertedSourceFees + targetFeeAmount, targetCurrency),
 		fees,
 		originalAmount: input.amount,
 	};

@@ -167,6 +167,7 @@ const PurchaseFields = {
 	installments: t.Optional(t.Integer({ maximum: 48, minimum: 1 })),
 	storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
 	tagIds: t.Optional(t.Array(t.String(), { maxItems: 20 })),
+	targetAmount: t.Optional(t.Nullable(t.Number({ exclusiveMinimum: 0 }))),
 	time: t.Optional(t.Nullable(t.String())),
 };
 const CreatePurchaseBody = t.Object({
@@ -797,11 +798,13 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				amount: body.totalAmount - (body.fees === undefined ? (body.feeAmount ?? 0) : 0),
 				currency: body.currency,
 				date: body.purchaseDate,
+				feeCurrency: targetCurrency,
 				fees:
 					body.fees ??
 					(body.feeAmount
 						? [{ amount: body.feeAmount, name: body.feeDescription ?? "Taxa", type: "FIXED" }]
 						: []),
+				targetAmount: body.targetAmount ?? undefined,
 				targetCurrency,
 			});
 			const createdId = await withRawTransaction(async () => {
@@ -999,6 +1002,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				);
 				const moneyChanged =
 					body.totalAmount !== undefined ||
+					body.targetAmount !== undefined ||
 					body.currency !== undefined ||
 					body.fees !== undefined ||
 					body.feeAmount !== undefined ||
@@ -1014,6 +1018,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 											(p.feeAmount ?? 0)),
 							currency: body.currency ?? p.currency,
 							date: body.purchaseDate ?? p.purchaseDate,
+							feeCurrency: targetCurrency,
 							fees:
 								body.fees ??
 								(body.feeAmount !== undefined
@@ -1027,6 +1032,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 											]
 										: []
 									: (p.fees ?? [])),
+							targetAmount: body.targetAmount ?? undefined,
 							targetCurrency,
 						})
 					: undefined;
