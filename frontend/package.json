@@ -58,7 +58,7 @@
 		"@zaimu/observability": "workspace:*"
 	},
 	"devDependencies": {
-		"@hyoretsu/configs": "^1.2.37",
+		"@hyoretsu/configs": "^1.2.38",
 		"@playwright/test": "^1.63.0",
 		"@tailwindcss/vite": "^4.3.3",
 		"@tanstack/router-devtools": "^1.167.1",

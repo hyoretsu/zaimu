@@ -48,7 +48,7 @@
 		"test": "bun test src"
 	},
 	"devDependencies": {
-		"@hyoretsu/configs": "^1.2.37",
+		"@hyoretsu/configs": "^1.2.38",
 		"typescript": "^6.0.3"
 	}
 }

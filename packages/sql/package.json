@@ -26,7 +26,7 @@
 		"@zaimu/observability": "workspace:*"
 	},
 	"devDependencies": {
-		"@hyoretsu/configs": "^1.2.37",
+		"@hyoretsu/configs": "^1.2.38",
 		"prisma": "8.0.0-rc.29",
 		"@types/node": "^25.9.6",
 		"@types/pg": "8.20.4",

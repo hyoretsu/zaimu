@@ -30,12 +30,12 @@
 		"lint:fix": "bun run lint:biome --write --unsafe . && bun run lint:eslint --fix . && bun run format"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.10",
+		"@biomejs/biome": "^2.6.8",
 		"@commitlint/cli": "^20.5.3",
 		"@commitlint/config-conventional": "^20.5.3",
 		"@commitlint/types": "^20.5.0",
 		"@eslint/js": "^10.0.1",
-		"@hyoretsu/configs": "^1.2.37",
+		"@hyoretsu/configs": "^1.2.38",
 		"@types/bun": "^1.4.0",
 		"@types/node": "^25.9.5",
 		"chokidar-cli": "^3.0.0",
