@@ -35,5 +35,6 @@ export function suggestedInvoicePaymentDate(
 	today = currentDateKey(),
 ) {
 	const preferred = timing === "CLOSING_DATE" ? statement.statementDate : statement.dueDate;
-	return Math.max(preferred, today);
+	// Date keys are ISO strings, so lexicographic order is chronological.
+	return preferred.localeCompare(today) > 0 ? preferred : today;
 }
