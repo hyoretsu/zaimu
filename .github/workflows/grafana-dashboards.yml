@@ -1,0 +1,55 @@
+name: Grafana dashboards
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - observability/grafana/dashboards/**
+      - .github/workflows/grafana-dashboards.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grafana-dashboards
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # Optional: without GRAFANA_URL (repository variable or secret) the step is skipped, never failed.
+      # GRAFANA_TOKEN is a Grafana service account token that can write dashboards.
+      # GRAFANA_FOLDER_UID (variable, optional) selects the destination folder.
+      - name: Sync dashboards through the Grafana API
+        env:
+          GRAFANA_URL: ${{ vars.GRAFANA_URL || secrets.GRAFANA_URL }}
+          GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
+          GRAFANA_FOLDER_UID: ${{ vars.GRAFANA_FOLDER_UID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GRAFANA_URL:-}" ]; then
+            echo "::notice::GRAFANA_URL is not set; skipping dashboard sync."
+            exit 0
+          fi
+          if [ -z "${GRAFANA_TOKEN:-}" ]; then
+            echo "::warning::GRAFANA_TOKEN is not set; skipping dashboard sync."
+            exit 0
+          fi
+          base="${GRAFANA_URL%/}"
+          shopt -s nullglob
+          for file in observability/grafana/dashboards/*.json; do
+            # Same uid overwrites the existing dashboard; a stored numeric id would be rejected.
+            payload="$(jq --arg folder "${GRAFANA_FOLDER_UID:-}" \
+              'del(.id) | {dashboard: ., overwrite: true, message: "Sync from CI"} + (if $folder != "" then {folderUid: $folder} else {} end)' \
+              "$file")"
+            echo "Syncing $file"
+            curl -sS --fail-with-body --max-time 30 -X POST "$base/api/dashboards/db" \
+              -H "Authorization: Bearer $GRAFANA_TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "$payload"
+            echo
+          done

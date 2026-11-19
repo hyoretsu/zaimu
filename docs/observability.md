@@ -90,3 +90,7 @@ A paired local run (`accounts`, `categories`, `creditCards`; `--diagnostic`: fiv
 | creditCards | 590 / 632  | 19 / 34 | 22 / 18 |
 
 With five samples on a loaded host these figures only bound the overhead (roughly tens of milliseconds on cached reads, within noise on cold reads); they are not acceptance results.
+
+## Syncing dashboards to a remote Grafana
+
+`.github/workflows/grafana-dashboards.yml` pushes every `observability/grafana/dashboards/*.json` to the Grafana HTTP API when they change on `main` (or on manual dispatch). It is optional: without `GRAFANA_URL` (repository variable, or secret) the job is skipped with a notice, and without `GRAFANA_TOKEN` it is skipped with a warning. Configure `GRAFANA_TOKEN` (secret, service account token with dashboard write permission) and optionally `GRAFANA_FOLDER_UID` (variable). Dashboards keep their `uid`, so each run overwrites in place; edits made in the Grafana UI are replaced on the next sync. The remote datasources must use the uids `prometheus`, `tempo` and `loki`. A configured sync that the API rejects fails the job.
