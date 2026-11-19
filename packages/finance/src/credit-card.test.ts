@@ -55,6 +55,19 @@ describe("due-date card ledger", () => {
 			carriedInAmount: 0,
 		});
 	});
+	test("moves payments made after an invoice is fully paid to the next invoice", () => {
+		const rows = [invoice("07", 100), invoice("08", 50)];
+		const balances = calculateStatementBalances(
+			rows,
+			[
+				{ amount: 100, date: "2024-07-24" },
+				{ amount: 30, date: "2024-07-25" },
+			],
+			"2024-09-30",
+		);
+		expect(balances[0]).toMatchObject({ isPaid: true, periodPaymentAmount: 100, status: "PAID" });
+		expect(balances[1]).toMatchObject({ balanceAmount: 20, periodPaymentAmount: 30 });
+	});
 	test("ignores the chosen invoice and isolates later installments and payments", () => {
 		const rows = [invoice("07", 100), invoice("08", 50), invoice("09", 20)];
 		const cutoff = statementCutoffAfter("2024-08-15");

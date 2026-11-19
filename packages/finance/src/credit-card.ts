@@ -253,21 +253,20 @@ export function calculateStatementBalances<T extends StatementInput>(
 	const chronological = statements.toSorted(
 		(a, b) => dateKey(a.dueDate).localeCompare(dateKey(b.dueDate)) || a.id.localeCompare(b.id),
 	);
-	const paidByStatement = new Map<string, number>();
 	const scheduledByStatement = new Map<string, number>();
-	const preClosingByStatement = new Map<string, number>();
+	const dueByStatement = new Map<string, { amount: number; date: string }[]>();
 	const resolvePayment = createStatementPaymentResolver(chronological);
 	if (payments)
 		for (const payment of payments) {
-			const amounts = dateKey(payment.date) > dateKey(asOf) ? scheduledByStatement : paidByStatement;
 			const target = resolvePayment(payment.date);
-			if (target) {
-				amounts.set(target.id, (amounts.get(target.id) ?? 0) + toCents(payment.amount, currency));
-				if (amounts === paidByStatement && dateKey(payment.date) < dateKey(target.statementDate))
-					preClosingByStatement.set(
-						target.id,
-						(preClosingByStatement.get(target.id) ?? 0) + toCents(payment.amount, currency),
-					);
+			if (!target) continue;
+			const cents = toCents(payment.amount, currency);
+			if (dateKey(payment.date) > dateKey(asOf))
+				scheduledByStatement.set(target.id, (scheduledByStatement.get(target.id) ?? 0) + cents);
+			else {
+				const list = dueByStatement.get(target.id) ?? [];
+				list.push({ amount: cents, date: dateKey(payment.date) });
+				dueByStatement.set(target.id, list);
 			}
 		}
 	let carry = 0;
@@ -293,11 +292,30 @@ export function calculateStatementBalances<T extends StatementInput>(
 				? calculatedTotal
 				: toCents(statement.manualTotalAmount, currency);
 		const amountDue = effectiveTotal + incomingCredit;
+		// Payments made after a closed invoice is already fully paid are partial payments of the next one.
+		const incoming = (dueByStatement.get(statement.id) ?? []).toSorted((a, b) =>
+			a.date.localeCompare(b.date),
+		);
+		const kept: typeof incoming = [];
+		let covered = 0;
+		const due = amountDue - incomingCredit;
+		const canSpill = hasNext && due > 0 && dateKey(statement.statementDate) <= dateKey(asOf);
+		for (const payment of incoming) {
+			if (canSpill && covered >= due) {
+				const next = chronological[index + 1]!.id;
+				dueByStatement.set(next, [...(dueByStatement.get(next) ?? []), payment]);
+				continue;
+			}
+			covered += payment.amount;
+			kept.push(payment);
+		}
 		const periodPayment = payments
-			? (paidByStatement.get(statement.id) ?? 0)
+			? kept.reduce((sum, payment) => sum + payment.amount, 0)
 			: toCents(statement.periodPaymentAmount ?? statement.paidAmount ?? 0, currency);
 		const preClosingPayment = payments
-			? (preClosingByStatement.get(statement.id) ?? 0)
+			? kept
+					.filter(payment => payment.date < dateKey(statement.statementDate))
+					.reduce((sum, payment) => sum + payment.amount, 0)
 			: toCents(statement.preClosingPaymentAmount ?? 0, currency);
 		const remaining = amountDue - incomingCredit - periodPayment;
 		const transferred =
