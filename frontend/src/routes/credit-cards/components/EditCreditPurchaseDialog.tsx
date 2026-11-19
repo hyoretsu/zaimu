@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { currencyScale } from "@zaimu/finance/money";
+import { currencyScale, roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { LuUndo2 } from "react-icons/lu";
-import { PurchaseFormLayout } from "@/components/credit-card-purchases";
+import { PurchaseFormLayout, PurchaseTargetAmountField } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { StorePicker } from "@/components/stores";
@@ -45,6 +45,7 @@ interface CreditPurchaseDetailsUpdate {
 	installments: number;
 	storeName?: string | null;
 	purchaseDate: string;
+	targetAmount?: number | null;
 	time?: string | null;
 	tagIds: string[];
 	totalAmount: number;
@@ -129,13 +130,17 @@ export function EditCreditPurchaseDialog({
 		isSynced ||
 		Boolean(original?.externalId || original?.installmentImportedNumbers?.length);
 	const [selectedCardId, setSelectedCardId] = useState(sourceCardId ?? "");
+	const selectedCard =
+		availableCards.find(card => card.id === selectedCardId) ??
+		(selectedCardId === currentCard?.id ? currentCard : undefined);
+	const cardCurrency = selectedCard?.currency ?? purchase.bookingCurrency ?? "BRL";
 	const [description, setDescription] = useDebouncedInput(
 		isRefinancing ? purchase.description.replace(/^Parcelamento - /u, "") : purchase.description,
 		() => undefined,
 	);
 	const [debtSplit, setDebtSplit] = useState<DebtSplitInput>(() => ({
 		...debtSplitToInput(purchase.debtSplit),
-		currency: purchase.bookingCurrency ?? "BRL",
+		currency: cardCurrency,
 	}));
 	const [isDebt, setIsDebt] = useState(Boolean(purchase.debtSplit));
 	const [amount, setAmount] = useState(
@@ -146,7 +151,27 @@ export function EditCreditPurchaseDialog({
 		),
 	);
 	const [currencyCode, setCurrencyCode] = useState(purchase.currency ?? "BRL");
+	const isForeignCurrency = currencyCode !== cardCurrency;
 	const currency = createCurrencyFormatter(currencyCode);
+	const cardFormatter = createCurrencyFormatter(cardCurrency);
+	const initialBookedPrincipal = (
+		total: number,
+		feeTotal: number | null | undefined,
+		bookingCurrency: string,
+	) => {
+		const principal = roundMoney(total - (feeTotal ?? 0), bookingCurrency);
+		return principal > 0 ? String(principal) : "";
+	};
+	const [targetAmount, setTargetAmount] = useState(() =>
+		(purchase.currency ?? cardCurrency) !== cardCurrency
+			? initialBookedPrincipal(
+					purchase.totalAmount,
+					purchase.feeAmount,
+					purchase.bookingCurrency ?? cardCurrency,
+				)
+			: "",
+	);
+	const targetAmountEdited = useRef(false);
 	const [fees, setFees] = useState<FinancialFee[]>(
 		purchase.fees?.length
 			? purchase.fees
@@ -171,10 +196,10 @@ export function EditCreditPurchaseDialog({
 		setStoreName(purchase.storeName ?? "");
 		setDebtSplit({
 			...debtSplitToInput(original?.debtSplit ?? purchase.debtSplit),
-			currency: purchase.bookingCurrency ?? "BRL",
+			currency: cardCurrency,
 		});
 		setIsDebt(Boolean(original?.debtSplit ?? purchase.debtSplit));
-	}, [open, original?.debtSplit, purchase.debtSplit, purchase.storeName]);
+	}, [cardCurrency, open, original?.debtSplit, purchase.debtSplit, purchase.storeName]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -187,19 +212,45 @@ export function EditCreditPurchaseDialog({
 	}, [open, original, purchase.id, purchase.parentId]);
 	useEffect(() => {
 		if (open && original && !purchase.parentId) {
+			const bookingCurrency = purchase.bookingCurrency ?? cardCurrency;
 			if (!amountEdited.current)
 				setAmount(
 					String(
 						original.originalAmount ??
-							original.totalAmountCents / currencyScale(purchase.bookingCurrency ?? "BRL") -
+							original.totalAmountCents / currencyScale(bookingCurrency) -
 								(original.feeAmount ?? 0),
 					),
 				);
+			if (!targetAmountEdited.current) {
+				const origCurrency = original.currency ?? purchase.currency ?? cardCurrency;
+				setTargetAmount(
+					origCurrency !== cardCurrency
+						? initialBookedPrincipal(
+								original.totalAmountCents / currencyScale(bookingCurrency),
+								original.feeAmount,
+								bookingCurrency,
+							)
+						: "",
+				);
+			}
 			if (!dateEdited.current) setDate(original.purchaseDate.slice(0, 10));
 		}
 	}, [open, original?.id, original?.totalAmountCents, original?.purchaseDate]);
 	const purchaseAmount = Number(amount);
 	const totalAmount = purchaseAmount;
+	const feesTotal = roundMoney(
+		fees.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0),
+		cardCurrency,
+	);
+	const parsedTargetAmount = isForeignCurrency && targetAmount.trim() !== "" ? Number(targetAmount) : null;
+	const hasValidTargetAmount =
+		parsedTargetAmount !== null && Number.isFinite(parsedTargetAmount) && parsedTargetAmount > 0;
+	const bookedPrincipal = isForeignCurrency
+		? hasValidTargetAmount
+			? parsedTargetAmount
+			: totalAmount * (purchase.exchangeRate ?? 1)
+		: totalAmount;
+	const bookedTotal = roundMoney(bookedPrincipal + feesTotal, cardCurrency);
 	const installments = Number.parseInt(count, 10);
 	if (purchase.parentId)
 		return (
@@ -283,7 +334,7 @@ export function EditCreditPurchaseDialog({
 				</DialogContent>
 			</Dialog>
 		);
-	const installmentAmount = totalAmount / (installments || 1);
+	const installmentAmount = bookedTotal / (installments || 1);
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -293,6 +344,11 @@ export function EditCreditPurchaseDialog({
 			installmentsLocked || purchase.isStatementCharge
 				? purchase.installments
 				: Number(submitted.get("credit-purchase-installments"));
+		const rawTargetAmount = isForeignCurrency
+			? String(submitted.get("purchaseTargetAmount") ?? "").trim()
+			: "";
+		const submittedTargetAmount =
+			isForeignCurrency && !isFullySynced && rawTargetAmount !== "" ? Number(rawTargetAmount) : null;
 		if (
 			!Number.isFinite(submittedAmount) ||
 			submittedAmount <= 0 ||
@@ -301,6 +357,13 @@ export function EditCreditPurchaseDialog({
 			submittedInstallments > 48
 		) {
 			setValidationError("Informe um valor positivo e uma quantidade de parcelas entre 1 e 48.");
+			return;
+		}
+		if (
+			submittedTargetAmount !== null &&
+			(!Number.isFinite(submittedTargetAmount) || submittedTargetAmount <= 0)
+		) {
+			setValidationError(`Informe um valor em ${cardCurrency} maior que zero ou deixe vazio.`);
 			return;
 		}
 		setValidationError(null);
@@ -315,6 +378,7 @@ export function EditCreditPurchaseDialog({
 			purchaseDate: isSynced ? purchase.purchaseDate.slice(0, 10) : date,
 			...(updatedStoreName !== undefined && { storeName: updatedStoreName }),
 			tagIds,
+			targetAmount: isForeignCurrency && !isFullySynced ? submittedTargetAmount : null,
 			time: time || null,
 			totalAmount: submittedAmount,
 		});
@@ -388,7 +452,13 @@ export function EditCreditPurchaseDialog({
 							currency={
 								<CurrencySelect
 									disabled={isSynced}
-									onValueChange={setCurrencyCode}
+									onValueChange={nextCurrency => {
+										setCurrencyCode(nextCurrency);
+										if (nextCurrency === cardCurrency) {
+											targetAmountEdited.current = true;
+											setTargetAmount("");
+										}
+									}}
 									value={currencyCode}
 								/>
 							}
@@ -428,12 +498,12 @@ export function EditCreditPurchaseDialog({
 									</CheckboxField>
 									{isDebt ? (
 										<DebtSplitEditor
-											amount={totalAmount * (purchase.exchangeRate ?? 1)}
-											currencyCode={purchase.bookingCurrency ?? "BRL"}
+											amount={bookedTotal}
+											currencyCode={cardCurrency}
 											onChange={value =>
 												setDebtSplit({
 													...value,
-													currency: purchase.bookingCurrency ?? "BRL",
+													currency: cardCurrency,
 												})
 											}
 											value={debtSplit}
@@ -470,8 +540,14 @@ export function EditCreditPurchaseDialog({
 										</p>
 									) : null}
 									<FinancialFeeFields
-										baseAmount={Number(amount) || 0}
-										currencyCode={currencyCode}
+										baseAmount={
+											isForeignCurrency
+												? hasValidTargetAmount
+													? parsedTargetAmount
+													: 0
+												: Number(amount) || 0
+										}
+										currencyCode={cardCurrency}
 										disabled={isFullySynced}
 										fees={fees}
 										onChange={setFees}
@@ -505,16 +581,41 @@ export function EditCreditPurchaseDialog({
 								totalAmount > 0 ? (
 									<div className="border-primary/15 bg-primary/5 rounded-xl border p-3 text-sm">
 										<strong>Valor original: {currency.format(totalAmount)}</strong>
-
-										{installments > 1 ? (
+										{(!isForeignCurrency && feesTotal > 0) ||
+										(isForeignCurrency && hasValidTargetAmount) ? (
 											<p className="text-muted-foreground mt-1">
-												{installments}x de {currency.format(installmentAmount)}.
+												Valor na fatura: {cardFormatter.format(bookedTotal)}
+											</p>
+										) : isForeignCurrency && feesTotal > 0 ? (
+											<p className="text-muted-foreground mt-1">
+												Taxas: {cardFormatter.format(feesTotal)}
+											</p>
+										) : null}
+										{installments > 1 && (!isForeignCurrency || hasValidTargetAmount) ? (
+											<p className="text-muted-foreground mt-1">
+												{installments}x de {cardFormatter.format(installmentAmount)}.
 											</p>
 										) : null}
 									</div>
 								) : null
 							}
 							tags={<TagPicker disabled={pending} onValueChange={setTagIds} value={tagIds} />}
+							targetAmount={
+								<PurchaseTargetAmountField
+									date={date}
+									disabled={isFullySynced}
+									id="credit-purchase-target-amount"
+									onValueChange={value => {
+										targetAmountEdited.current = true;
+										setTargetAmount(value);
+									}}
+									rawValueName="purchaseTargetAmount"
+									sourceAmount={amount}
+									sourceCurrency={currencyCode}
+									targetCurrency={cardCurrency}
+									value={targetAmount}
+								/>
+							}
 							time={
 								<TimeField
 									id="credit-purchase-time"
@@ -543,13 +644,9 @@ export function EditCreditPurchaseDialog({
 							className="cursor-pointer"
 							disabled={
 								pending ||
-								(isDebt &&
-									!calculateDebtSplit(
-										totalAmount * (purchase.exchangeRate ?? 1),
-										debtSplit,
-										purchase.bookingCurrency ?? "BRL",
-									)) ||
+								(isDebt && !calculateDebtSplit(bookedTotal, debtSplit, cardCurrency)) ||
 								totalAmount <= 0 ||
+								(parsedTargetAmount !== null && !hasValidTargetAmount) ||
 								!Number.isInteger(installments) ||
 								installments < 1 ||
 								installments > 48 ||

@@ -117,7 +117,7 @@ export function CreditPurchaseRow({
 				>
 					{currency.format(purchase.installmentAmount)}
 				</strong>
-				<MoneyFees currency={purchase.currency ?? currencyCode} fees={purchase.fees} />
+				<MoneyFees currency={currencyCode} fees={purchase.fees} />
 				<div className="flex flex-wrap justify-end gap-2">
 					{!purchase.isRefund &&
 						!purchase.isForecast &&

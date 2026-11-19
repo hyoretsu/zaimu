@@ -1,5 +1,6 @@
+import { roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useState } from "react";
-import { PurchaseFormLayout } from "@/components/credit-card-purchases";
+import { PurchaseFormLayout, PurchaseTargetAmountField } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { StorePicker } from "@/components/stores";
@@ -43,6 +44,7 @@ interface PurchaseDraft {
 	installments?: number;
 	matchDebtEventId?: string;
 	purchaseDate: string;
+	targetAmount?: number | null;
 	time?: string | null;
 	tagIds?: string[];
 	totalAmount: number;
@@ -78,6 +80,7 @@ export function CreatePurchaseDialog({
 	const [isStatementCharge, setIsStatementCharge] = useState(false);
 	const [isDebt, setIsDebt] = useState(false);
 	const [amount, setAmount] = useState("");
+	const [targetAmount, setTargetAmount] = useState("");
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
 	const [selectedCurrency, setCurrencyCode] = useState<string | null>(null);
 	const [fees, setFees] = useState<FinancialFee[]>([]);
@@ -100,16 +103,33 @@ export function CreatePurchaseDialog({
 		const owner = incomingShares.find(share => share.ownerId === card.ownerId)?.ownerName;
 		return `${name} — ${owner ?? "Outra pessoa"}`;
 	};
-	const currencyCode =
-		selectedCurrency ?? cards.find(card => card.id === cardId)?.currency ?? effectiveCurrency;
+	const cardCurrency = cards.find(card => card.id === cardId)?.currency ?? effectiveCurrency;
+	const currencyCode = selectedCurrency ?? cardCurrency;
+	const isForeignCurrency = currencyCode !== cardCurrency;
 	const currency = createCurrencyFormatter(currencyCode);
+	const cardFormatter = createCurrencyFormatter(cardCurrency);
 	useEffect(() => {
 		if (open && initialCardId) setCardId(initialCardId);
 	}, [open, initialCardId]);
 	const purchaseAmount = Number(amount || 0);
 	const total = purchaseAmount;
+	const feesTotal = roundMoney(
+		fees.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0),
+		cardCurrency,
+	);
+	const parsedTargetAmount = isForeignCurrency && targetAmount.trim() !== "" ? Number(targetAmount) : null;
+	const hasValidTargetAmount =
+		parsedTargetAmount !== null && Number.isFinite(parsedTargetAmount) && parsedTargetAmount > 0;
+	const targetAmountInvalid = parsedTargetAmount !== null && !hasValidTargetAmount;
+	const bookedTotal = isForeignCurrency
+		? hasValidTargetAmount
+			? roundMoney(parsedTargetAmount + feesTotal, cardCurrency)
+			: null
+		: roundMoney(total + feesTotal, cardCurrency);
+	const debtCurrency = isForeignCurrency && !hasValidTargetAmount ? currencyCode : cardCurrency;
+	const debtAmount = bookedTotal ?? total;
 	const installmentCount = isStatementCharge ? 1 : Number.parseInt(count, 10);
-	const installmentValue = total / (installmentCount || 1);
+	const installmentValue = (bookedTotal ?? total) / (installmentCount || 1);
 	const reset = () => {
 		setDescription("");
 		setDebtSplit({ mode: "SHARES", ownerShares: null, participants: [{ debtPersonId: "", shares: 1 }] });
@@ -118,6 +138,7 @@ export function CreatePurchaseDialog({
 		setFees([]);
 		setCurrencyCode(null);
 		setAmount("");
+		setTargetAmount("");
 		setCount("1");
 		setDate(getLocalDateKey());
 		setTime(getCurrentLocalTime());
@@ -132,10 +153,16 @@ export function CreatePurchaseDialog({
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!Number.isInteger(installmentCount) || installmentCount < 1 || installmentCount > 48) return;
+		if (
+			!Number.isInteger(installmentCount) ||
+			installmentCount < 1 ||
+			installmentCount > 48 ||
+			targetAmountInvalid
+		)
+			return;
 		const operation = onSubmit(cardId, {
 			currency: currencyCode,
-			debtSplit: isDebt && !isStatementCharge ? debtSplit : undefined,
+			debtSplit: isDebt && !isStatementCharge ? { ...debtSplit, currency: debtCurrency } : undefined,
 			description: description.trim(),
 			fees,
 			installments: isStatementCharge ? 1 : installmentCount,
@@ -143,6 +170,7 @@ export function CreatePurchaseDialog({
 			purchaseDate: date,
 			storeName: storeName.trim() || undefined,
 			tagIds,
+			targetAmount: isForeignCurrency && hasValidTargetAmount ? parsedTargetAmount : undefined,
 			time: time || null,
 			totalAmount: total,
 		});
@@ -203,7 +231,15 @@ export function CreatePurchaseDialog({
 									<span>Encargos da fatura (juros, multa ou IOF)</span>
 								</CheckboxField>
 							}
-							currency={<CurrencySelect onValueChange={setCurrencyCode} value={currencyCode} />}
+							currency={
+								<CurrencySelect
+									onValueChange={nextCurrency => {
+										setCurrencyCode(nextCurrency);
+										if (nextCurrency === cardCurrency) setTargetAmount("");
+									}}
+									value={currencyCode}
+								/>
+							}
 							date={
 								<DateField
 									autoComplete="off"
@@ -231,9 +267,11 @@ export function CreatePurchaseDialog({
 									</CheckboxField>
 									{isDebt ? (
 										<DebtSplitEditor
-											amount={total}
-											currencyCode={currencyCode}
-											onChange={setDebtSplit}
+											amount={debtAmount}
+											currencyCode={debtCurrency}
+											onChange={value =>
+												setDebtSplit({ ...value, currency: debtCurrency })
+											}
 											value={debtSplit}
 										/>
 									) : null}
@@ -253,8 +291,14 @@ export function CreatePurchaseDialog({
 							}
 							fees={
 								<FinancialFeeFields
-									baseAmount={Number(amount) || 0}
-									currencyCode={currencyCode}
+									baseAmount={
+										isForeignCurrency
+											? hasValidTargetAmount
+												? parsedTargetAmount
+												: 0
+											: Number(amount) || 0
+									}
+									currencyCode={cardCurrency}
 									fees={fees}
 									onChange={setFees}
 								/>
@@ -296,17 +340,36 @@ export function CreatePurchaseDialog({
 								total > 0 ? (
 									<div className="border-primary/15 bg-primary/5 rounded-xl border p-3 text-sm">
 										<strong>Valor original: {currency.format(total)}</strong>
-
-										{installmentCount > 1 ? (
+										{bookedTotal !== null && (isForeignCurrency || feesTotal > 0) ? (
 											<p className="text-muted-foreground mt-1">
-												{count}x de {currency.format(installmentValue)}. Cada parcela
-												entra na fatura correspondente.
+												Valor na fatura: {cardFormatter.format(bookedTotal)}
+											</p>
+										) : isForeignCurrency && feesTotal > 0 ? (
+											<p className="text-muted-foreground mt-1">
+												Taxas: {cardFormatter.format(feesTotal)}
+											</p>
+										) : null}
+										{installmentCount > 1 && bookedTotal !== null ? (
+											<p className="text-muted-foreground mt-1">
+												{count}x de {cardFormatter.format(installmentValue)}. Cada
+												parcela entra na fatura correspondente.
 											</p>
 										) : null}
 									</div>
 								) : null
 							}
 							tags={<TagPicker onValueChange={setTagIds} value={tagIds} />}
+							targetAmount={
+								<PurchaseTargetAmountField
+									date={date}
+									id="purchase-target-amount"
+									onValueChange={setTargetAmount}
+									sourceAmount={amount}
+									sourceCurrency={currencyCode}
+									targetCurrency={cardCurrency}
+									value={targetAmount}
+								/>
+							}
 							time={
 								<TimeField
 									id="purchase-time"
@@ -327,8 +390,9 @@ export function CreatePurchaseDialog({
 							disabled={
 								pending ||
 								!cardId ||
-								(isDebt && !calculateDebtSplit(total, debtSplit, currencyCode)) ||
+								(isDebt && !calculateDebtSplit(debtAmount, debtSplit, debtCurrency)) ||
 								total <= 0 ||
+								targetAmountInvalid ||
 								!Number.isInteger(installmentCount) ||
 								installmentCount < 1 ||
 								installmentCount > 48

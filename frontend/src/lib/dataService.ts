@@ -1602,6 +1602,7 @@ export const dataService = {
 				purchaseDate: string;
 				recurrenceId?: string;
 				recurrenceOccurrenceDate?: string;
+				targetAmount?: number | null;
 				time?: string | null;
 				tagIds?: string[];
 				totalAmount: number;
@@ -1625,12 +1626,15 @@ export const dataService = {
 			const card = (await localCreditCards.getById(cardId))?.data;
 			if (!card) throw new Error("Cartão não encontrado");
 			const account = (await localAccounts.getById(card.financialAccountId))?.data;
+			const targetCurrency = card.currency ?? primaryCurrency(account) ?? "BRL";
 			const money = await convertLocalMoney(
 				data.totalAmount,
 				data.purchaseDate,
-				data.currency ?? card.currency ?? primaryCurrency(account) ?? "BRL",
-				card.currency ?? primaryCurrency(account) ?? "BRL",
+				data.currency ?? targetCurrency,
+				targetCurrency,
 				data.fees ?? [],
+				undefined,
+				{ feeCurrency: targetCurrency, targetAmount: data.targetAmount },
 			);
 			data = {
 				...data,
@@ -1642,6 +1646,7 @@ export const dataService = {
 					money.bookingCurrency,
 					(date, from, to) => guestRate(String(date), from, to),
 				),
+				feeAmount: money.feeAmount || undefined,
 				totalAmount: fiatAmount(money.amount, money.bookingCurrency),
 			};
 			const rewards = data.isStatementCharge
@@ -2318,6 +2323,7 @@ export const dataService = {
 						installments: number;
 						storeName?: string | null;
 						purchaseDate: string;
+						targetAmount?: number | null;
 						time?: string | null;
 						tagIds: string[];
 						totalAmount: number;
@@ -2350,12 +2356,15 @@ export const dataService = {
 				const account = targetCard
 					? (await localAccounts.getById(targetCard.financialAccountId))?.data
 					: undefined;
+				const targetCurrency = targetCard?.currency ?? primaryCurrency(account) ?? "BRL";
 				money = await convertLocalMoney(
 					data.totalAmount,
 					data.purchaseDate,
-					data.currency ?? targetCard?.currency ?? primaryCurrency(account) ?? "BRL",
-					targetCard?.currency ?? primaryCurrency(account) ?? "BRL",
+					data.currency ?? targetCurrency,
+					targetCurrency,
 					data.fees ?? [],
+					undefined,
+					{ feeCurrency: targetCurrency, targetAmount: data.targetAmount },
 				);
 				data = {
 					...data,
@@ -2436,6 +2445,7 @@ export const dataService = {
 						Object.assign(p, {
 							currency: money.currency,
 							exchangeRate: money.exchangeRate,
+							feeAmount: money.feeAmount || null,
 							fees: money.fees,
 							originalAmount: money.originalAmount,
 						});

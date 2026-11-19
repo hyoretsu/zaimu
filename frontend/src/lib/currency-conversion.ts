@@ -14,6 +14,11 @@ export async function guestRate(date: string, from: string, to: string) {
 	return snapshot.rate;
 }
 
+export interface LocalMoneyConversionOptions {
+	feeCurrency?: string;
+	targetAmount?: number | null;
+}
+
 export function convertLocalMoney(
 	amount: number,
 	date: string,
@@ -21,11 +26,13 @@ export function convertLocalMoney(
 	to: string,
 	fees?: FinancialFee[],
 	exchange?: typeof guestRate,
+	options?: LocalMoneyConversionOptions,
 ): Promise<{
 	amount: number;
 	bookingCurrency: string;
 	currency: string;
 	exchangeRate: number;
+	feeAmount: number;
 	fees: FinancialFee[];
 	originalAmount: number;
 }>;
@@ -36,11 +43,13 @@ export function convertLocalMoney(
 	to: string,
 	fees?: FinancialFee[],
 	exchange?: typeof guestRate,
+	options?: LocalMoneyConversionOptions,
 ): Promise<{
 	amount: string | number;
 	bookingCurrency: string;
 	currency: string;
 	exchangeRate: number | null;
+	feeAmount: number;
 	fees: FinancialFee[];
 	originalAmount: string | number;
 }>;
@@ -51,6 +60,7 @@ export async function convertLocalMoney(
 	to: string,
 	fees: FinancialFee[] = [],
 	exchange: typeof guestRate = guestRate,
+	options?: LocalMoneyConversionOptions,
 ) {
 	if (isCryptoAsset(from) || isCryptoAsset(to)) {
 		if (from !== to) throw new Error("Conversão crypto exige valores explícitos por ativo");
@@ -74,34 +84,69 @@ export async function convertLocalMoney(
 			bookingCurrency: from,
 			currency: from,
 			exchangeRate: null,
+			feeAmount: 0,
 			fees,
 			originalAmount: amount,
 		};
 	}
 	amount = Number(amount);
 	if (!Number.isFinite(amount) || amount <= 0) throw new Error("Informe um valor maior que zero");
-	const total =
-		amount +
-		fees.reduce((sum, fee) => {
-			if (fee.assetCode && fee.assetCode !== from) {
-				if (fee.type === "PERCENTAGE") throw new Error("Taxa percentual exige o ativo de origem");
-				if (isCryptoAsset(fee.assetCode) && typeof fee.amount !== "string")
-					throw new Error("Taxa crypto exige decimal exato");
-				if (!fee.name.trim() || decimalToUnits(String(fee.amount), fee.assetCode) < 0n)
-					throw new Error("Taxa inválida");
-				return sum;
-			}
+	const sourceCurrency = from.toUpperCase();
+	const targetCurrency = to.toUpperCase();
+	const defaultFeeCurrency = (options?.feeCurrency ?? sourceCurrency).toUpperCase();
+
+	let sourceFeeTotal = 0;
+	const targetFees: FinancialFee[] = [];
+	for (const fee of fees) {
+		const code = (fee.assetCode ?? defaultFeeCurrency).toUpperCase();
+		const feeAmount = Number(fee.amount);
+		if (!fee.name.trim() || !Number.isFinite(feeAmount) || feeAmount < 0)
+			throw new Error("Taxa inválida");
+		if (code === sourceCurrency) {
+			sourceFeeTotal += fee.type === "PERCENTAGE" ? (amount * feeAmount) / 100 : feeAmount;
+		} else if (code === targetCurrency) {
+			targetFees.push(fee);
+		} else {
+			if (fee.type === "PERCENTAGE") throw new Error("Taxa percentual exige o ativo de origem");
+			if (isCryptoAsset(code) && typeof fee.amount !== "string")
+				throw new Error("Taxa crypto exige decimal exato");
+			if (decimalToUnits(String(fee.amount), code) < 0n) throw new Error("Taxa inválida");
+		}
+	}
+
+	let convertedPrincipal: number;
+	let convertedSourceFees: number;
+	let convertedBeforeTargetFees: number;
+	let rate: number;
+	if (options?.targetAmount != null && sourceCurrency !== targetCurrency) {
+		const explicitTarget = Number(options.targetAmount);
+		if (!Number.isFinite(explicitTarget) || explicitTarget <= 0)
+			throw new Error("Informe um valor alvo maior que zero");
+		convertedPrincipal = roundMoney(explicitTarget, targetCurrency);
+		rate = convertedPrincipal / amount;
+		convertedSourceFees = roundMoney(sourceFeeTotal * rate, targetCurrency);
+		convertedBeforeTargetFees = roundMoney(convertedPrincipal + convertedSourceFees, targetCurrency);
+	} else {
+		rate = sourceCurrency === targetCurrency ? 1 : await exchange(date, sourceCurrency, targetCurrency);
+		convertedPrincipal = roundMoney(amount * rate, targetCurrency);
+		convertedSourceFees = roundMoney(sourceFeeTotal * rate, targetCurrency);
+		convertedBeforeTargetFees = roundMoney((amount + sourceFeeTotal) * rate, targetCurrency);
+	}
+
+	const targetFeeTotal = roundMoney(
+		targetFees.reduce((sum, fee) => {
 			const feeAmount = Number(fee.amount);
-			if (!Number.isFinite(feeAmount) || feeAmount < 0 || !fee.name.trim())
-				throw new Error("Taxa inválida");
-			return sum + (fee.type === "PERCENTAGE" ? (amount * feeAmount) / 100 : feeAmount);
-		}, 0);
-	const rate = from === to ? 1 : await exchange(date, from, to);
+			return sum + (fee.type === "PERCENTAGE" ? (convertedPrincipal * feeAmount) / 100 : feeAmount);
+		}, 0),
+		targetCurrency,
+	);
+
 	return {
-		amount: roundMoney(total * rate, to),
-		bookingCurrency: to,
-		currency: from,
+		amount: roundMoney(convertedBeforeTargetFees + targetFeeTotal, targetCurrency),
+		bookingCurrency: targetCurrency,
+		currency: sourceCurrency,
 		exchangeRate: rate,
+		feeAmount: roundMoney(convertedSourceFees + targetFeeTotal, targetCurrency),
 		fees,
 		originalAmount: amount,
 	};

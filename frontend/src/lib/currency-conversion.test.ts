@@ -37,3 +37,24 @@ test("foreign principal and fees convert into explicit JPY booking units", async
 	expect(result.currency).toBe("USD");
 	expect(result.bookingCurrency).toBe("JPY");
 });
+
+test("explicit targetAmount and card-currency fees book directly without multiplying fees", async () => {
+	let called = false;
+	const result = await convertLocalMoney(
+		5,
+		"2025-06-05",
+		"USD",
+		"BRL",
+		[{ amount: 1.03, name: "IOF", type: "FIXED" }],
+		async () => {
+			called = true;
+			return 0;
+		},
+		{ feeCurrency: "BRL", targetAmount: 29.4 },
+	);
+	expect(called).toBe(false);
+	expect(result.amount).toBe(30.43);
+	expect(result.feeAmount).toBe(1.03);
+	expect(result.originalAmount).toBe(5);
+	expect(result.exchangeRate).toBe(5.88);
+});

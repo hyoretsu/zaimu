@@ -138,7 +138,7 @@ Compras, limites, faturas e pagamentos do cartão são exibidos na moeda do pró
 
 ## Taxas de compras no cartão
 
-Uma compra no cartão pode ter uma taxa nomeada, como IOF. A taxa compõe o total cobrado, cada parcela, a fatura, o limite utilizado, cashback e eventual rateio de dívida. O lançamento preserva nome e valor da taxa para explicar a composição do total.
+Uma compra no cartão pode ter uma taxa nomeada, como IOF. A taxa usa por padrão a moeda do cartão e compõe o total cobrado, cada parcela, a fatura, o limite utilizado, cashback e eventual rateio de dívida. Compras em moeda diferente da moeda do cartão permitem informar o valor alvo na moeda do cartão ou deixar o campo vazio para conversão automática pela cotação da data. O lançamento preserva nome e valor da taxa para explicar a composição do total.
 
 ## Pagamentos de cartão de crédito
 
