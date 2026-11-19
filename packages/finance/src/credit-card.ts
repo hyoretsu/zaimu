@@ -219,8 +219,12 @@ export function statementCycles<T extends StatementInput>(
 	const result = [...statements];
 	if (card.calendarHistory?.length) {
 		const known = new Set(statements.map(statement => dateKey(statement.statementDate)));
+		// A statement whose closing was edited keeps its due date: generating the calendar closing too
+		// would add an empty twin that swallows payments by tie-break.
+		const knownDueDates = new Set(statements.map(statement => dateKey(statement.dueDate)));
 		for (const cycle of calendarCycles(card, first, last))
-			if (!known.has(cycle.statementDate)) result.push(create(cycle));
+			if (!known.has(cycle.statementDate) && !knownDueDates.has(cycle.dueDate))
+				result.push(create(cycle));
 		return result;
 	}
 	const known = new Set(statements.map(statement => dateKey(statement.statementDate).slice(0, 7)));
