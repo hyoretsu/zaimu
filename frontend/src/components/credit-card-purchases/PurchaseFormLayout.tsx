@@ -41,7 +41,12 @@ export function PurchaseFormLayout({
 }) {
 	return (
 		<>
-			{card ? <FormFieldRow>{card}</FormFieldRow> : null}
+			{card || statement ? (
+				<FormFieldRow>
+					{card}
+					{statement}
+				</FormFieldRow>
+			) : null}
 			<FormFieldRow className="grid-cols-1">{description}</FormFieldRow>
 			<FormFieldRow className="grid-cols-1">{store}</FormFieldRow>
 			{notices}
@@ -55,7 +60,6 @@ export function PurchaseFormLayout({
 				{date}
 				{time}
 			</FormFieldRow>
-			{statement}
 			{tags}
 			{charge}
 			{fees}

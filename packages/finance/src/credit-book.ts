@@ -1332,18 +1332,30 @@ export function updateBookPurchaseDate(book: CreditBook, purchaseId: string, pur
 
 /**
  * Pin a manual purchase's first installment to a chosen statement (never earlier than the one its date
- * falls in); later installments follow. `null` restores the automatic statement.
+ * falls in, except the one closing on the purchase day); later installments follow. `null` restores the automatic statement.
  */
 export function setBookPurchaseStatement(book: CreditBook, purchaseId: string, statementDate: string | null) {
 	const purchase = bookPurchase(book, purchaseId);
-	if (purchase.installmentImportedNumbers?.length)
-		throw new RangeError("Compras sincronizadas não permitem trocar a fatura");
+	if (
+		purchase.installmentImportedNumbers?.length ||
+		book.installments.some(
+			item =>
+				item.purchaseId === purchaseId &&
+				(item.hasImportedAmount ||
+					book.statements.find(statement => statement.id === item.statementId)?.isFullySynced),
+		)
+	)
+		throw new RangeError(
+			"Compras com parcelas confirmadas por sincronização não permitem trocar a fatura",
+		);
 	let first: BookStatement | undefined;
 	if (statementDate !== null) {
 		assertDateKey(statementDate);
 		const natural = purchaseBookStatementDates(book, purchase.purchaseDate).statementDate;
-		if (statementDate < natural)
-			throw new RangeError("A fatura não pode ser anterior à fatura da data da compra");
+		if (statementDate < natural && statementDate !== purchase.purchaseDate)
+			throw new RangeError(
+				"A fatura não pode ser anterior à da data da compra (exceto o fechamento do próprio dia)",
+			);
 		first = ensureBookStatement(
 			book,
 			statementDate,
