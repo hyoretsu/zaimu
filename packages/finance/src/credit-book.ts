@@ -14,6 +14,7 @@ import {
 	currentDateKey,
 	paymentStatementDates,
 	statementCycles,
+	statementDueDate,
 	toCents,
 } from "./credit-card";
 import {
@@ -1327,6 +1328,40 @@ export function updateBookPurchaseDate(book: CreditBook, purchaseId: string, pur
 			purchase.installmentStatementDates[installment.number - 1] ?? undefined,
 		).id;
 	}
+}
+
+/**
+ * Pin a manual purchase's first installment to a chosen statement (never earlier than the one its date
+ * falls in); later installments follow. `null` restores the automatic statement.
+ */
+export function setBookPurchaseStatement(book: CreditBook, purchaseId: string, statementDate: string | null) {
+	const purchase = bookPurchase(book, purchaseId);
+	if (purchase.installmentImportedNumbers?.length)
+		throw new RangeError("Compras sincronizadas não permitem trocar a fatura");
+	let first: BookStatement | undefined;
+	if (statementDate !== null) {
+		assertDateKey(statementDate);
+		const natural = purchaseBookStatementDates(book, purchase.purchaseDate).statementDate;
+		if (statementDate < natural)
+			throw new RangeError("A fatura não pode ser anterior à fatura da data da compra");
+		first = ensureBookStatement(
+			book,
+			statementDate,
+			book.statements.find(item => item.statementDate === statementDate) ?? {
+				dueDate: statementDueDate(book.card, statementDate),
+				statementDate,
+			},
+		);
+	}
+	const calendar = recomposedPurchaseCalendar(book, purchase, first);
+	purchase.installmentStatementDates = purchase.installmentAmountsCents.map((_, index) => calendar[index]!);
+	for (const installment of book.installments.filter(item => item.purchaseId === purchaseId))
+		installment.statementId = ensureBookStatement(
+			book,
+			installment.occurrenceDate,
+			purchase.installmentStatementDates[installment.number - 1] ?? undefined,
+		).id;
+	purchase.updatedAt = new Date().toISOString();
 }
 
 /** Move a manual purchase with its concrete installments and refunds between card ledgers. */

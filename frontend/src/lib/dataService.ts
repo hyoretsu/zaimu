@@ -20,6 +20,7 @@ import {
 	replayCreditBook,
 	resizePurchaseCashback,
 	resolveBookInstallment,
+	setBookPurchaseStatement,
 	setBookStatementAmount,
 	updateBookPurchaseDate,
 	updateBookRefund,
@@ -1602,6 +1603,7 @@ export const dataService = {
 				purchaseDate: string;
 				recurrenceId?: string;
 				recurrenceOccurrenceDate?: string;
+				statementDate?: string | null;
 				targetAmount?: number | null;
 				time?: string | null;
 				tagIds?: string[];
@@ -1688,8 +1690,9 @@ export const dataService = {
 					purchaseId = existing.id;
 					return;
 				}
+				const { statementDate, ...purchaseData } = data;
 				const p = newBookPurchase(book, {
-					...data,
+					...purchaseData,
 					fees: data.fees?.map(fee => ({
 						...fee,
 						amount: fiatAmount(fee.amount, fee.assetCode ?? money.bookingCurrency),
@@ -1702,6 +1705,7 @@ export const dataService = {
 					tagIds: data.tagIds ?? [],
 					time: data.time ?? getCurrentLocalTime(),
 				});
+				if (statementDate) setBookPurchaseStatement(book, p.id, statementDate);
 				purchaseId = p.id;
 			});
 			return creditBookEntries(await readLocalCreditBook(cardId))
@@ -1978,6 +1982,16 @@ export const dataService = {
 				installmentImportedNumbers: purchase.installmentImportedNumbers ?? [],
 				originalAmount: purchase.originalAmount,
 				purchaseDate: purchase.purchaseDate,
+				statementDate:
+					book.statements.find(
+						row =>
+							row.id ===
+							book.installments.find(
+								item => item.purchaseId === purchase.id && item.number === 1,
+							)?.statementId,
+					)?.statementDate ??
+					purchase.installmentStatementDates?.[0]?.statementDate ??
+					null,
 				time: purchase.time ?? null,
 				totalAmountCents: purchase.totalAmountCents,
 			};
@@ -2323,6 +2337,7 @@ export const dataService = {
 						installments: number;
 						storeName?: string | null;
 						purchaseDate: string;
+						statementDate?: string | null;
 						targetAmount?: number | null;
 						time?: string | null;
 						tagIds: string[];
@@ -2487,6 +2502,8 @@ export const dataService = {
 					if (data.storeName !== undefined) p.storeName = data.storeName ?? null;
 					if (data.purchaseDate !== undefined)
 						updateBookPurchaseDate(book, p.id, data.purchaseDate);
+					if (data.statementDate !== undefined)
+						setBookPurchaseStatement(book, p.id, data.statementDate);
 					if (data.time !== undefined) p.time = data.time;
 					if (data.tagIds !== undefined) p.tagIds = data.tagIds;
 					if (data.debtSplit !== undefined) p.debtSplitRule = data.debtSplit;

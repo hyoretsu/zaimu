@@ -9,6 +9,7 @@ import {
 	removeBookRefund,
 	resizePurchaseCashback,
 	resolveBookInstallment,
+	setBookPurchaseStatement,
 	setBookStatementAmount,
 	updateBookPurchaseDate,
 	updateBookStatementDates,
@@ -165,6 +166,7 @@ const PurchaseFields = {
 	feeDescription: t.Optional(t.String({ maxLength: 100 })),
 	fees: t.Optional(t.Array(FinancialFeeDTO, { maxItems: 20 })),
 	installments: t.Optional(t.Integer({ maximum: 48, minimum: 1 })),
+	statementDate: t.Optional(t.Nullable(t.String({ format: "date" }))),
 	storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
 	tagIds: t.Optional(t.Array(t.String(), { maxItems: 20 })),
 	targetAmount: t.Optional(t.Nullable(t.Number({ exclusiveMinimum: 0 }))),
@@ -562,7 +564,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 			const cached = await distributedCache.remember(
 				userId,
 				"credit-cards:overview",
-				viewCacheParameters(view, { domain: "purchase-edit", format: 5, ...params }),
+				viewCacheParameters(view, { domain: "purchase-edit", format: 6, ...params }),
 				async () => {
 					const rows = await queryRaw<{
 						access: "EDIT" | "OWNER" | "VIEW";
@@ -581,13 +583,15 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						installmentImportedNumbers: number[];
 						refinancedFromPurchaseId: string | null;
 						refinancingPurchaseIds: string[];
+						statementDate: string | null;
 					}>(
 						`
 				SELECT (SELECT i."purchaseId" FROM "CreditInstallmentRecord" i WHERE i."settledByPurchaseId"=p."id" LIMIT 1) AS "refinancedFromPurchaseId",
 COALESCE((SELECT jsonb_agg(DISTINCT i."settledByPurchaseId") FROM "CreditInstallmentRecord" i WHERE i."purchaseId"=p."id" AND i."settledByPurchaseId" IS NOT NULL), '[]'::jsonb) AS "refinancingPurchaseIds",
 p."userId" AS "ownerId", ${accessSql("p", "CreditPurchaseRecord", { actor: "$3" })} AS "access",
 p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."externalId", p."feeAmount", p."currency", p."originalAmount", p."exchangeRate", p."fees",
-				COALESCE((SELECT jsonb_agg(plan."number" ORDER BY plan."number") FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."hasImportedAmount"), '[]'::jsonb) AS "installmentImportedNumbers"
+				COALESCE((SELECT jsonb_agg(plan."number" ORDER BY plan."number") FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."hasImportedAmount"), '[]'::jsonb) AS "installmentImportedNumbers",
+				COALESCE((SELECT to_char(st."statementDate",'YYYY-MM-DD') FROM "CreditInstallmentRecord" i JOIN "CreditCardStatement" st ON st."id"=i."statementId" WHERE i."purchaseId"=p."id" AND i."number"=1), (SELECT to_char(plan."statementDate",'YYYY-MM-DD') FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."number"=1)) AS "statementDate"
 				FROM "CreditPurchaseRecord" p WHERE p."id"=$1 AND p."creditCardId"=$2 AND ${movementScopeSql(view, "p", { actor: "$3", owners: "$4" }, "CREDIT_PURCHASE")}`,
 						[params.purchaseId, params.id, ...scopeValues(view)],
 					);
@@ -611,6 +615,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						purchaseDate: row.purchaseDate.toISOString().slice(0, 10),
 						refinancedFromPurchaseId: row.refinancedFromPurchaseId,
 						refinancingPurchaseIds: row.refinancingPurchaseIds,
+						statementDate: row.statementDate,
 						time: row.time,
 						totalAmountCents: moneyCents(Number(row.totalAmount), 1, row.bookingCurrency),
 					};
@@ -839,8 +844,9 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						: null;
 					if (existing) return existing.id;
 
-					return newBookPurchase(book, {
-						...body,
+					const { statementDate, ...purchaseBody } = body;
+					const created = newBookPurchase(book, {
+						...purchaseBody,
 						currency: money.currency,
 						debtSplitRule:
 							(await convertFixedSplitAtDate(
@@ -867,7 +873,9 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 							body.purchaseDate,
 							userId,
 						)),
-					}).id;
+					});
+					if (statementDate) setBookPurchaseStatement(book, created.id, statementDate);
+					return created.id;
 				});
 				if (body.matchDebtEventId)
 					await linkPurchaseToDebt({
@@ -1100,6 +1108,13 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						ensureCurrencyRates,
 					);
 				if (body.purchaseDate !== undefined) updateBookPurchaseDate(book, p.id, body.purchaseDate);
+				if (body.statementDate !== undefined)
+					try {
+						setBookPurchaseStatement(book, p.id, body.statementDate);
+					} catch (error) {
+						if (error instanceof RangeError) throw new HttpException(error.message, 400);
+						throw error;
+					}
 				if (body.feeAmount !== undefined) {
 					p.feeAmount = body.feeAmount || null;
 					p.feeDescription = body.feeAmount ? (body.feeDescription ?? p.feeDescription) : null;

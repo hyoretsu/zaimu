@@ -14,6 +14,7 @@ export function PurchaseFormLayout({
 	installments,
 	notices,
 	store,
+	statement,
 	summary,
 	tags,
 	targetAmount,
@@ -30,6 +31,7 @@ export function PurchaseFormLayout({
 	fees?: ReactNode;
 	installments: ReactNode;
 	notices?: ReactNode;
+	statement?: ReactNode;
 	store: ReactNode;
 	summary?: ReactNode;
 	tags: ReactNode;
@@ -53,6 +55,7 @@ export function PurchaseFormLayout({
 				{date}
 				{time}
 			</FormFieldRow>
+			{statement}
 			{tags}
 			{charge}
 			{fees}

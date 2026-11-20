@@ -1,6 +1,10 @@
 import { roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useState } from "react";
-import { PurchaseFormLayout, PurchaseTargetAmountField } from "@/components/credit-card-purchases";
+import {
+	PurchaseFormLayout,
+	PurchaseStatementField,
+	PurchaseTargetAmountField,
+} from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { StorePicker } from "@/components/stores";
@@ -30,6 +34,7 @@ import { getCurrentLocalTime, getLocalDateKey } from "@/lib/date";
 import { calculateDebtSplit } from "@/lib/debt-split";
 import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
+import { purchaseStatementChoices, resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
 import { useCurrencyStore } from "@/stores/currency";
 
 interface PurchaseDraft {
@@ -44,6 +49,7 @@ interface PurchaseDraft {
 	installments?: number;
 	matchDebtEventId?: string;
 	purchaseDate: string;
+	statementDate?: string | null;
 	targetAmount?: number | null;
 	time?: string | null;
 	tagIds?: string[];
@@ -87,6 +93,7 @@ export function CreatePurchaseDialog({
 
 	const [count, setCount] = useDebouncedInput("1", () => undefined);
 	const [date, setDate] = useState(getLocalDateKey);
+	const [statementDate, setStatementDate] = useState<string | null>(null);
 	const [time, setTime] = useState(getCurrentLocalTime());
 	useEffect(() => {
 		if (!open) return;
@@ -103,7 +110,8 @@ export function CreatePurchaseDialog({
 		const owner = incomingShares.find(share => share.ownerId === card.ownerId)?.ownerName;
 		return `${name} — ${owner ?? "Outra pessoa"}`;
 	};
-	const cardCurrency = cards.find(card => card.id === cardId)?.currency ?? effectiveCurrency;
+	const purchaseCard = cards.find(card => card.id === cardId);
+	const cardCurrency = purchaseCard?.currency ?? effectiveCurrency;
 	const currencyCode = selectedCurrency ?? cardCurrency;
 	const isForeignCurrency = currencyCode !== cardCurrency;
 	const currency = createCurrencyFormatter(currencyCode);
@@ -141,6 +149,7 @@ export function CreatePurchaseDialog({
 		setTargetAmount("");
 		setCount("1");
 		setDate(getLocalDateKey());
+		setStatementDate(null);
 		setTime(getCurrentLocalTime());
 		setTagIds([]);
 		setStoreName("");
@@ -168,6 +177,10 @@ export function CreatePurchaseDialog({
 			installments: isStatementCharge ? 1 : installmentCount,
 			isStatementCharge,
 			purchaseDate: date,
+			statementDate:
+				purchaseCard && !isStatementCharge
+					? resolvePurchaseStatement(purchaseStatementChoices(purchaseCard, date), statementDate)
+					: null,
 			storeName: storeName.trim() || undefined,
 			tagIds,
 			targetAmount: isForeignCurrency && hasValidTargetAmount ? parsedTargetAmount : undefined,
@@ -333,6 +346,16 @@ export function CreatePurchaseDialog({
 									</div>
 								) : !cardsLoading && cards.length === 0 ? (
 									<p className="text-muted-foreground text-sm">Nenhum cartão cadastrado.</p>
+								) : null
+							}
+							statement={
+								purchaseCard && !isStatementCharge ? (
+									<PurchaseStatementField
+										card={purchaseCard}
+										date={date}
+										onValueChange={setStatementDate}
+										value={statementDate}
+									/>
 								) : null
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}

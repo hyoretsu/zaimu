@@ -2,7 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { currencyScale, roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { LuUndo2 } from "react-icons/lu";
-import { PurchaseFormLayout, PurchaseTargetAmountField } from "@/components/credit-card-purchases";
+import {
+	PurchaseFormLayout,
+	PurchaseStatementField,
+	PurchaseTargetAmountField,
+} from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { StorePicker } from "@/components/stores";
@@ -31,6 +35,7 @@ import { dataService } from "@/lib/dataService";
 import { calculateDebtSplit, debtSplitToInput } from "@/lib/debt-split";
 import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
+import { purchaseStatementChoices, resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { getUpdatedStoreName } from "@/lib/store-name";
 
@@ -45,6 +50,7 @@ interface CreditPurchaseDetailsUpdate {
 	installments: number;
 	storeName?: string | null;
 	purchaseDate: string;
+	statementDate?: string | null;
 	targetAmount?: number | null;
 	time?: string | null;
 	tagIds: string[];
@@ -186,6 +192,7 @@ export function EditCreditPurchaseDialog({
 	const dateEdited = useRef(false);
 	const [time, setTime] = useState(purchase.time ?? "");
 	const timeEdited = useRef(false);
+	const [statementPick, setStatementPick] = useState<string | null | undefined>(undefined);
 	const [tagIds, setTagIds] = useState(() => purchase.tags?.map(tag => tag.id) ?? purchase.tagIds ?? []);
 	const [storeName, setStoreName] = useState(purchase.storeName ?? "");
 	const [validationError, setValidationError] = useState<string | null>(null);
@@ -376,6 +383,14 @@ export function EditCreditPurchaseDialog({
 			fees,
 			installments: submittedInstallments,
 			purchaseDate: isSynced ? purchase.purchaseDate.slice(0, 10) : date,
+			...(statementPick !== undefined &&
+				selectedCard &&
+				!installmentsLocked && {
+					statementDate: resolvePurchaseStatement(
+						purchaseStatementChoices(selectedCard, date),
+						statementPick,
+					),
+				}),
 			...(updatedStoreName !== undefined && { storeName: updatedStoreName }),
 			tagIds,
 			targetAmount: isForeignCurrency && !isFullySynced ? submittedTargetAmount : null,
@@ -575,6 +590,21 @@ export function EditCreditPurchaseDialog({
 									type="text"
 									value={count}
 								/>
+							}
+							statement={
+								selectedCard && !purchase.isStatementCharge ? (
+									<PurchaseStatementField
+										card={selectedCard}
+										date={date}
+										disabled={installmentsLocked}
+										onValueChange={setStatementPick}
+										value={
+											statementPick !== undefined
+												? statementPick
+												: (original?.statementDate ?? null)
+										}
+									/>
+								) : null
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
 							summary={

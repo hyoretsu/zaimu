@@ -18,6 +18,7 @@ export const CreditPurchaseEditReturn = t.Object({
 	purchaseDate: t.String(),
 	refinancedFromPurchaseId: t.Nullable(t.String()),
 	refinancingPurchaseIds: t.Array(t.String()),
+	statementDate: t.Optional(t.Nullable(t.String())),
 	time: t.Nullable(t.String()),
 	totalAmountCents: t.Integer(),
 });
