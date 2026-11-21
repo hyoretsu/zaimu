@@ -210,7 +210,6 @@ test("comparison loads only chart data and requested balance dates", async () =>
 	expect(queries[3]!.values).toEqual(["chart-user", ["2026-10-03"]]);
 	expect(result.debts).toEqual([]);
 	expect(result.forecastTransactions).toEqual([]);
-	expect(result.activityDates).toEqual([]);
 });
 
 test("future comparisons load full starting month to reconcile budgets and intervening commitments", async () => {

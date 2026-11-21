@@ -24,7 +24,6 @@ function loaded(): Awaited<ReturnType<typeof loadDashboardData>> {
 				type: "INVESTMENT",
 			},
 		],
-		activityDates: [],
 		balanceRows: [
 			{ accountId: "cash", balance: 10, date: "2026-10-03" },
 			{ accountId: "reserve", balance: 30, date: "2026-10-03" },

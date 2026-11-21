@@ -329,18 +329,7 @@ LEFT JOIN "FinancialAccount" payment_account ON payment_account."id" = payment_c
 LEFT JOIN "FinancialInstitution" payment_institution ON payment_institution."id" = payment_account."institutionId"
 WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" > $4::date AND transaction."date" <= $3::date
   AND transaction."type" <> 'TRANSFER'
-  AND transaction."recurrenceId" IS NULL
-UNION ALL
-SELECT 'activityDate', jsonb_build_object('date', transaction."date")
-FROM "Transaction" transaction
-WHERE ${movementScopeSql(view, "transaction", s)} AND transaction."date" BETWEEN $5::date AND $6::date
-GROUP BY transaction."date"
-UNION ALL
-SELECT 'activityDate', jsonb_build_object('date', purchase."purchaseDate")
-FROM "CreditPurchaseRecord" purchase
-WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
-  AND purchase."purchaseDate" BETWEEN $5::date AND $6::date
-GROUP BY purchase."purchaseDate"`;
+  AND transaction."recurrenceId" IS NULL`;
 
 const rowsByKind = (rows: DashboardDataRow[], kind: string) =>
 	rows.filter(row => row.kind === kind).map(row => row.data);
@@ -432,7 +421,6 @@ export async function loadDashboardRows(
 		`${dateKey(min([range.comparisonStart, range.projectionStart])).slice(0, 7)}-01`,
 		dateKey(range.comparisonEnd),
 		dateKey(range.projectionStart),
-		...(comparisonOnly ? [] : [dateKey(range.periodStart), dateKey(range.periodEnd)]),
 	];
 	const overviewScope = { actor: "$1", owners: "$2" };
 	const scheduleScope = { actor: "$1", owners: "$3" };
@@ -454,11 +442,9 @@ export async function loadDashboardRows(
 		...row,
 		amount: Number(row.amount),
 	})) as unknown as MonthlyBudget[];
-	const activityDates = rowsByKind(movementRows, "activityDate").map(row => asDate(row.date));
-	const balanceDates = [...range.balanceDates, ...activityDates];
 	const accounts = rowsByKind(overviewRows, "account") as unknown as DashboardAccount[];
 	const cards = rowsByKind(overviewRows, "card") as unknown as DashboardCard[];
-	const requestedDates = [...new Set(balanceDates.map(dateKey))];
+	const requestedDates = [...new Set(range.balanceDates.map(dateKey))];
 	const balanceRows = await query<DashboardBalanceRow>(monetaryBalancesSql, [userId, requestedDates]);
 	// The ledger query is keyed by account owner, so shared owners are read one at a time and limited
 	// to the accounts the view can see.
@@ -506,7 +492,6 @@ export async function loadDashboardRows(
 		...({ projectedCardPaymentAmounts } as { projectedCardPaymentAmounts?: Map<string, number> }),
 		...({ monthlyBudgets } as { monthlyBudgets?: MonthlyBudget[] }),
 		accounts,
-		activityDates,
 		balanceRows,
 		cards,
 		debts: rowsByKind(overviewRows, "debt") as unknown as Array<{

@@ -9,7 +9,6 @@ test("comparison response contains only selected series with calendar quarter bo
 		expect(range.balanceDates).toHaveLength(8);
 		return {
 			accounts: [],
-			activityDates: [],
 			balanceRows: [],
 			cards: [],
 			debts: [],
@@ -64,7 +63,6 @@ test("comparison response contains only selected series with calendar quarter bo
 test("budget comparison excludes yields but retains extra receipts", async () => {
 	const load = (async () => ({
 		accounts: [],
-		activityDates: [],
 		balanceRows: [],
 		cards: [],
 		debts: [],
