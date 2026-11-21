@@ -49,3 +49,30 @@ test("adjusted leap-month closing and unordered recorded dates never create dupl
 		),
 	).toEqual([]);
 });
+
+test("calendar history never recreates a month already covered by a real statement closed on another day", () => {
+	const card = {
+		calendarHistory: [
+			{
+				dueDay: 25,
+				effectiveDate: "0001-01-01",
+				firstDueDate: "0001-01-01",
+				firstStatementDate: "0001-01-01",
+				installmentMode: "PER_MONTH" as const,
+				statementDay: 17,
+				transitionMode: "NEXT_CYCLE" as const,
+				workingDueDate: false,
+			},
+		],
+		createdAt: date("2026-08-01"),
+		dueDay: 25,
+		statementDay: 17,
+	};
+	expect(
+		missingMonthlyStatements(
+			card,
+			[date("2026-08-19"), date("2026-09-17"), date("2026-10-19"), date("2026-11-18")],
+			date("2026-11-20"),
+		),
+	).toEqual([]);
+});
