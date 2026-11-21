@@ -1,3 +1,4 @@
+import { currencyScale } from "@zaimu/finance/money";
 import type { DebtEvent } from "@/lib/api";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 
@@ -25,9 +26,39 @@ export function getDebtEventKindLabel(event: DebtEvent) {
 	return "Lançamento";
 }
 
-export function getDebtEventEffectLabel(event: DebtEvent) {
-	if (event.kind === "ORIGIN") return event.effect > 0 ? "Você pagou" : "Te pagou";
-	return event.effect > 0 ? "Te deve" : "Você deve";
+export type DebtEventEffectLabel = "Te deve" | "Te pagou" | "Você deve" | "Você pagou";
+
+const toMinor = (amount: number, currency: string) => Math.round(amount * currencyScale(currency));
+
+/**
+ * Labels each event by what it did to the balance at that moment: an entry that moves the balance
+ * toward (or across) zero is a payment; one that moves it away from zero is new debt. Purchases always
+ * read as debt and migrated settlements always as payment.
+ *
+ * `events` must be in display order (newest first); walking back from the current per-currency
+ * balances yields each event's prior balance in a single pass, so it works on partially loaded pages.
+ */
+export function getDebtEventEffectLabels(
+	events: readonly DebtEvent[],
+	balances: readonly { amount: number; currency: string }[],
+) {
+	const running = new Map(balances.map(row => [row.currency, toMinor(row.amount, row.currency)]));
+	const labels = new Map<string, DebtEventEffectLabel>();
+	for (const event of events) {
+		const currency = event.currency ?? "BRL";
+		const effect = toMinor(event.effect, currency);
+		const before = (running.get(currency) ?? 0) - effect;
+		running.set(currency, before);
+		if (effect === 0) continue;
+		const isPayment =
+			event.kind === "MIGRATED_SETTLEMENT" ||
+			(event.kind !== "PURCHASE" && before !== 0 && Math.sign(before) !== Math.sign(effect));
+		labels.set(
+			event.id,
+			isPayment ? (effect > 0 ? "Você pagou" : "Te pagou") : effect > 0 ? "Te deve" : "Você deve",
+		);
+	}
+	return labels;
 }
 
 export function getDebtEventCreatorLabel(event: DebtEvent) {

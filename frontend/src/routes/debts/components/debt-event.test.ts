@@ -3,6 +3,7 @@ import type { DebtEvent } from "@/lib/api";
 import {
 	compareDebtEventsByDateTimeThenLabel,
 	getDebtEventCreatorLabel,
+	getDebtEventEffectLabels,
 	getDebtEventLabel,
 } from "./debt-event";
 
@@ -45,4 +46,31 @@ test("descreve quem criou o lançamento", () => {
 
 	expect(getDebtEventCreatorLabel(ownEvent)).toBe("Criado por você");
 	expect(getDebtEventCreatorLabel(sharedEvent)).toBe("Criado por Maria");
+});
+
+test("rotula pagamento quando o lançamento aproxima o saldo de zero", () => {
+	const at = (id: string, date: string, effect: number, kind: DebtEvent["kind"] = "ORIGIN") => ({
+		...event(id, date, id),
+		effect,
+		kind,
+	});
+	// Mais recente primeiro; saldo final: você deve R$ 1,00.
+	const events = [
+		at("fini-cruza-zero", "2026-11-10", -4),
+		at("fini-abate", "2026-11-09", -2),
+		at("compra", "2026-11-08", 3, "PURCHASE"),
+		at("emprestimo", "2026-11-07", 2),
+		at("quitacao", "2026-11-06", 3, "MIGRATED_SETTLEMENT"),
+		at("fini-divida", "2026-11-05", -3),
+	];
+	const labels = getDebtEventEffectLabels(events, [{ amount: -1, currency: "BRL" }]);
+
+	expect(events.map(item => labels.get(item.id))).toEqual([
+		"Te pagou",
+		"Te pagou",
+		"Te deve",
+		"Te deve",
+		"Você pagou",
+		"Você deve",
+	]);
 });

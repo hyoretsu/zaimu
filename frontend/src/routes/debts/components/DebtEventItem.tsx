@@ -10,19 +10,20 @@ import { createCurrencyFormatter } from "@/lib/format-currency";
 import { useCacheIdentity } from "@/lib/query-cache";
 import {
 	getDebtEventCreatorLabel,
-	getDebtEventEffectLabel,
 	getDebtEventInstallmentLabel,
 	getDebtEventKindLabel,
 	getDebtEventLabel,
 } from "./debt-event";
 
 export function DebtEventItem({
+	effectLabel,
 	event,
 	personId,
 	personPending,
 	onEditEvent,
 	onDeleteEvent,
 }: {
+	effectLabel?: string;
 	event: DebtEvent;
 	personId: string;
 	personPending: boolean;
@@ -69,9 +70,7 @@ export function DebtEventItem({
 				<strong className={event.effect >= 0 ? "text-emerald-600" : "text-rose-600"}>
 					{createCurrencyFormatter(event.currency ?? "BRL").format(Math.abs(event.effect))}
 				</strong>
-				{event.effect !== 0 ? (
-					<p className="text-muted-foreground text-sm">{getDebtEventEffectLabel(event)}</p>
-				) : null}
+				{effectLabel ? <p className="text-muted-foreground text-sm">{effectLabel}</p> : null}
 			</div>
 			{event.kind === "ORIGIN" && event.createdByMe ? (
 				<ActionGroup className="col-span-3 border-t pt-2">

@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { LuList, LuPencil, LuPlus, LuTrash2, LuUsersRound } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ActionGroup } from "@/components/ui/ActionGroup";
@@ -23,7 +24,7 @@ import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService, type DebtEventPage } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { viewNullableId } from "@/lib/view-state";
-import { compareDebtEventsByDateTimeThenLabel } from "./debt-event";
+import { compareDebtEventsByDateTimeThenLabel, getDebtEventEffectLabels } from "./debt-event";
 import { DebtEventItem } from "./DebtEventItem";
 
 export function DebtPersonCard({
@@ -60,7 +61,19 @@ export function DebtPersonCard({
 		queryFn: ({ pageParam }) => dataService.debts.getEventPage(person.id, pageParam),
 		queryKey: queryKeys.debts.events(identity!, person.id),
 	});
-	const events = eventsQuery.data?.pages.flatMap(page => page.items) ?? person.events;
+	const events = useMemo(
+		() => eventsQuery.data?.pages.flatMap(page => page.items) ?? person.events,
+		[eventsQuery.data, person.events],
+	);
+	const balances = useMemo(
+		() => person.balances ?? [{ amount: person.balance, currency: "BRL" }],
+		[person.balance, person.balances],
+	);
+	const sortedEvents = useMemo(() => events.toSorted(compareDebtEventsByDateTimeThenLabel), [events]);
+	const effectLabels = useMemo(
+		() => getDebtEventEffectLabels(sortedEvents, balances),
+		[sortedEvents, balances],
+	);
 	const loadMoreRef = useInfiniteScroll({
 		enabled: expanded && !!eventsQuery.hasNextPage && !eventsQuery.isFetching && !eventsQuery.isError,
 		onLoadMore: eventsQuery.fetchNextPage,
@@ -76,10 +89,7 @@ export function DebtPersonCard({
 							: "text-muted-foreground whitespace-nowrap"
 				}
 			>
-				<PreferredMoneyAmount
-					debt="absolute"
-					values={person.balances ?? [{ amount: person.balance, currency: "BRL" }]}
-				/>
+				<PreferredMoneyAmount debt="absolute" values={balances} />
 			</strong>
 			{person.balance !== 0 ? (
 				<p className="text-muted-foreground text-sm">
@@ -182,18 +192,17 @@ export function DebtPersonCard({
 									</Button>
 								</div>
 							) : (
-								events
-									.toSorted(compareDebtEventsByDateTimeThenLabel)
-									.map(event => (
-										<DebtEventItem
-											event={event}
-											key={event.id}
-											onDeleteEvent={onDeleteEvent}
-											onEditEvent={onEditEvent}
-											personId={person.id}
-											personPending={personPending}
-										/>
-									))
+								sortedEvents.map(event => (
+									<DebtEventItem
+										effectLabel={effectLabels.get(event.id)}
+										event={event}
+										key={event.id}
+										onDeleteEvent={onDeleteEvent}
+										onEditEvent={onEditEvent}
+										personId={person.id}
+										personPending={personPending}
+									/>
+								))
 							)}
 							{!eventsQuery.isPending && !events.length ? (
 								<p className="text-muted-foreground py-8 text-center">
