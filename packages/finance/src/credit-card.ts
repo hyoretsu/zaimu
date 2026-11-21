@@ -193,6 +193,28 @@ export function paymentStatement<T extends Pick<StatementInput, "id" | "dueDate"
 	return createStatementPaymentResolver(statements)(paymentDate);
 }
 
+/**
+ * The invoice a card's overview should show: the oldest one still awaiting payment (balance not yet
+ * covered by payments or scheduled payments), so a closed invoice stays until it is settled and the
+ * next open one's forecast takes over afterwards. Empty twins sharing a due date are skipped by having no balance.
+ */
+export function currentPaymentStatement<
+	T extends Pick<StatementInput, "id" | "dueDate"> & {
+		balanceAmount: number;
+		scheduledPaymentAmount?: number;
+	},
+>(statements: T[], today: FinancialDate) {
+	const day = dateKey(today);
+	const pending = statements
+		.filter(statement => statementPaymentDeadline(statement.dueDate) >= day)
+		.toSorted((a, b) => dateKey(a.dueDate).localeCompare(dateKey(b.dueDate)) || a.id.localeCompare(b.id))
+		.find(
+			statement =>
+				toCents(statement.balanceAmount) - toCents(statement.scheduledPaymentAmount ?? 0) > 0,
+		);
+	return pending ?? paymentStatement(statements, day);
+}
+
 /** Fill monthly gaps through the query date and every payment date, preserving actual bank dates. */
 export function statementCycles<T extends StatementInput>(
 	statements: T[],

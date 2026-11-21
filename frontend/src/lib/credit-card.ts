@@ -1,4 +1,4 @@
-import { paymentStatement, toCents } from "@zaimu/finance/credit-card";
+import { currentPaymentStatement, toCents } from "@zaimu/finance/credit-card";
 import type { CreditCard, CreditCardStatement } from "./api";
 import { getLocalDateKey } from "./date";
 
@@ -15,7 +15,7 @@ export function getCurrentCreditCardStatement(
 	_card: Pick<CreditCard, "statementDay">,
 	today = new Date(),
 ) {
-	return paymentStatement(statements, getLocalDateKey(today));
+	return currentPaymentStatement(statements, getLocalDateKey(today));
 }
 
 export function calculateCreditCardLimit(

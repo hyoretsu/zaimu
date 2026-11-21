@@ -16,8 +16,8 @@ import {
 } from "@zaimu/finance/credit-book";
 import {
 	currentDateKey,
+	currentPaymentStatement,
 	normalizeCardCalendar,
-	paymentStatement,
 	statementCutoffAfter,
 	statementEntryKind,
 } from "@zaimu/finance/credit-card";
@@ -339,7 +339,8 @@ ORDER BY account."name" ASC, card."id" ASC`,
 					const managedRules = await cardRulesByAccount(cards.map(card => card.financialAccountId));
 					return cards.map((card): typeof CreditCardOverviewReturn.static => {
 						const effectiveStatements = byCard.get(card.id) ?? [];
-						const currentStatement = paymentStatement(effectiveStatements, businessNow()) ?? null;
+						const currentStatement =
+							currentPaymentStatement(effectiveStatements, businessNow()) ?? null;
 						const resolvedCard = { ...card, ...managedRules.get(card.financialAccountId) };
 						const period = resolvedCard.cashbackYieldPeriod;
 						if (period !== null && period !== "MONTHLY" && period !== "YEARLY")

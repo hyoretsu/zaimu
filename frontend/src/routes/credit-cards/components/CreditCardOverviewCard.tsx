@@ -7,7 +7,7 @@ import { Progress } from "@/components/ui/Progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import type { CreditCard } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
-import { formatLocalDate } from "@/lib/date";
+import { formatLocalDate, getLocalDateKey } from "@/lib/date";
 import { PendingRefundReviews } from "./PendingRefundReviews";
 
 export function CreditCardOverviewCard({
@@ -26,6 +26,7 @@ export function CreditCardOverviewCard({
 	const shared = card.access !== undefined && card.access !== "OWNER";
 	const statement = card.currentStatement;
 	const currentBill = Math.max(0, statement?.balanceAmount ?? 0);
+	const statementClosed = Boolean(statement && statement.statementDate.slice(0, 10) <= getLocalDateKey());
 	const limit = card.limit;
 	const percent =
 		limit.effectiveLimit > 0 ? Math.min(100, (limit.usedLimit / limit.effectiveLimit) * 100) : 0;
@@ -71,7 +72,9 @@ export function CreditCardOverviewCard({
 				</div>
 				<div className="grid grid-cols-2 gap-3">
 					<div className="bg-muted rounded-xl p-3">
-						<p className="text-muted-foreground text-xs">Fatura prevista</p>
+						<p className="text-muted-foreground text-xs">
+							{statementClosed ? "Fatura fechada" : "Fatura prevista"}
+						</p>
 						<p className="mt-1 font-bold">
 							{
 								<PreferredMoneyAmount

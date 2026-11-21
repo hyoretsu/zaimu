@@ -194,4 +194,21 @@ describe("getCurrentCreditCardStatement", () => {
 			getCurrentCreditCardStatement(statements, { statementDay: 17 }, new Date("2026-09-29T12:00:00")),
 		).toMatchObject({ id: "october" });
 	});
+
+	test("skips settled and empty-twin statements until one still has a balance", () => {
+		const statements = [
+			{ ...statement("empty-twin", "2026-11-17", 0, 0), dueDate: "2026-11-25" },
+			{ ...statement("november", "2026-11-18", 388.68, 0), dueDate: "2026-11-25" },
+			{ ...statement("december", "2026-12-18", 47.65, 0), dueDate: "2026-12-25" },
+		];
+		const today = new Date("2026-11-21T12:00:00");
+
+		expect(getCurrentCreditCardStatement(statements, { statementDay: 18 }, today)).toMatchObject({
+			id: "november",
+		});
+		statements[1] = { ...statements[1]!, scheduledPaymentAmount: 388.68 };
+		expect(getCurrentCreditCardStatement(statements, { statementDay: 18 }, today)).toMatchObject({
+			id: "december",
+		});
+	});
 });
