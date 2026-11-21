@@ -40,6 +40,7 @@
 		"./loan-contract": "./src/loan-contract.ts",
 		"./loan-comparison": "./src/loan-comparison.ts",
 		"./loan-planner": "./src/loan-planner.ts",
+		"./loan-planner-movements": "./src/loan-planner-movements.ts",
 		"./loan-legacy": "./src/loan-legacy.ts",
 		"./loan-planner-runtime": "./src/loan-planner-runtime.ts"
 	},

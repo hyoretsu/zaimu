@@ -102,7 +102,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v2" }),
+				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v3" }),
 				() => loanPlannerContext(userId, query.currency, view),
 			);
 			set.headers.etag = cached.etag;

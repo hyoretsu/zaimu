@@ -1,4 +1,5 @@
 import { loanPlannerHorizon, type PlannerInput } from "@zaimu/finance/loan-planner";
+import { compactPlannerMovementIds } from "@zaimu/finance/loan-planner-movements";
 import type { LoanPlannerSnapshot } from "@zaimu/finance/loan-planner-runtime";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { dashboardCurrencyContext } from "~/modules/dashboard/application/dashboard-currency-context";
@@ -77,7 +78,7 @@ export async function loanPlannerContext(
 	input.loans.forEach(loan => {
 		loan.paymentAccountId = primary;
 	});
-	input.movements = context.plannerMovements;
+	input.movements = compactPlannerMovementIds(context.plannerMovements);
 	if (!money.forecastAvailable) input.dataIssues.push("Cotações necessárias indisponíveis");
 	const [yieldAccounts, rates, taxes] = await Promise.all([
 		loadYieldAccounts(input.accounts.map(row => row.id)),
