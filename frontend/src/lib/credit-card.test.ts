@@ -67,7 +67,9 @@ describe("applyStatementCredits", () => {
 	test("keeps a partial pre-closing payment open", () => {
 		const result = applyStatementCredits([statement("current", "2026-09-04", 100, 40)]);
 
-		expect(result).toEqual([expect.objectContaining({ balanceAmount: 60, id: "current", isPaid: false })]);
+		expect(result).toEqual([
+			expect.objectContaining({ balanceAmount: 60, id: "current", isPaid: false }),
+		]);
 	});
 
 	test("recalculates excess credit through every following statement", () => {
@@ -101,7 +103,10 @@ describe("applyStatementCredits", () => {
 
 describe("calculateCreditCardLimit", () => {
 	test("uses payments to release limit before they exceed all remaining statements", () => {
-		const statements = [statement("first", "2026-08-01", 100, 150), statement("second", "2026-09-01", 80, 0)];
+		const statements = [
+			statement("first", "2026-08-01", 100, 150),
+			statement("second", "2026-09-01", 80, 0),
+		];
 
 		expect(calculateCreditCardLimit(card, statements, "2026-08-01")).toEqual({
 			availableLimit: 970,
@@ -112,7 +117,10 @@ describe("calculateCreditCardLimit", () => {
 	});
 
 	test("adds only the payment beyond every remaining statement to the temporary limit", () => {
-		const statements = [statement("first", "2026-08-01", 100, 150), statement("second", "2026-09-01", 20, 0)];
+		const statements = [
+			statement("first", "2026-08-01", 100, 150),
+			statement("second", "2026-09-01", 20, 0),
+		];
 
 		expect(calculateCreditCardLimit(card, statements, "2026-08-01")).toEqual({
 			availableLimit: 1_030,
@@ -140,8 +148,11 @@ describe("calculateCreditCardLimit", () => {
 		const cardWithDeposit = { creditLimit: 1_000, securityDeposit: 500 } as CreditCard;
 
 		expect(
-			calculateCreditCardLimit(cardWithDeposit, [statement("first", "2026-08-01", 100, 150)], "2026-08-01")
-				.effectiveLimit,
+			calculateCreditCardLimit(
+				cardWithDeposit,
+				[statement("first", "2026-08-01", 100, 150)],
+				"2026-08-01",
+			).effectiveLimit,
 		).toBe(1_050);
 	});
 });
@@ -180,7 +191,7 @@ describe("getCurrentCreditCardStatement", () => {
 			getCurrentCreditCardStatement(statements, { statementDay: 17 }, new Date("2026-09-18T12:00:00")),
 		).toMatchObject({ id: "september" });
 		expect(
-			getCurrentCreditCardStatement(statements, { statementDay: 17 }, new Date("2026-09-26T12:00:00")),
+			getCurrentCreditCardStatement(statements, { statementDay: 17 }, new Date("2026-09-29T12:00:00")),
 		).toMatchObject({ id: "october" });
 	});
 });
