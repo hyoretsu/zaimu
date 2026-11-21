@@ -86,7 +86,7 @@ export function LoanPlannerAccountRow({
 					id={`liquidity-days-${account.id}`}
 					label="Prazo de resgate em dias corridos"
 					onValueChange={v => onAccount({ ...account, redemptionDays: Number(v) })}
-					placeholder="Ex: 30"
+					placeholder="30"
 					value={account.redemptionDays === undefined ? "" : String(account.redemptionDays)}
 				/>
 				<MoneyField

@@ -219,7 +219,7 @@ export function LoanComparisonPage() {
 					onValueChange={value =>
 						setDraft(current => ({ ...current, opportunityRate: value ? Number(value) : null }))
 					}
-					placeholder="Ex: 0,9%"
+					placeholder="0,9%"
 					value={draft.opportunityRate == null ? "" : String(draft.opportunityRate)}
 				/>
 			</FormFieldRow>
@@ -284,7 +284,7 @@ export function LoanComparisonPage() {
 							id="comparison-payoff-month"
 							label="Quitar após parcela"
 							onValueChange={value => setPayoffMonth(Math.min(maxPayoff, Number(value || 0)))}
-							placeholder="Ex: 6"
+							placeholder="6"
 							value={payoffMonth ? String(payoffMonth) : ""}
 						/>
 					</FormFieldRow>

@@ -43,7 +43,7 @@ export function TimeFormatSettings() {
 					label="Formato de horário"
 					onValueChange={value => save.mutate(value as TimeFormat)}
 					options={options}
-					placeholder="Ex: 12 horas (AM/PM)"
+					placeholder="12 horas (AM/PM)"
 					value={query.data}
 				/>
 			)}

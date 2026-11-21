@@ -46,7 +46,7 @@ export function DateField({
 	min,
 	name,
 	onValueChange,
-	placeholder = "Ex: 23/08/2026",
+	placeholder = "dd/mm/aaaa",
 	required,
 	value,
 }: DateFieldProps) {
@@ -104,7 +104,9 @@ export function DateField({
 			type="button"
 			variant="outline"
 		>
-			<span>{selectedDate ? format(selectedDate, "dd/MM/yyyy") : placeholder}</span>
+			<span className="min-w-0 truncate">
+				{selectedDate ? format(selectedDate, "dd/MM/yyyy") : placeholder}
+			</span>
 			<LuCalendarDays className="size-4 shrink-0" />
 		</Button>
 	);

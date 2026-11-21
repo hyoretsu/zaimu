@@ -230,7 +230,7 @@ export function EditImportedCreditPurchaseDialog({
 											event.currentTarget.value.replace(/\D/g, "").slice(0, 2),
 										)
 									}
-									placeholder="Ex: 12"
+									placeholder="12"
 									required
 									type="text"
 									value={isStatementCharge ? "1" : installments}
@@ -290,7 +290,7 @@ export function EditImportedCreditPurchaseDialog({
 									label="Horário"
 									name="imported-purchase-time"
 									onValueChange={setTime}
-									placeholder="Ex: 14:30"
+									placeholder="14:30"
 									value={time}
 								/>
 							}

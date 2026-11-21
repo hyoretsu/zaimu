@@ -21,7 +21,7 @@ export function RecurrenceScheduleFields({
 					label="Repetir a cada"
 					name="recurrence-interval"
 					onChange={value => set("interval", value)}
-					placeholder="Ex: 3"
+					placeholder="3"
 					value={draft.interval}
 				/>
 				<CustomSelect
@@ -41,7 +41,7 @@ export function RecurrenceScheduleFields({
 					label="Data inicial"
 					name="recurrence-start"
 					onValueChange={value => set("startDate", value)}
-					placeholder="Ex: 01/10/2026"
+					placeholder="dd/mm/aaaa"
 					required
 					value={draft.startDate}
 				/>
@@ -61,7 +61,7 @@ export function RecurrenceScheduleFields({
 					label="Dia do mês"
 					name="recurrence-day"
 					onChange={value => set("dayOfMonth", value)}
-					placeholder="Ex: 31"
+					placeholder="31"
 					value={draft.dayOfMonth}
 				/>
 			)}
@@ -78,8 +78,8 @@ export function RecurrenceScheduleFields({
 				</div>
 			)}
 			<p className="text-muted-foreground text-xs">
-				Geração automática na data agendada. Datas futuras são previsões. Em meses menores, usamos último dia
-				disponível.
+				Geração automática na data agendada. Datas futuras são previsões. Em meses menores, usamos
+				último dia disponível.
 			</p>
 		</div>
 	);

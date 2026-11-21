@@ -159,7 +159,7 @@ export function LoanCreateDialog({
 								id="interestRate"
 								label="Juros mensais"
 								onValueChange={setInterestRate}
-								placeholder="Ex: 1,50%"
+								placeholder="1,50%"
 								required
 								value={interestRate}
 							/>

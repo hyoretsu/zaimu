@@ -67,7 +67,7 @@ export function PixCreditOfferCard({
 					id={`${offer.id}-pix-installments`}
 					label="Número de parcelas"
 					onValueChange={value => set("installments", Number(value || 0))}
-					placeholder="Ex: 12"
+					placeholder="12"
 					required
 					value={String(offer.installments || "")}
 				/>
@@ -98,7 +98,7 @@ export function PixCreditOfferCard({
 						id={`${offer.id}-pix-rate`}
 						label="Taxa mensal"
 						onValueChange={value => set("monthlyRate", Number(value || 0))}
-						placeholder="Ex: 4,99%"
+						placeholder="4,99%"
 						required
 						value={String(offer.monthlyRate ?? "")}
 					/>
@@ -165,7 +165,7 @@ export function PixCreditOfferCard({
 					id={`${offer.id}-pix-closing`}
 					label="Dia de fechamento da fatura"
 					onValueChange={value => set("closingDay", Number(value || 0))}
-					placeholder="Ex: 3"
+					placeholder="3"
 					required
 					value={String(offer.closingDay || "")}
 				/>
@@ -174,7 +174,7 @@ export function PixCreditOfferCard({
 					id={`${offer.id}-pix-due`}
 					label="Dia de vencimento da fatura"
 					onValueChange={value => set("dueDay", Number(value || 0))}
-					placeholder="Ex: 10"
+					placeholder="10"
 					required
 					value={String(offer.dueDay || "")}
 				/>

@@ -113,7 +113,7 @@ export function DebtSplitParticipantRow({
 							id={`debt-split-${index}`}
 							label="Porcentagem"
 							onValueChange={value => onValueChange(Number(value))}
-							placeholder="Ex: 25,00%"
+							placeholder="25,00%"
 							required={!isRemainderRecipient}
 							value={numericValue}
 						/>
@@ -124,7 +124,7 @@ export function DebtSplitParticipantRow({
 							id={`debt-split-${index}`}
 							label="Cotas"
 							onValueChange={value => onValueChange(Number(value))}
-							placeholder="Ex: 1"
+							placeholder="1"
 							required={!isRemainderRecipient}
 							value={numericValue}
 						/>

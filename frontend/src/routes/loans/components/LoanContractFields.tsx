@@ -47,7 +47,7 @@ export function LoanContractFields({
 					id={`${idPrefix}loan-installments`}
 					label="Número de parcelas"
 					onValueChange={v => set("totalInstallments", Number(v))}
-					placeholder="Ex: 80"
+					placeholder="80"
 					required
 					value={String(value.totalInstallments)}
 				/>
@@ -99,7 +99,7 @@ export function LoanContractFields({
 						id={`${idPrefix}loan-grace`}
 						label="Meses de carência"
 						onValueChange={v => set("graceMonths", Number(v))}
-						placeholder="Ex: 3"
+						placeholder="3"
 						value={String(value.graceMonths)}
 					/>
 					<CustomSelect
@@ -116,14 +116,14 @@ export function LoanContractFields({
 						id={`${idPrefix}loan-late-fine`}
 						label="Multa por atraso"
 						onValueChange={v => set("lateFinePercent", Number(v))}
-						placeholder="Ex: 2%"
+						placeholder="2%"
 						value={String(value.lateFinePercent)}
 					/>
 					<PercentageField
 						id={`${idPrefix}loan-late-rate`}
 						label="Juros mensais por atraso"
 						onValueChange={v => set("lateMonthlyPercent", Number(v))}
-						placeholder="Ex: 1%"
+						placeholder="1%"
 						value={String(value.lateMonthlyPercent)}
 					/>
 				</FormFieldRow>

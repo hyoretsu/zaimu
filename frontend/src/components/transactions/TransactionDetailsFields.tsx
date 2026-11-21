@@ -180,7 +180,7 @@ export function TransactionDetailsFields({
 						id="transaction-amount"
 						label="Pontos gastos"
 						onValueChange={onAmountChange}
-						placeholder="Ex: 10.000"
+						placeholder="10.000"
 						required
 						value={amount}
 					/>
@@ -228,7 +228,7 @@ export function TransactionDetailsFields({
 						id="transaction-counterpart-amount"
 						label="Pontos recebidos"
 						onValueChange={onCounterpartChange}
-						placeholder="Ex: 10.000"
+						placeholder="10.000"
 						required
 						value={counterpartValue}
 					/>
@@ -286,7 +286,7 @@ export function TransactionDetailsFields({
 					label="Horário"
 					name="time"
 					onValueChange={onTimeChange}
-					placeholder="Ex: 14:30"
+					placeholder="14:30"
 					value={time}
 				/>
 			</FormFieldRow>

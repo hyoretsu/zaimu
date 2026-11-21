@@ -25,7 +25,7 @@ export function TaxBracketFields({
 					onValueChange={value =>
 						onChange({ ...bracket, upToDays: value === "" ? -1 : Number(value) })
 					}
-					placeholder="Ex: 180"
+					placeholder="180"
 					required
 					value={String(bracket.upToDays ?? "")}
 				/>
@@ -37,7 +37,7 @@ export function TaxBracketFields({
 				onValueChange={value =>
 					onChange({ ...bracket, rate: value === "" ? Number.NaN : Number(value) })
 				}
-				placeholder="Ex: 22,5%"
+				placeholder="22,5%"
 				required
 				value={Number.isFinite(bracket.rate) ? String(bracket.rate) : ""}
 			/>

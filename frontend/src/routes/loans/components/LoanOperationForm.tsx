@@ -203,7 +203,7 @@ export function LoanOperationForm({
 						setCount(v);
 						invalidate();
 					}}
-					placeholder="Ex: 3"
+					placeholder="3"
 					required
 					value={count}
 				/>

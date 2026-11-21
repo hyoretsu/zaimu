@@ -123,7 +123,7 @@ export function InstitutionCardRuleFields({
 							id="institution-reward-rate"
 							label="Cashback"
 							onValueChange={rate => setReward({ rate: Number(rate) })}
-							placeholder="Ex: 1,50%"
+							placeholder="1,50%"
 							required
 							value={String(reward.rate || "")}
 						/>
@@ -132,7 +132,7 @@ export function InstitutionCardRuleFields({
 							id="institution-reward-rate"
 							label="Pontos a cada 100 unidades da moeda do cartão gastas"
 							onValueChange={rate => setReward({ rate: Number(rate) })}
-							placeholder="Ex: 100"
+							placeholder="100"
 							required
 							value={String(reward.rate || "")}
 						/>
@@ -159,7 +159,7 @@ export function InstitutionCardRuleFields({
 										onValueChange={points =>
 											setReward({ conversionPoints: Number(points) })
 										}
-										placeholder="Ex: 1.000"
+										placeholder="1.000"
 										required
 										value={String(reward.conversionPoints || "")}
 									/>
@@ -169,7 +169,7 @@ export function InstitutionCardRuleFields({
 										onValueChange={amount =>
 											setReward({ conversionAmount: Number(amount) })
 										}
-										placeholder="Ex: 10,00"
+										placeholder="10,00"
 										required
 										value={String(reward.conversionAmount || "")}
 									/>
@@ -197,7 +197,7 @@ export function InstitutionCardRuleFields({
 									id="institution-reward-yield-rate"
 									label="Taxa de referência"
 									onValueChange={rate => setReward({ yieldReferenceRate: Number(rate) })}
-									placeholder="Ex: 10%"
+									placeholder="10%"
 									required
 									value={String(reward.yieldReferenceRate || "")}
 								/>
@@ -207,7 +207,7 @@ export function InstitutionCardRuleFields({
 									onValueChange={percentage =>
 										setReward({ yieldReferencePercentage: Number(percentage) })
 									}
-									placeholder="Ex: 100%"
+									placeholder="100%"
 									required
 									value={String(reward.yieldReferencePercentage || "")}
 								/>

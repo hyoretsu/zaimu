@@ -386,7 +386,7 @@ export function CreateRecurringDialog({
 											label="Número de parcelas"
 											name="recurrence-installments"
 											onChange={value => set("installments", value)}
-											placeholder="Ex: 12"
+											placeholder="12"
 											value={draft.installments}
 										/>
 										<p className="text-muted-foreground text-sm">

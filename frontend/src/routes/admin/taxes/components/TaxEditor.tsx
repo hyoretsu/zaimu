@@ -92,7 +92,7 @@ export function TaxEditor({ tax, onClose }: { tax: TaxDefinition | null; onClose
 									id="tax-order"
 									label="Ordem de aplicação"
 									onValueChange={setOrder}
-									placeholder="Ex: 1"
+									placeholder="1"
 									required
 									value={order}
 								/>

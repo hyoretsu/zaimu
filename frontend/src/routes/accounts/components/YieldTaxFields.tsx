@@ -88,7 +88,7 @@ export function YieldTaxFields({
 					id={id}
 					label="Alíquota fixa"
 					onValueChange={onTaxRateChange}
-					placeholder="Ex: 15%"
+					placeholder="15%"
 					value={taxRate}
 				/>
 			)}

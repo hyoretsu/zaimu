@@ -161,7 +161,7 @@ export function DebtSplitEditor({
 						customized.current = true;
 						onChange({ ...value, ownerShares: Number(next) });
 					}}
-					placeholder="Ex: 1"
+					placeholder="1"
 					value={String(value.ownerShares)}
 				/>
 			) : null}

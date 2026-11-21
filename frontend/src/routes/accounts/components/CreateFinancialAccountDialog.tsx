@@ -597,7 +597,7 @@ export function CreateFinancialAccountDialog({
 										id="rewards-initial-balance"
 										label="Saldo inicial em pontos"
 										onValueChange={setInitialRewardsBalance}
-										placeholder="Ex: 10.000"
+										placeholder="10.000"
 										value={initialRewardsBalance}
 									/>
 								)}
@@ -628,7 +628,7 @@ export function CreateFinancialAccountDialog({
 													id="conversion-points"
 													label="Pontos"
 													onValueChange={setConversionPoints}
-													placeholder="Ex: 1.000"
+													placeholder="1.000"
 													required
 													value={conversionPoints}
 												/>

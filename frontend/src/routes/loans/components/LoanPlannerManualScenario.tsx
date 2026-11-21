@@ -118,7 +118,7 @@ export function LoanPlannerManualScenario({
 					id="planner-count"
 					label="Quantidade de parcelas"
 					onValueChange={setCount}
-					placeholder="Ex: 6"
+					placeholder="6"
 					value={count}
 				/>
 				<MoneyField
@@ -135,7 +135,7 @@ export function LoanPlannerManualScenario({
 					id="planner-repetitions"
 					label="Número de repetições"
 					onValueChange={setRepetitions}
-					placeholder="Ex: 12"
+					placeholder="12"
 					value={repetitions}
 				/>
 				<NumericField
@@ -143,7 +143,7 @@ export function LoanPlannerManualScenario({
 					id="planner-interval"
 					label="Intervalo em meses"
 					onValueChange={setEvery}
-					placeholder="Ex: 1"
+					placeholder="1"
 					value={every}
 				/>
 			</FormFieldRow>

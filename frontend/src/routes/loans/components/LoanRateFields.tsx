@@ -38,7 +38,7 @@ export function LoanRateFields({
 						id={`${idPrefix}loan-reference-percent`}
 						label="Percentual do indicador"
 						onValueChange={v => onChange({ ...value, percentage: Number(v) })}
-						placeholder="Ex: 100%"
+						placeholder="100%"
 						required
 						value={String(value.percentage ?? 100)}
 					/>
@@ -47,7 +47,7 @@ export function LoanRateFields({
 					id={`${idPrefix}loan-fixed-rate`}
 					label="Taxa fixa"
 					onValueChange={v => onChange({ ...value, fixedRate: Number(v) })}
-					placeholder="Ex: 1,5%"
+					placeholder="1,5%"
 					required
 					value={String(value.fixedRate ?? 0)}
 				/>
@@ -69,7 +69,7 @@ export function LoanRateFields({
 						id={`${idPrefix}loan-index-lag`}
 						label="Defasagem do indicador em meses"
 						onValueChange={v => onChange({ ...value, lagMonths: Number(v) })}
-						placeholder="Ex: 1"
+						placeholder="1"
 						value={String(value.lagMonths ?? 0)}
 					/>
 					<CheckboxField

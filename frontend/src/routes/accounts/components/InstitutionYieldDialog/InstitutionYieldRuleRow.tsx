@@ -79,7 +79,7 @@ export function InstitutionYieldRuleRow({
 					id={`institution-yield-fixed-${rule.id}`}
 					label="Taxa fixa"
 					onValueChange={setFixedRate}
-					placeholder="Ex: 1,00%"
+					placeholder="1,00%"
 					value={fixedRate}
 				/>
 				<CustomSelect
@@ -100,7 +100,7 @@ export function InstitutionYieldRuleRow({
 					id={`institution-yield-percentage-${rule.id}`}
 					label="Percentual da referência"
 					onValueChange={setReferencePercentage}
-					placeholder="Ex: 100,00%"
+					placeholder="100,00%"
 					required={Boolean(rule.referenceType)}
 					value={referencePercentage}
 				/>

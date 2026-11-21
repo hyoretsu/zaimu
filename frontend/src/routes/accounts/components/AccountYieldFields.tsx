@@ -86,7 +86,7 @@ export function AccountYieldFields({
 								id="account-yield-reference-percentage"
 								label="Percentual da referência"
 								onValueChange={onReferencePercentageChange}
-								placeholder="Ex: 105%"
+								placeholder="105%"
 								required={hasReference}
 								value={referencePercentage}
 							/>
@@ -95,7 +95,7 @@ export function AccountYieldFields({
 							id="account-yield-fixed-rate"
 							label="Taxa fixa"
 							onValueChange={onFixedRateChange}
-							placeholder="Ex: 0,5%"
+							placeholder="0,5%"
 							value={fixedRate}
 						/>
 						<YieldTaxFields

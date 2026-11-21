@@ -121,7 +121,7 @@ export function RefinanceCreditPurchaseDialog({
 								onChange={event =>
 									setInstallments(event.currentTarget.value.replace(/\D/g, "").slice(0, 2))
 								}
-								placeholder="Ex: 12"
+								placeholder="12"
 								required
 								type="text"
 								value={installments}
@@ -148,7 +148,7 @@ export function RefinanceCreditPurchaseDialog({
 								label="Horário da compra original"
 								name="refinance-source-time"
 								onValueChange={setSourceTime}
-								placeholder="Ex: 14:30"
+								placeholder="14:30"
 								value={sourceTime}
 							/>
 							<TimeField
@@ -157,7 +157,7 @@ export function RefinanceCreditPurchaseDialog({
 								label="Horário do reparcelamento"
 								name="refinance-time"
 								onValueChange={setTime}
-								placeholder="Ex: 16:00"
+								placeholder="16:00"
 								value={time}
 							/>
 						</FormFieldRow>

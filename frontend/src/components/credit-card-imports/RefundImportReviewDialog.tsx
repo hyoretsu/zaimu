@@ -349,7 +349,7 @@ export function RefundImportReviewDialog({
 												event.currentTarget.value.replace(/\D/g, "").slice(0, 2),
 											)
 										}
-										placeholder="Ex: 3"
+										placeholder="3"
 										required
 										type="text"
 										value={installments}

@@ -47,7 +47,7 @@ export function CredentialsForm({
 				label="Client ID"
 				name="pluggy-client-id"
 				onChange={e => setClientId(e.currentTarget.value)}
-				placeholder="Ex: 8fb48e4d-..."
+				placeholder="8fb48e4d-..."
 				required
 				type="text"
 				value={clientId}

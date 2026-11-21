@@ -32,7 +32,7 @@ export function PeriodCountField({ id, label, min, onChange, value }: PeriodCoun
 				inputMode="numeric"
 				name={id}
 				onValueChange={({ value: next }) => setLocal(next)}
-				placeholder={min === 0 ? "Ex: 3" : "Ex: 2"}
+				placeholder={min === 0 ? "3" : "2"}
 				type="text"
 				value={local}
 			/>

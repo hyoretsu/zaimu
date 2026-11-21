@@ -34,7 +34,7 @@ export function ConnectionForm({ onSaved }: { onSaved: () => Promise<void> }) {
 				label="itemId da conexão"
 				name="pluggy-item-id"
 				onChange={e => setItemId(e.currentTarget.value)}
-				placeholder="Ex: 52a3e951-..."
+				placeholder="52a3e951-..."
 				required
 				type="text"
 				value={itemId}
