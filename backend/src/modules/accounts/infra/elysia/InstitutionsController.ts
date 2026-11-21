@@ -19,6 +19,7 @@ import { PostgresOutbox } from "~/shared/infra/outbox";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { InstitutionCardRulesDTO } from "../dto/institution-card-rules";
 import { InstitutionCatalogResult } from "../dto/institution-catalog";
+import { InstitutionCountriesBody } from "../dto/institution-countries";
 import { InstitutionNameBody } from "../dto/institution-name";
 import { InstitutionPolicyBody } from "../dto/institution-policy";
 import { InstitutionUpdateProposalBody } from "../dto/institution-update-proposal";
@@ -26,6 +27,7 @@ import { InstitutionUpdateProposalBody } from "../dto/institution-update-proposa
 const Id = t.String({ maxLength: 36, minLength: 1 });
 const DateDTO = t.String({ format: "date" });
 const InstitutionBody = t.Object({
+	accountTypes: InstitutionCountriesBody.properties.accountTypes,
 	creditInstallmentRemainderOnFirst: t.Optional(t.Boolean()),
 	creditStatementClosingInclusive: t.Optional(t.Boolean()),
 	currency: t.Optional(t.Nullable(t.String({ maxLength: 3, minLength: 3 }))),
@@ -49,6 +51,7 @@ const ProposalReturn = t.Object(
 		payload: t.Object({
 			...InstitutionBody.properties,
 			...t.Partial(FinancialInstitutionYieldPolicyReturn).properties,
+			accountTypes: t.Optional(t.Array(t.String())),
 			aliases: t.Optional(t.Array(t.String())),
 			creditCardRules: InstitutionUpdateProposalBody.properties.creditCardRules,
 			policies: InstitutionUpdateProposalBody.properties.policies,

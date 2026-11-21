@@ -12,6 +12,7 @@ export async function resolveFinancialInstitution(userId: string, input?: string
 			"id",
 			"name",
 			"currency",
+			"accountTypes",
 			"creditInstallmentRemainderOnFirst",
 			"creditStatementClosingInclusive",
 		)

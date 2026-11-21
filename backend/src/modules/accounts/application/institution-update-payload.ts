@@ -79,6 +79,8 @@ export function normalizeInstitutionUpdatePayload(
 			payload.aliases as string[],
 			next.name ? normalizeFinancialInstitutionName(String(next.name)).normalizedName : undefined,
 		);
+	if (payload.accountTypes !== undefined)
+		next.accountTypes = [...new Set(payload.accountTypes as string[])];
 	if (payload.operatingCountryCodes !== undefined)
 		assertSupportedCountries(payload.operatingCountryCodes as string[]);
 	normalizeInstitutionSections(payload, next);

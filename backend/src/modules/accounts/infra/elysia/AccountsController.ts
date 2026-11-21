@@ -646,6 +646,9 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				const institution = body.institutionId
 					? await visibleInstitution(actorId, body.institutionId)
 					: await resolveFinancialInstitution(actorId, body.institutionName);
+				const offeredTypes = (institution as { accountTypes?: string[] } | null)?.accountTypes ?? [];
+				if (offeredTypes.length && !offeredTypes.includes(type))
+					throw new HttpException("A instituição não oferece esse tipo de conta", 400);
 				if (institution && userId === actorId) await ensureInstitutionLink(userId, institution.id);
 				const institutionAlias = resolveInstitutionAlias(institution, body.institutionAlias);
 				const [countryPreference] = await queryRaw<{ preferredCountry: string | null }>(

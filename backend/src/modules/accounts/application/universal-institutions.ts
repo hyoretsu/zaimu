@@ -22,6 +22,7 @@ export async function visibleInstitution(userId: string, id: string) {
 	const [institution] = await queryRaw<{
 		id: string;
 		name: string;
+		accountTypes: string[];
 		currency: string | null;
 		creditStatementClosingInclusive: boolean;
 		creditInstallmentRemainderOnFirst: boolean;
@@ -81,6 +82,7 @@ export async function proposeInstitution(
 			if (kind === "INSTITUTION_UPDATE" && original.status !== "APPROVED") {
 				// Proposing publication of legacy identity never publishes its private policies.
 				payload = {
+					accountTypes: original.accountTypes,
 					creditInstallmentRemainderOnFirst: original.creditInstallmentRemainderOnFirst,
 					creditStatementClosingInclusive: original.creditStatementClosingInclusive,
 					currency: original.currency,
@@ -453,7 +455,7 @@ export async function reviewInstitutionProposal(
 			if (proposal.kind === "NEW_INSTITUTION" || proposal.kind === "INSTITUTION_UPDATE") {
 				const name = normalizeFinancialInstitutionName(String(payload.name ?? institution.name));
 				await query(
-					`UPDATE "FinancialInstitution" SET "name"=$2,"normalizedName"=$3,"currency"=$4,"creditInstallmentRemainderOnFirst"=$5,"operatingCountryCodes"=$6,"creditStatementClosingInclusive"=$7,"aliases"=$8::varchar[],"status"='APPROVED',"userId"=NULL,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=$1`,
+					`UPDATE "FinancialInstitution" SET "name"=$2,"normalizedName"=$3,"currency"=$4,"creditInstallmentRemainderOnFirst"=$5,"operatingCountryCodes"=$6,"creditStatementClosingInclusive"=$7,"aliases"=$8::varchar[],"accountTypes"=$9::varchar[],"status"='APPROVED',"userId"=NULL,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=$1`,
 					[
 						institution.id,
 						name.name,
@@ -465,6 +467,7 @@ export async function reviewInstitutionProposal(
 						payload.creditStatementClosingInclusive ??
 							institution.creditStatementClosingInclusive,
 						payload.aliases ?? institution.aliases ?? [],
+						payload.accountTypes ?? institution.accountTypes ?? [],
 					],
 				);
 				// The UPDATE above is the single version bump; the sections below must not bump again.

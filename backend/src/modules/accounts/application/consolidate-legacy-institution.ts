@@ -147,7 +147,7 @@ export async function consolidateLegacyInstitution(reviewerId: string, sourceId:
 /** Archived private sources stay for history, never as duplicate selectable institutions. */
 export async function listInstitutionCatalog(userId: string, admin = false) {
 	return queryRaw<InstitutionCatalogResult>(
-		`SELECT i."id",i."name",i."currency",i."status",i."userId",i."version",i."aliases",i."accountCurrenciesByCountry",i."creditCardRules",i."creditInstallmentRemainderOnFirst",i."creditStatementClosingInclusive",i."operatingCountryCodes",COALESCE((SELECT json_agg(json_build_object('id',p.id,'isDefault',p."isDefault",'creditCardRules',p."creditCardRules")) FROM "FinancialInstitutionProfile" p WHERE p."institutionId"=i.id),'[]'::json) AS "cardRulesProfiles" FROM "FinancialInstitution" i WHERE i."status"='APPROVED' OR ((i."userId"=$1 OR $2::boolean) AND (i."status"<>'LEGACY_PRIVATE' OR i."userId" IS NOT NULL)) ORDER BY i."name",i."id"`,
+		`SELECT i."id",i."name",i."currency",i."status",i."userId",i."version",i."aliases",i."accountTypes",i."accountCurrenciesByCountry",i."creditCardRules",i."creditInstallmentRemainderOnFirst",i."creditStatementClosingInclusive",i."operatingCountryCodes",COALESCE((SELECT json_agg(json_build_object('id',p.id,'isDefault',p."isDefault",'creditCardRules',p."creditCardRules")) FROM "FinancialInstitutionProfile" p WHERE p."institutionId"=i.id),'[]'::json) AS "cardRulesProfiles" FROM "FinancialInstitution" i WHERE i."status"='APPROVED' OR ((i."userId"=$1 OR $2::boolean) AND (i."status"<>'LEGACY_PRIVATE' OR i."userId" IS NOT NULL)) ORDER BY i."name",i."id"`,
 		[userId, admin],
 	);
 }

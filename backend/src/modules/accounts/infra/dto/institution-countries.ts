@@ -1,6 +1,19 @@
 import { t } from "elysia";
 
+export const institutionAccountTypes = [
+	"CHECKING",
+	"SAVINGS",
+	"INVESTMENT",
+	"CASH",
+	"CREDIT_CARD",
+	"REWARDS",
+] as const;
+
 export const InstitutionCountriesBody = t.Object({
+	/** Account types the institution offers; an empty list means every type. */
+	accountTypes: t.Optional(
+		t.Array(t.Union(institutionAccountTypes.map(type => t.Literal(type))), { uniqueItems: true }),
+	),
 	aliases: t.Optional(
 		t.Array(t.String({ maxLength: 100, minLength: 1, pattern: "\\S" }), { maxItems: 10 }),
 	),
