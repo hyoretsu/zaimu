@@ -8,6 +8,7 @@ import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/backgroun
 import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from "@/lib/mutation-cache";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
+import { AccountTypesSection } from "./AccountTypesSection";
 import { CardRulesSection } from "./CardRulesSection";
 import { CountriesSection } from "./CountriesSection";
 import { IdentitySection } from "./IdentitySection";
@@ -144,6 +145,7 @@ export function InstitutionForm({
 					<>
 						<IdentitySection disabled={pending} onChange={patch} state={state} />
 						<CountriesSection disabled={pending} onChange={patch} state={state} />
+						<AccountTypesSection disabled={pending} onChange={patch} state={state} />
 						<InvoiceSection disabled={pending} onChange={patch} state={state} />
 						<CardRulesSection
 							disabled={pending}

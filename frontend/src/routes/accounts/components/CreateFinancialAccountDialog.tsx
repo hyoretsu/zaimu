@@ -34,6 +34,7 @@ import { NumericField } from "@/components/ui/NumericField";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
+import { ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { runDialogSave } from "@/lib/dialog-save";
@@ -50,14 +51,7 @@ import { CardCalendarTransitionFields } from "./CardCalendarTransitionFields";
 import { CardPayerFields } from "./CardPayerFields";
 import { RecalculateCurrentDayYieldDialog } from "./RecalculateCurrentDayYieldDialog";
 
-const types = [
-	{ label: "Conta corrente", value: "CHECKING" },
-	{ label: "Poupança", value: "SAVINGS" },
-	{ label: "Investimentos", value: "INVESTMENT" },
-	{ label: "Dinheiro", value: "CASH" },
-	{ label: "Cartão de crédito", value: "CREDIT_CARD" },
-	{ label: "Pontos / cashback", value: "REWARDS" },
-];
+const types = ACCOUNT_TYPE_OPTIONS;
 const days = Array.from({ length: 31 }, (_, index) => ({
 	label: `Dia ${index + 1}`,
 	value: String(index + 1),
@@ -157,6 +151,10 @@ export function CreateFinancialAccountDialog({
 		!!account?.creditCard &&
 		(Number(statementDay) !== account.creditCard.statementDay ||
 			Number(dueDay) !== account.creditCard.dueDay);
+	const offeredTypes = offeredAccountTypes(institution);
+	const creatableTypes = types.filter(
+		item => item.value !== "CREDIT_CARD" && offeredTypes.includes(item.value),
+	);
 	const rules = resolveInstitutionCardRules(institution);
 	const calendarTransition =
 		calendarChanged && account?.creditCard
@@ -297,6 +295,8 @@ export function CreateFinancialAccountDialog({
 	const validate = () => {
 		let error: string | null = null;
 		if (!institution || !countryCode) error = "Selecione instituição e país.";
+		if (institution && !offeredTypes.includes(type))
+			error = "A instituição não oferece esse tipo de conta.";
 		if (!currency || isCryptoAsset(currency)) error = "Selecione uma moeda fiduciária.";
 		setValidationError(error);
 		return !error;
@@ -480,6 +480,17 @@ export function CreateFinancialAccountDialog({
 									setInstitutionId(choice.institutionId);
 									setInstitutionAlias(choice.alias);
 									setCountry(undefined);
+									const nextOffered = offeredAccountTypes(
+										institutions.find(item => item.id === choice.institutionId),
+									);
+									if (!account && !nextOffered.includes(type)) {
+										const fallback = types.find(
+											item =>
+												item.value !== "CREDIT_CARD" &&
+												nextOffered.includes(item.value),
+										);
+										if (fallback) setType(fallback.value);
+									}
 								}}
 								options={institutionChoiceOptions(institutions)}
 								placeholder="Selecione uma instituição"
@@ -501,7 +512,7 @@ export function CreateFinancialAccountDialog({
 									<CustomSelect
 										label="Tipo"
 										onValueChange={value => setType(value as FinancialAccount["type"])}
-										options={types.filter(item => item.value !== "CREDIT_CARD")}
+										options={creatableTypes}
 										placeholder="Selecione o tipo"
 										required
 										value={type}

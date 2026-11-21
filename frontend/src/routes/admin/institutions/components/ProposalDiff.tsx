@@ -2,9 +2,11 @@ import { defaultCardRules, type InstitutionCardRules } from "@zaimu/finance/inst
 import { describeCardRules, policyPeriod, policyScope, policyTiers } from "@/components/institution-form";
 import { useInstitutionProfiles } from "@/components/institution-form/use-institution-profiles";
 import { Badge } from "@/components/ui/Badge";
+import { ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
 import { countryName } from "@/lib/countries";
 
 const FIELD_LABELS: Record<string, string> = {
+	accountTypes: "Tipos de conta",
 	aliases: "Outros nomes",
 	creditCardRules: "Regras de cartão",
 	creditInstallmentRemainderOnFirst: "Resto das parcelas",
@@ -17,6 +19,12 @@ const FIELD_LABELS: Record<string, string> = {
 	removedPolicies: "Políticas removidas",
 };
 
+const accountTypesLabel = (types?: string[]) =>
+	offeredAccountTypes({ accountTypes: types }).length === ACCOUNT_TYPE_OPTIONS.length
+		? "Todos os tipos"
+		: ACCOUNT_TYPE_OPTIONS.filter(option => types?.includes(option.value))
+				.map(option => option.label)
+				.join(", ");
 const closing = (value: unknown) => (value ? "Inclusivo" : "Exclusivo");
 const remainder = (value: unknown) =>
 	value ? "Concentrado na primeira parcela" : "Distribuído entre as parcelas";
@@ -253,6 +261,12 @@ export function InstitutionUpdateDiff({
 							<CountryDiff
 								current={(base?.operatingCountryCodes as string[] | undefined) ?? []}
 								proposed={payload.operatingCountryCodes as string[]}
+							/>
+						) : key === "accountTypes" ? (
+							<ValueDiff
+								current={accountTypesLabel(base?.accountTypes as string[] | undefined)}
+								isNew={isNew}
+								proposed={accountTypesLabel(payload.accountTypes as string[])}
 							/>
 						) : key === "creditStatementClosingInclusive" ? (
 							<ValueDiff

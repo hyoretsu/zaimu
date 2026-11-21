@@ -376,6 +376,8 @@ O cadastro e a edição de cartões permitem qualquer combinação de dias de fe
 
 ## Benefícios dos cartões por instituição e perfil
 
+Cada instituição define os tipos de conta que oferece (conta corrente, poupança, investimentos, dinheiro, cartão de crédito e pontos/cashback), configurados pelo admin ou por sugestão aprovada, como uma carteira cripto que só oferece investimentos e cartão. Lista vazia significa todos os tipos. Contas novas só podem usar tipos oferecidos; contas existentes não são alteradas ao remover um tipo, e contas de recompensas criadas automaticamente para cartões não dependem dessa lista.
+
 Cashback, pontos e ajuste de vencimento para dia útil são regras da instituição/perfil, configuradas exclusivamente pelo admin. O cadastro e a edição de um cartão não permitem ativar, desativar ou alterar esses benefícios. A instituição define o padrão; um perfil pode herdar esse padrão ou substituí-lo integralmente, inclusive liberando cashback que não existe no padrão ou desativando um benefício. A configuração inclui tipo da recompensa, taxa, conversão de pontos, taxa de referência, percentual da referência e periodicidade do rendimento.
 
 O histórico de perfis do vínculo do usuário com a instituição determina o benefício aplicável na data da compra, inclusive para compras importadas e recorrências. Perfis futuros não antecipam benefícios. Recompensas já registradas preservam seus snapshots; alterar configurações ou perfis não reescreve compras históricas. O sistema cria ou reutiliza automaticamente a conta de recompensas correspondente à instituição, moeda, tipo e conversão, sem escolha manual de destino. Servidor e modo visitante usam a mesma resolução de regras.

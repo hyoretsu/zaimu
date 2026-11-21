@@ -8,6 +8,7 @@ export type InstitutionProposalBody = PostFinancialInstitutionsBodyJson;
 
 /** The catalog entry being edited (the admin catalog row or the user-visible institution). */
 export interface InstitutionFormSource {
+	accountTypes?: string[];
 	aliases?: string[];
 	creditCardRules?: InstitutionCardRules | null;
 	creditInstallmentRemainderOnFirst?: boolean;
@@ -49,6 +50,8 @@ export interface PolicyRemoval {
 }
 
 export interface InstitutionFormState {
+	/** Offered types; every type selected is stored as an empty list (no restriction). */
+	accountTypes: string[];
 	aliases: string;
 	closingInclusive: boolean;
 	countries: string[];
