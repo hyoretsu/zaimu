@@ -25,6 +25,11 @@ export function getDebtEventKindLabel(event: DebtEvent) {
 	return "Lançamento";
 }
 
+export function getDebtEventEffectLabel(event: DebtEvent) {
+	if (event.kind === "ORIGIN") return event.effect > 0 ? "Você pagou" : "Te pagou";
+	return event.effect > 0 ? "Te deve" : "Você deve";
+}
+
 export function getDebtEventCreatorLabel(event: DebtEvent) {
 	if (event.createdByMe) return "Criado por você";
 

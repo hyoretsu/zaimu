@@ -10,6 +10,7 @@ import { createCurrencyFormatter } from "@/lib/format-currency";
 import { useCacheIdentity } from "@/lib/query-cache";
 import {
 	getDebtEventCreatorLabel,
+	getDebtEventEffectLabel,
 	getDebtEventInstallmentLabel,
 	getDebtEventKindLabel,
 	getDebtEventLabel,
@@ -69,9 +70,7 @@ export function DebtEventItem({
 					{createCurrencyFormatter(event.currency ?? "BRL").format(Math.abs(event.effect))}
 				</strong>
 				{event.effect !== 0 ? (
-					<p className="text-muted-foreground text-sm">
-						{event.effect > 0 ? "Te deve" : "Você deve"}
-					</p>
+					<p className="text-muted-foreground text-sm">{getDebtEventEffectLabel(event)}</p>
 				) : null}
 			</div>
 			{event.kind === "ORIGIN" && event.createdByMe ? (
