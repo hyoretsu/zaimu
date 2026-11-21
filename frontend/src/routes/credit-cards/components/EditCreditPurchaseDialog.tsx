@@ -29,13 +29,14 @@ import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TimeField } from "@/components/ui/TimeField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
+import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
 import type { CreditCard, CreditPurchase, DebtSplitInput, FinancialFee } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
 import { calculateDebtSplit, debtSplitToInput } from "@/lib/debt-split";
 import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-import { purchaseStatementChoices, resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
+import { resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { getUpdatedStoreName } from "@/lib/store-name";
 
@@ -190,6 +191,7 @@ export function EditCreditPurchaseDialog({
 	const [date, setDate] = useState(purchase.purchaseDate.slice(0, 10));
 	const amountEdited = useRef(false);
 	const dateEdited = useRef(false);
+	const statementOptions = usePurchaseStatementChoices(selectedCard, date);
 	const [time, setTime] = useState(purchase.time ?? "");
 	const timeEdited = useRef(false);
 	const [statementPick, setStatementPick] = useState<string | null | undefined>(undefined);
@@ -386,10 +388,7 @@ export function EditCreditPurchaseDialog({
 			...(statementPick !== undefined &&
 				selectedCard &&
 				!installmentsLocked && {
-					statementDate: resolvePurchaseStatement(
-						purchaseStatementChoices(selectedCard, date),
-						statementPick,
-					),
+					statementDate: resolvePurchaseStatement(statementOptions, statementPick),
 				}),
 			...(updatedStoreName !== undefined && { storeName: updatedStoreName }),
 			tagIds,
@@ -594,10 +593,9 @@ export function EditCreditPurchaseDialog({
 							statement={
 								selectedCard && !purchase.isStatementCharge ? (
 									<PurchaseStatementField
-										card={selectedCard}
-										date={date}
 										disabled={installmentsLocked}
 										onValueChange={setStatementPick}
+										options={statementOptions}
 										value={
 											statementPick !== undefined
 												? statementPick

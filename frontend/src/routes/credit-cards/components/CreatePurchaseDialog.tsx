@@ -28,13 +28,14 @@ import { TimeField } from "@/components/ui/TimeField";
 import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
+import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
 import type { CreditCard, DebtSplitInput, FinancialFee } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { getCurrentLocalTime, getLocalDateKey } from "@/lib/date";
 import { calculateDebtSplit } from "@/lib/debt-split";
 import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-import { purchaseStatementChoices, resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
+import { resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
 import { useCurrencyStore } from "@/stores/currency";
 
 interface PurchaseDraft {
@@ -111,6 +112,7 @@ export function CreatePurchaseDialog({
 		return `${name} — ${owner ?? "Outra pessoa"}`;
 	};
 	const purchaseCard = cards.find(card => card.id === cardId);
+	const statementOptions = usePurchaseStatementChoices(purchaseCard, date);
 	const cardCurrency = purchaseCard?.currency ?? effectiveCurrency;
 	const currencyCode = selectedCurrency ?? cardCurrency;
 	const isForeignCurrency = currencyCode !== cardCurrency;
@@ -179,7 +181,7 @@ export function CreatePurchaseDialog({
 			purchaseDate: date,
 			statementDate:
 				purchaseCard && !isStatementCharge
-					? resolvePurchaseStatement(purchaseStatementChoices(purchaseCard, date), statementDate)
+					? resolvePurchaseStatement(statementOptions, statementDate)
 					: null,
 			storeName: storeName.trim() || undefined,
 			tagIds,
@@ -351,9 +353,8 @@ export function CreatePurchaseDialog({
 							statement={
 								purchaseCard && !isStatementCharge ? (
 									<PurchaseStatementField
-										card={purchaseCard}
-										date={date}
 										onValueChange={setStatementDate}
+										options={statementOptions}
 										value={statementDate}
 									/>
 								) : null
