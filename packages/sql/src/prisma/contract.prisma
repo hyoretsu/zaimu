@@ -472,6 +472,7 @@ namespace public {
     version Int @default(1)
     operatingCountryCodes VarChar(2)[] @default([])
     aliases VarChar(100)[] @default([])
+    accountTypes VarChar(16)[] @default([])
     accountCurrenciesByCountry Json @default(sql`'{}'::json`)
     creditStatementClosingInclusive Boolean @default(false)
     creditInstallmentRemainderOnFirst Boolean @default(false)

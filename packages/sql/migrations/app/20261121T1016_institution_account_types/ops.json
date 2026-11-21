@@ -1,0 +1,119 @@
+[
+  {
+    "id": "column.public.FinancialInstitution.accountTypes",
+    "label": "Add column \"accountTypes\" to \"FinancialInstitution\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "accountTypes",
+        "table": "FinancialInstitution"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"accountTypes\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "accountTypes"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"accountTypes\" on \"FinancialInstitution\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"accountTypes\"",
+        "sql": "ALTER TABLE \"public\".\"FinancialInstitution\" ADD COLUMN \"accountTypes\" character varying(16)[] DEFAULT '{}' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"accountTypes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "accountTypes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"accountTypes\" on \"FinancialInstitution\""
+        }
+      },
+      {
+        "description": "verify column \"accountTypes\" has type \"character varying(16)[]\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "accountTypes",
+          "character varying(16)[]"
+        ]
+      },
+      {
+        "description": "verify column \"accountTypes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "accountTypes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.FinancialInstitution.FinancialInstitution_accountTypes_elem_not_null_d2e16b89",
+    "label": "Add check constraint \"FinancialInstitution_accountTypes_elem_not_null_d2e16b89\" on \"FinancialInstitution\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "FinancialInstitution_accountTypes_elem_not_null_d2e16b89",
+        "table": "FinancialInstitution"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"FinancialInstitution_accountTypes_elem_not_null_d2e16b89\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "FinancialInstitution_accountTypes_elem_not_null_d2e16b89",
+          "public",
+          "\"public\".\"FinancialInstitution\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"FinancialInstitution_accountTypes_elem_not_null_d2e16b89\" on \"FinancialInstitution\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"FinancialInstitution_accountTypes_elem_not_null_d2e16b89\"",
+        "sql": "ALTER TABLE \"public\".\"FinancialInstitution\" ADD CONSTRAINT \"FinancialInstitution_accountTypes_elem_not_null_d2e16b89\" CHECK (array_position(\"accountTypes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"FinancialInstitution_accountTypes_elem_not_null_d2e16b89\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "FinancialInstitution_accountTypes_elem_not_null_d2e16b89",
+          "public",
+          "\"public\".\"FinancialInstitution\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]
