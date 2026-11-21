@@ -1,6 +1,9 @@
 import { calendarCycles, type CardCalendar } from "@zaimu/finance/credit-card";
 import { purchaseStatementDates } from "@zaimu/finance/credit-purchase";
 
+/** Far enough that a purchase can be pushed to any realistic future statement. */
+const FUTURE_MONTHS = 60;
+
 export interface PurchaseStatementChoice {
 	dueDate: string;
 	statementDate: string;
@@ -13,7 +16,7 @@ export interface PurchaseStatementChoices {
 }
 
 /**
- * Statements a purchase may land on: the automatic one, the next two and, for a purchase made on a closing
+ * Statements a purchase may land on: the automatic one, every following one and, for a purchase made on a closing
  * day, the statement closing that very day. One statement per month.
  */
 export function purchaseStatementChoices(card: CardCalendar, date: string): PurchaseStatementChoices | null {
@@ -21,7 +24,7 @@ export function purchaseStatementChoices(card: CardCalendar, date: string): Purc
 	try {
 		const natural = purchaseStatementDates(card, date);
 		const end = new Date(`${natural.statementDate}T12:00:00Z`);
-		end.setUTCMonth(end.getUTCMonth() + 3);
+		end.setUTCMonth(end.getUTCMonth() + FUTURE_MONTHS);
 		const cycles = [
 			...calendarCycles(card, date, date),
 			natural,
@@ -44,7 +47,7 @@ export function purchaseStatementChoices(card: CardCalendar, date: string): Purc
 		const closingDay = choices.find(choice => choice.statementDate === date);
 		const kept = [
 			...(closingDay && closingDay.statementDate !== natural.statementDate ? [closingDay] : []),
-			...choices.slice(start, start + 3),
+			...choices.slice(start),
 		];
 		return { automatic: natural.statementDate, choices: kept };
 	} catch {
