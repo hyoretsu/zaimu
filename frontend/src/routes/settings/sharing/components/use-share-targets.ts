@@ -11,6 +11,18 @@ const isOwn = (row: object, userId: string | undefined) => {
 	return !ownerId || ownerId === userId;
 };
 
+/** The API caps pages at 100 rows, so follow the cursor until every tag is loaded. */
+async function getAllCategories() {
+	const items: Awaited<ReturnType<typeof dataService.categories.getPage>>["items"] = [];
+	let cursor: string | undefined;
+	do {
+		const page = await dataService.categories.getPage({ cursor, limit: 100 });
+		items.push(...page.items);
+		cursor = page.hasMore ? (page.nextCursor ?? undefined) : undefined;
+	} while (cursor);
+	return { items };
+}
+
 /** Options the sharer can point a rule at: their own institutions, accounts, loans and tags. */
 export function useShareTargets(enabled: boolean) {
 	const identity = useCacheIdentity();
@@ -29,7 +41,7 @@ export function useShareTargets(enabled: boolean) {
 	const loans = useQuery({ enabled, queryFn: () => dataService.loans.getAll(), queryKey: key("loans") });
 	const tags = useQuery({
 		enabled,
-		queryFn: () => dataService.categories.getPage({ limit: 200 }),
+		queryFn: getAllCategories,
 		queryKey: key("tags"),
 	});
 	const options = {
