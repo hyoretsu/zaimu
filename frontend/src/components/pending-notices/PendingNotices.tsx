@@ -1,9 +1,11 @@
+import { AccountTransferBanner } from "@/components/account-transfers";
 import { PendingCreditCardImportsNotice } from "@/components/credit-card-imports";
 import { PendingDebtInvitations } from "@/components/debt-invitations";
 import { PendingPaymentSuggestions } from "@/components/payment-suggestions";
 import { PendingTransactionImportsNotice } from "@/components/transaction-imports";
 
 interface PendingNoticesProps {
+	accountTransfers?: boolean;
 	onReviewTransactionImport?: (importId: string) => void;
 	onReviewCreditCardImport?: (importId: string) => void;
 	debtInvitations?: boolean;
@@ -11,6 +13,7 @@ interface PendingNoticesProps {
 }
 
 export function PendingNotices({
+	accountTransfers = false,
 	onReviewTransactionImport,
 	onReviewCreditCardImport,
 	debtInvitations = false,
@@ -18,8 +21,13 @@ export function PendingNotices({
 }: PendingNoticesProps) {
 	return (
 		<>
-			{onReviewTransactionImport && <PendingTransactionImportsNotice onReview={onReviewTransactionImport} />}
-			{onReviewCreditCardImport && <PendingCreditCardImportsNotice onReview={onReviewCreditCardImport} />}
+			{accountTransfers && <AccountTransferBanner />}
+			{onReviewTransactionImport && (
+				<PendingTransactionImportsNotice onReview={onReviewTransactionImport} />
+			)}
+			{onReviewCreditCardImport && (
+				<PendingCreditCardImportsNotice onReview={onReviewCreditCardImport} />
+			)}
 			{debtInvitations && <PendingDebtInvitations />}
 			{paymentSuggestions && <PendingPaymentSuggestions />}
 		</>

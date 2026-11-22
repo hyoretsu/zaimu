@@ -94,6 +94,7 @@ export function DashboardPage() {
 				)}
 			</DashboardQuickActions>
 			<PendingNotices
+				accountTransfers
 				debtInvitations
 				onReviewCreditCardImport={setReviewingCreditCardImportId}
 				onReviewTransactionImport={setReviewingImportId}

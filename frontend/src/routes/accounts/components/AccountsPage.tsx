@@ -179,7 +179,7 @@ export function AccountsPage() {
 				open={isSuggestionOpen}
 				types={["INSTITUTION", "MERGE"] satisfies SuggestionType[]}
 			/>
-			<PendingNotices onReviewTransactionImport={setReviewingImportId} />
+			<PendingNotices accountTransfers onReviewTransactionImport={setReviewingImportId} />
 			<ImportTransactionsDialog
 				onImported={setReviewingImportId}
 				onOpenChange={setIsImportOpen}

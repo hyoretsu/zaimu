@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { AccountTransferBanner } from "@/components/account-transfers";
 import { PushNotificationLifecycle } from "@/components/notifications/PushNotificationLifecycle";
 import { SharingBar } from "@/components/sharing";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -21,7 +20,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 			<PushNotificationLifecycle />
 			<AppSidebar />
 			<main className="min-h-dvh min-w-0 lg:ml-64">
-				<AccountTransferBanner />
 				<SharingBar />
 				{children}
 			</main>

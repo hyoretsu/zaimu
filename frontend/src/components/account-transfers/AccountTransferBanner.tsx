@@ -12,20 +12,18 @@ export function AccountTransferBanner() {
 		transfers.data?.filter(row => row.recipientId === userId && row.status === "PENDING") ?? [];
 	if (!pending.length) return null;
 	return (
-		<div className="p-3">
-			<ActionNotice
-				action={
-					<Button asChild className="cursor-pointer" variant="outline">
-						<Link to="/account-transfers">
-							<LuSearch /> Revisar
-						</Link>
-					</Button>
-				}
-				description={`${pending.length} ${pending.length === 1 ? "convite pendente" : "convites pendentes"}`}
-				icon={<LuArrowRightLeft aria-hidden="true" className="text-primary size-5" />}
-				title="Convites de transferência"
-				tone="primary"
-			/>
-		</div>
+		<ActionNotice
+			action={
+				<Button asChild className="cursor-pointer" variant="outline">
+					<Link to="/account-transfers">
+						<LuSearch /> Revisar
+					</Link>
+				</Button>
+			}
+			description={`${pending.length} ${pending.length === 1 ? "convite pendente" : "convites pendentes"}`}
+			icon={<LuArrowRightLeft aria-hidden="true" className="text-primary size-5" />}
+			title="Convites de transferência"
+			tone="primary"
+		/>
 	);
 }
