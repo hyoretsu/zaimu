@@ -1,0 +1,908 @@
+[
+  {
+    "id": "addNativeEnumValue.FinancialAccountType.CRYPTO",
+    "label": "Add value \"CRYPTO\" to enum type \"FinancialAccountType\"",
+    "summary": "Adds value \"CRYPTO\" to enum type \"FinancialAccountType\". A newly added enum value cannot be used until the transaction that adds it commits, so a migration that both appends a value and uses it in the same step will fail at apply.",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "FinancialAccountType"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure enum type \"FinancialAccountType\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_type\" AS \"t\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"t\".\"typtype\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialAccountType",
+          "e"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "enum type \"FinancialAccountType\""
+        }
+      },
+      {
+        "description": "ensure value \"CRYPTO\" is absent from enum type \"FinancialAccountType\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialAccountType",
+          "CRYPTO"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "value \"CRYPTO\" in enum type \"FinancialAccountType\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add value \"CRYPTO\" to enum type \"FinancialAccountType\"",
+        "sql": "ALTER TYPE \"public\".\"FinancialAccountType\" ADD VALUE 'CRYPTO'"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify value \"CRYPTO\" exists on enum type \"FinancialAccountType\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialAccountType",
+          "CRYPTO"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "value \"CRYPTO\" in enum type \"FinancialAccountType\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.CryptoNetwork",
+    "label": "Create table \"CryptoNetwork\"",
+    "summary": "Creates table \"CryptoNetwork\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CryptoNetwork"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CryptoNetwork\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetwork\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CryptoNetwork\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CryptoNetwork\"",
+        "sql": "CREATE TABLE \"public\".\"CryptoNetwork\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" character varying(36) DEFAULT (cuid2()) NOT NULL,\n  \"name\" character varying(100) NOT NULL,\n  \"normalizedName\" character varying(100) NOT NULL,\n  \"status\" character varying(24) DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"userId\" character varying(36),\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CryptoNetwork\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetwork\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CryptoNetwork\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.CryptoNetworkProposal",
+    "label": "Create table \"CryptoNetworkProposal\"",
+    "summary": "Creates table \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CryptoNetworkProposal\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CryptoNetworkProposal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CryptoNetworkProposal\"",
+        "sql": "CREATE TABLE \"public\".\"CryptoNetworkProposal\" (\n  \"authorId\" character varying(36) NOT NULL,\n  \"baseVersion\" int4,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" character varying(36) NOT NULL,\n  \"kind\" character varying(24) NOT NULL,\n  \"networkId\" character varying(36) NOT NULL,\n  \"payload\" json NOT NULL,\n  \"reason\" text,\n  \"reviewedAt\" timestamp(3),\n  \"reviewerId\" character varying(36),\n  \"status\" character varying(16) DEFAULT 'PENDING' NOT NULL,\n  \"updatedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CryptoNetworkProposal\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CryptoNetworkProposal\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.CryptoNetworkReviewAudit",
+    "label": "Create table \"CryptoNetworkReviewAudit\"",
+    "summary": "Creates table \"CryptoNetworkReviewAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CryptoNetworkReviewAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CryptoNetworkReviewAudit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkReviewAudit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CryptoNetworkReviewAudit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CryptoNetworkReviewAudit\"",
+        "sql": "CREATE TABLE \"public\".\"CryptoNetworkReviewAudit\" (\n  \"action\" character varying(24) NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" character varying(36) NOT NULL,\n  \"payload\" json NOT NULL,\n  \"proposalId\" character varying(36) NOT NULL,\n  \"reviewerId\" character varying(36) NOT NULL,\n  \"updatedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CryptoNetworkReviewAudit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkReviewAudit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CryptoNetworkReviewAudit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetwork.CryptoNetwork_status_normalizedName_idx_04bf4ee8",
+    "label": "Create index \"CryptoNetwork_status_normalizedName_idx_04bf4ee8\" on \"CryptoNetwork\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetwork_status_normalizedName_idx_04bf4ee8",
+        "table": "CryptoNetwork"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetwork_status_normalizedName_idx_04bf4ee8\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetwork_status_normalizedName_idx_04bf4ee8\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetwork_status_normalizedName_idx_04bf4ee8\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetwork_status_normalizedName_idx_04bf4ee8\"",
+        "sql": "CREATE INDEX \"CryptoNetwork_status_normalizedName_idx_04bf4ee8\" ON \"public\".\"CryptoNetwork\" (\"status\", \"normalizedName\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetwork_status_normalizedName_idx_04bf4ee8\" exists on \"CryptoNetwork\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetwork_status_normalizedName_idx_04bf4ee8\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetwork\"",
+          "btree",
+          "[\"status\",\"normalizedName\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetwork.CryptoNetwork_userId_normalizedName_key",
+    "label": "Create index \"CryptoNetwork_userId_normalizedName_key\" on \"CryptoNetwork\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetwork_userId_normalizedName_key",
+        "table": "CryptoNetwork"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetwork_userId_normalizedName_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetwork_userId_normalizedName_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetwork_userId_normalizedName_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetwork_userId_normalizedName_key\"",
+        "sql": "CREATE UNIQUE INDEX \"CryptoNetwork_userId_normalizedName_key\" ON \"public\".\"CryptoNetwork\" (\"userId\", \"normalizedName\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetwork_userId_normalizedName_key\" exists on \"CryptoNetwork\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetwork_userId_normalizedName_key\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetwork\"",
+          "btree",
+          "[\"userId\",\"normalizedName\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetworkProposal.CryptoNetworkProposal_authorId_idx_e47547ed",
+    "label": "Create index \"CryptoNetworkProposal_authorId_idx_e47547ed\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetworkProposal_authorId_idx_e47547ed",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetworkProposal_authorId_idx_e47547ed\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_authorId_idx_e47547ed\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetworkProposal_authorId_idx_e47547ed\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetworkProposal_authorId_idx_e47547ed\"",
+        "sql": "CREATE INDEX \"CryptoNetworkProposal_authorId_idx_e47547ed\" ON \"public\".\"CryptoNetworkProposal\" (\"authorId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetworkProposal_authorId_idx_e47547ed\" exists on \"CryptoNetworkProposal\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_authorId_idx_e47547ed\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "btree",
+          "[\"authorId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetworkProposal.CryptoNetworkProposal_networkId_idx_3898b184",
+    "label": "Create index \"CryptoNetworkProposal_networkId_idx_3898b184\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetworkProposal_networkId_idx_3898b184",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetworkProposal_networkId_idx_3898b184\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_networkId_idx_3898b184\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetworkProposal_networkId_idx_3898b184\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetworkProposal_networkId_idx_3898b184\"",
+        "sql": "CREATE INDEX \"CryptoNetworkProposal_networkId_idx_3898b184\" ON \"public\".\"CryptoNetworkProposal\" (\"networkId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetworkProposal_networkId_idx_3898b184\" exists on \"CryptoNetworkProposal\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_networkId_idx_3898b184\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "btree",
+          "[\"networkId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetworkProposal.CryptoNetworkProposal_reviewerId_idx_25a27b4e",
+    "label": "Create index \"CryptoNetworkProposal_reviewerId_idx_25a27b4e\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetworkProposal_reviewerId_idx_25a27b4e",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetworkProposal_reviewerId_idx_25a27b4e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_reviewerId_idx_25a27b4e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetworkProposal_reviewerId_idx_25a27b4e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetworkProposal_reviewerId_idx_25a27b4e\"",
+        "sql": "CREATE INDEX \"CryptoNetworkProposal_reviewerId_idx_25a27b4e\" ON \"public\".\"CryptoNetworkProposal\" (\"reviewerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetworkProposal_reviewerId_idx_25a27b4e\" exists on \"CryptoNetworkProposal\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_reviewerId_idx_25a27b4e\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "btree",
+          "[\"reviewerId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetworkProposal.CryptoNetworkProposal_status_createdAt_idx_58610442",
+    "label": "Create index \"CryptoNetworkProposal_status_createdAt_idx_58610442\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetworkProposal_status_createdAt_idx_58610442",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetworkProposal_status_createdAt_idx_58610442\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_status_createdAt_idx_58610442\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetworkProposal_status_createdAt_idx_58610442\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetworkProposal_status_createdAt_idx_58610442\"",
+        "sql": "CREATE INDEX \"CryptoNetworkProposal_status_createdAt_idx_58610442\" ON \"public\".\"CryptoNetworkProposal\" (\"status\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetworkProposal_status_createdAt_idx_58610442\" exists on \"CryptoNetworkProposal\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkProposal_status_createdAt_idx_58610442\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "btree",
+          "[\"status\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetworkReviewAudit.CryptoNetworkReviewAudit_proposalId_idx_2f5df372",
+    "label": "Create index \"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\" on \"CryptoNetworkReviewAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetworkReviewAudit_proposalId_idx_2f5df372",
+        "table": "CryptoNetworkReviewAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\"",
+        "sql": "CREATE INDEX \"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\" ON \"public\".\"CryptoNetworkReviewAudit\" (\"proposalId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\" exists on \"CryptoNetworkReviewAudit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkReviewAudit_proposalId_idx_2f5df372\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetworkReviewAudit\"",
+          "btree",
+          "[\"proposalId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoNetworkReviewAudit.CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e",
+    "label": "Create index \"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\" on \"CryptoNetworkReviewAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e",
+        "table": "CryptoNetworkReviewAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\"",
+        "sql": "CREATE INDEX \"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\" ON \"public\".\"CryptoNetworkReviewAudit\" (\"reviewerId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\" exists on \"CryptoNetworkReviewAudit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoNetworkReviewAudit_reviewerId_idx_25a27b4e\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoNetworkReviewAudit\"",
+          "btree",
+          "[\"reviewerId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoNetwork.CryptoNetwork_userId_fkey",
+    "label": "Add foreign key \"CryptoNetwork_userId_fkey\" on \"CryptoNetwork\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoNetwork_userId_fkey",
+        "table": "CryptoNetwork"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoNetwork_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoNetwork_userId_fkey",
+          "public",
+          "\"public\".\"CryptoNetwork\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoNetwork_userId_fkey\" on \"CryptoNetwork\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoNetwork_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoNetwork\"\nADD CONSTRAINT \"CryptoNetwork_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoNetwork_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoNetwork_userId_fkey",
+          "public",
+          "\"public\".\"CryptoNetwork\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoNetworkProposal.CryptoNetworkProposal_networkId_fkey",
+    "label": "Add foreign key \"CryptoNetworkProposal_networkId_fkey\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoNetworkProposal_networkId_fkey",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoNetworkProposal_networkId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoNetworkProposal_networkId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkProposal\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoNetworkProposal_networkId_fkey\" on \"CryptoNetworkProposal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoNetworkProposal_networkId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoNetworkProposal\"\nADD CONSTRAINT \"CryptoNetworkProposal_networkId_fkey\"\nFOREIGN KEY (\"networkId\")\nREFERENCES \"public\".\"CryptoNetwork\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoNetworkProposal_networkId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoNetworkProposal_networkId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "f",
+          "[\"networkId\"]",
+          "\"public\".\"CryptoNetwork\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoNetworkProposal.CryptoNetworkProposal_authorId_fkey",
+    "label": "Add foreign key \"CryptoNetworkProposal_authorId_fkey\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoNetworkProposal_authorId_fkey",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoNetworkProposal_authorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoNetworkProposal_authorId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkProposal\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoNetworkProposal_authorId_fkey\" on \"CryptoNetworkProposal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoNetworkProposal_authorId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoNetworkProposal\"\nADD CONSTRAINT \"CryptoNetworkProposal_authorId_fkey\"\nFOREIGN KEY (\"authorId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoNetworkProposal_authorId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoNetworkProposal_authorId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "f",
+          "[\"authorId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoNetworkProposal.CryptoNetworkProposal_reviewerId_fkey",
+    "label": "Add foreign key \"CryptoNetworkProposal_reviewerId_fkey\" on \"CryptoNetworkProposal\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoNetworkProposal_reviewerId_fkey",
+        "table": "CryptoNetworkProposal"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoNetworkProposal_reviewerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoNetworkProposal_reviewerId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkProposal\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoNetworkProposal_reviewerId_fkey\" on \"CryptoNetworkProposal\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoNetworkProposal_reviewerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoNetworkProposal\"\nADD CONSTRAINT \"CryptoNetworkProposal_reviewerId_fkey\"\nFOREIGN KEY (\"reviewerId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoNetworkProposal_reviewerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoNetworkProposal_reviewerId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "f",
+          "[\"reviewerId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoNetworkReviewAudit.CryptoNetworkReviewAudit_proposalId_fkey",
+    "label": "Add foreign key \"CryptoNetworkReviewAudit_proposalId_fkey\" on \"CryptoNetworkReviewAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoNetworkReviewAudit_proposalId_fkey",
+        "table": "CryptoNetworkReviewAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoNetworkReviewAudit_proposalId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoNetworkReviewAudit_proposalId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkReviewAudit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoNetworkReviewAudit_proposalId_fkey\" on \"CryptoNetworkReviewAudit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoNetworkReviewAudit_proposalId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoNetworkReviewAudit\"\nADD CONSTRAINT \"CryptoNetworkReviewAudit_proposalId_fkey\"\nFOREIGN KEY (\"proposalId\")\nREFERENCES \"public\".\"CryptoNetworkProposal\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoNetworkReviewAudit_proposalId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoNetworkReviewAudit_proposalId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkReviewAudit\"",
+          "f",
+          "[\"proposalId\"]",
+          "\"public\".\"CryptoNetworkProposal\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoNetworkReviewAudit.CryptoNetworkReviewAudit_reviewerId_fkey",
+    "label": "Add foreign key \"CryptoNetworkReviewAudit_reviewerId_fkey\" on \"CryptoNetworkReviewAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoNetworkReviewAudit_reviewerId_fkey",
+        "table": "CryptoNetworkReviewAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoNetworkReviewAudit_reviewerId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoNetworkReviewAudit_reviewerId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkReviewAudit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoNetworkReviewAudit_reviewerId_fkey\" on \"CryptoNetworkReviewAudit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoNetworkReviewAudit_reviewerId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoNetworkReviewAudit\"\nADD CONSTRAINT \"CryptoNetworkReviewAudit_reviewerId_fkey\"\nFOREIGN KEY (\"reviewerId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoNetworkReviewAudit_reviewerId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoNetworkReviewAudit_reviewerId_fkey",
+          "public",
+          "\"public\".\"CryptoNetworkReviewAudit\"",
+          "f",
+          "[\"reviewerId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

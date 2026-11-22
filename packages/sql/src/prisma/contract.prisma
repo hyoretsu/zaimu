@@ -86,6 +86,61 @@ namespace public {
     @@map("InstitutionReviewAudit")
   }
 
+  model CryptoNetwork {
+    id VarChar(36) @id @default(sql`cuid2()`)
+    userId VarChar(36)?
+    name VarChar(100)
+    normalizedName VarChar(100)
+    status VarChar(24) @default("PENDING")
+    version Int @default(1)
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    user User? @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+    proposals CryptoNetworkProposal[]
+    @@index([userId, normalizedName], map: "CryptoNetwork_userId_normalizedName_key", unique: true)
+    @@index([status, normalizedName])
+    @@map("CryptoNetwork")
+  }
+
+  model CryptoNetworkProposal {
+    id VarChar(36) @id
+    networkId VarChar(36)
+    authorId VarChar(36)
+    kind VarChar(24)
+    status VarChar(16) @default("PENDING")
+    baseVersion Int?
+    payload Json
+    reviewerId VarChar(36)?
+    reason String?
+    reviewedAt TimestampJsDate(3)?
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    network CryptoNetwork @relation(fields: [networkId], references: [id], onDelete: Cascade, index: false)
+    author User @relation("NetworkProposalAuthor", fields: [authorId], references: [id], onDelete: Cascade, index: false)
+    reviewer User? @relation("NetworkProposalReviewer", fields: [reviewerId], references: [id], onDelete: SetNull, index: false)
+    audits CryptoNetworkReviewAudit[]
+    @@index([networkId])
+    @@index([authorId])
+    @@index([reviewerId])
+    @@index([status, createdAt])
+    @@map("CryptoNetworkProposal")
+  }
+
+  model CryptoNetworkReviewAudit {
+    id VarChar(36) @id
+    proposalId VarChar(36)
+    reviewerId VarChar(36)
+    action VarChar(24)
+    payload Json
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    proposal CryptoNetworkProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade, index: false)
+    reviewer User @relation(fields: [reviewerId], references: [id], onDelete: Cascade, index: false)
+    @@index([proposalId])
+    @@index([reviewerId])
+    @@map("CryptoNetworkReviewAudit")
+  }
+
   model AppNotification {
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
     id VarChar(36) @id
@@ -412,6 +467,10 @@ namespace public {
     institutionProposals FinancialInstitutionProposal[] @relation("ProposalAuthor")
     reviewedInstitutionProposals FinancialInstitutionProposal[] @relation("ProposalReviewer")
     institutionReviewAudits InstitutionReviewAudit[]
+    cryptoNetworks CryptoNetwork[]
+    cryptoNetworkProposals CryptoNetworkProposal[] @relation("NetworkProposalAuthor")
+    reviewedCryptoNetworkProposals CryptoNetworkProposal[] @relation("NetworkProposalReviewer")
+    cryptoNetworkReviewAudits CryptoNetworkReviewAudit[]
     appNotifications AppNotification[]
     role VarChar(10) @default("USER")
     preferredCurrency VarChar(3)?
@@ -1930,6 +1989,7 @@ namespace public {
     CASH = "CASH"
     CREDIT_CARD = "CREDIT_CARD"
     REWARDS = "REWARDS"
+    CRYPTO = "CRYPTO"
   }
 
   native_enum RewardsAccountKind {
