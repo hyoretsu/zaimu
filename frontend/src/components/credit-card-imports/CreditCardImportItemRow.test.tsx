@@ -104,7 +104,7 @@ for (const [label, changes, allowed] of [
 				/>
 			</TooltipProvider>,
 		);
-		expect(markup.includes('aria-label="Aprovar e associar a recorrência"')).toBe(allowed);
+		expect(markup.includes('aria-label="Associar a recorrência"')).toBe(allowed);
 		expect(markup).not.toContain('aria-label="Registrar reembolso"');
 		expect(markup).not.toContain('aria-label="Reparcelar"');
 	});

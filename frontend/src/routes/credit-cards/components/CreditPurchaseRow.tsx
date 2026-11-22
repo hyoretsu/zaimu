@@ -1,4 +1,5 @@
 import { LuFastForward, LuPencil, LuRefreshCw, LuTrash2, LuUndo2 } from "react-icons/lu";
+import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import { MoneyFees, OriginalMoneyDetails } from "@/components/currency";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
 import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
@@ -56,69 +57,9 @@ export function CreditPurchaseRow({
 		"Compra";
 
 	return (
-		<div className="bg-card grid min-w-0 gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-			<div className="min-w-0">
-				<p className="truncate font-medium">
-					{isRefinancing ? `Parcelamento - ${purchaseName}` : purchaseName}
-				</p>
-				<p className="text-muted-foreground truncate text-xs">
-					{formatLocalDate(purchase.purchaseDate)}
-					{purchase.currentInstallment === 1 && formatLocalTime(purchase.time)
-						? ` · ${formatLocalTime(purchase.time)}`
-						: ""}
-					{purchase.isRefund ? " · Reembolso" : ""}
-					{purchase.isReimbursed ? " · Reembolsada" : ""}
-					{purchase.isForecast ? " · Previsão" : ""}
-					{purchase.isStatementCharge ? " · Juros e encargos" : ""}
-					{purchase.installments > 1
-						? ` · ${purchase.currentInstallment}/${purchase.installments}`
-						: ""}
-					{!purchase.refinancedFromPurchaseId && purchase.refinancingPurchaseIds?.length
-						? " · Reparcelada"
-						: ""}
-				</p>
-				<OriginalMoneyDetails
-					bookingCurrency={currencyCode}
-					currency={purchase.currency}
-					fees={purchase.fees}
-					originalAmount={purchase.originalAmount}
-				/>
-				{purchase.feeAmount && purchase.feeDescription ? (
-					<p className="text-muted-foreground mt-1 text-xs">
-						Inclui {purchase.feeDescription}: {currency.format(purchase.feeAmount)}
-					</p>
-				) : null}
-				{purchase.storeName ||
-				debtPersonName ||
-				tags?.length ||
-				purchase.recurrenceId ||
-				purchase.isSynced ? (
-					<div className="mt-2">
-						<TransactionBadges
-							accounts={[]}
-							debtPersonName={debtPersonName}
-							isRecurring={Boolean(purchase.recurrenceId)}
-							isSynced={purchase.isSynced}
-							storeName={purchase.storeName}
-							tags={tags}
-						/>
-					</div>
-				) : null}
-			</div>
-			<div className="grid min-w-0 justify-items-end gap-2">
-				<strong
-					className={
-						purchase.isRefund
-							? "text-emerald-600"
-							: purchase.isSettled || purchase.isReimbursed
-								? "text-muted-foreground line-through"
-								: undefined
-					}
-				>
-					{currency.format(purchase.installmentAmount)}
-				</strong>
-				<MoneyFees currency={currencyCode} fees={purchase.fees} />
-				<div className="flex flex-wrap justify-end gap-2">
+		<CreditPurchaseListItem
+			actions={
+				<>
 					{!purchase.isRefund &&
 						!purchase.isForecast &&
 						!purchase.isStatementCharge &&
@@ -246,8 +187,74 @@ export function CreditPurchaseRow({
 											: "Excluir"}
 						</TooltipContent>
 					</Tooltip>
-				</div>
-			</div>
-		</div>
+				</>
+			}
+			amount={
+				<>
+					<strong
+						className={
+							purchase.isRefund
+								? "text-emerald-600"
+								: purchase.isSettled || purchase.isReimbursed
+									? "text-muted-foreground line-through"
+									: undefined
+						}
+					>
+						{currency.format(purchase.installmentAmount)}
+					</strong>
+					<MoneyFees currency={currencyCode} fees={purchase.fees} />
+				</>
+			}
+			badges={
+				purchase.storeName ||
+				debtPersonName ||
+				tags?.length ||
+				purchase.recurrenceId ||
+				purchase.isSynced ? (
+					<TransactionBadges
+						accounts={[]}
+						debtPersonName={debtPersonName}
+						isRecurring={Boolean(purchase.recurrenceId)}
+						isSynced={purchase.isSynced}
+						storeName={purchase.storeName}
+						tags={tags}
+					/>
+				) : null
+			}
+			details={
+				<>
+					<OriginalMoneyDetails
+						bookingCurrency={currencyCode}
+						currency={purchase.currency}
+						fees={purchase.fees}
+						originalAmount={purchase.originalAmount}
+					/>
+					{purchase.feeAmount && purchase.feeDescription ? (
+						<p className="text-muted-foreground mt-1 text-xs">
+							Inclui {purchase.feeDescription}: {currency.format(purchase.feeAmount)}
+						</p>
+					) : null}
+				</>
+			}
+			meta={
+				<>
+					{formatLocalDate(purchase.purchaseDate)}
+					{purchase.currentInstallment === 1 && formatLocalTime(purchase.time)
+						? ` · ${formatLocalTime(purchase.time)}`
+						: ""}
+					{purchase.isRefund ? " · Reembolso" : ""}
+					{purchase.isReimbursed ? " · Reembolsada" : ""}
+					{purchase.isForecast ? " · Previsão" : ""}
+					{purchase.isStatementCharge ? " · Juros e encargos" : ""}
+					{purchase.installments > 1
+						? ` · ${purchase.currentInstallment}/${purchase.installments}`
+						: ""}
+					{!purchase.refinancedFromPurchaseId && purchase.refinancingPurchaseIds?.length
+						? " · Reparcelada"
+						: ""}
+				</>
+			}
+			title={isRefinancing ? `Parcelamento - ${purchaseName}` : purchaseName}
+		/>
 	);
 }

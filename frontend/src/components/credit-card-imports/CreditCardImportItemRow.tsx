@@ -1,14 +1,19 @@
 import { importedAnticipation, withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LuCheck, LuCircleAlert, LuLink, LuLoaderCircle, LuPencil, LuUndo2 } from "react-icons/lu";
+import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import {
 	AssociateImportedRecurrenceDialog,
 	type PendingImportRecurrence,
 	withRecurrencePreview,
 } from "@/components/recurrences/AssociateImportedRecurrenceDialog";
-import { ImportItemDateTime, TransactionListItem } from "@/components/transactions";
+import { ImportItemDateTime } from "@/components/transactions";
+import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
 import { AppBadge } from "@/components/ui/AppBadge";
+import { Button } from "@/components/ui/Button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import type { CreditCardImportItem, Transaction } from "@/lib/api";
+import { formatDebtSplitBadge } from "@/lib/debt-split";
 import {
 	cleanFinancedDescription,
 	getFinancedOperation,
@@ -47,6 +52,36 @@ function toTransaction(
 		time: item.time,
 		type: item.installmentAmount < 0 ? "REFUND" : "EXPENSE",
 	};
+}
+
+function ImportAction({
+	disabled,
+	icon,
+	onClick,
+	text,
+}: {
+	disabled: boolean;
+	icon: ReactNode;
+	onClick: () => void;
+	text: string;
+}) {
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<Button
+					aria-label={text}
+					className="cursor-pointer disabled:cursor-not-allowed"
+					disabled={disabled}
+					onClick={onClick}
+					size="icon-sm"
+					variant="outline"
+				>
+					{icon}
+				</Button>
+			</TooltipTrigger>
+			<TooltipContent>{text}</TooltipContent>
+		</Tooltip>
+	);
 }
 
 export function CreditCardImportItemRow({
@@ -91,104 +126,72 @@ export function CreditCardImportItemRow({
 
 	return (
 		<>
-			<TransactionListItem
-				actionItems={[
-					...(importId &&
-					item.installmentAmount > 0 &&
-					!item.isStatementCharge &&
-					!anticipated &&
-					!financedOperation &&
-					!hasFinancingSource(item.description) &&
-					!hasFinancingTarget(item.description) &&
-					!item.duplicates.length
-						? [
-								{
-									disabled,
-									icon: <LuLink />,
-									onClick: () => setAssociating(true),
-									text: recurrence ? "Alterar recorrência" : "Associar a recorrência",
-								},
-							]
-						: []),
-					...(item.duplicates.length
-						? [
-								{
-									disabled,
-									icon: <LuCircleAlert />,
-									onClick: onReconcile,
-									text: anticipated ? "Vincular compra original" : "Resolver duplicata",
-								},
-							]
-						: []),
-					...(item.installmentAmount < 0
-						? [
-								{
-									disabled,
-									icon: <LuPencil />,
-									onClick: onReviewRefund,
-									text: "Revisar reembolso",
-								},
-							]
-						: []),
-					{
-						disabled:
-							disabled ||
-							(item.installmentAmount < 0
-								? !item.refundReview
-								: item.duplicates.length > 0 ||
-									Boolean(requiresOriginal && !item.reconciledCreditPurchaseId)),
-						icon: pending ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />,
-						onClick: onApprove,
-						text: pending ? "Processando..." : "Aprovar",
-					},
-					...(item.installmentAmount < 0
-						? []
-						: [
-								{
-									disabled,
-									icon: pending ? (
-										<LuLoaderCircle className="animate-spin" />
-									) : (
-										<LuPencil />
-									),
-									onClick: onEdit,
-									text: "Editar",
-								},
-							]),
-				]}
-				amount={
-					cancellation ? (
-						<span className="text-sm font-semibold whitespace-nowrap text-emerald-600">
-							{currency.format(Math.abs(item.installmentAmount))}
-						</span>
-					) : anticipated ? (
-						<span className="text-foreground text-sm font-semibold whitespace-nowrap">
-							{currency.format(anticipatedAmount / 100)} nesta fatura
-						</span>
-					) : undefined
-				}
-				forceCompactActions
-				icon={
-					item.installmentAmount < 0 ? (
-						<div className="bg-muted flex size-11 shrink-0 items-center justify-center rounded-2xl text-emerald-600">
-							<LuUndo2 aria-hidden="true" />
-						</div>
-					) : undefined
-				}
-				metadataPrefix={
-					<div className="flex flex-wrap items-center gap-1.5">
-						<ImportItemDateTime
-							date={
-								requiresOriginal && !item.reconciledCreditPurchaseId
-									? undefined
-									: item.purchaseDate
+			<CreditPurchaseListItem
+				actions={
+					<>
+						{importId &&
+						item.installmentAmount > 0 &&
+						!item.isStatementCharge &&
+						!anticipated &&
+						!financedOperation &&
+						!hasFinancingSource(item.description) &&
+						!hasFinancingTarget(item.description) &&
+						!item.duplicates.length ? (
+							<ImportAction
+								disabled={disabled}
+								icon={<LuLink />}
+								onClick={() => setAssociating(true)}
+								text={recurrence ? "Alterar recorrência" : "Associar a recorrência"}
+							/>
+						) : null}
+						{item.duplicates.length ? (
+							<ImportAction
+								disabled={disabled}
+								icon={<LuCircleAlert />}
+								onClick={onReconcile}
+								text={anticipated ? "Vincular compra original" : "Resolver duplicata"}
+							/>
+						) : null}
+						{item.installmentAmount < 0 ? (
+							<ImportAction
+								disabled={disabled}
+								icon={<LuPencil />}
+								onClick={onReviewRefund}
+								text="Revisar reembolso"
+							/>
+						) : (
+							<ImportAction
+								disabled={disabled}
+								icon={pending ? <LuLoaderCircle className="animate-spin" /> : <LuPencil />}
+								onClick={onEdit}
+								text="Editar"
+							/>
+						)}
+						<ImportAction
+							disabled={
+								disabled ||
+								(item.installmentAmount < 0
+									? !item.refundReview
+									: item.duplicates.length > 0 ||
+										Boolean(requiresOriginal && !item.reconciledCreditPurchaseId))
 							}
-							originalPurchase={
-								item.installmentAmount >= 0 &&
-								(!requiresOriginal || Boolean(item.reconciledCreditPurchaseId))
-							}
-							time={item.time}
+							icon={pending ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />}
+							onClick={onApprove}
+							text={pending ? "Processando..." : "Aprovar"}
 						/>
+					</>
+				}
+				amount={
+					anticipated && !cancellation ? (
+						<strong>{currency.format(anticipatedAmount / 100)} nesta fatura</strong>
+					) : (
+						<strong className={item.installmentAmount < 0 ? "text-emerald-600" : undefined}>
+							{currency.format(item.installmentAmount)}
+						</strong>
+					)
+				}
+				badges={
+					<div className="flex flex-wrap items-center gap-1.5">
 						{item.installmentAmount < 0 && <AppBadge variant="outline">Reembolso</AppBadge>}
 						{item.isStatementCharge && <AppBadge variant="outline">Encargo da fatura</AppBadge>}
 						{item.taxes?.map((tax, index) => (
@@ -235,21 +238,42 @@ export function CreditCardImportItemRow({
 								<LuCheck /> Conciliada
 							</span>
 						) : null}
+						<TransactionBadges
+							accounts={[]}
+							debtPersonName={formatDebtSplitBadge(transaction.debtSplit)}
+							storeName={transaction.storeName}
+							tags={transaction.tags}
+						/>
 					</div>
 				}
-				title={
-					anticipated ? (
-						<p className="min-w-0 flex-1 truncate leading-6 font-semibold">
-							Antecipação -{" "}
-							{withoutImportedAnticipation(cleanFinancedDescription(item.description))}
-						</p>
-					) : item.installmentAmount < 0 ? (
-						<p className="min-w-0 flex-1 truncate leading-6 font-semibold">
-							{withoutImportedAnticipation(item.description).replace(/^Reembolso\s*-\s*/iu, "")}
-						</p>
+				icon={
+					item.installmentAmount < 0 ? (
+						<div className="bg-muted flex size-11 shrink-0 items-center justify-center rounded-2xl text-emerald-600">
+							<LuUndo2 aria-hidden="true" />
+						</div>
 					) : undefined
 				}
-				transaction={transaction}
+				meta={
+					<ImportItemDateTime
+						date={
+							requiresOriginal && !item.reconciledCreditPurchaseId
+								? undefined
+								: item.purchaseDate
+						}
+						originalPurchase={
+							item.installmentAmount >= 0 &&
+							(!requiresOriginal || Boolean(item.reconciledCreditPurchaseId))
+						}
+						time={item.time}
+					/>
+				}
+				title={
+					anticipated
+						? `Antecipação - ${withoutImportedAnticipation(cleanFinancedDescription(item.description))}`
+						: item.installmentAmount < 0
+							? withoutImportedAnticipation(item.description).replace(/^Reembolso\s*-\s*/iu, "")
+							: transaction.description
+				}
 			/>
 			{associating && importId && (
 				<AssociateImportedRecurrenceDialog
