@@ -76,18 +76,12 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 									<AccountTransferAccountCard account={account} key={account.id} />
 								))}
 								{pending && (
-									<>
-										<p className="text-muted-foreground text-sm">
-											{query.data.counts.transactions} transações,{" "}
-											{query.data.counts.statements} faturas e{" "}
-											{query.data.counts.purchases} compras serão transferidas.
-										</p>
-										{query.data.warnings.map(warning => (
-											<p className="text-muted-foreground text-sm" key={warning}>
-												{warning}
-											</p>
-										))}
-									</>
+									<p className="text-muted-foreground text-sm">
+										{query.data.counts.transactions} transações,{" "}
+										{query.data.counts.statements} faturas e {query.data.counts.purchases}{" "}
+										compras serão transferidas. Dívidas e empréstimos permanecem com o
+										remetente.
+									</p>
 								)}
 							</div>
 						)

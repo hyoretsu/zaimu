@@ -247,9 +247,6 @@ export async function describeTransfer(
 		accounts: presented,
 		counts,
 		version: transferVersion({ accountIds, accounts: presented, asOf, snapshot }),
-		warnings: [
-			"Dívidas e empréstimos permanecem com o remetente.",
-			"Conexões Open Finance não são transferidas. Configure sua própria integração.",
-		],
+		warnings: [],
 	};
 }
