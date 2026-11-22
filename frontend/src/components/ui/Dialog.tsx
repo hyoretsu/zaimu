@@ -113,6 +113,17 @@ function DialogContent({
 				onOpenAutoFocus={event => {
 					if (!isTopmost()) event.preventDefault();
 					onOpenAutoFocus?.(event);
+					if (!event.defaultPrevented) {
+						// The close button precedes the fields in DOM order; focusing it would open its tooltip.
+						event.preventDefault();
+						const content = event.currentTarget as HTMLElement;
+						const target = [
+							...content.querySelectorAll<HTMLElement>(
+								'[autofocus], input, textarea, select, button, [href], [tabindex]:not([tabindex="-1"])',
+							),
+						].find(el => !el.closest("[data-slot=dialog-close]") && !el.hasAttribute("disabled"));
+						(target ?? content).focus({ preventScroll: true });
+					}
 				}}
 			>
 				<PopupLayerContext.Provider value={Number(style?.zIndex ?? 51 + depth * 2)}>
