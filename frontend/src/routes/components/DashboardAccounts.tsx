@@ -14,6 +14,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
@@ -27,11 +28,13 @@ const desktopPreviewLimit = 9;
 const getDisplayCurrency = (account: Dashboard["accounts"][number]) =>
 	account.currency && !isCryptoAsset(account.currency) ? account.currency : undefined;
 
-interface DashboardAccountsProps extends Pick<Dashboard, "accounts"> {
+interface DashboardAccountsProps {
+	accounts?: Dashboard["accounts"];
 	endDate: string;
+	loading?: boolean;
 }
 
-export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps) {
+export function DashboardAccounts({ accounts = [], endDate, loading = false }: DashboardAccountsProps) {
 	const ownerStripe = useOwnerStripe();
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "accounts";
@@ -71,6 +74,16 @@ export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps)
 					</Button>
 				</CardHeader>
 				<CardContent className="space-y-3">
+					{loading &&
+						[1, 2, 3].map(item => (
+							<div
+								className="flex items-center justify-between rounded-xl border p-3"
+								key={item}
+							>
+								<Skeleton className="h-5 w-40 max-w-[60%]" />
+								<Skeleton className="h-5 w-24" />
+							</div>
+						))}
 					{ordered.map((account, index) => (
 						<div
 							className={`${
@@ -99,7 +112,7 @@ export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps)
 							</strong>
 						</div>
 					))}
-					{!ordered.length && (
+					{!loading && !ordered.length && (
 						<p className="text-muted-foreground text-sm">Nenhuma conta com saldo.</p>
 					)}
 				</CardContent>

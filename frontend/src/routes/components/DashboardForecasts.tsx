@@ -12,6 +12,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { DashboardForecastItem } from "./DashboardForecastItem";
@@ -21,9 +22,10 @@ function nextMonthStart(now = new Date()) {
 }
 
 export function DashboardForecasts({
-	forecasts,
+	forecasts = [],
 	currencyCode = "BRL",
-}: Pick<Dashboard, "forecasts"> & { currencyCode?: string }) {
+	loading = false,
+}: Partial<Pick<Dashboard, "forecasts">> & { currencyCode?: string; loading?: boolean }) {
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "forecasts";
 	const setOpen = (open: boolean) => setPanel(open ? "forecasts" : null);
@@ -56,6 +58,16 @@ export function DashboardForecasts({
 					<p className="text-muted-foreground text-xs">
 						Entradas e saídas previstas por data. Assinaturas do cartão compõem as faturas.
 					</p>
+					{loading &&
+						[1, 2].map(item => (
+							<div
+								className="flex items-center justify-between rounded-xl border p-3"
+								key={item}
+							>
+								<Skeleton className="h-9 w-40 max-w-[60%]" />
+								<Skeleton className="h-5 w-24" />
+							</div>
+						))}
 					{forecasts.slice(0, 4).map(forecast => (
 						<DashboardForecastItem
 							currencyCode={currencyCode}
@@ -64,7 +76,7 @@ export function DashboardForecasts({
 							variant="compact"
 						/>
 					))}
-					{!forecasts.length && (
+					{!loading && !forecasts.length && (
 						<p className="text-muted-foreground text-sm">Nenhum compromisso futuro.</p>
 					)}
 				</CardContent>

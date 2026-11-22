@@ -14,16 +14,21 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 
 export function DashboardCreditCards({
-	creditCards,
+	creditCards = [],
 	totalAvailableCredit,
 	currencyCode = "BRL",
-}: Pick<Dashboard, "creditCards" | "totalAvailableCredit"> & { currencyCode?: string }) {
+	loading = false,
+}: Partial<Pick<Dashboard, "creditCards" | "totalAvailableCredit">> & {
+	currencyCode?: string;
+	loading?: boolean;
+}) {
 	const ownerStripe = useOwnerStripe();
 	const currency = createCurrencyFormatter(currencyCode);
 	const [panel, setPanel] = useUrlModalSelection("panel");
@@ -73,14 +78,29 @@ export function DashboardCreditCards({
 					</ActionGroup>
 				</CardHeader>
 				<CardContent className="space-y-3">
-					<p className="text-muted-foreground text-sm font-semibold">
-						Limite disponível:{" "}
-						{totalAvailableCredit == null
-							? "Conversão indisponível"
-							: currency.format(totalAvailableCredit)}
-					</p>
+					{loading ? (
+						<>
+							<Skeleton className="h-5 w-48 max-w-full" />
+							{[1, 2].map(item => (
+								<div
+									className="flex items-start justify-between gap-5 rounded-xl border p-3"
+									key={item}
+								>
+									<Skeleton className="h-5 w-36 max-w-[50%]" />
+									<Skeleton className="h-9 w-24" />
+								</div>
+							))}
+						</>
+					) : (
+						<p className="text-muted-foreground text-sm font-semibold">
+							Limite disponível:{" "}
+							{totalAvailableCredit == null
+								? "Conversão indisponível"
+								: currency.format(totalAvailableCredit)}
+						</p>
+					)}
 					{rows(ordered.slice(0, 4))}
-					{!ordered.length && (
+					{!loading && !ordered.length && (
 						<p className="text-muted-foreground text-sm">Nenhum cartão cadastrado.</p>
 					)}
 				</CardContent>
