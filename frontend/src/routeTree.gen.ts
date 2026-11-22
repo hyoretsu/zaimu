@@ -24,7 +24,6 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TransactionsRouteImport } from './routes/transactions'
-import { Route as AccountTransfersIndexRouteImport } from './routes/account-transfers/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AuthIndexRouteImport } from './routes/auth/index'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth/forgot-password'
@@ -115,11 +114,6 @@ const TermsRoute = TermsRouteImport.update({
 const TransactionsRoute = TransactionsRouteImport.update({
   id: '/transactions',
   path: '/transactions',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AccountTransfersIndexRoute = AccountTransfersIndexRouteImport.update({
-  id: '/account-transfers/',
-  path: '/account-transfers/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -225,7 +219,6 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/tools/loan-comparison': typeof ToolsLoanComparisonRoute
-  '/account-transfers/': typeof AccountTransfersIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/auth/': typeof AuthIndexRoute
   '/budget/': typeof BudgetIndexRoute
@@ -257,7 +250,6 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/tools/loan-comparison': typeof ToolsLoanComparisonRoute
-  '/account-transfers': typeof AccountTransfersIndexRoute
   '/admin': typeof AdminIndexRoute
   '/auth': typeof AuthIndexRoute
   '/budget': typeof BudgetIndexRoute
@@ -292,7 +284,6 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/tools/loan-comparison': typeof ToolsLoanComparisonRoute
-  '/account-transfers/': typeof AccountTransfersIndexRoute
   '/admin/': typeof AdminIndexRoute
   '/auth/': typeof AuthIndexRoute
   '/budget/': typeof BudgetIndexRoute
@@ -328,7 +319,6 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/verify-email'
     | '/tools/loan-comparison'
-    | '/account-transfers/'
     | '/admin/'
     | '/auth/'
     | '/budget/'
@@ -360,7 +350,6 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/verify-email'
     | '/tools/loan-comparison'
-    | '/account-transfers'
     | '/admin'
     | '/auth'
     | '/budget'
@@ -394,7 +383,6 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/verify-email'
     | '/tools/loan-comparison'
-    | '/account-transfers/'
     | '/admin/'
     | '/auth/'
     | '/budget/'
@@ -425,7 +413,6 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   TransactionsRoute: typeof TransactionsRoute
   ToolsLoanComparisonRoute: typeof ToolsLoanComparisonRoute
-  AccountTransfersIndexRoute: typeof AccountTransfersIndexRoute
   AdminIndexRoute: typeof AdminIndexRoute
   BudgetIndexRoute: typeof BudgetIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
@@ -540,13 +527,6 @@ declare module '@tanstack/react-router' {
       path: '/transactions'
       fullPath: '/transactions'
       preLoaderRoute: typeof TransactionsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/account-transfers/': {
-      id: '/account-transfers/'
-      path: '/account-transfers'
-      fullPath: '/account-transfers/'
-      preLoaderRoute: typeof AccountTransfersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -715,7 +695,6 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   TransactionsRoute: TransactionsRoute,
   ToolsLoanComparisonRoute: ToolsLoanComparisonRoute,
-  AccountTransfersIndexRoute: AccountTransfersIndexRoute,
   AdminIndexRoute: AdminIndexRoute,
   BudgetIndexRoute: BudgetIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
