@@ -73,10 +73,3 @@ export function ownerAccent(ownerId: string, color?: DataShareColor | null) {
 	for (const character of ownerId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
 	return ownerPalette[automatic[hash % automatic.length]!];
 }
-
-export function ownerInitials(name: string) {
-	const parts = name.trim().split(/\s+/).filter(Boolean);
-	return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toLocaleUpperCase(
-		"pt-BR",
-	);
-}
