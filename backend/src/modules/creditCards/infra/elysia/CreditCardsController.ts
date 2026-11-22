@@ -604,6 +604,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						debtSplit: await getDebtSplitReturn(
 							{ creditPurchaseId: row.id },
 							Number(row.totalAmount),
+							userId,
 						),
 						exchangeRate: row.exchangeRate == null ? null : Number(row.exchangeRate),
 						externalId: row.externalId,
@@ -794,11 +795,8 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					creditCardId: params.id,
 					recurrenceId: body.recurrenceId,
 				});
-			if (userId !== actorId && (body.debtSplit || body.matchDebtEventId))
-				throw new HttpException(
-					"Rateios e conciliações de dívida só podem ser feitos pelo dono",
-					403,
-				);
+			if (userId !== actorId && body.matchDebtEventId)
+				throw new HttpException("Conciliações de dívida só podem ser feitas pelo dono", 403);
 			const targetCurrency = await creditCardCurrency(params.id);
 			const money = await resolveFinancialMoney({
 				amount: body.totalAmount - (body.fees === undefined ? (body.feeAmount ?? 0) : 0),
@@ -816,68 +814,74 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 			const createdId = await withRawTransaction(async () => {
 				if (body.matchDebtEventId && body.debtSplit)
 					throw new HttpException("Rateio e conciliação não podem ser usados juntos", 400);
-				const id = await mutateCreditBook(userId, params.id, async (book, query) => {
-					if (statementEntryKind(body.description ?? "") === "BALANCE")
-						throw new HttpException("Saldo anterior é calculado automaticamente", 400);
-					if (body.isStatementCharge) {
-						if (body.debtSplit || (body.installments ?? 1) !== 1)
-							throw new HttpException("Encargos não permitem rateio ou parcelamento", 400);
-						const s = ensureBookStatement(book, body.purchaseDate);
-						book.charges.push({
-							amountCents: moneyCents(money.amount, 1, book.card.currency),
-							chargeDate: body.purchaseDate,
-							description: body.description ?? "Encargo",
-							externalId: null,
-							id: crypto.randomUUID(),
-							isSettled: false,
-							settledByPurchaseId: null,
-							statementId: s.id,
-							time: resolvePurchaseTime(body.time),
-						});
-						return book.charges.at(-1)!.id;
-					}
-					const existing = body.recurrenceId
-						? book.purchases.find(
-								p =>
-									p.recurrenceId === body.recurrenceId &&
-									p.recurrenceOccurrenceDate === body.recurrenceOccurrenceDate,
-							)
-						: null;
-					if (existing) return existing.id;
+				const id = await mutateCreditBook(
+					userId,
+					params.id,
+					async (book, query) => {
+						if (statementEntryKind(body.description ?? "") === "BALANCE")
+							throw new HttpException("Saldo anterior é calculado automaticamente", 400);
+						if (body.isStatementCharge) {
+							if (body.debtSplit || (body.installments ?? 1) !== 1)
+								throw new HttpException("Encargos não permitem rateio ou parcelamento", 400);
+							const s = ensureBookStatement(book, body.purchaseDate);
+							book.charges.push({
+								amountCents: moneyCents(money.amount, 1, book.card.currency),
+								chargeDate: body.purchaseDate,
+								description: body.description ?? "Encargo",
+								externalId: null,
+								id: crypto.randomUUID(),
+								isSettled: false,
+								settledByPurchaseId: null,
+								statementId: s.id,
+								time: resolvePurchaseTime(body.time),
+							});
+							return book.charges.at(-1)!.id;
+						}
+						const existing = body.recurrenceId
+							? book.purchases.find(
+									p =>
+										p.recurrenceId === body.recurrenceId &&
+										p.recurrenceOccurrenceDate === body.recurrenceOccurrenceDate,
+								)
+							: null;
+						if (existing) return existing.id;
 
-					const { statementDate, ...purchaseBody } = body;
-					const created = newBookPurchase(book, {
-						...purchaseBody,
-						currency: money.currency,
-						debtSplitRule:
-							(await convertFixedSplitAtDate(
-								body.debtSplit,
+						const { statementDate, ...purchaseBody } = body;
+						const created = newBookPurchase(book, {
+							...purchaseBody,
+							currency: money.currency,
+							debtSplitRule:
+								(await convertFixedSplitAtDate(
+									body.debtSplit,
+									body.purchaseDate,
+									money.currency,
+									money.bookingCurrency,
+									ensureCurrencyRates,
+								)) ?? null,
+							description: body.description ?? "",
+							exchangeRate: money.exchangeRate,
+							feeAmount: money.feeAmount || null,
+							fees: money.fees,
+							installments: body.installments ?? 1,
+							originalAmount: money.originalAmount,
+							storeName: body.storeName ?? null,
+							tagIds: body.tagIds ?? [],
+							time: resolvePurchaseTime(body.time),
+							totalAmount: money.amount,
+							...(await rewardSnapshot(
+								{ id: params.id },
+								money.amount,
+								book.card.currency ?? "BRL",
 								body.purchaseDate,
-								money.currency,
-								money.bookingCurrency,
-								ensureCurrencyRates,
-							)) ?? null,
-						description: body.description ?? "",
-						exchangeRate: money.exchangeRate,
-						feeAmount: money.feeAmount || null,
-						fees: money.fees,
-						installments: body.installments ?? 1,
-						originalAmount: money.originalAmount,
-						storeName: body.storeName ?? null,
-						tagIds: body.tagIds ?? [],
-						time: resolvePurchaseTime(body.time),
-						totalAmount: money.amount,
-						...(await rewardSnapshot(
-							{ id: params.id },
-							money.amount,
-							book.card.currency ?? "BRL",
-							body.purchaseDate,
-							userId,
-						)),
-					});
-					if (statementDate) setBookPurchaseStatement(book, created.id, statementDate);
-					return created.id;
-				});
+								userId,
+							)),
+						});
+						if (statementDate) setBookPurchaseStatement(book, created.id, statementDate);
+						return created.id;
+					},
+					undefined,
+					actorId,
+				);
 				if (body.matchDebtEventId)
 					await linkPurchaseToDebt({
 						creditPurchaseId: id,
@@ -890,7 +894,11 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				return id;
 			});
 			return (
-				await presentCreditBook(await readCreditBook(userId, params.id, false), undefined, createdId)
+				await presentCreditBook(
+					await readCreditBook(userId, params.id, false, undefined, actorId),
+					undefined,
+					createdId,
+				)
 			).filter(row => row.purchaseId === createdId || row.id === createdId);
 		},
 		{ body: CreatePurchaseBody, detail: { operationId: "postCreditCardsByIdPurchases" } },
@@ -1121,7 +1129,8 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				resizePurchaseCashback(p, previousTotal);
 				p.updatedAt = new Date().toISOString();
 			};
-			if (destinationCardId === params.id) await mutateCreditBook(userId, params.id, update);
+			if (destinationCardId === params.id)
+				await mutateCreditBook(userId, params.id, update, undefined, actorId);
 			else
 				await transferCreditBookPurchase(
 					userId,
@@ -1150,10 +1159,11 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 							),
 						);
 					},
+					actorId,
 				);
 			return (
 				await presentCreditBook(
-					await readCreditBook(userId, destinationCardId, false),
+					await readCreditBook(userId, destinationCardId, false, undefined, actorId),
 					undefined,
 					params.purchaseId,
 				)

@@ -1236,7 +1236,7 @@ namespace public {
     charge         CreditStatementCharge? @relation("EntryCharge", fields: [chargeId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CreditEntryReference_chargeId_fkey", index: false)
     histories      CreditPurchaseHistory[]
     debtLinks      DebtPurchaseLink[]
-    debtSplit      DebtSplit?
+    debtSplits     DebtSplit[]
     importItems    CreditCardImportItem[] @relation("CreditCardImportItem_reconciledCreditPurchaseId_fkey")
 
     @@index([purchaseId], map: "CreditEntryReference_purchaseId_idx")
@@ -1384,7 +1384,7 @@ namespace public {
     transactionId      VarChar(36)?            @unique(map: "DebtSplit_transactionId_key")
     transactionImportItemId VarChar(36)?        @unique(map: "DebtSplit_transactionImportItemId_key")
     creditCardImportItemId VarChar(36)?         @unique(map: "DebtSplit_creditCardImportItemId_key")
-    creditPurchaseId   VarChar(36)?            @unique(map: "DebtSplit_creditPurchaseId_key")
+    creditPurchaseId   VarChar(36)?
     recurrenceId VarChar(36)?            @unique(map: "DebtSplit_recurrenceId_key")
     createdAt          TimestampJsDate(3)            @default(now())
     updatedAt          TimestampJsDate(3)            @default(now())
@@ -1398,6 +1398,7 @@ namespace public {
     participants       DebtSplitParticipant[]
 
     @@index([userId], map: "DebtSplit_userId_idx")
+    @@index([creditPurchaseId, userId], map: "DebtSplit_creditPurchaseId_userId_key", unique: true)
     @@index([remainderDebtPersonId], map: "DebtSplit_remainderDebtPersonId_idx")
     @@map("DebtSplit")
   }

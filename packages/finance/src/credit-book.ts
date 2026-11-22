@@ -120,6 +120,8 @@ export interface BookStatement {
 }
 
 export interface CreditBook {
+	/** Whose debt rules the book reads and writes; the card owner when absent. */
+	debtUserId?: string;
 	deletedPurchaseIds?: string[];
 	deletedChargeIds?: string[];
 	card: {

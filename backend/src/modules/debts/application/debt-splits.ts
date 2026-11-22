@@ -47,7 +47,7 @@ async function assertParticipantsOwned(split: DebtSplitInput, userId: string) {
 		throw new HttpException("Uma ou mais pessoas do rateio estão indisponíveis", 404);
 }
 
-async function findSplit(target: DebtSplitTarget) {
+async function findSplit(target: DebtSplitTarget, userId?: string) {
 	const [field, id] = targetEntry(target);
 	return queryFirst(
 		db.sql.public.DebtSplit.select(
@@ -66,7 +66,13 @@ async function findSplit(target: DebtSplitTarget) {
 			.where((fields, functions) => {
 				if (field === "creditCardImportItemId")
 					return functions.eq(fields.creditCardImportItemId, id);
-				if (field === "creditPurchaseId") return functions.eq(fields.creditPurchaseId, id);
+				if (field === "creditPurchaseId")
+					return userId
+						? functions.and(
+								functions.eq(fields.creditPurchaseId, id),
+								functions.eq(fields.userId, userId),
+							)
+						: functions.eq(fields.creditPurchaseId, id);
 				if (field === "recurrenceId") return functions.eq(fields.recurrenceId, id);
 				if (field === "transactionImportItemId")
 					return functions.eq(fields.transactionImportItemId, id);
@@ -77,10 +83,14 @@ async function findSplit(target: DebtSplitTarget) {
 	);
 }
 
-/** One query for every purchase rule, including ordered participants. No per-purchase lookup. */
+/**
+ * One query for every purchase rule, including ordered participants. No per-purchase lookup.
+ * A credit purchase holds one rule per user: `userId` selects whose rule is read.
+ */
 export async function getDebtSplitInputs(
 	field: DebtSplitTargetField,
 	ids: string[],
+	userId?: string,
 ): Promise<Map<string, DebtSplitInput>> {
 	if (ids.length === 0) return new Map();
 	const splits = await queryRows(
@@ -92,7 +102,14 @@ export async function getDebtSplitInputs(
 			"remainderDebtPersonId",
 			field,
 		)
-			.where((fields, functions) => functions.in(fields[field], [...new Set(ids)]))
+			.where((fields, functions) =>
+				userId
+					? functions.and(
+							functions.in(fields[field], [...new Set(ids)]),
+							functions.eq(fields.userId, userId),
+						)
+					: functions.in(fields[field], [...new Set(ids)]),
+			)
 			.build(),
 	);
 	if (!splits.length) return new Map();
@@ -163,8 +180,11 @@ export async function getDebtSplitInputs(
 	);
 }
 
-export async function getDebtSplitInput(target: DebtSplitTarget): Promise<DebtSplitInput | undefined> {
-	const split = await findSplit(target);
+export async function getDebtSplitInput(
+	target: DebtSplitTarget,
+	userId?: string,
+): Promise<DebtSplitInput | undefined> {
+	const split = await findSplit(target, userId);
 	if (!split) return;
 	const participants = await queryRows(
 		db.sql.public.DebtSplitParticipant.select(
@@ -225,7 +245,14 @@ export async function replaceDebtSplit(input: {
 		const [field, targetId] = targetEntry(input.target);
 		const existing = await queryFirst(
 			db.sql.public.DebtSplit.select("id", "userId", "currency")
-				.where((fields, functions) => functions.eq(fields[field], targetId))
+				.where((fields, functions) =>
+					field === "creditPurchaseId"
+						? functions.and(
+								functions.eq(fields.creditPurchaseId, targetId),
+								functions.eq(fields.userId, input.userId),
+							)
+						: functions.eq(fields[field], targetId),
+				)
 				.forUpdate()
 				.build(),
 		);
@@ -316,14 +343,15 @@ export async function replaceDebtSplit(input: {
 	});
 }
 
-export async function getDebtSplitReturn(target: DebtSplitTarget, amount: number) {
+export async function getDebtSplitReturn(target: DebtSplitTarget, amount: number, userId?: string) {
 	const [field, id] = targetEntry(target);
-	return (await getDebtSplitReturns(field, [{ amount, id }])).get(id) ?? null;
+	return (await getDebtSplitReturns(field, [{ amount, id }], userId)).get(id) ?? null;
 }
 
 export async function getDebtSplitReturns(
 	field: DebtSplitTargetField,
 	entries: ReadonlyArray<{ amount: number; id: string }>,
+	userId?: string,
 ): Promise<Map<string, DebtSplitReturn>> {
 	if (entries.length === 0) return new Map();
 	const ids = [...new Set(entries.map(entry => entry.id))];
@@ -341,7 +369,11 @@ export async function getDebtSplitReturns(
 			"creditPurchaseId",
 			"recurrenceId",
 		)
-			.where((fields, functions) => functions.in(fields[field], ids))
+			.where((fields, functions) =>
+				userId
+					? functions.and(functions.in(fields[field], ids), functions.eq(fields.userId, userId))
+					: functions.in(fields[field], ids),
+			)
 			.build(),
 	);
 	if (splits.length === 0) return new Map();

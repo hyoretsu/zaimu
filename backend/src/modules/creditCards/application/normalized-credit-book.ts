@@ -30,6 +30,7 @@ import {
 import { ensureCurrencyRates } from "~/modules/currencies/infra/currency-exchange";
 import {
 	deleteCreatorDebtEventForPurchase,
+	getDebtSplitInput,
 	getDebtSplitInputs,
 	getDebtSplitReturns,
 	replaceDebtSplit,
@@ -57,6 +58,7 @@ export async function loadCreditBook(
 	cardId: string,
 	lock = false,
 	metadata = true,
+	debtUserId = userId,
 ): Promise<CreditBook> {
 	const [card] = await query<CreditBook["card"]>(
 		`SELECT c."id", c."currency", a."userId", c."statementDay", c."calendarHistory", c."dueDay", ${workingDueDateSql("a")} AS "workingDueDate", c."ignoreStatementsBefore"::text AS "ignoreStatementsBefore", a."institutionId", i."creditRefundPolicy" AS "refundPolicy", COALESCE(i."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(i."creditStatementClosingInclusive", false) AS "statementClosingInclusive" FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id" = c."financialAccountId" LEFT JOIN "FinancialInstitution" i ON i."id" = a."institutionId" WHERE c."id" = $1 AND a."userId" = $2 ${lock ? "FOR UPDATE OF c" : ""}`,
@@ -98,6 +100,7 @@ export async function loadCreditBook(
 		? await getDebtSplitInputs(
 				"creditPurchaseId",
 				purchases.map(p => String(p.id)),
+				debtUserId,
 			)
 		: new Map<string, NonNullable<BookPurchase["debtSplitRule"]>>();
 	const plansByPurchase = Map.groupBy(plans, plan => String(plan.purchaseId));
@@ -120,6 +123,7 @@ export async function loadCreditBook(
 			statementId: String(row.statementId),
 			time: row.time as string | null,
 		})),
+		debtUserId,
 		deletedChargeIds: tombstones.filter(t => t.entryKind === "CHARGE").map(t => t.id),
 		deletedPurchaseIds: tombstones.filter(t => t.entryKind === "PURCHASE").map(t => t.id),
 		installments: installments.map(row => ({
@@ -474,6 +478,11 @@ export async function saveCreditBook(
 		await deleteCreatorDebtEventForPurchase(p.id, book.card.userId);
 		for (const r of previous.refunds.filter(r => r.purchaseId === p.id))
 			await deleteCreatorDebtEventForPurchase(r.id, book.card.userId);
+		// Debts other users created on the purchase go with it.
+		await query(
+			`DELETE FROM "DebtEvent" WHERE "id" IN (SELECT "eventId" FROM "DebtPurchaseLink" WHERE "isCreator" AND "creditPurchaseId" = ANY($1::text[]))`,
+			[[p.id, ...previous.refunds.filter(r => r.purchaseId === p.id).map(r => r.id)]],
+		);
 		await query(`DELETE FROM "CreditPurchaseRecord" WHERE "id" = $1 AND "userId" = $2`, [
 			p.id,
 			book.card.userId,
@@ -792,13 +801,14 @@ export async function saveCreditBook(
 		await history(r.id, "refundDate", old.creditDate, r.creditDate);
 		await history(r.id, "deletedAt", old.deletedAt, r.deletedAt);
 	}
+	const debtUserId = book.debtUserId ?? book.card.userId;
 	const newPurchaseIds = delta.purchases.filter(p => !previousPurchases.has(p.id)).map(p => p.id);
 	const existingDebtTargets = new Set(
 		newPurchaseIds.length
 			? (
 					await query<{ id: string }>(
-						`SELECT "creditPurchaseId" AS id FROM "DebtSplit" WHERE "creditPurchaseId"=ANY($1::text[]) UNION SELECT "creditPurchaseId" AS id FROM "DebtPurchaseLink" WHERE "creditPurchaseId"=ANY($1::text[])`,
-						[newPurchaseIds],
+						`SELECT "creditPurchaseId" AS id FROM "DebtSplit" WHERE "creditPurchaseId"=ANY($1::text[]) AND "userId"=$2 UNION SELECT "creditPurchaseId" AS id FROM "DebtPurchaseLink" WHERE "creditPurchaseId"=ANY($1::text[]) AND "userId"=$2`,
+						[newPurchaseIds, debtUserId],
 					)
 				).map(row => row.id)
 			: [],
@@ -820,16 +830,19 @@ export async function saveCreditBook(
 				currency: book.card.currency ?? "BRL",
 				split: p.debtSplitRule ?? null,
 				target: { creditPurchaseId: p.id },
-				userId: book.card.userId,
+				userId: debtUserId,
 			});
 		if (p.purchaseDate <= currentDateKey())
 			await syncPurchaseDebtEvent({
 				creditPurchaseId: p.id,
 				date: p.purchaseDate,
 				description: p.description,
+				purchaseOwnerId: book.card.userId,
 				totalAmount: p.totalAmountCents / currencyScale(book.card.currency),
-				userId: book.card.userId,
+				userId: debtUserId,
 			});
+		if (previousPurchases.get(p.id)?.totalAmountCents !== p.totalAmountCents)
+			await resyncOtherUsersDebts(query, book, p);
 		if (refundsByPurchase.has(p.id)) await syncRefundDebtEvents(query, book, p);
 	}
 	const retiredStatements = previous.statements
@@ -857,16 +870,46 @@ export async function saveCreditBook(
 	}
 }
 
+/** Rules other users keep on a purchase follow its new total. */
+async function resyncOtherUsersDebts(query: RawQuery, book: CreditBook, purchase: BookPurchase) {
+	const others = await query<{ userId: string }>(
+		`SELECT "userId" FROM "DebtSplit" WHERE "creditPurchaseId"=$1 AND "userId"<>$2`,
+		[purchase.id, book.debtUserId ?? book.card.userId],
+	);
+	for (const { userId } of others) {
+		const split = await getDebtSplitInput({ creditPurchaseId: purchase.id }, userId);
+		if (!split) continue;
+		const amount = purchase.totalAmountCents / currencyScale(book.card.currency);
+		await replaceDebtSplit({
+			amount,
+			currency: book.card.currency ?? "BRL",
+			split,
+			target: { creditPurchaseId: purchase.id },
+			userId,
+		});
+		if (purchase.purchaseDate <= currentDateKey())
+			await syncPurchaseDebtEvent({
+				creditPurchaseId: purchase.id,
+				date: purchase.purchaseDate,
+				description: purchase.description,
+				purchaseOwnerId: book.card.userId,
+				totalAmount: amount,
+				userId,
+			});
+	}
+}
+
 export async function mutateCreditBook<T>(
 	userId: string,
 	cardId: string,
 	mutation: (book: CreditBook, query: RawQuery) => T | Promise<T>,
 	asOf?: string,
+	debtUserId = userId,
 ) {
 	asOf ??= await userFinancialDate(userId);
 	return withRawTransaction(async query => {
 		const book = await measureOperation("credit-book:load", () =>
-			loadCreditBook(query, userId, cardId, true),
+			loadCreditBook(query, userId, cardId, true, true, debtUserId),
 		);
 		const previous = structuredClone(book);
 		try {
@@ -908,12 +951,13 @@ export async function transferCreditBookPurchase<T>(
 	destinationCardId: string,
 	purchaseId: string,
 	mutation: (book: CreditBook, query: RawQuery) => T | Promise<T>,
+	debtUserId = userId,
 ) {
 	return withRawTransaction(async query => {
 		const asOf = await userFinancialDate(userId);
 		const ids = [sourceCardId, destinationCardId].sort();
 		const books: CreditBook[] = [];
-		for (const id of ids) books.push(await loadCreditBook(query, userId, id, true));
+		for (const id of ids) books.push(await loadCreditBook(query, userId, id, true, true, debtUserId));
 		const source = books[ids.indexOf(sourceCardId)]!;
 		const destination = books[ids.indexOf(destinationCardId)]!;
 		const sourceBefore = structuredClone(source);
@@ -946,9 +990,10 @@ export async function readCreditBook(
 	cardId: string,
 	metadata = true,
 	view: ViewContext = ownView(userId),
+	debtUserId = userId,
 ) {
 	const owner = await resolveCardOwner(view, cardId);
-	return withRawTransaction(query => loadCreditBook(query, owner, cardId, false, metadata));
+	return withRawTransaction(query => loadCreditBook(query, owner, cardId, false, metadata, debtUserId));
 }
 export async function presentCreditBook(
 	book: CreditBook,
@@ -1002,6 +1047,7 @@ export async function presentCreditBook(
 		book.purchases
 			.filter(p => purchaseIdsSet.has(p.id))
 			.map(p => ({ amount: p.totalAmountCents / currencyScale(book.card.currency), id: p.id })),
+		book.debtUserId ?? book.card.userId,
 	);
 	return entries.map(row => ({
 		...row,
