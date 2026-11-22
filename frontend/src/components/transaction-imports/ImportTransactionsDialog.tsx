@@ -150,6 +150,8 @@ export function ImportTransactionsDialog({
 	});
 	// A preset account is fixed; its institution is filled in too, and only asked for when it has no import provider.
 	const accountPreset = !!defaultFinancialAccountId;
+	// A preset institution is fixed as well, so it is not asked for again.
+	const institutionPreset = !!defaultInstitutionId;
 	const institutionResolved = accounts.isPending || institutions.isPending || !!provider;
 	const selectableAccounts = getSelectableImportAccounts(
 		accounts.data ?? [],
@@ -168,7 +170,9 @@ export function ImportTransactionsDialog({
 					<DialogDescription>
 						{accountPreset
 							? "Selecione os arquivos do extrato desta conta."
-							: "Selecione a conta ou a instituição do extrato."}
+							: institutionPreset
+								? "Selecione a conta e os arquivos do extrato."
+								: "Selecione a conta ou a instituição do extrato."}
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -180,7 +184,7 @@ export function ImportTransactionsDialog({
 					}}
 				>
 					<DialogBody>
-						{(!accountPreset || !institutionResolved) && (
+						{((!accountPreset && !institutionPreset) || !institutionResolved) && (
 							<CustomSelect
 								disabled={createImport.isPending}
 								isLoading={accounts.isPending || institutions.isPending}

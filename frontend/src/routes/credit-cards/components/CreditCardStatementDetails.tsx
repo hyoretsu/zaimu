@@ -574,6 +574,7 @@ export function CreditCardStatementDetails({
 			</ActionGroup>
 			<ImportCreditCardStatementDialog
 				cards={[card]}
+				defaultCardId={card.id}
 				onImported={setReviewingImportId}
 				onOpenChange={setIsImportOpen}
 				open={isImportOpen}

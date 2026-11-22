@@ -31,18 +31,21 @@ import {
 
 export function ImportCreditCardStatementDialog({
 	cards,
+	defaultCardId,
 	onImported,
 	onOpenChange,
 	open,
 }: {
 	cards: CreditCard[];
+	/** Fixes the destination card; its institution is derived from it and neither is asked for. */
+	defaultCardId?: string;
 	onImported: (importId: string) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
-	const [creditCardId, setCreditCardId] = useState("");
+	const [creditCardId, setCreditCardId] = useState(defaultCardId ?? "");
 	const [statementId, setStatementId] = useState("new");
 	const statements = useQuery({
 		enabled: open && !!creditCardId && identity !== null,
@@ -53,7 +56,7 @@ export function ImportCreditCardStatementDialog({
 	const [fileErrors, setFileErrors] = useState<string[]>([]);
 	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [password, setPassword] = useState("");
-	const [institutionId, setInstitutionId] = useState("");
+	const [pickedInstitutionId, setInstitutionId] = useState("");
 	const accounts = useQuery({
 		enabled: identity !== null && open,
 		queryFn: dataService.accounts.getAll,
@@ -65,6 +68,11 @@ export function ImportCreditCardStatementDialog({
 		queryKey: ["institutions", identity],
 	});
 	const accountList = accounts.data ?? [];
+	const cardPreset = !!defaultCardId && cards.some(card => card.id === defaultCardId);
+	const presetCard = cardPreset ? cards.find(card => card.id === defaultCardId) : undefined;
+	const institutionId = presetCard
+		? (getCreditCardImportInstitution(presetCard, accountList)?.id ?? "")
+		: pickedInstitutionId;
 	const selectableCards = getSelectableImportCards(cards, accountList, institutionId);
 	const selectedInstitution = institutions.data?.find(institution => institution.id === institutionId);
 	const provider = getCreditCardImportProvider(selectedInstitution) ?? "";
@@ -77,13 +85,13 @@ export function ImportCreditCardStatementDialog({
 	};
 	useEffect(() => {
 		if (!open) return;
-		setCreditCardId("");
+		setCreditCardId(defaultCardId ?? "");
 		setStatementId("new");
 		setFiles([]);
 		setFileErrors([]);
 		setPassword("");
 		setInstitutionId("");
-	}, [open]);
+	}, [defaultCardId, open]);
 	const createImport = useMutation({
 		meta: { cacheOperations: ["statement"] },
 		mutationFn: () => {
@@ -150,44 +158,53 @@ export function ImportCreditCardStatementDialog({
 				<DialogHeader>
 					<DialogTitle>Importar fatura</DialogTitle>
 					<DialogDescription>
-						Selecione a instituição da fatura e revise as compras antes de aprovar.
+						{cardPreset
+							? "Selecione o PDF da fatura e revise as compras antes de aprovar."
+							: "Selecione a instituição da fatura e revise as compras antes de aprovar."}
 					</DialogDescription>
 				</DialogHeader>
 				<DialogBody>
 					<div className="grid gap-4">
-						<CustomSelect
-							disabled={createImport.isPending}
-							isLoading={institutions.isPending || accounts.isPending}
-							label="Instituição"
-							onValueChange={value => {
-								setInstitutionId(value);
-								const card = cards.find(card => card.id === creditCardId);
-								if (!card || getCreditCardImportInstitution(card, accountList)?.id !== value)
-									setCreditCardId("");
-							}}
-							options={(institutions.data ?? [])
-								.filter(institution => getCreditCardImportProvider(institution))
-								.map(institutionOption)}
-							placeholder="Selecione a instituição"
-							required
-							searchable
-							sortOptions={false}
-							value={institutionId}
-						/>
-						<CustomSelect
-							disabled={createImport.isPending}
-							isLoading={accounts.isPending || institutions.isPending}
-							label="Cartão que receberá as compras"
-							onValueChange={selectCard}
-							options={selectableCards.map(card => ({
-								label: getCreditCardDisplayName(card),
-								value: card.id,
-							}))}
-							placeholder="Selecione o cartão"
-							required
-							searchable
-							value={creditCardId}
-						/>
+						{!cardPreset && (
+							<>
+								<CustomSelect
+									disabled={createImport.isPending}
+									isLoading={institutions.isPending || accounts.isPending}
+									label="Instituição"
+									onValueChange={value => {
+										setInstitutionId(value);
+										const card = cards.find(card => card.id === creditCardId);
+										if (
+											!card ||
+											getCreditCardImportInstitution(card, accountList)?.id !== value
+										)
+											setCreditCardId("");
+									}}
+									options={(institutions.data ?? [])
+										.filter(institution => getCreditCardImportProvider(institution))
+										.map(institutionOption)}
+									placeholder="Selecione a instituição"
+									required
+									searchable
+									sortOptions={false}
+									value={institutionId}
+								/>
+								<CustomSelect
+									disabled={createImport.isPending}
+									isLoading={accounts.isPending || institutions.isPending}
+									label="Cartão que receberá as compras"
+									onValueChange={selectCard}
+									options={selectableCards.map(card => ({
+										label: getCreditCardDisplayName(card),
+										value: card.id,
+									}))}
+									placeholder="Selecione o cartão"
+									required
+									searchable
+									value={creditCardId}
+								/>
+							</>
+						)}
 						<CustomSelect
 							disabled={createImport.isPending}
 							isLoading={!!creditCardId && statements.isPending}
