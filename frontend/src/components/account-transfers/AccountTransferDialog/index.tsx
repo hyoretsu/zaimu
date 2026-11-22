@@ -52,6 +52,7 @@ export function AccountTransferDialog({
 	const [localEmail, setLocalEmail] = useDebouncedInput(email, setEmail);
 	const [selection, setSelection] = useState<string[]>([]);
 	const [primaryId, setPrimaryId] = useState("");
+	const [unchosenIds, setUnchosenIds] = useState<string[]>([]);
 	const authenticated = useAuthStore(state => state.isAuthenticated);
 	const identity = useCacheIdentity();
 	const queryClient = useQueryClient();
@@ -60,13 +61,17 @@ export function AccountTransferDialog({
 		queryFn: () => dataService.accounts.getAllIncludingHidden(),
 		queryKey: [...queryKeys.accounts.list(identity!), "including-hidden"],
 	});
+	const institutionAccounts =
+		institutionId && !accountId
+			? (accounts.data?.filter(account => account.institutionId === institutionId) ?? [])
+			: [];
 	const baseIds =
 		accounts.data
 			?.filter(account =>
 				accountId
 					? account.id === accountId
 					: institutionId
-						? account.institutionId === institutionId
+						? account.institutionId === institutionId && !unchosenIds.includes(account.id)
 						: account.id === primaryId,
 			)
 			.map(account => account.id) ?? [];
@@ -103,6 +108,7 @@ export function AccountTransferDialog({
 					if (value) {
 						setSelection([]);
 						setPrimaryId("");
+						setUnchosenIds([]);
 						mutation.reset();
 					}
 				}
@@ -218,13 +224,16 @@ export function AccountTransferDialog({
 												/>
 											</div>
 										)}
-										{(accountId || institutionId) && !baseIds.length && (
-											<p role="alert">Conta selecionada não está disponível.</p>
-										)}
-										{baseIds.length > 0 && (
+										{(accountId || institutionId) &&
+											!baseIds.length &&
+											!institutionAccounts.length && (
+												<p role="alert">Conta selecionada não está disponível.</p>
+											)}
+										{(baseIds.length > 0 || institutionAccounts.length > 0) && (
 											<TransferAccountSelection
 												accounts={accounts.data ?? []}
 												baseIds={baseIds}
+												choices={institutionAccounts}
 												error={related.isError}
 												loading={related.isPending}
 												onRetry={() => void related.refetch()}
@@ -233,6 +242,13 @@ export function AccountTransferDialog({
 														checked
 															? [...current, id]
 															: current.filter(value => value !== id),
+													)
+												}
+												onToggleBase={(id, checked) =>
+													setUnchosenIds(current =>
+														checked
+															? current.filter(value => value !== id)
+															: [...current, id],
 													)
 												}
 												related={related.data ?? []}
