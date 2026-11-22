@@ -6,6 +6,7 @@ import {
 	LuReceiptText,
 	LuRepeat2,
 	LuStore,
+	LuUnlink,
 	LuUsersRound,
 } from "react-icons/lu";
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -24,6 +25,7 @@ export function TransactionBadges({
 	accounts,
 	creditCardPayment,
 	debtPersonName,
+	detachedLabel,
 	isSynced = false,
 	isRecurring = false,
 	storeName,
@@ -32,6 +34,7 @@ export function TransactionBadges({
 	accounts: TransactionBadgeAccount[];
 	creditCardPayment?: { cardName: string; cardId: string; statementDate?: string };
 	debtPersonName?: string;
+	detachedLabel?: string;
 	isSynced?: boolean;
 	isRecurring?: boolean;
 	storeName?: string | null;
@@ -62,6 +65,14 @@ export function TransactionBadges({
 					</AppBadge>
 				</li>
 			))}
+			{detachedLabel ? (
+				<li>
+					<AppBadge variant="outline">
+						<LuUnlink aria-hidden="true" className="text-amber-600" />
+						<span>{detachedLabel}</span>
+					</AppBadge>
+				</li>
+			) : null}
 			{isSynced ? (
 				<li>
 					<AppBadge variant="outline">

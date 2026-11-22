@@ -75,18 +75,26 @@ export function TransactionListItem({
 	const originName = transaction.originName || transaction.sourceName;
 	const destinationName =
 		transaction.destinationName || (transaction.type === "INCOME" ? transaction.sourceName : undefined);
+	// A detached transfer lost the link to the account that moved to someone else; say so instead of a generic name.
+	const otherPersonAccount = transaction.detachedKind ? "Conta de outra pessoa" : "Conta sem vínculo";
 	const accounts: TransactionBadgeAccount[] =
 		transaction.type === "TRANSFER"
 			? [
 					{
 						id: transaction.originFinancialAccountId || "origin",
-						name: originName || "Conta de origem",
+						name:
+							originName ||
+							(transaction.originFinancialAccountId ? "Conta de origem" : otherPersonAccount),
 						rewardsKind: transaction.originAccountRewardsKind ?? undefined,
 						type: transaction.originAccountType ?? undefined,
 					},
 					{
 						id: transaction.destinationFinancialAccountId || "destination",
-						name: destinationName || "Conta de destino",
+						name:
+							destinationName ||
+							(transaction.destinationFinancialAccountId
+								? "Conta de destino"
+								: otherPersonAccount),
 						rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
 						type: transaction.destinationAccountType ?? undefined,
 					},
@@ -111,6 +119,11 @@ export function TransactionListItem({
 									: transaction.originAccountType) ?? undefined),
 					},
 				];
+	const detachedLabel = transaction.detachedKind
+		? transaction.detachedKind === "CARD_PAYMENT"
+			? "Pagamento de fatura separado"
+			: "Histórico separado"
+		: undefined;
 	const tags = transaction.tags;
 	const creditCardPayment =
 		transaction.source !== "CREDIT_CARD" && transaction.paymentCreditCardId
@@ -122,7 +135,7 @@ export function TransactionListItem({
 			: undefined;
 
 	const defaultActionItems: ItemAction[] = [
-		...(onEdit && !transaction.detachedKind
+		...(onEdit
 			? [
 					{
 						disabled: deleting,
@@ -150,8 +163,7 @@ export function TransactionListItem({
 	const allActionItems = readOnly
 		? (actionItems ?? [...(additionalActionItems ?? [])]).filter(action => action.readOnlyAllowed)
 		: (actionItems ?? [...(additionalActionItems ?? []), ...defaultActionItems]);
-	const showAssociateRecurrence =
-		!readOnly && Boolean(onEdit || onDelete) && !transaction.isRefund && !transaction.detachedKind;
+	const showAssociateRecurrence = !readOnly && Boolean(onEdit || onDelete) && !transaction.isRefund;
 	// The recurrence link button is always icon-only, so it counts toward the 3+ actions rule.
 	const compactActions =
 		forceCompactActions || allActionItems.length + (showAssociateRecurrence ? 1 : 0) >= 3;
@@ -220,24 +232,14 @@ export function TransactionListItem({
 			}
 			metadata={
 				<div className="min-w-0 space-y-3">
-					{metadataPrefix || transaction.detachedKind ? (
-						<div>
-							{metadataPrefix}
-							{transaction.detachedKind && (
-								<span className="text-muted-foreground text-xs">
-									{transaction.detachedKind === "CARD_PAYMENT"
-										? "Pagamento de fatura - histórico separado"
-										: "Histórico separado"}
-								</span>
-							)}
-						</div>
-					) : null}
+					{metadataPrefix ? <div>{metadataPrefix}</div> : null}
 					<TransactionBadges
 						accounts={showAccountBadge ? accounts : []}
 						creditCardPayment={creditCardPayment}
 						debtPersonName={formatDebtSplitBadge(
 							transaction.debtSplitSummary ?? transaction.debtSplit,
 						)}
+						detachedLabel={detachedLabel}
 						isRecurring={Boolean(transaction.recurrenceId)}
 						isSynced={transaction.isSynced ?? Boolean(transaction.externalIds?.length)}
 						storeName={transaction.storeName}

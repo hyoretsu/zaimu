@@ -3,7 +3,14 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
-import { rowsOwnedBy, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import {
+	isForeign,
+	ownerKey,
+	rowsOwnedBy,
+	sameOwnerRows,
+	useOwnerLabel,
+	writableRows,
+} from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -180,25 +187,29 @@ export function CreateTransactionDialog({
 	const transferOriginAccount = writableAccounts.find(
 		item => item.id === (account?.id ?? draft.originFinancialAccountId),
 	);
-	const transferDestinationAccounts = sameOwnerRows(
-		writableAccounts
-			.filter(account => account.type !== "CREDIT_CARD")
-			.toSorted(compareFinancialAccountsByOptionLabel),
-		draft.type === "TRANSFER" ? transferOriginAccount : undefined,
-	);
+	// Transfers may target accounts other people shared with the user; those become an expense plus an income.
+	const transferDestinationAccounts = writableAccounts
+		.filter(account => account.type !== "CREDIT_CARD")
+		.toSorted(compareFinancialAccountsByOptionLabel);
 	const incomeDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	const sourceAccounts = sameOwnerRows(
-		getTransactionSourceAccounts(writableAccounts)
-			.filter(
-				account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId,
-			)
-			.toSorted(compareFinancialAccountsByOptionLabel),
-		draft.type === "TRANSFER"
-			? writableAccounts.find(item => item.id === draft.destinationFinancialAccountId)
-			: undefined,
+	const sourceAccounts = getTransactionSourceAccounts(writableAccounts)
+		.filter(account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId)
+		.toSorted(compareFinancialAccountsByOptionLabel);
+	const transferDestination = writableAccounts.find(
+		item => item.id === draft.destinationFinancialAccountId,
 	);
+	const sharedTransferOwner =
+		draft.type === "TRANSFER" &&
+		transferOriginAccount &&
+		transferDestination &&
+		ownerKey(transferOriginAccount) !== ownerKey(transferDestination)
+			? ownerLabel(
+					"",
+					isForeign(transferDestination) ? transferDestination : transferOriginAccount,
+				).replace(/^ — /, "")
+			: undefined;
 	const primaryAccounts =
 		draft.type === "INCOME"
 			? incomeDestinationAccounts
@@ -285,6 +296,56 @@ export function CreateTransactionDialog({
 					isHidden: draft.isHidden,
 					time: draft.time || null,
 				});
+			}
+			const sharedDestination = accountsQuery.data?.find(
+				item => item.id === destinationFinancialAccountId,
+			);
+			const sharedOrigin = accountsQuery.data?.find(item => item.id === originFinancialAccountId);
+			// A transfer never spans owners: record the outflow on one side and the inflow on the other.
+			if (
+				draft.type === "TRANSFER" &&
+				sharedDestination &&
+				sharedOrigin &&
+				ownerKey(sharedDestination) !== ownerKey(sharedOrigin)
+			) {
+				const common = {
+					date: draft.date,
+					description: description.trim() || undefined,
+					fees: [] as FinancialFee[],
+					isHidden: draft.isHidden,
+					tagIds: draft.tagIds,
+					time: draft.time || null,
+				};
+				const incomeCurrency = draft.destinationCurrency || draft.currency;
+				const incomeAmount =
+					draft.destinationAmount && incomeCurrency !== draft.currency
+						? isCryptoAsset(incomeCurrency)
+							? draft.destinationAmount
+							: Number(draft.destinationAmount)
+						: amount;
+				const expense = await dataService.transactions.create({
+					...common,
+					amount,
+					bookingCurrency: primaryCurrency(sharedOrigin) ?? draft.currency,
+					currency: draft.currency,
+					fees: draft.fees,
+					originFinancialAccountId,
+					type: "EXPENSE",
+				});
+				try {
+					const income = await dataService.transactions.create({
+						...common,
+						amount: incomeAmount,
+						bookingCurrency: primaryCurrency(sharedDestination) ?? incomeCurrency,
+						currency: incomeCurrency,
+						destinationFinancialAccountId,
+						type: "INCOME",
+					});
+					return { statement: null, transaction: income };
+				} catch (error) {
+					await dataService.transactions.delete(expense.id).catch(() => undefined);
+					throw error;
+				}
 			}
 			const transaction = await dataService.transactions.create({
 				amount,
@@ -619,6 +680,13 @@ export function CreateTransactionDialog({
 										value={draft.destinationFinancialAccountId}
 									/>
 								)}
+							{sharedTransferOwner ? (
+								<p className="text-muted-foreground text-xs">
+									{sharedTransferOwner} é outra pessoa: será registrada uma saída na conta
+									de origem e uma entrada na conta de destino, cada uma no extrato do seu
+									dono.
+								</p>
+							) : null}
 						</div>
 					</div>
 				</DialogBody>
