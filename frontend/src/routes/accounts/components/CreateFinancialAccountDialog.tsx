@@ -12,7 +12,7 @@ import { isCryptoAsset } from "@zaimu/finance/money";
 import { pickTaxModes, resolveTaxModes } from "@zaimu/finance/yield-tax";
 import { type SyntheticEvent, useState } from "react";
 import { LuPencil, LuPlus } from "react-icons/lu";
-import { CurrencySelect } from "@/components/currency";
+import { currencyLabel, CurrencySelect } from "@/components/currency";
 import { CreateForField } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -130,6 +130,7 @@ export function CreateFinancialAccountDialog({
 				? availableCountries[0]
 				: undefined;
 	const supportedCurrencies = useCurrencyStore(state => state.currencies);
+	const userCurrency = useCurrencyStore(state => state.currency);
 	const countryFiatCurrency = countryCode ? countryCurrency(countryCode, supportedCurrencies) : null;
 	const countryNames = new Intl.DisplayNames(document.documentElement.lang || "pt-BR", { type: "region" });
 	const [name, setName] = useDebouncedInput(account?.name ?? "", () => undefined);
@@ -291,10 +292,10 @@ export function CreateFinancialAccountDialog({
 				)
 		);
 	};
-	const currency = selectedCurrency || countryFiatCurrency || "";
+	const currency = selectedCurrency || countryFiatCurrency || userCurrency;
 	const validate = () => {
 		let error: string | null = null;
-		if (!institution || !countryCode) error = "Selecione instituição e país.";
+		if (!institution) error = "Selecione a instituição.";
 		if (institution && !offeredTypes.includes(type))
 			error = "A instituição não oferece esse tipo de conta.";
 		if (!currency || isCryptoAsset(currency)) error = "Selecione uma moeda fiduciária.";
@@ -530,16 +531,17 @@ export function CreateFinancialAccountDialog({
 									label: countryNames.of(value) ?? value,
 									value,
 								}))}
-								placeholder="Ex: Brasil"
-								required
+								placeholder="Selecione um país"
 								searchable
 								value={countryCode}
 							/>
 							<CurrencySelect
 								currencies={supportedCurrencies.filter(code => !isCryptoAsset(code))}
-								disabled={!institution || !countryCode}
+								disabled={!institution}
 								label={type === "CREDIT_CARD" ? "Moeda" : "Moeda padrão"}
 								onValueChange={setCurrency}
+								placeholder={currencyLabel(userCurrency)}
+								required={false}
 								value={currency}
 							/>
 						</div>
@@ -727,7 +729,6 @@ export function CreateFinancialAccountDialog({
 							className="cursor-pointer disabled:cursor-not-allowed"
 							disabled={
 								pending ||
-								!countryCode ||
 								!currency ||
 								!institution ||
 								(type === "CREDIT_CARD" && !creditLimit) ||

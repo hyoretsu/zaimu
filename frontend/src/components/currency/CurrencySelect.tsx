@@ -4,6 +4,13 @@ import { isCryptoAsset } from "@zaimu/finance/money";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useCurrencyStore } from "@/stores/currency";
 
+export function currencyLabel(code: string) {
+	const asset = cryptoAsset(code);
+	if (asset) return `${asset.symbol} - ${asset.name}`;
+	const names = new Intl.DisplayNames(document.documentElement.lang || "pt-BR", { type: "currency" });
+	return `${assetSymbol(code)} - ${isCryptoAsset(code) ? code : (names.of(code) ?? code)}`;
+}
+
 export function CurrencySelect({
 	allowCrypto = false,
 	currencies: allowedCurrencies,
@@ -11,6 +18,7 @@ export function CurrencySelect({
 	onValueChange,
 	label = "Moeda",
 	disabled = false,
+	placeholder,
 	required = true,
 }: {
 	allowCrypto?: boolean;
@@ -19,32 +27,23 @@ export function CurrencySelect({
 	onValueChange: (value: string) => void;
 	label?: string;
 	disabled?: boolean;
+	placeholder?: string;
 	required?: boolean;
 }) {
 	const currencies = useCurrencyStore(state => state.currencies);
-	const names = new Intl.DisplayNames(document.documentElement.lang || "pt-BR", { type: "currency" });
 	const codes = allowedCurrencies ?? [
 		...new Set([...currencies, ...(allowCrypto ? cryptoAssets.map(asset => asset.code) : [])]),
 	];
 	const options = codes
 		.filter(code => allowCrypto || !isCryptoAsset(code))
-		.map(value => {
-			const asset = cryptoAsset(value);
-			return {
-				keywords: [value],
-				label: asset
-					? `${asset.symbol} - ${asset.name}`
-					: `${assetSymbol(value)} - ${isCryptoAsset(value) ? value : (names.of(value) ?? value)}`,
-				value,
-			};
-		});
+		.map(value => ({ keywords: [value], label: currencyLabel(value), value }));
 	return (
 		<CustomSelect
 			disabled={disabled}
 			label={label}
 			onValueChange={onValueChange}
 			options={options}
-			placeholder={allowCrypto ? "Ex: BTC - Bitcoin" : "Ex: US$ - Dólar americano"}
+			placeholder={placeholder ?? (allowCrypto ? "Ex: BTC - Bitcoin" : "Ex: US$ - Dólar americano")}
 			required={required}
 			searchable
 			value={value}
