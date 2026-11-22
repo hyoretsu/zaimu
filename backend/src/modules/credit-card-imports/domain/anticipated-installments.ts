@@ -3,10 +3,13 @@ import { hasCompleteImportedPlan, withImportedAnticipation } from "@zaimu/financ
 import type { CreditCardStatementPurchase } from "./credit-card-statement";
 import { isInvoicePayment } from "./invoice-payment";
 
-/** Multiple distinct installment numbers in one statement belong to one purchase. */
-export function groupAnticipatedInstallments(purchases: CreditCardStatementPurchase[]) {
-	purchases = purchases.map(purchase =>
-		isGenericImportedRefund(purchase.description)
+/** Merchant-labelled credits ("Reembolso UBER", "Estorno LOJA") are refunds whatever sign the PDF shows. */
+const refundLabel = /^(?:reembolso|estorno)\b/iu;
+
+/** Force refund-labelled statement lines to negative amounts, for every provider. */
+export function normalizeRefundSigns(purchases: CreditCardStatementPurchase[]) {
+	return purchases.map(purchase =>
+		isGenericImportedRefund(purchase.description) || refundLabel.test(purchase.description.trim())
 			? {
 					...purchase,
 					installmentAmount: -Math.abs(purchase.installmentAmount),
@@ -14,6 +17,11 @@ export function groupAnticipatedInstallments(purchases: CreditCardStatementPurch
 				}
 			: purchase,
 	);
+}
+
+/** Multiple distinct installment numbers in one statement belong to one purchase. */
+export function groupAnticipatedInstallments(purchases: CreditCardStatementPurchase[]) {
+	purchases = normalizeRefundSigns(purchases);
 	const groups = new Map<string, number[][]>();
 	for (const [index, purchase] of purchases.entries()) {
 		if (

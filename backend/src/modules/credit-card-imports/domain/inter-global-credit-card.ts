@@ -1,3 +1,4 @@
+import { normalizeRefundSigns } from "./anticipated-installments";
 import type { CreditCardStatement, CreditCardStatementPurchase } from "./credit-card-statement";
 
 const dateKey = (year: string, month: string, day: string) => `${year}-${month}-${day}`;
@@ -72,7 +73,7 @@ export function parseInterGlobalCreditCardStatementText(text: string): CreditCar
 	return {
 		dueDate: dueMatch ? dateKey(dueMatch[3]!, dueMatch[2]!, dueMatch[1]!) : undefined,
 		provider: "INTER",
-		purchases,
+		purchases: normalizeRefundSigns(purchases),
 		statementDate: periodMatch ? dateKey(periodMatch[3]!, periodMatch[1]!, periodMatch[2]!) : undefined,
 	};
 }
