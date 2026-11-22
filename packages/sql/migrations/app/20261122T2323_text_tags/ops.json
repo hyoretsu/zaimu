@@ -931,8 +931,8 @@
     ],
     "postcheck": [
       {
-        "description": "Tag sharing function is present",
-        "sql": "SELECT to_regprocedure('public.zaimu_shared_tags(text)') IS NOT NULL AS result"
+        "description": "Tag sharing function returns tag text",
+        "sql": "SELECT COALESCE(pg_get_function_result(to_regprocedure('public.zaimu_shared_tags(text)')) LIKE '%\"tag\" text%', false) AS result"
       }
     ]
   }

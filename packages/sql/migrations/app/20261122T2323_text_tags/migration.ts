@@ -114,7 +114,7 @@ SELECT set_config('zaimu.account_transfer','off',true);`,
         target: { id: 'postgres' },
         precheck: [],
         execute: [{ description: 'Replace the tag constraints and sharing functions', sql: readFileSync(new URL('./tags.sql', import.meta.url), 'utf8') }],
-        postcheck: [{ description: 'Tag sharing function is present', sql: `SELECT to_regprocedure('public.zaimu_shared_tags(text)') IS NOT NULL AS result` }],
+        postcheck: [{ description: 'Tag sharing function returns tag text', sql: `SELECT COALESCE(pg_get_function_result(to_regprocedure('public.zaimu_shared_tags(text)')) LIKE '%"tag" text%', false) AS result` }],
       }),
     ];
   }
