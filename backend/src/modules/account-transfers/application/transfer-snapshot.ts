@@ -249,9 +249,7 @@ export async function describeTransfer(
 		version: transferVersion({ accountIds, accounts: presented, asOf, snapshot }),
 		warnings: [
 			"Dívidas e empréstimos permanecem com o remetente.",
-			"Movimentos separados passam a ser independentes e preservados como histórico.",
 			"Conexões Open Finance não são transferidas. Configure sua própria integração.",
-			"Contas criadas depois do envio não fazem parte deste convite.",
 		],
 	};
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LuCheck, LuEyeOff, LuSend, LuX } from "react-icons/lu";
+import { LuCheck, LuSend, LuX } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
@@ -13,10 +13,10 @@ import {
 } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
-import { getFinancialAccountTypeLabel } from "@/lib/financial-account";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
+import { AccountTransferAccountCard } from "./AccountTransferAccountCard";
 import { transferStatusLabels } from "./transfer-status";
 
 export function AccountTransferPreview({ id, onClose }: { id: string; onClose: () => void }) {
@@ -70,50 +70,23 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 					) : (
 						query.data && (
 							<div className="space-y-4">
-								<p>
-									{query.data.transfer.senderName} → {query.data.transfer.recipientName}
-								</p>
-								<p>{transferStatusLabels[query.data.transfer.status]}</p>
+								<p>Enviado por {query.data.transfer.senderName}</p>
+								{!pending && <p>{transferStatusLabels[query.data.transfer.status]}</p>}
 								{query.data.accounts.map(account => (
-									<article className="space-y-1 rounded-xl border p-3" key={account.id}>
-										<p className="font-semibold">{account.destinationName}</p>
-										<p className="text-muted-foreground text-sm">
-											{getFinancialAccountTypeLabel(
-												account.type as Parameters<
-													typeof getFinancialAccountTypeLabel
-												>[0],
-											)}{" "}
-											- {account.institutionName ?? "Sem instituição"}
-											{account.isHidden ? (
-												<LuEyeOff
-													aria-label="Escondida"
-													className="ml-1.5 inline size-4 align-text-bottom"
-													role="img"
-												/>
-											) : null}
-										</p>
-										{account.name !== account.destinationName && (
-											<p className="text-sm">Nome ajustado para evitar conflito.</p>
-										)}
-									</article>
+									<AccountTransferAccountCard account={account} key={account.id} />
 								))}
 								{pending && (
 									<>
 										<p className="text-muted-foreground text-sm">
-											{query.data.counts.transactions} transações e{" "}
-											{query.data.counts.statements} faturas serão transferidas.
+											{query.data.counts.transactions} transações,{" "}
+											{query.data.counts.statements} faturas e{" "}
+											{query.data.counts.purchases} compras serão transferidas.
 										</p>
 										{query.data.warnings.map(warning => (
 											<p className="text-muted-foreground text-sm" key={warning}>
 												{warning}
 											</p>
 										))}
-										{recipient && (
-											<p className="font-semibold">
-												Ao aceitar, você recebe histórico completo. Remetente perde
-												acesso. Para devolver contas será necessário novo convite.
-											</p>
-										)}
 									</>
 								)}
 							</div>
@@ -126,9 +99,6 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 					)}
 				</DialogBody>
 				<DialogFooter>
-					<Button disabled={mutation.isPending} onClick={onClose} variant="outline">
-						Fechar
-					</Button>
 					{pending &&
 						(recipient ? (
 							<>
