@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Option } from "@/components/ui/CustomSelect";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountDisplayName } from "@/lib/financial-account";
+import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores/auth";
 
@@ -49,7 +49,7 @@ export function useShareTargets(enabled: boolean) {
 			...(accounts.data ?? [])
 				.filter(account => isOwn(account, userId))
 				.map(account => ({
-					label: `Conta: ${getFinancialAccountDisplayName(account)}`,
+					label: getFinancialAccountOptionLabel(account),
 					value: `FINANCIAL_ACCOUNT:${account.id}`,
 				})),
 			...(loans.data ?? [])
