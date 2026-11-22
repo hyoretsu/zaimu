@@ -19,3 +19,4 @@ export {
 	writableRows,
 } from "./ownership";
 export { useAccountOptionLabel, useOwnerLabel } from "./use-owner-label";
+export { PendingShareInvitations } from "./PendingShareInvitations";

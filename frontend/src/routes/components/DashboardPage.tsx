@@ -99,6 +99,7 @@ export function DashboardPage() {
 				onReviewCreditCardImport={setReviewingCreditCardImportId}
 				onReviewTransactionImport={setReviewingImportId}
 				paymentSuggestions
+				shareInvitations
 			/>
 			{dashboard.period && dashboard.balanceBreakdown ? (
 				<section className="grid gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:grid-rows-[auto_auto]">

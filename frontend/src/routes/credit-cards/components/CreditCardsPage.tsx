@@ -198,7 +198,11 @@ export function CreditCardsPage() {
 				open={isSuggestionOpen}
 				types={["INSTITUTION", "MERGE"] satisfies SuggestionType[]}
 			/>
-			<PendingNotices onReviewCreditCardImport={setReviewingImportId} paymentSuggestions />
+			<PendingNotices
+				onReviewCreditCardImport={setReviewingImportId}
+				paymentSuggestions
+				shareInvitations
+			/>
 			<section className="grid gap-4 sm:grid-cols-2">
 				<div className="bg-brand-yellow text-brand-ink shadow-card rounded-2xl p-5">
 					<p className="text-brand-ink/60 text-sm">Limite total</p>
