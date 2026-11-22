@@ -77,9 +77,9 @@ Hoje cripto e fiat convivem na mesma conta: saldo por `(financialAccountId, asse
 
 ## Progresso
 
-- [ ] 1. Plano
-- [ ] 2. Contrato + migrations A/B + teste de migração
-- [ ] 3. Módulo `networks` + endpoints + SDK
+- [x] 1. Plano
+- [x] 2. Contrato + migrations A/B + teste de migração
+- [x] 3. Módulo `networks` + endpoints + SDK
 - [ ] 4. Razão, transações, imports e sync no backend
 - [ ] 5. Frontend base (tipos, cache, dataService)
 - [ ] 6. Formulários e exibição
