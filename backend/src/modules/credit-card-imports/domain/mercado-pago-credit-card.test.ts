@@ -125,3 +125,14 @@ Parcele a fatura`);
 		},
 	]);
 });
+
+test("treats merchant-labelled movements before card purchases as refunds", () => {
+	const statement = parseMercadoPagoCreditCardStatementText(`Vence em 20/10/2026
+Movimentações na fatura
+12/11 Reembolso UBER *ONE MEMBERSHIP UBER R$ 6,00
+Cartão Visa
+08/10 ASA*HAPPY TECNOLOGIA E R$ 257,80
+Fechamento da fatura 15/10/2026
+Parcele a fatura`);
+	expect(statement.purchases.map(purchase => purchase.installmentAmount)).toEqual([-6, 257.8]);
+});

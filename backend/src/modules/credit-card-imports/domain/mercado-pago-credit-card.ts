@@ -35,7 +35,8 @@ function inferPurchaseDate(day: number, month: number, statementDate: Date, curr
 export function parseMercadoPagoCreditCardStatementText(text: string): CreditCardStatement {
 	text = normalizeMercadoPagoText(text);
 	const dueDateMatch =
-		text.match(/Vence em\s*(\d{2}\/\d{2}\/\d{4})/iu) ?? text.match(/Vencimento:\s*(\d{2}\/\d{2}\/\d{4})/iu);
+		text.match(/Vence em\s*(\d{2}\/\d{2}\/\d{4})/iu) ??
+		text.match(/Vencimento:\s*(\d{2}\/\d{2}\/\d{4})/iu);
 	const statementDateMatch = text.match(/Fechamento da fatura\s*(\d{2}\/\d{2}\/\d{4})/iu);
 	if (!dueDateMatch && !statementDateMatch)
 		throw new Error("Não foi possível identificar vencimento e fechamento da fatura");
@@ -52,10 +53,15 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 	const cardSection = text.slice(sectionStart, cardSectionEnd < 0 ? undefined : cardSectionEnd);
 	const purchasePattern =
 		/^(\d{2})\/(\d{2})\s+(.+?)(?:\s+Parcela\s+(\d+)\s+de\s+(\d+))?\s+([−-]?[\t ]*R\$[\t ]*[−-]?[\t ]*[\d.]+,\d{2}[\t ]*[−-]?)[\t ]*$/gimu;
+	const cardsOffset = cardSectionStart - sectionStart;
 	const purchases: CreditCardStatementPurchase[] = [];
 	for (const match of cardSection.matchAll(purchasePattern)) {
 		if (/^pagamento\b/iu.test(match[3]!.trim())) continue;
-		const installmentAmount = moneyToNumber(match[6]!);
+		// Every non-payment movement listed before the card purchases is a credit, whatever its label.
+		const isMovementCredit = match.index < cardsOffset;
+		const installmentAmount = isMovementCredit
+			? -Math.abs(moneyToNumber(match[6]!))
+			: moneyToNumber(match[6]!);
 		const currentInstallment = Number(match[4] ?? 1);
 		const installments = Number(match[5] ?? 1);
 		if (currentInstallment < 1 || installments < currentInstallment || installments > 48) continue;
@@ -64,14 +70,21 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 			description: match[3]!.trim(),
 			installmentAmount,
 			installments,
-			purchaseDate: inferPurchaseDate(Number(match[1]), Number(match[2]), referenceDate, currentInstallment),
+			purchaseDate: inferPurchaseDate(
+				Number(match[1]),
+				Number(match[2]),
+				referenceDate,
+				currentInstallment,
+			),
 			statementPurchaseDate: `${match[1]}/${match[2]}`,
 			totalAmount: Math.round(installmentAmount * installments * 100) / 100,
 		});
 	}
 	if (!purchases.length) throw new Error("Nenhuma compra foi encontrada na fatura");
 	return {
-		dueDate: dueDate ? dateKey(dueDate.getDate(), dueDate.getMonth() + 1, dueDate.getFullYear()) : undefined,
+		dueDate: dueDate
+			? dateKey(dueDate.getDate(), dueDate.getMonth() + 1, dueDate.getFullYear())
+			: undefined,
 		provider: "MERCADO_PAGO",
 		purchases: groupAnticipatedInstallments(purchases),
 		statementDate: statementDate
