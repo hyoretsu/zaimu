@@ -68,10 +68,15 @@ export function CountriesSection({
 			)}
 			<CurrencySelect
 				disabled={disabled}
-				label="Moeda da instituição"
+				label="Moeda da instituição (opcional)"
 				onValueChange={currency => onChange({ currency })}
+				required={false}
 				value={state.currency}
 			/>
+			<p className="text-muted-foreground text-sm">
+				Sem moeda, a instituição usa a sua moeda padrão. Ideal para carteiras e contas que guardam
+				várias moedas.
+			</p>
 		</FormSection>
 	);
 }
