@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { useState } from "react";
+import { CurrencySelect } from "@/components/currency";
 import { AssetAmountField } from "@/components/ui/AssetAmountField";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -71,7 +72,12 @@ export function BalanceAdjustmentForm({
 		)
 		.toSorted(compareFinancialAccountsByOptionLabel);
 	const selectedAccount = accounts.find(account => account.id === financialAccountId);
-	const assetCode = selectedAccount?.yieldCurrency ?? selectedAccount?.assets[0]?.assetCode ?? "";
+	const defaultAssetCode = selectedAccount?.yieldCurrency ?? selectedAccount?.assets[0]?.assetCode ?? "";
+	// Adjustments are per currency: accounts without a default currency pick one explicitly.
+	const [pickedAssetCode, setPickedAssetCode] = useState(
+		initialDraft?.assetCode ?? adjustment?.assetCode ?? "",
+	);
+	const assetCode = pickedAssetCode || defaultAssetCode;
 	const [error, setError] = useState<string | null>(null);
 	const save = (form: HTMLFormElement) => {
 		const values = new FormData(form);
@@ -157,7 +163,10 @@ export function BalanceAdjustmentForm({
 							) : null}
 							<CustomSelect
 								label="Conta"
-								onValueChange={setFinancialAccountId}
+								onValueChange={value => {
+									setFinancialAccountId(value);
+									if (!adjustment) setPickedAssetCode("");
+								}}
 								options={accounts.map(account => ({
 									label: getFinancialAccountOptionLabel(account),
 									value: account.id,
@@ -175,6 +184,15 @@ export function BalanceAdjustmentForm({
 								required
 								value={date}
 							/>
+							{selectedAccount && (
+								<CurrencySelect
+									allowCrypto
+									disabled={!!adjustment}
+									label="Moeda"
+									onValueChange={setPickedAssetCode}
+									value={assetCode}
+								/>
+							)}
 							{assetCode && (
 								<AssetAmountField
 									assetCode={assetCode}
