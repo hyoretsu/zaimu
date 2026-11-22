@@ -78,48 +78,81 @@ export function TransactionListItem({
 		transaction.destinationName || (transaction.type === "INCOME" ? transaction.sourceName : undefined);
 	// A detached transfer lost the link to the account that moved to someone else; say so instead of a generic name.
 	const otherPersonAccount = transaction.detachedKind ? "Conta de outra pessoa" : "Conta sem vínculo";
+	// The other side of a transfer that crossed to another person: their account when shared, else the person.
+	const counterpart: TransactionBadgeAccount | undefined = transaction.counterpartFinancialAccountId
+		? transaction.counterpartAccountName
+			? { id: transaction.counterpartFinancialAccountId, name: transaction.counterpartAccountName }
+			: {
+					id: transaction.counterpartFinancialAccountId,
+					name: transaction.counterpartOwnerName || "Outra pessoa",
+					person: {
+						image: transaction.counterpartOwnerImage ?? undefined,
+						name: transaction.counterpartOwnerName || "Outra pessoa",
+					},
+				}
+		: undefined;
+	const ownSide: TransactionBadgeAccount = {
+		id: transaction.originFinancialAccountId || transaction.destinationFinancialAccountId || "account",
+		name:
+			(transaction.originFinancialAccountId ? originName : destinationName) ||
+			(transaction.originFinancialAccountId ? "Conta de origem" : "Conta de destino"),
+		rewardsKind:
+			(transaction.originFinancialAccountId
+				? transaction.originAccountRewardsKind
+				: transaction.destinationAccountRewardsKind) ?? undefined,
+		type:
+			(transaction.originFinancialAccountId
+				? transaction.originAccountType
+				: transaction.destinationAccountType) ?? undefined,
+	};
 	const accounts: TransactionBadgeAccount[] =
-		transaction.type === "TRANSFER"
-			? [
-					{
-						id: transaction.originFinancialAccountId || "origin",
-						name:
-							originName ||
-							(transaction.originFinancialAccountId ? "Conta de origem" : otherPersonAccount),
-						rewardsKind: transaction.originAccountRewardsKind ?? undefined,
-						type: transaction.originAccountType ?? undefined,
-					},
-					{
-						id: transaction.destinationFinancialAccountId || "destination",
-						name:
-							destinationName ||
-							(transaction.destinationFinancialAccountId
-								? "Conta de destino"
-								: otherPersonAccount),
-						rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
-						type: transaction.destinationAccountType ?? undefined,
-					},
-				]
-			: [
-					{
-						id:
-							transaction.originFinancialAccountId ||
-							transaction.destinationFinancialAccountId ||
-							"account",
-						name:
-							(transaction.type === "INCOME" ? destinationName : originName) ||
-							"Conta sem nome",
-						rewardsKind:
-							(transaction.type === "INCOME"
-								? transaction.destinationAccountRewardsKind
-								: transaction.originAccountRewardsKind) ?? undefined,
-						type: isCreditCard
-							? "CREDIT_CARD"
-							: ((transaction.type === "INCOME"
-									? transaction.destinationAccountType
-									: transaction.originAccountType) ?? undefined),
-					},
-				];
+		transaction.type === "TRANSFER" && counterpart
+			? transaction.originFinancialAccountId
+				? [ownSide, counterpart]
+				: [counterpart, ownSide]
+			: transaction.type === "TRANSFER"
+				? [
+						{
+							id: transaction.originFinancialAccountId || "origin",
+							name:
+								originName ||
+								(transaction.originFinancialAccountId
+									? "Conta de origem"
+									: otherPersonAccount),
+							rewardsKind: transaction.originAccountRewardsKind ?? undefined,
+							type: transaction.originAccountType ?? undefined,
+						},
+						{
+							id: transaction.destinationFinancialAccountId || "destination",
+							name:
+								destinationName ||
+								(transaction.destinationFinancialAccountId
+									? "Conta de destino"
+									: otherPersonAccount),
+							rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
+							type: transaction.destinationAccountType ?? undefined,
+						},
+					]
+				: [
+						{
+							id:
+								transaction.originFinancialAccountId ||
+								transaction.destinationFinancialAccountId ||
+								"account",
+							name:
+								(transaction.type === "INCOME" ? destinationName : originName) ||
+								"Conta sem nome",
+							rewardsKind:
+								(transaction.type === "INCOME"
+									? transaction.destinationAccountRewardsKind
+									: transaction.originAccountRewardsKind) ?? undefined,
+							type: isCreditCard
+								? "CREDIT_CARD"
+								: ((transaction.type === "INCOME"
+										? transaction.destinationAccountType
+										: transaction.originAccountType) ?? undefined),
+						},
+					];
 	const detachedLabel = transaction.detachedKind
 		? transaction.detachedKind === "CARD_PAYMENT"
 			? "Pagamento de fatura separado"

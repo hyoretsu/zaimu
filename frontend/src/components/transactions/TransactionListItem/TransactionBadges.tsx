@@ -7,6 +7,7 @@ import {
 	LuRepeat2,
 	LuStore,
 	LuUnlink,
+	LuUser,
 	LuUsersRound,
 } from "react-icons/lu";
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -17,6 +18,8 @@ import { CreditCardPaymentInvoiceLabel } from "./CreditCardPaymentInvoiceLabel";
 export interface TransactionBadgeAccount {
 	id: string;
 	name: string;
+	/** Set when the account belongs to someone who does not share it: the badge names the person instead. */
+	person?: { image?: string; name: string };
 	rewardsKind?: "CASHBACK" | "POINTS";
 	type?: FinancialAccount["type"];
 }
@@ -51,15 +54,30 @@ export function TransactionBadges({
 						<LuArrowRight aria-hidden="true" className="text-muted-foreground size-3 shrink-0" />
 					) : null}
 					<AppBadge variant="outline">
-						{account.type === "CREDIT_CARD" ? (
+						{account.person ? (
+							account.person.image ? (
+								<img
+									alt=""
+									className="size-4 shrink-0 rounded-full object-cover"
+									referrerPolicy="no-referrer"
+									src={account.person.image}
+								/>
+							) : (
+								<LuUser aria-hidden="true" />
+							)
+						) : account.type === "CREDIT_CARD" ? (
 							<LuCreditCard aria-hidden="true" />
 						) : (
 							<LuLandmark aria-hidden="true" />
 						)}
 						<span className="min-w-0 truncate">
-							<span className="text-muted-foreground">
-								{getTransactionAccountTypeLabel(account.type, account.rewardsKind)}
-							</span>{" "}
+							{account.person ? null : (
+								<>
+									<span className="text-muted-foreground">
+										{getTransactionAccountTypeLabel(account.type, account.rewardsKind)}
+									</span>{" "}
+								</>
+							)}
 							{account.name}
 						</span>
 					</AppBadge>
