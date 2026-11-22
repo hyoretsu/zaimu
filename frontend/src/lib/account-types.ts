@@ -18,3 +18,8 @@ export function offeredAccountTypes(institution?: { accountTypes?: string[] | nu
 		type => !offered.length || offered.includes(type),
 	);
 }
+
+/** Types an institution can offer; cash is an account type without an institution. */
+export const INSTITUTION_ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPE_OPTIONS.filter(
+	option => option.value !== "CASH",
+);

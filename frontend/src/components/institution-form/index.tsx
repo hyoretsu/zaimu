@@ -69,14 +69,17 @@ export function InstitutionForm({
 	};
 	const body = buildProposalBody(state, institution, profiles);
 	const changed = Object.keys(body).length > 0;
+	const offersCards = state.accountTypes.includes("CREDIT_CARD");
+	const offersYield = ["CHECKING", "SAVINGS", "INVESTMENT"].some(type => state.accountTypes.includes(type));
 	const loading = !!institution && profilesQuery.isPending;
 	const validate = () => {
 		const name = state.name.trim();
 		if (!name || name.length > 100) return "Informe um nome com até 100 caracteres.";
 		if (
-			invalidCardRules(state.rules) ||
-			Object.values(state.profileRules).some(invalidCardRules) ||
-			state.newProfiles.some(profile => invalidCardRules(profile.rules))
+			offersCards &&
+			(invalidCardRules(state.rules) ||
+				Object.values(state.profileRules).some(invalidCardRules) ||
+				state.newProfiles.some(profile => invalidCardRules(profile.rules)))
 		)
 			return "Revise as regras de cartão: informe valores positivos para recompensa e conversão.";
 		const duplicate = duplicateProfileName(state, profiles);
@@ -146,20 +149,26 @@ export function InstitutionForm({
 						<IdentitySection disabled={pending} onChange={patch} state={state} />
 						<CountriesSection disabled={pending} onChange={patch} state={state} />
 						<AccountTypesSection disabled={pending} onChange={patch} state={state} />
-						<InvoiceSection disabled={pending} onChange={patch} state={state} />
-						<CardRulesSection
-							disabled={pending}
-							onChange={patch}
-							profiles={profiles}
-							state={state}
-						/>
-						<PoliciesSection
-							disabled={pending}
-							institutionId={institution?.id}
-							onChange={patch}
-							profiles={profiles}
-							state={state}
-						/>
+						{offersCards && (
+							<>
+								<InvoiceSection disabled={pending} onChange={patch} state={state} />
+								<CardRulesSection
+									disabled={pending}
+									onChange={patch}
+									profiles={profiles}
+									state={state}
+								/>
+							</>
+						)}
+						{offersYield && (
+							<PoliciesSection
+								disabled={pending}
+								institutionId={institution?.id}
+								onChange={patch}
+								profiles={profiles}
+								state={state}
+							/>
+						)}
 						{mode === "suggest" && (
 							<p className="text-muted-foreground text-sm">
 								{institution

@@ -1,5 +1,5 @@
 import { defaultCardRules, type InstitutionCardRules } from "@zaimu/finance/institution-card-rules";
-import { ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
+import { INSTITUTION_ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
 import { OPEN_START } from "@/routes/accounts/components/InstitutionYieldDialog/policy-selection";
 import type {
 	ExistingProfile,
@@ -21,9 +21,13 @@ export const parseAliases = (aliases: string) =>
 		.map(alias => alias.trim())
 		.filter(Boolean);
 
+/** Types an institution can offer in the form (cash has no institution). */
+const formAccountTypes = (institution?: InstitutionFormSource) =>
+	offeredAccountTypes(institution).filter(type => type !== "CASH");
+
 export function initialFormState(institution?: InstitutionFormSource): InstitutionFormState {
 	return {
-		accountTypes: offeredAccountTypes(institution),
+		accountTypes: formAccountTypes(institution),
 		aliases: (institution?.aliases ?? []).join(", "),
 		closingInclusive: institution?.creditStatementClosingInclusive ?? false,
 		countries: institution?.operatingCountryCodes ?? [],
@@ -78,8 +82,8 @@ export function buildProposalBody(
 			: state.countries.length
 	)
 		body.operatingCountryCodes = state.countries;
-	const everyType = state.accountTypes.length === ACCOUNT_TYPE_OPTIONS.length;
-	if (!sameSet(state.accountTypes, offeredAccountTypes(institution)))
+	const everyType = state.accountTypes.length === INSTITUTION_ACCOUNT_TYPE_OPTIONS.length;
+	if (!sameSet(state.accountTypes, formAccountTypes(institution)))
 		body.accountTypes = everyType
 			? []
 			: (state.accountTypes as NonNullable<InstitutionProposalBody["accountTypes"]>);
