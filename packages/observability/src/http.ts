@@ -14,6 +14,7 @@ import {
 	setOperationRoute,
 	withoutObservability,
 } from "./index";
+import { traceUrl, withTraceUrl } from "./trace-url";
 
 const routes = new WeakMap<object, string>();
 const methods = new WeakMap<object, string>();
@@ -43,6 +44,7 @@ export function instrumentRequest(handle: (request: Request) => Response | Promi
 		methods.set(span, request.method);
 		const active = trace.setSpan(parent, span);
 		const run = bindOperationContext(span);
+		const link = traceUrl(span.spanContext().traceId);
 		const started = performance.now();
 		inflight.add(1);
 		let finished = false;
@@ -70,7 +72,7 @@ export function instrumentRequest(handle: (request: Request) => Response | Promi
 			const response = await context.with(active, () => run(() => handle(request)));
 			if (!response.body || request.method === "HEAD") {
 				finish(response.status, true);
-				return response;
+				return withTraceUrl(response, link);
 			}
 			const reader = response.body.getReader();
 			const body = new ReadableStream<Uint8Array>({
@@ -100,8 +102,10 @@ export function instrumentRequest(handle: (request: Request) => Response | Promi
 						}),
 					),
 			});
+			const headers = new Headers(response.headers);
+			if (link) headers.set("x-trace-url", link);
 			return new Response(body, {
-				headers: response.headers,
+				headers,
 				status: response.status,
 				statusText: response.statusText,
 			});
