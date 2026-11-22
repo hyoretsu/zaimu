@@ -113,8 +113,8 @@
     ],
     "postcheck": [
       {
-        "description": "Ownership guard function is present",
-        "sql": "SELECT to_regprocedure('public.zaimu_ownership_guard()') IS NOT NULL AS result"
+        "description": "Ownership guard allows debt splits on another owner purchase",
+        "sql": "SELECT COALESCE(pg_get_functiondef(to_regprocedure('public.zaimu_ownership_guard()')) LIKE '%key=''creditPurchaseId''%', false) AS result"
       }
     ]
   }

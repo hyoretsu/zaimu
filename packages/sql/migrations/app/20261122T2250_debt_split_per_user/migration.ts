@@ -29,7 +29,7 @@ export default class M extends Migration<Start, End> {
         label: 'Let a user keep a debt rule on a credit purchase owned by someone else',
         operationClass: 'additive', target: { id: 'postgres' }, precheck: [],
         execute: [{ description: 'Replace the ownership guard function', sql: readFileSync(new URL('./guard.sql', import.meta.url), 'utf8') }],
-        postcheck: [{ description: 'Ownership guard function is present', sql: `SELECT to_regprocedure('public.zaimu_ownership_guard()') IS NOT NULL AS result` }],
+        postcheck: [{ description: 'Ownership guard allows debt splits on another owner purchase', sql: `SELECT COALESCE(pg_get_functiondef(to_regprocedure('public.zaimu_ownership_guard()')) LIKE '%key=''creditPurchaseId''%', false) AS result` }],
       }),
     ];
   }
