@@ -1,4 +1,4 @@
-import { replayCreditBook } from "@zaimu/finance/credit-book";
+import { refundPaymentPlacement, replayCreditBook } from "@zaimu/finance/credit-book";
 import { listedRecurrenceStatements } from "@zaimu/finance/recurrence-projection";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
@@ -141,7 +141,7 @@ export async function readStatementDetail(
 			type: "EXPENSE",
 		})),
 		purchases: await withPurchaseAccess(
-			await presentCreditBook(book, statement.id),
+			await presentCreditBook(book, statement.id, undefined, refundPaymentPlacement(statements)),
 			book.card,
 			userId,
 			view,

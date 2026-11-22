@@ -15,6 +15,7 @@ import {
 	newBookPurchase,
 	refinanceBookPurchase,
 	refundDebtAmounts,
+	refundPaymentPlacement,
 	removeBookPurchase,
 	removeBookRefund,
 	replayCreditBook,
@@ -2026,10 +2027,16 @@ export const dataService = {
 			const statements = replayCreditBook(book).statements;
 			const statement = statements.find(s => s.id === statementId);
 			if (!statement) throw new Error("Fatura não encontrada");
+			const refundPlacement = refundPaymentPlacement(statements);
 			const categories = new Map((await localCategories.getAll()).map(row => [row.data.id, row.data]));
 			const purchases = await Promise.all(
 				creditBookEntries(book)
-					.filter(row => row.statementId === statement.id)
+					.filter(
+						row =>
+							(row.isRefund && refundPlacement.has(row.id)
+								? refundPlacement.get(row.id)
+								: row.statementId) === statement.id,
+					)
 					.map(async row => {
 						const p = toPurchasePresentation(row);
 						const rule = row.purchaseId

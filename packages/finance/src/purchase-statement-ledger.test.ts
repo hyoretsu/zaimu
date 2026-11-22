@@ -181,3 +181,23 @@ test("manual final total includes incoming debt and credit, then subtracts payme
 		expect(result.statements[1].carriedOutAmount).toBe(50);
 	}
 });
+
+test("refund credit is reported as a payment of the unpaid statement before its own cycle", () => {
+	// Closed 08 (due 08-25) is still owed on 08-22, so a credit of that day pays it, not cycle 09.
+	const keep = {
+		...refund,
+		creditDate: "2024-08-22",
+		creditStatementId: "09",
+		policy: "KEEP_INSTALLMENTS" as const,
+	};
+	const result = rebuildPurchaseStatementLedger({
+		asOf: "2024-08-25",
+		installments,
+		payments: [],
+		purchases: [purchase],
+		refunds: [keep],
+		statements,
+	}).statements;
+	expect(result[0]?.paymentIds).toEqual(["refund"]);
+	expect(result[1]?.paymentIds).toEqual([]);
+});

@@ -940,6 +940,7 @@ export async function presentCreditBook(
 	book: CreditBook,
 	statementId?: string,
 	entryId?: string | readonly string[],
+	refundPlacement?: ReadonlyMap<string, string>,
 ) {
 	const targetCurrency = book.card.currency ?? "BRL";
 	const requestedIds = entryId ? new Set(typeof entryId === "string" ? [entryId] : entryId) : undefined;
@@ -972,7 +973,10 @@ export async function presentCreditBook(
 	);
 	const entries = creditBookEntries(book).filter(
 		row =>
-			(!statementId || row.statementId === statementId) &&
+			(!statementId ||
+				(row.isRefund && refundPlacement?.has(row.id)
+					? refundPlacement.get(row.id)
+					: row.statementId) === statementId) &&
 			(!requestedIds || requestedIds.has(row.purchaseId ?? "") || requestedIds.has(row.id)),
 	);
 	const purchasesById = new Map(book.purchases.map(p => [p.id, p]));

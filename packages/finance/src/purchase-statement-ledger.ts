@@ -50,6 +50,7 @@ export function rebuildPurchaseStatementLedger<T extends StatementInput>(input: 
 				...creditPayments.map(payment => ({
 					amount: payment.amountCents / currencyScale(input.currency),
 					date: payment.date,
+					id: payment.id,
 				})),
 			],
 			input.asOf,
@@ -63,6 +64,8 @@ export function rebuildPurchaseStatementLedger<T extends StatementInput>(input: 
 interface CreditPayment {
 	amountCents: number;
 	date: string;
+	/** The refund id, so each statement reports which refunds paid it. */
+	id: string;
 }
 
 const purchaseSideCache = new WeakMap<
@@ -135,7 +138,7 @@ function purchaseSide<T extends StatementInput>(
 			if (refund.creditDate > input.asOf) continue;
 			const amountCents = byId.get(refund.id)!.creditAmountCents;
 			if (!Number.isSafeInteger(amountCents)) throw new RangeError("Total da fatura inválido");
-			if (amountCents > 0) creditPayments.push({ amountCents, date: refund.creditDate });
+			if (amountCents > 0) creditPayments.push({ amountCents, date: refund.creditDate, id: refund.id });
 		}
 	}
 	return { creditPayments, effects, invoiceTotals };

@@ -943,6 +943,16 @@ export function refundDebtAmounts(
 }
 
 /** Invoice presentation only. These rows are never saved as duplicated purchases. */
+/**
+ * Refund credit that settled a statement is listed there, like its other payments, instead of in the
+ * statement of the credit date. Refunds absent from the map keep their own statement.
+ */
+export function refundPaymentPlacement(statements: readonly { id: string; paymentIds: readonly string[] }[]) {
+	return new Map(
+		statements.flatMap(statement => statement.paymentIds.map(id => [id, statement.id] as const)),
+	);
+}
+
 export function creditBookEntries(book: CreditBook, includeForecasts = true) {
 	const plan = creditBookPlan(book);
 	const today = currentDateKey();
