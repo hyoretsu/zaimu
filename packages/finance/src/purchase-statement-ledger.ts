@@ -37,7 +37,7 @@ export function rebuildPurchaseStatementLedger<T extends StatementInput>(input: 
 	const side = reusable ?? purchaseSide(input, statementIds);
 	if (!hasRefunds && !reusable)
 		purchaseSideCache.set(input.installments, { ...side, purchases: input.purchases });
-	const { effects, invoiceTotals } = side;
+	const { creditPayments, effects, invoiceTotals } = side;
 	return {
 		refundEffects: effects,
 		statements: calculateStatementBalances(
@@ -45,7 +45,13 @@ export function rebuildPurchaseStatementLedger<T extends StatementInput>(input: 
 				...statement,
 				totalAmount: (invoiceTotals.get(statement.id) ?? 0) / currencyScale(input.currency),
 			})),
-			[...input.payments],
+			[
+				...input.payments,
+				...creditPayments.map(payment => ({
+					amount: payment.amountCents / currencyScale(input.currency),
+					date: payment.date,
+				})),
+			],
 			input.asOf,
 			input.ignoreBefore,
 			input.currency,
@@ -53,9 +59,20 @@ export function rebuildPurchaseStatementLedger<T extends StatementInput>(input: 
 	};
 }
 
+/** Excess refund credit settles the oldest invoice still owed, like a payment dated on the credit. */
+interface CreditPayment {
+	amountCents: number;
+	date: string;
+}
+
 const purchaseSideCache = new WeakMap<
 	readonly PurchaseInvoiceInstallment[],
-	{ purchases: readonly CreditPurchase[]; effects: RefundEffect[]; invoiceTotals: Map<string, number> }
+	{
+		purchases: readonly CreditPurchase[];
+		creditPayments: CreditPayment[];
+		effects: RefundEffect[];
+		invoiceTotals: Map<string, number>;
+	}
 >();
 
 function purchaseSide<T extends StatementInput>(
@@ -99,6 +116,7 @@ function purchaseSide<T extends StatementInput>(
 	}));
 	const calculateEffects = createRefundCalculator(invoices);
 	const effects = [];
+	const creditPayments: CreditPayment[] = [];
 	for (const purchase of purchases.values()) {
 		const installments = installmentsByPurchase.get(purchase.id) ?? [];
 		const refunds = refundsByPurchase.get(purchase.id) ?? [];
@@ -115,12 +133,10 @@ function purchaseSide<T extends StatementInput>(
 		const byId = new Map(purchaseEffects.map(effect => [effect.refundId, effect]));
 		for (const refund of refunds) {
 			if (refund.creditDate > input.asOf) continue;
-			const credit = byId.get(refund.id)!.creditAmountCents;
-			// A negative total represents invoice credit. Validate signed sums separately.
-			const amount = invoiceTotals.get(refund.creditStatementId)! - credit;
-			if (!Number.isSafeInteger(amount)) throw new RangeError("Total da fatura inválido");
-			invoiceTotals.set(refund.creditStatementId, amount);
+			const amountCents = byId.get(refund.id)!.creditAmountCents;
+			if (!Number.isSafeInteger(amountCents)) throw new RangeError("Total da fatura inválido");
+			if (amountCents > 0) creditPayments.push({ amountCents, date: refund.creditDate });
 		}
 	}
-	return { effects, invoiceTotals };
+	return { creditPayments, effects, invoiceTotals };
 }

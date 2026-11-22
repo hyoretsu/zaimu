@@ -65,9 +65,11 @@ describe("normalized credit book", () => {
 			8, 9, 10, 11,
 		]);
 		expect(rows.find(row => row.id === refund.id)?.installmentAmount).toBe(-23.64);
-		expect(
-			replayCreditBook(book).statements.find(row => row.id === refund.creditStatementId)?.totalAmount,
-		).toBe(29.73);
+		const creditStatement = replayCreditBook(book).statements.find(
+			row => row.id === refund.creditStatementId,
+		);
+		expect(creditStatement?.totalAmount).toBe(53.37);
+		expect(creditStatement?.periodPaymentAmount).toBe(23.64);
 		updateBookRefund(book, purchase.id, refund.id, { amount: 213.44, creditDate: "2099-12-05" });
 		expect(creditBookEntries(book).find(row => row.id === refund.id)?.installmentAmount).toBe(-0);
 		expect(creditBookEntries(book).filter(row => row.isReimbursed)).toHaveLength(4);
@@ -494,7 +496,11 @@ describe("normalized credit book", () => {
 			purchaseDate: "2025-01-01",
 			totalAmount: 300,
 		});
-		addBookRefund(book, p.id, { creditDate: "2025-01-10", policy: "CANCEL_FUTURE_INSTALLMENTS" });
+		addBookRefund(book, p.id, {
+			amount: 200,
+			canceledInstallmentNumbers: [2, 3],
+			creditDate: "2025-01-10",
+		});
 		const result = refinanceBookPurchase(book, p.id, {
 			feeAmount: 5,
 			installments: 2,
@@ -759,7 +765,9 @@ test("KWD book preserves three decimals through refunds and payment replay", () 
 	const invoice = replayCreditBook(book, "2026-01-30").statements.find(
 		row => row.statementDate === "2026-01-20",
 	);
-	expect(invoice?.totalAmount).toBe(1);
+	// The refund credit is a payment of the invoice, alongside the explicit one.
+	expect(invoice?.totalAmount).toBe(1.001);
+	expect(invoice?.periodPaymentAmount).toBe(1.001);
 	expect(invoice?.balanceAmount).toBe(0);
 });
 

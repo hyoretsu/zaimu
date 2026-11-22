@@ -508,7 +508,7 @@ O ajuste para dia útil afeta somente o vencimento da fatura. Fechamento permane
 
 Nos detalhes da fatura que recebe crédito excedente do ciclo anterior, exibir "Crédito da fatura anterior" e seu valor em texto pequeno e discreto abaixo do total. O crédito já integra o cálculo líquido e não deve ser descontado novamente. Saldo transposto identifica somente dívida transferida, nunca crédito.
 
-Reembolsos registrados ou editados manualmente aceitam qualquer valor positivo válido, sem teto pelo total ou saldo da compra, inclusive após reembolsos anteriores. Cancelamento continua limitado às parcelas disponíveis; todo excedente vira crédito na fatura. Relatórios preservam o valor integral e admitem gasto líquido negativo. O saldo da compra no formulário é apenas informativo. Estornos de dívidas e cashback ficam limitados às participações e recompensas originais, sem reduzir o crédito excedente.
+Reembolsos registrados ou editados manualmente aceitam qualquer valor positivo válido, sem teto pelo total ou saldo da compra, inclusive após reembolsos anteriores. Cancelamento continua limitado às parcelas disponíveis; todo excedente vira crédito na fatura. Relatórios preservam o valor integral e admitem gasto líquido negativo. O saldo da compra no formulário é apenas informativo. Estornos de dívidas e cashback ficam limitados às participações e recompensas originais, sem reduzir o crédito excedente. O crédito excedente de um reembolso é tratado como pagamento na data do crédito: quita a fatura ainda devida cujo prazo de pagamento o abrange (parcialmente, se não cobrir tudo) e o que sobrar segue como crédito para os ciclos seguintes. Ele não reduz o total da fatura em que a linha é listada.
 
 ## Impostos de compras na importação de faturas
 

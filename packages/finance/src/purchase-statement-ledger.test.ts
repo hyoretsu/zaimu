@@ -46,7 +46,8 @@ test("rebuilds invoice chain without counting purchase total and installments tw
 		refunds: [refund],
 		statements,
 	});
-	expect(result.statements.map(statement => statement.totalAmount)).toEqual([0, 0, 0]);
+	expect(result.statements.map(statement => statement.totalAmount)).toEqual([100, 0, 0]);
+	expect(result.statements[0]).toMatchObject({ isPaid: true, periodPaymentAmount: 100 });
 	expect(result.refundEffects[0]).toMatchObject({ canceledAmountCents: 20000, creditAmountCents: 10000 });
 });
 
@@ -54,12 +55,13 @@ test("editing refund in paid invoice reopens chain and preserves actual payment 
 	const common = { asOf: "2024-08-25", installments, purchases: [purchase], statements };
 	const payment = [{ amount: 100, date: "2024-08-25" }];
 	const full = rebuildPurchaseStatementLedger({ ...common, payments: payment, refunds: [refund] });
-	expect(full.statements[0]).toMatchObject({ isPaid: true, totalAmount: 0 });
-	expect(full.statements[1]).toMatchObject({ balanceAmount: 0, creditInAmount: 100 });
+	expect(full.statements[0]).toMatchObject({ isPaid: true, totalAmount: 100 });
+	expect(full.statements[1]).toMatchObject({ balanceAmount: 0, periodPaymentAmount: 100 });
+	expect(full.statements[2]).toMatchObject({ creditInAmount: 100 });
 	const edited = { ...refund, amountCents: 5000, cancellationEligible: false };
 	const partial = rebuildPurchaseStatementLedger({ ...common, payments: [], refunds: [edited] });
-	expect(partial.statements[0]).toMatchObject({ balanceAmount: 50, isPaid: false, totalAmount: 50 });
-	expect(partial.statements.map(statement => statement.totalAmount)).toEqual([50, 100, 100]);
+	expect(partial.statements[0]).toMatchObject({ balanceAmount: 50, isPaid: false, totalAmount: 100 });
+	expect(partial.statements.map(statement => statement.totalAmount)).toEqual([100, 100, 100]);
 	expect(refund.amountCents).toBe(30000);
 });
 
@@ -86,7 +88,7 @@ test("keeps real charges while canceling future principal", () => {
 		statements: statements.map(statement => ({ ...statement, chargesAmount: 12 })),
 	});
 	expect(result.statements.map(statement => statement.chargesAmount)).toEqual([12, 12, 12]);
-	expect(result.statements[0]?.amountDue).toBe(12);
+	expect(result.statements[0]).toMatchObject({ amountDue: 112, balanceAmount: 12 });
 });
 
 test("surplus refund credit and other purchases are order independent", () => {
@@ -108,7 +110,13 @@ test("surplus refund credit and other purchases are order independent", () => {
 			statements,
 		}).statements;
 	expect(replay([purchase, other])).toEqual(replay([other, purchase]));
-	expect(replay([purchase, other])[1]?.totalAmount).toBe(-150);
+	// Excess credit is a payment: it pays the unpaid carried balance and invoice 09; the rest carries as credit.
+	expect(replay([purchase, other])[1]).toMatchObject({
+		carriedInAmount: 100,
+		periodPaymentAmount: 300,
+		totalAmount: 150,
+	});
+	expect(replay([purchase, other])[2]).toMatchObject({ creditInAmount: 50 });
 });
 
 test("manual cycle amount overrides purchases and charges while retaining payment and carry", () => {
