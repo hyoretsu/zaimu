@@ -110,7 +110,9 @@ export function DebtPersonCard({
 						{person.connectionStatus === "PENDING" ? (
 							<AppBadge variant="outline">Convite pendente</AppBadge>
 						) : person.isZaimuUser ? (
-							<AppBadge variant="secondary">Zaimu</AppBadge>
+							<AppBadge aria-label="Usuário Zaimu" variant="secondary">
+								<img alt="" className="size-4 rounded-[0.25rem]" src="/zaimu-icon.svg" />
+							</AppBadge>
 						) : null}
 					</div>
 					<p className="text-muted-foreground text-sm">
