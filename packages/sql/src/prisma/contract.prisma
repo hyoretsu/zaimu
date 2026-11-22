@@ -306,6 +306,7 @@ namespace public {
     respondedAt TimestampJsDate(3)?
     revokedAt TimestampJsDate(3)?
     revokedById VarChar(36)?
+    recipientColor VarChar(16)?
     owner User @relation("DataShareOwner", fields: [ownerId], references: [id], onDelete: Cascade, index: false)
     recipient User @relation("DataShareRecipient", fields: [recipientId], references: [id], onDelete: Cascade, index: false)
     rules DataShareRule[]
