@@ -51,6 +51,7 @@ export const RefundImportReviewDTO = t.Object({
 		}),
 	),
 	purchaseId: t.Optional(t.String({ maxLength: 44, minLength: 1 })),
+	refundDate: t.Optional(t.String({ format: "date" })),
 });
 export type RefundImportReviewDTO = typeof RefundImportReviewDTO.static;
 

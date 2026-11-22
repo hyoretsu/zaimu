@@ -85,6 +85,7 @@ export function RefundImportReviewDialog({
 		),
 		() => undefined,
 	);
+	const [refundDate, setRefundDate] = useState(initialData?.refundDate ?? item.purchaseDate.slice(0, 10));
 	const [purchaseDate, setPurchaseDate] = useState(
 		initialData?.purchase?.purchaseDate ?? item.purchaseDate.slice(0, 10),
 	);
@@ -152,17 +153,18 @@ export function RefundImportReviewDialog({
 				) / currencyScale(currencyCode)
 			: reconstructedTotal;
 	const canSubmit =
-		mode === "link"
+		Boolean(refundDate) &&
+		(mode === "link"
 			? Boolean(selected && (cancellation || selected.refundableAmount >= amount))
 			: Boolean(
 					description.trim() &&
 					purchaseDate &&
-					purchaseDate <= item.purchaseDate.slice(0, 10) &&
+					purchaseDate <= refundDate &&
 					correctedReconstructedTotal >= amount &&
 					Number.isInteger(count) &&
 					count >= (cancellation?.length ?? 1) &&
 					count <= 48,
-				);
+				));
 	const currency = createCurrencyFormatter(currencyCode);
 	const original = mode === "link" ? book.data?.purchases.find(p => p.id === sourceId) : undefined;
 	const firstRefund =
@@ -188,7 +190,7 @@ export function RefundImportReviewDialog({
 							).reduce((sum, value) => sum + value, 0) / currencyScale(currencyCode)
 						: (selected?.totalAmount ?? reconstructedTotal);
 	const creditCycle = book.data
-		? purchaseStatementDates(book.data.card, item.purchaseDate.slice(0, 10)).statementDate
+		? purchaseStatementDates(book.data.card, refundDate || item.purchaseDate.slice(0, 10)).statementDate
 		: null;
 	const future =
 		mode === "link"
@@ -238,6 +240,7 @@ export function RefundImportReviewDialog({
 							totalAmount: reconstructedTotal,
 						},
 					}),
+			refundDate,
 			...(policy && { policy }),
 		});
 	};
@@ -270,6 +273,15 @@ export function RefundImportReviewDialog({
 								placeholder="Selecione"
 								value={mode}
 							/>
+							<DateField
+								autoComplete="off"
+								id="refund-date"
+								label="Data do reembolso"
+								name="refund-date"
+								onValueChange={setRefundDate}
+								required
+								value={refundDate}
+							/>
 							{mode === "link" ? (
 								<>
 									{suggested && !chosenSourceId ? (
@@ -281,10 +293,12 @@ export function RefundImportReviewDialog({
 									<CustomSelect
 										label="Compra original"
 										onValueChange={setSourceId}
-										options={eligibleSources.map(source => ({
-											label: `${source.description.trim() || "Compra sem nome"} - ${source.purchaseDate.slice(0, 10)} - ${source.installments}x - ${currency.format(source.totalAmount)}`,
-											value: source.id,
-										}))}
+										options={eligibleSources
+											.toSorted((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))
+											.map(source => ({
+												label: `${source.description.trim() || "Compra sem nome"} - ${source.purchaseDate.slice(0, 10)} - ${source.installments}x - ${currency.format(source.totalAmount)}`,
+												value: source.id,
+											}))}
 										placeholder="Busque a compra original"
 										required
 										searchable
@@ -331,7 +345,7 @@ export function RefundImportReviewDialog({
 										autoComplete="off"
 										id="refund-original-date"
 										label="Data da compra original"
-										max={item.purchaseDate.slice(0, 10)}
+										max={refundDate}
 										name="refund-original-date"
 										onValueChange={setPurchaseDate}
 										required

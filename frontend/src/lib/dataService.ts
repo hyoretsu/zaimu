@@ -1426,6 +1426,7 @@ export const dataService = {
 					tagIds?: string[];
 				};
 				policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
+				refundDate?: string;
 			},
 		): Promise<{ created: number; finished: boolean }> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para revisar reembolsos.");

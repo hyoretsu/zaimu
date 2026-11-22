@@ -145,7 +145,7 @@ function applyReview(
 	}
 	const refund = approveImportedRefund(book, p.id, {
 		amount: Math.abs(Number(item.installmentAmount)),
-		creditDate: new Date(item.purchaseDate).toISOString().slice(0, 10),
+		creditDate: data.refundDate ?? new Date(item.purchaseDate).toISOString().slice(0, 10),
 		externalId: item.externalId,
 		policy: isImportedAnticipationDiscount(withoutImportedAnticipation(item.description))
 			? "KEEP_INSTALLMENTS"
