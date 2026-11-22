@@ -13,6 +13,7 @@ import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { FinancialAccountCard } from "./FinancialAccountCard";
 import { FinancialAccountStatementDialog } from "./FinancialAccountStatementDialog";
 import { InstitutionActions } from "./InstitutionActions";
+import { InstitutionFloatingActions } from "./InstitutionFloatingActions";
 
 export function FinancialInstitutionGroup({
 	accounts,
@@ -124,7 +125,7 @@ export function FinancialInstitutionGroup({
 					</DialogHeader>
 					<DialogBody>
 						<div
-							className="grid grid-cols-1 gap-4 pb-2 sm:[grid-template-columns:repeat(var(--columns),20rem)]"
+							className="grid grid-cols-1 gap-4 pb-20 sm:[grid-template-columns:repeat(var(--columns),20rem)]"
 							style={{ "--columns": Math.min(accounts.length, 3) } as CSSProperties}
 						>
 							{accounts.map(account => (
@@ -141,6 +142,15 @@ export function FinancialInstitutionGroup({
 							))}
 						</div>
 					</DialogBody>
+					{!allReadOnly && (
+						<InstitutionFloatingActions
+							institution={institution}
+							institutions={institutions}
+							onCreate={onCreate}
+							pending={pending}
+							rewardAccounts={rewardAccounts}
+						/>
+					)}
 				</DialogContent>
 			</Dialog>
 			{hasStatement && (

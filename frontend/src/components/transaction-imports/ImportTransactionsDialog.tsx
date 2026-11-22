@@ -30,11 +30,13 @@ import {
 
 export function ImportTransactionsDialog({
 	defaultFinancialAccountId,
+	defaultInstitutionId,
 	onImported,
 	onOpenChange,
 	open,
 }: {
 	defaultFinancialAccountId?: string;
+	defaultInstitutionId?: string;
 	onImported: (importId: string) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
@@ -45,7 +47,7 @@ export function ImportTransactionsDialog({
 	const [fileErrors, setFileErrors] = useState<string[]>([]);
 	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [financialAccountId, setFinancialAccountId] = useState(defaultFinancialAccountId ?? "");
-	const [institutionId, setInstitutionId] = useState("");
+	const [institutionId, setInstitutionId] = useState(defaultInstitutionId ?? "");
 	const accounts = useQuery({
 		enabled: identity !== null && open,
 		queryFn: dataService.accounts.getAll,
@@ -61,8 +63,8 @@ export function ImportTransactionsDialog({
 		setFiles([]);
 		setFileErrors([]);
 		setFinancialAccountId(defaultFinancialAccountId ?? "");
-		setInstitutionId("");
-	}, [defaultFinancialAccountId, open]);
+		setInstitutionId(defaultInstitutionId ?? "");
+	}, [defaultFinancialAccountId, defaultInstitutionId, open]);
 	useDialogCloseReset(open, () => {
 		setFiles([]);
 		setFileErrors([]);

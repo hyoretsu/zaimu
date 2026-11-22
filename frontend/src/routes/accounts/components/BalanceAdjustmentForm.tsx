@@ -36,11 +36,14 @@ export function BalanceAdjustmentForm({
 	adjustment,
 	existingAdjustments,
 	initialDraft,
+	institutionId,
 	onClose,
 }: {
 	adjustment: BalanceAdjustment | null;
 	existingAdjustments: BalanceAdjustment[];
 	initialDraft?: BalanceAdjustmentDraft;
+	/** Restricts the selectable accounts to one institution (`null` = accounts without institution). */
+	institutionId?: string | null;
 	onClose: () => void;
 }) {
 	const identity = useCacheIdentity();
@@ -62,6 +65,7 @@ export function BalanceAdjustmentForm({
 	const accounts = (accountsQuery.data ?? [])
 		.filter(
 			account =>
+				(institutionId === undefined || (account.institutionId ?? null) === institutionId) &&
 				account.type !== "CREDIT_CARD" &&
 				(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK"),
 		)

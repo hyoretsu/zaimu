@@ -27,10 +27,13 @@ const nameCollator = new Intl.Collator("pt-BR", { sensitivity: "base" });
 
 export function BalanceAdjustmentsDialog({
 	account,
+	institutionId,
 	onOpenChange,
 	open,
 }: {
 	account?: FinancialAccount;
+	/** Restricts listed adjustments and the form's accounts to one institution (`null` = none). */
+	institutionId?: string | null;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
@@ -61,13 +64,23 @@ export function BalanceAdjustmentsDialog({
 	const accountNames = new Map(
 		(accountsQuery.data ?? []).map(account => [account.id, getFinancialAccountOptionLabel(account)]),
 	);
-	const adjustments = adjustmentsQuery.data?.toSorted((left, right) => {
-		const byName = nameCollator.compare(
-			accountNames.get(left.financialAccountId) ?? left.name ?? "Conta",
-			accountNames.get(right.financialAccountId) ?? right.name ?? "Conta",
-		);
-		return byName || right.date.localeCompare(left.date);
-	});
+	const institutionAccountIds =
+		institutionId === undefined
+			? null
+			: new Set(
+					(accountsQuery.data ?? [])
+						.filter(item => (item.institutionId ?? null) === institutionId)
+						.map(item => item.id),
+				);
+	const adjustments = adjustmentsQuery.data
+		?.filter(item => !institutionAccountIds || institutionAccountIds.has(item.financialAccountId))
+		.toSorted((left, right) => {
+			const byName = nameCollator.compare(
+				accountNames.get(left.financialAccountId) ?? left.name ?? "Conta",
+				accountNames.get(right.financialAccountId) ?? right.name ?? "Conta",
+			);
+			return byName || right.date.localeCompare(left.date);
+		});
 	const groups = Array.from(
 		(adjustments ?? []).reduce((groups, adjustment) => {
 			const entries = groups.get(adjustment.financialAccountId) ?? [];
@@ -97,6 +110,7 @@ export function BalanceAdjustmentsDialog({
 				adjustment={editing === "new" ? null : editing}
 				existingAdjustments={adjustmentsQuery.data ?? []}
 				initialDraft={recoveredDraft ?? undefined}
+				institutionId={institutionId}
 				key={editing === "new" ? "new" : editing.id}
 				onClose={() => {
 					setEditing(null);
