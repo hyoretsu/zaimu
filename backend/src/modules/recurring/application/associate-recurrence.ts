@@ -70,6 +70,18 @@ export async function associateRecurrence(userId: string, id: string, input: Ass
 			`UPDATE "${table}" SET "recurrenceId"=$1,"recurrenceOccurrenceDate"=$2,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=$3 AND "userId"=$4`,
 			[id, recurrenceDateKey(input.date), row.id, userId],
 		);
+		// Informational only: no occurrence is generated for the dates this moves the start across.
+		const occurrenceDate = recurrenceDateKey(input.date);
+		if (occurrenceDate < recurrence.startDate) {
+			await query(
+				'INSERT INTO "RecurrenceHistory" ("recurrenceId","field","oldValue","newValue") VALUES ($1,$2,$3,$4)',
+				[id, "startDate", recurrence.startDate, occurrenceDate],
+			);
+			await query(
+				'UPDATE "Recurrence" SET "startDate"=$1::date,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=$2 AND "userId"=$3',
+				[occurrenceDate, id, userId],
+			);
+		}
 		await payAssociatedIncome(userId, recurrence, row, input);
 		return { success: true as const };
 	});
