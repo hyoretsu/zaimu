@@ -99,11 +99,11 @@ Subtotal dos lançamentos 11,99
 		...[0, 1].map(() => ({
 			currentInstallment: 1,
 			description: "CINEPOLIS",
-			installmentAmount: 0,
+			installmentAmount: 0.01,
 			installments: 1,
 			placeholderOriginal: true,
 			purchaseDate: "2025-11-09",
-			totalAmount: 0,
+			totalAmount: 0.01,
 		})),
 	]);
 });
@@ -202,7 +202,7 @@ for (const fixture of [
 		installment: 2,
 		iof: "0,03",
 		statementDate: "2025-12-18",
-		totalCents: 32427,
+		totalCents: 32435,
 	},
 	{
 		cashback: -2.03,
@@ -213,7 +213,7 @@ for (const fixture of [
 		installment: 4,
 		iof: "0,06",
 		statementDate: "2026-02-19",
-		totalCents: 24412,
+		totalCents: 24418,
 	},
 ]) {
 	test(`parses the extracted ${fixture.file} layout and reconciles its invoice total`, async () => {

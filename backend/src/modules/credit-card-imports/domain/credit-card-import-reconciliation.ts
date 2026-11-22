@@ -99,7 +99,7 @@ export function requiresPurchaseReconciliation(item: { createdAt: Date | string;
 	return new Date(item.updatedAt).getTime() > new Date(item.createdAt).getTime();
 }
 
-/** A metadata-less original (zero total) accepts the real purchase of the same merchant once it is imported. */
+/** A metadata-less original (minimum amount) accepts the real purchase of the same merchant once it is imported. */
 export function matchesPlaceholderOriginal(item: ImportedPurchaseShape, candidate: ExistingPurchaseShape) {
 	const key = (value: string) =>
 		value
@@ -110,9 +110,10 @@ export function matchesPlaceholderOriginal(item: ImportedPurchaseShape, candidat
 	const imported = key(item.description);
 	const existing = key(candidate.description);
 	return (
-		Number(candidate.totalAmount) === 0 &&
-		Number(candidate.installmentAmount) === 0 &&
-		Number(item.installmentAmount) > 0 &&
+		Number(candidate.totalAmount) === 0.01 &&
+		Number(candidate.installmentAmount) === 0.01 &&
+		candidate.installments === 1 &&
+		Number(item.installmentAmount) > 0.01 &&
 		dateKey(candidate.purchaseDate) >= dateKey(item.purchaseDate) &&
 		imported.length >= 3 &&
 		existing.length >= 3 &&

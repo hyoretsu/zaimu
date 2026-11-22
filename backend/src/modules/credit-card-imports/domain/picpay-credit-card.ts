@@ -44,6 +44,9 @@ function linkFinancedSources(purchases: CreditCardStatementPurchase[], credits: 
 	if (available.length) throw new Error("Crédito do parcelamento sem parcela financiada correspondente");
 }
 
+/** The credit book rejects zero-value purchases: the minimum amount marks an original still to be completed or reconciled. */
+export const placeholderOriginalAmount = 0.01;
+
 /** Later installments of a financing carry no credit line: keep a metadata-less original to be completed or reconciled. */
 function addPlaceholderOriginals(purchases: CreditCardStatementPurchase[]) {
 	for (const purchase of [...purchases]) {
@@ -51,11 +54,11 @@ function addPlaceholderOriginals(purchases: CreditCardStatementPurchase[]) {
 		purchases.push({
 			currentInstallment: 1,
 			description: purchase.description.split(" · IOF R$ ")[0]!.replace(/^FIN /u, "").trim(),
-			installmentAmount: 0,
+			installmentAmount: placeholderOriginalAmount,
 			installments: 1,
 			placeholderOriginal: true,
 			purchaseDate: purchase.purchaseDate,
-			totalAmount: 0,
+			totalAmount: placeholderOriginalAmount,
 		});
 		purchase.financingSourceIndex = purchases.length - 1;
 	}

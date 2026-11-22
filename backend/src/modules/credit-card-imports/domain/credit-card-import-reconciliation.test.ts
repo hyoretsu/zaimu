@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
 	isPotentialPurchaseRefinancing,
 	matchesExistingCreditPurchase,
+	matchesPlaceholderOriginal,
 	requiresPurchaseReconciliation,
 } from "./credit-card-import-reconciliation";
 
@@ -220,4 +221,27 @@ test("edited imports require field reconciliation; untouched imports can link au
 	const createdAt = "2026-04-27T10:00:00Z";
 	expect(requiresPurchaseReconciliation({ createdAt, updatedAt: createdAt })).toBe(false);
 	expect(requiresPurchaseReconciliation({ createdAt, updatedAt: "2026-04-27T10:01:00Z" })).toBe(true);
+});
+
+test("a generated minimum-amount original accepts the real purchase of the same merchant", () => {
+	const placeholder = {
+		description: "CINEPOLIS",
+		existingInstallments: 1,
+		installmentAmount: 0.01,
+		installments: 1,
+		purchaseDate: "2025-11-09",
+		storeName: null,
+		totalAmount: 0.01,
+	};
+	const item = {
+		description: "CINEPOLIS OPERADORA DE",
+		installmentAmount: 105,
+		installments: 1,
+		purchaseDate: "2025-10-17",
+		storeName: null,
+		totalAmount: 105,
+	};
+	expect(matchesPlaceholderOriginal(item, placeholder)).toBe(true);
+	expect(matchesPlaceholderOriginal({ ...item, description: "AMAZON" }, placeholder)).toBe(false);
+	expect(matchesPlaceholderOriginal(item, { ...placeholder, totalAmount: 105 })).toBe(false);
 });

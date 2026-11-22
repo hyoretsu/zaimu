@@ -53,7 +53,7 @@ export function resolvePlaceholderOriginals<T extends PlaceholderPurchase>(
 			return (
 				entry.externalId &&
 				entry.installments === 1 &&
-				Number(entry.totalAmount) > 0 &&
+				Number(entry.totalAmount) > 0.01 &&
 				new Date(entry.purchaseDate).toISOString().slice(0, 10) <= placeholder.purchaseDate &&
 				merchant.length >= 3 &&
 				(candidate.startsWith(merchant) || merchant.startsWith(candidate))

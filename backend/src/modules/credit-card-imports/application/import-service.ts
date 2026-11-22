@@ -52,6 +52,7 @@ import {
 import { existingPurchaseImportValues } from "../domain/existing-purchase-import-values";
 import { getFinancingSource, getFinancingTarget } from "../domain/financing-source-reference";
 import { readImportTaxes } from "../domain/import-purchase-taxes";
+import { importedInstallmentDates } from "../domain/imported-installment-dates";
 import { isInvoicePayment } from "../domain/invoice-payment";
 import {
 	includePendingPurchaseSources,
@@ -872,17 +873,30 @@ async function approveItemsImpl(
 			!importedRoot
 		)
 			throw new HttpException("Vincule a antecipação à compra original antes de aprovar", 409);
+		// A generated original belongs to the statement the financing started from, not to this invoice.
+		const financedItem =
+			financingTargetId && Number(item.totalAmount) === 0.01 && item.installments === 1
+				? allItems.find(other => getFinancingSource(other.description) === item.externalId)
+				: undefined;
+		const originalDates = financedItem
+			? importedInstallmentDates(
+					creditCardImport.statementDate,
+					creditCardImport.dueDate,
+					financedItem.currentInstallment,
+					1,
+				)
+			: undefined;
 		const rootId =
 			rootsByItem.get(item.id) ??
 			(await materializeImportedPurchase(cardSnapshot, {
 				...item,
 				allowBankCorrection: true,
 				debtSplitRule: debtSplit ?? null,
-				dueDate: creditCardImport.dueDate,
+				dueDate: originalDates?.dueDate ?? creditCardImport.dueDate,
 				existingRootId: item.reconciledCreditPurchaseId ?? importedRoot?.id ?? null,
 				installmentAmount: Number(item.installmentAmount),
 				purchaseDate: new Date(`${item.purchaseDate}T00:00:00Z`),
-				statementDate: creditCardImport.statementDate,
+				statementDate: originalDates?.statementDate ?? creditCardImport.statementDate,
 				tagIds: (tagsByItem.get(item.id) ?? []).map(tag => tag.id),
 				taxes: readImportTaxes(item.taxes),
 				taxSourceExternalIds: item.taxSourceExternalIds as string[],
