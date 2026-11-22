@@ -121,11 +121,16 @@ export function CreditCardStatementDetails({
 					payment,
 					time: payment.time,
 				})),
-			].toSorted((left, right) =>
-				`${right.date.slice(0, 10)}T${right.time ?? ""}`.localeCompare(
+			].toSorted((left, right) => {
+				const byDate = `${right.date.slice(0, 10)}T${right.time ?? ""}`.localeCompare(
 					`${left.date.slice(0, 10)}T${left.time ?? ""}`,
-				),
-			)
+				);
+				if (byDate !== 0) return byDate;
+				// Newest first: on a timestamp tie a refund comes after its purchase, so it goes above it.
+				const isRefund = (entry: typeof left) =>
+					entry.kind === "purchase" && Boolean(entry.purchase.refundOfPurchaseId);
+				return Number(isRefund(right)) - Number(isRefund(left));
+			})
 		: [];
 	const rootId = (id: string | undefined) => {
 		const p = detail.data?.purchases.find(p => p.id === id);
