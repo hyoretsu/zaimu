@@ -114,7 +114,10 @@ async function resolveLegacyOwnership(database: IDBDatabase, tx: IDBTransaction)
 		);
 		for (const item of items) {
 			if (domain !== "debtPeople")
-				personEvidence.push({ ids: referencedPeople(item.data), sourceKey: recordKey(domain, item.localId) });
+				personEvidence.push({
+					ids: referencedPeople(item.data),
+					sourceKey: recordKey(domain, item.localId),
+				});
 			const choice = await requestResult(
 				tx.objectStore("application-upgrade").get(`owner:${domain}:${item.localId}`),
 			);
@@ -290,7 +293,10 @@ export async function migrateGuestLoanPayments(database: IDBDatabase, borrowed?:
 			try {
 				schedule = loanInstallments(record.data);
 			} catch {
-				tx.objectStore("scoped-loans").put({ ...record, data: { ...record.data, needsPaymentReview: true } });
+				tx.objectStore("scoped-loans").put({
+					...record,
+					data: { ...record.data, needsPaymentReview: true },
+				});
 				continue;
 			}
 			for (const row of schedule) {
@@ -308,7 +314,8 @@ export async function migrateGuestLoanPayments(database: IDBDatabase, borrowed?:
 				data: {
 					...record.data,
 					needsPaymentReview: (record.data.paidInstallments ?? 0) > 0,
-					remainingInstallments: record.data.totalInstallments - (record.data.paidInstallments ?? 0),
+					remainingInstallments:
+						record.data.totalInstallments - (record.data.paidInstallments ?? 0),
 				},
 			});
 		}
@@ -331,6 +338,8 @@ type LegacyCreditCard = CreditCard & { cashbackYieldRate?: number | null };
 type LegacyCreditPurchase = import("../api").CreditPurchase & {
 	cashbackYieldRate?: number | null;
 	categoryId?: string | null;
+	/** Category ids; the text tags upgrade resolves them to names. */
+	tagIds?: string[];
 };
 
 function withoutLegacyFinancialFields<T extends object>(value: T): T {
@@ -377,7 +386,8 @@ function normalizeLegacyCreditCard(card: LegacyCreditCard): CreditCard {
 	const referenceRate = card.cashbackYieldReferenceRate ?? card.cashbackYieldRate;
 	return {
 		...withoutLegacyFinancialFields(card),
-		cashbackYieldReferencePercentage: card.cashbackYieldReferencePercentage ?? (referenceRate ? 100 : null),
+		cashbackYieldReferencePercentage:
+			card.cashbackYieldReferencePercentage ?? (referenceRate ? 100 : null),
 		cashbackYieldReferenceRate: referenceRate,
 	};
 }
@@ -389,7 +399,14 @@ function normalizeLegacyCreditPurchase(purchase: LegacyCreditPurchase): import("
 		cashbackYieldReferencePercentage:
 			purchase.cashbackYieldReferencePercentage ?? (referenceRate ? 100 : null),
 		cashbackYieldReferenceRate: referenceRate,
-		tagIds: [...new Set([...(purchase.tagIds ?? []), ...(purchase.categoryId ? [purchase.categoryId] : [])])],
+		...({
+			tagIds: [
+				...new Set([
+					...(purchase.tagIds ?? []),
+					...(purchase.categoryId ? [purchase.categoryId] : []),
+				]),
+			],
+		} as object),
 	};
 }
 
@@ -430,7 +447,9 @@ export async function upgradeLocalDatabase(database: IDBDatabase) {
 			await done;
 			return;
 		}
-		for (const name of Array.from(database.objectStoreNames).filter(name => name !== "application-upgrade")) {
+		for (const name of Array.from(database.objectStoreNames).filter(
+			name => name !== "application-upgrade",
+		)) {
 			const rows = await requestResult(tx.objectStore(name).getAll());
 			for (const row of rows) {
 				const id = `archive:${name}:${row.scopedId ?? row.localId}`;
@@ -470,7 +489,8 @@ async function normalizeFinancialRows(tx: IDBTransaction) {
 					: domain === "creditCards"
 						? normalizeLegacyCreditCard(row.data)
 						: normalizeLegacyCreditPurchase(row.data);
-			if (JSON.stringify(data) !== JSON.stringify(row.data)) await requestResult(store.put({ ...row, data }));
+			if (JSON.stringify(data) !== JSON.stringify(row.data))
+				await requestResult(store.put({ ...row, data }));
 		}
 	}
 }

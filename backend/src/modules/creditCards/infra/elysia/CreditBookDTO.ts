@@ -1,6 +1,7 @@
 import { t } from "elysia";
 import { FinancialFeeDTO } from "~/modules/currencies/application/financial-money";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
+import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
 import { CardCalendarPeriodDTO } from "./CardCalendarPeriodDTO";
 
 const Id = t.String({ maxLength: 36, minLength: 1 });
@@ -43,7 +44,7 @@ export const BookPurchaseDTO = t.Object({
 	recurrenceOccurrenceDate: t.Nullable(DateKey),
 	refinancingFeeAmount: t.Nullable(t.Number({ minimum: 0 })),
 	storeName: t.Nullable(t.String({ maxLength: 200 })),
-	tagIds: t.Array(Id, { maxItems: 20 }),
+	tags: TagList,
 	time: t.Nullable(t.String()),
 	totalAmountCents: Cents,
 	updatedAt: t.String(),

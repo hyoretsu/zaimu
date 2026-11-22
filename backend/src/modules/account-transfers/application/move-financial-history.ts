@@ -238,16 +238,14 @@ export async function moveFinancialHistory(input: {
 			);
 			await insertCopy("Transaction", moving);
 			for (const tag of snapshot.TagAssignment.filter(row => row.entityId === transaction.id)) {
-				const copied = { ...tag, entityId: copyId, id: crypto.randomUUID() };
+				const copied = { ...tag, entityId: copyId, id: crypto.randomUUID(), userId: recipientId };
 				await insertCopy("TagAssignment", copied);
 				snapshot.TagAssignment.push(copied);
 			}
 			for (const history of snapshot.TransactionHistory.filter(
 				row =>
 					row.transactionId === transaction.id &&
-					!/(account|recurrence|category|debt|person|user|snapshot|json|split)/i.test(
-						String(row.field),
-					),
+					!/(account|recurrence|debt|person|user|snapshot|json|split)/i.test(String(row.field)),
 			))
 				await insertCopy("TransactionHistory", {
 					...history,
@@ -338,7 +336,7 @@ export async function moveFinancialHistory(input: {
 			),
 	).map(row => row.id);
 	await queryRaw(`DELETE FROM "DebtSplit" WHERE "id"=ANY($1)`, [splitIds]);
-	// Copy only used tags/categories; retain the sender's private category tree.
+	// Tags are plain text: moved entities keep their text and only the owner changes.
 	const tags = snapshot.TagAssignment.filter(row => movedEntities.has(String(row.entityId)));
 	const importItems = [
 		...snapshot.TransactionImportItem.filter(row =>
@@ -353,43 +351,11 @@ export async function moveFinancialHistory(input: {
 			),
 		),
 	];
-	const categoryIds = new Set([
-		...tags.map(row => String(row.categoryId)),
-		...importItems.filter(row => row.categoryId).map(row => String(row.categoryId)),
-	]);
-	const categoryMap = new Map<string, string>();
-	const copyCategory = async (id: string): Promise<string> => {
-		if (categoryMap.has(id)) return categoryMap.get(id)!;
-		const row = snapshot.Category.find(row => row.id === id);
-		if (!row) return id;
-		const parentId = row.parentId ? await copyCategory(String(row.parentId)) : null;
-		const used = new Set(
-			snapshot.Category.filter(row => row.userId === recipientId).map(row => String(row.name)),
-		);
-		let name = String(row.name);
-		for (let suffix = 2; used.has(name); suffix++) name = `${String(row.name).slice(0, 40)} (${suffix})`;
-		const newId = crypto.randomUUID();
-		categoryMap.set(id, newId);
-		const copied = { ...row, id: newId, name, parentId, userId: recipientId };
-		snapshot.Category.push(copied);
-		await insertCopy("Category", copied);
-		return newId;
-	};
-	for (const id of categoryIds) await copyCategory(id);
-	for (const tag of tags) {
-		await queryRaw(`UPDATE "TagAssignment" SET "categoryId"=$1 WHERE "id"=$2`, [
-			categoryMap.get(String(tag.categoryId)),
-			tag.id,
+	if (tags.length)
+		await queryRaw(`UPDATE "TagAssignment" SET "userId"=$1 WHERE "id"=ANY($2::varchar[])`, [
+			recipientId,
+			tags.map(tag => String(tag.id)),
 		]);
-	}
-	for (const item of importItems)
-		if (item.categoryId) {
-			const table = "transactionImportId" in item ? "TransactionImportItem" : "CreditCardImportItem";
-			await queryRaw(`UPDATE "${table}" SET "categoryId"=$1 WHERE "id"=$2`, [
-				categoryMap.get(String(item.categoryId)),
-				item.id,
-			]);
-		}
 	// Private institution/profile history is copied only when no destination link exists.
 	const institutionIds = snapshot.FinancialAccount.filter(row => selected.has(String(row.id))).flatMap(
 		row => (row.institutionId ? [String(row.institutionId)] : []),
@@ -533,7 +499,6 @@ export async function moveFinancialHistory(input: {
 	);
 	const retainedIds = new Set([
 		...movedEntities,
-		...categoryMap.values(),
 		...snapshot.institutionRules.map(row => String(row.id)),
 		...snapshot.institutionPolicies.map(row => String(row.id)),
 		...snapshot.FinancialAccount.filter(row => row.userId === recipientId).map(row => String(row.id)),
@@ -555,14 +520,7 @@ export async function moveFinancialHistory(input: {
 		if (!stored) continue;
 		for (const [field, value] of Object.entries(stored))
 			if (value && typeof value === "object" && !(value instanceof Date)) {
-				const clean = sanitizeTransferReview(
-					value,
-					privateIds,
-					retainedIds,
-					categoryMap,
-					senderId,
-					recipientId,
-				);
+				const clean = sanitizeTransferReview(value, privateIds, retainedIds, senderId, recipientId);
 				if (JSON.stringify(value) !== JSON.stringify(clean))
 					await queryRaw(`UPDATE "${review.table}" SET "${field}"=$1::json WHERE "id"=$2`, [
 						JSON.stringify(clean),
@@ -578,7 +536,7 @@ export async function moveFinancialHistory(input: {
 		"RecurrenceHistory",
 	]) {
 		await queryRaw(
-			`DELETE FROM "${table}" history WHERE zaimu_record_owner($1,to_jsonb(history))=$2 AND history."field" ~* '(account|recurrence|category|debt|person|user|snapshot|json|split)'`,
+			`DELETE FROM "${table}" history WHERE zaimu_record_owner($1,to_jsonb(history))=$2 AND history."field" ~* '(account|recurrence|debt|person|user|snapshot|json|split)'`,
 			[table, recipientId],
 		);
 	}

@@ -3,7 +3,6 @@ import { db, queryFirst, queryRaw } from "~/shared/infra/sql";
 
 /** Physical tables whose rows can be reached through data sharing rules. */
 export type SharedEntity =
-	| "Category"
 	| "CreditCard"
 	| "CreditPurchaseRecord"
 	| "FinancialAccount"
@@ -56,10 +55,10 @@ export const requireVisibleOwner = async (
 const canEditShared = async (entity: SharedEntity, id: string, actorId: string) =>
 	(await resolveAccess(entity, id, actorId))?.access === "EDIT";
 
-type DirectlyOwnedTable = "Category" | "FinancialAccount" | "Loan" | "Recurrence";
+type DirectlyOwnedTable = "FinancialAccount" | "Loan" | "Recurrence";
 
 export const assertDirectOwnership = async (table: DirectlyOwnedTable, id: string, userId: string) => {
-	const owns = async (owner: typeof db.sql.public.Category) =>
+	const owns = async (owner: typeof db.sql.public.FinancialAccount) =>
 		queryFirst(
 			owner
 				.select("id")
@@ -71,17 +70,16 @@ export const assertDirectOwnership = async (table: DirectlyOwnedTable, id: strin
 		);
 	let resource: { id: string } | undefined;
 	switch (table) {
-		case "Category":
-			resource = await owns(db.sql.public.Category);
-			break;
 		case "FinancialAccount":
-			resource = await owns(db.sql.public.FinancialAccount as unknown as typeof db.sql.public.Category);
+			resource = await owns(db.sql.public.FinancialAccount);
 			break;
 		case "Loan":
-			resource = await owns(db.sql.public.Loan as unknown as typeof db.sql.public.Category);
+			resource = await owns(db.sql.public.Loan as unknown as typeof db.sql.public.FinancialAccount);
 			break;
 		case "Recurrence":
-			resource = await owns(db.sql.public.Recurrence as unknown as typeof db.sql.public.Category);
+			resource = await owns(
+				db.sql.public.Recurrence as unknown as typeof db.sql.public.FinancialAccount,
+			);
 			break;
 	}
 

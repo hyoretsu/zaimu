@@ -51,10 +51,10 @@ describe("plain URL view parameters", () => {
 		const value = {
 			...initialTransactionFilters,
 			accountId: "a",
-			categoryId: "c",
 			dateRange: { endDate: "2026-10-31", startDate: "2026-10-01" },
 			search: "café",
 			source: "CREDIT_CARD" as const,
+			tag: "c",
 			type: "EXPENSE" as const,
 			visibility: "hidden" as const,
 		};
@@ -68,7 +68,7 @@ describe("plain URL view parameters", () => {
 			),
 		);
 		expect(href).toBe(
-			"/transactions?existing=keep&account=a&category=c&startDate=2026-10-01&endDate=2026-10-31&search=caf%C3%A9&source=CREDIT_CARD&type=EXPENSE&visibility=hidden#list",
+			"/transactions?existing=keep&account=a&tag=c&startDate=2026-10-01&endDate=2026-10-31&search=caf%C3%A9&source=CREDIT_CARD&type=EXPENSE&visibility=hidden#list",
 		);
 		expect(
 			readViewState(

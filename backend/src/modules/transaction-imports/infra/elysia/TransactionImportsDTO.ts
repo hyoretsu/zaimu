@@ -1,6 +1,7 @@
 import { t } from "elysia";
 import { FinancialFeeDTO } from "~/modules/currencies/application/financial-money";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
+import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
 
 export const TransactionImportItemUpdateDTO = t.Object({
 	amount: t.Optional(t.Number({ exclusiveMinimum: 0 })),
@@ -16,7 +17,7 @@ export const TransactionImportItemUpdateDTO = t.Object({
 	originFinancialAccountId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 	paymentCreditCardId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 	storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
-	tagIds: t.Optional(t.Array(t.String({ maxLength: 36, minLength: 1 }))),
+	tags: t.Optional(TagList),
 	time: t.Optional(t.Nullable(t.String({ pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$" }))),
 	type: t.Optional(
 		t.Union([t.Literal("INCOME"), t.Literal("EXPENSE"), t.Literal("TRANSFER"), t.Literal("YIELD")]),
@@ -35,7 +36,7 @@ export const TransactionImportItemReconcileDTO = t.Object({
 			destinationFinancialAccountId: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 			originFinancialAccountId: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 			storeName: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
-			tagIds: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
+			tags: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 			time: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 			type: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 		}),

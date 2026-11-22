@@ -171,7 +171,7 @@ export function replayOverviewStatements(
 			recurrenceOccurrenceDate: row.recurrenceOccurrenceDate
 				? asDateKey(row.recurrenceOccurrenceDate)
 				: null,
-			tagIds: [],
+			tags: [],
 			totalAmountCents: moneyCents(Number(row.totalAmount), 1, card.currency),
 			updatedAt: asTimestamp(row.updatedAt),
 		})) as unknown as BookPurchase[];

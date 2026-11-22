@@ -35,7 +35,6 @@ import {
 	commitLocalRecurrenceChanges,
 	deleteLocalRecurrence,
 	localAccounts,
-	localCategories,
 	localCreditBooks,
 	localCreditCards,
 	localFinancialDate,
@@ -53,6 +52,7 @@ import type {
 	RecurrenceInput,
 	RecurrenceOccurrence,
 } from "./recurrence";
+import { validateTags } from "./tags";
 
 export async function materializeLocalRecurrences(
 	owner: StorageOwner,
@@ -145,7 +145,7 @@ export async function materializeLocalRecurrences(
 						recurrenceId: recurrence.id,
 						recurrenceOccurrenceDate: date,
 						storeName: recurrence.storeName ?? null,
-						tagIds: recurrence.tagIds ?? [],
+						tags: recurrence.tags ?? [],
 						time: advance?.time ?? null,
 						totalAmount: money.amount,
 					},
@@ -210,7 +210,7 @@ export async function materializeLocalRecurrences(
 					recurrenceId: recurrence.id,
 					recurrenceOccurrenceDate: date,
 					storeName: recurrence.storeName ?? undefined,
-					tagIds: recurrence.tagIds,
+					tags: recurrence.tags,
 					time: advance?.time ?? null,
 					type:
 						recurrence.movement === "CARD_PAYMENT"
@@ -313,11 +313,7 @@ export function createRecurrenceService(deps: Dependencies) {
 					? debtSplitToInput(existing.debtSplit)
 					: null
 				: input.debtSplit;
-		const tags = (await localCategories.getAll(owner))
-			.map(row => row.data)
-			.filter(tag => merged.tagIds?.includes(tag.id));
-		if (tags.length !== new Set(merged.tagIds ?? []).size)
-			throw new Error("Uma ou mais tags não estão disponíveis.");
+		const tags = validateTags(merged.tags);
 		const now = new Date().toISOString();
 		const today = await localFinancialDate(owner);
 		const recurrence: Recurrence = {

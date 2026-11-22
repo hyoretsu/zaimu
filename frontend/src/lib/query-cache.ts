@@ -44,10 +44,6 @@ export const queryKeys = {
 		summary: (identity: CacheIdentity, month: string) =>
 			[...domainKey(identity, "budgets"), "summary", activeCurrency(), month] as const,
 	},
-	categories: {
-		all: (identity: CacheIdentity) => domainKey(identity, "categories"),
-		list: (identity: CacheIdentity) => [...domainKey(identity, "categories"), "list"] as const,
-	},
 	creditCardImports: {
 		all: (identity: CacheIdentity) => domainKey(identity, "credit-card-imports"),
 		detail: (identity: CacheIdentity, importId: string | null) =>
@@ -119,6 +115,10 @@ export const queryKeys = {
 		all: (identity: CacheIdentity) => domainKey(identity, "stores"),
 		list: (identity: CacheIdentity) => [...domainKey(identity, "stores"), "list"] as const,
 	},
+	tags: {
+		all: (identity: CacheIdentity) => domainKey(identity, "tags"),
+		list: (identity: CacheIdentity) => [...domainKey(identity, "tags"), "list"] as const,
+	},
 	transactionImports: {
 		all: (identity: CacheIdentity) => domainKey(identity, "transaction-imports"),
 		detail: (identity: CacheIdentity, importId: string | null) =>
@@ -148,14 +148,14 @@ export const cacheOperationDomains = {
 		"budgets",
 	],
 	budget: ["budgets", "dashboard"],
-	category: ["categories", "transactions", "dashboard", "budgets"],
-	creditCard: ["creditCards", "creditCardStatements", "accounts", "dashboard", "budgets"],
+	creditCard: ["creditCards", "creditCardStatements", "accounts", "dashboard", "budgets", "tags"],
 	debt: ["debts", "dashboard", "transactions"],
 	holiday: ["accountYieldHolidays", "accountYields", "accounts", "dashboard", "transactions"],
 	institution: ["accounts", "creditCards", "dashboard"],
 	invitation: ["debts"],
 	loan: ["balanceAdjustments", "loans", "accounts", "dashboard", "transactions", "budgets"],
 	recurring: [
+		"tags",
 		"budgets",
 		"recurring",
 		"accounts",
@@ -167,6 +167,7 @@ export const cacheOperationDomains = {
 		"accountYields",
 	],
 	statement: [
+		"tags",
 		"creditCardImports",
 		"creditCardStatements",
 		"creditCards",
@@ -177,7 +178,9 @@ export const cacheOperationDomains = {
 		"budgets",
 	],
 	store: ["stores", "transactions", "dashboard"],
+	tag: ["tags", "transactions", "dashboard", "budgets"],
 	transaction: [
+		"tags",
 		"balanceAdjustments",
 		"budgets",
 		"transactions",

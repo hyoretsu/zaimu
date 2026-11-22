@@ -21,12 +21,6 @@ import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import { measureOperation } from "sql";
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
-import {
-	assertTagOwnership,
-	getTagsByEntity,
-	replaceEntityTags,
-	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
 import { ensureCurrencyRates } from "~/modules/currencies/infra/currency-exchange";
 import {
 	deleteCreatorDebtEventForPurchase,
@@ -36,6 +30,12 @@ import {
 	replaceDebtSplit,
 	syncPurchaseDebtEvent,
 } from "~/modules/debts/application";
+import {
+	getTagsByEntity,
+	normalizeTags,
+	replaceEntityTags,
+	tagEntityType,
+} from "~/modules/tags/application/tag-assignments";
 import { userFinancialDate } from "~/shared/application/financial-date";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
@@ -109,7 +109,7 @@ export async function loadCreditBook(
 				tagEntityType.creditPurchase,
 				purchases.map(p => String(p.id)),
 			)
-		: new Map<string, { id: string }[]>();
+		: new Map<string, string[]>();
 	return {
 		card,
 		charges: charges.map(row => ({
@@ -173,7 +173,7 @@ export async function loadCreditBook(
 				recurrenceOccurrenceDate: p.recurrenceOccurrenceDate
 					? date(p.recurrenceOccurrenceDate)
 					: null,
-				tagIds: (tags.get(String(p.id)) ?? []).map(tag => tag.id),
+				tags: tags.get(String(p.id)) ?? [],
 				totalAmountCents: moneyCents(Number(p.totalAmount), 1, card.currency),
 				updatedAt: timestamp(p.updatedAt),
 			} as unknown as BookPurchase;
@@ -442,7 +442,7 @@ export async function saveCreditBook(
 		if (p.userId !== book.card.userId || p.creditCardId !== book.card.id)
 			throw new HttpException("Titularidade da compra inválida", 403);
 	}
-	await assertTagOwnership([...new Set(delta.purchases.flatMap(p => p.tagIds))], book.card.userId);
+	for (const p of delta.purchases) normalizeTags(p.tags);
 	for (const [table, field] of [
 		["FinancialAccount", "cashbackAccountId"],
 		["Recurrence", "recurrenceId"],
@@ -560,9 +560,9 @@ export async function saveCreditBook(
 				calendar?.dueDate ?? null,
 			]);
 		}
-		if (!old || !equalBookValue(old.tagIds, p.tagIds)) {
-			const key = JSON.stringify(p.tagIds);
-			const group = tagGroups.get(key) ?? { ids: [], tags: [...p.tagIds] };
+		if (!old || !equalBookValue(old.tags, p.tags)) {
+			const key = JSON.stringify(p.tags);
+			const group = tagGroups.get(key) ?? { ids: [], tags: [...p.tags] };
 			group.ids.push(p.id);
 			tagGroups.set(key, group);
 		}
@@ -589,7 +589,8 @@ export async function saveCreditBook(
 		await replaceEntityTags({
 			entityIds: group.ids,
 			entityType: tagEntityType.creditPurchase,
-			tagIds: group.tags,
+			tags: group.tags,
+			userId: book.card.userId,
 		});
 	const installmentRows: unknown[][] = [];
 
@@ -754,7 +755,7 @@ export async function saveCreditBook(
 			"storeName",
 			"purchaseDate",
 			"time",
-			"tagIds",
+			"tags",
 			"feeAmount",
 			"feeDescription",
 			"currency",

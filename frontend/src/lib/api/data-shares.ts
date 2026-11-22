@@ -17,13 +17,13 @@ export type DataShareColor =
 export type DataShareStatus = "ACCEPTED" | "DECLINED" | "PENDING" | "REVOKED";
 
 export interface DataShareRuleInput {
-	categoryId?: null | string;
 	entityId?: null | string;
 	entityType?: DataShareEntityType | null;
 	institutionId?: null | string;
 	permission: DataSharePermission;
 	resourceType?: DataShareResourceType | null;
 	scope: DataShareScope;
+	tag?: null | string;
 }
 export interface DataShareRule extends Required<DataShareRuleInput> {
 	id: string;

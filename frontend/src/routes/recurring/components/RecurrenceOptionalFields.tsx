@@ -33,7 +33,11 @@ export function RecurrenceOptionalFields({
 					/>
 				</div>
 				<div className="grid gap-2">
-					<TagPicker disabled={disabled} onValueChange={value => set("tagIds", value)} value={draft.tagIds} />
+					<TagPicker
+						disabled={disabled}
+						onValueChange={value => set("tags", value)}
+						value={draft.tags}
+					/>
 				</div>
 			</div>
 			{debtAllowed && (
@@ -56,8 +60,8 @@ export function RecurrenceOptionalFields({
 								value={debtSplit}
 							/>
 							<p className="text-muted-foreground text-xs">
-								Para quitação, escolha pessoa e atribua valor integral. Recorrência mantém valor após saldo
-								zerar e pode inverter saldo da dívida.
+								Para quitação, escolha pessoa e atribua valor integral. Recorrência mantém
+								valor após saldo zerar e pode inverter saldo da dívida.
 							</p>
 						</>
 					)}

@@ -57,7 +57,6 @@ export function classifyRoute(route: SweepRoute): SweepDecision {
 export interface SweepFixture {
 	account?: string;
 	card?: string;
-	category?: string;
 	collection?: string;
 	creditCardImport?: string;
 	creditCardImportBatch?: string;
@@ -89,7 +88,6 @@ const idRules: [RegExp, Record<string, keyof SweepFixture>][] = [
 	[/^\/transactions\//, { id: "transaction" }],
 	[/^\/loans\//, { id: "loan" }],
 	[/^\/recurring\//, { id: "recurrence" }],
-	[/^\/categories\//, { id: "category" }],
 	[/^\/debts\/people\//, { id: "debtPerson" }],
 	[/^\/debts\/invitations\//, { id: "debtInvitation" }],
 ];
@@ -110,7 +108,6 @@ export function defaultQuery(path: string, params: SweepParams = {}): string {
 		[/^\/financial-history\/collections\/:id\/estimate$/, "currency=USD"],
 		[/^\/currencies\/rates$/, "date=2026-10-01&from=USD&to=BRL"],
 		[/^\/loans\/planner\/context$/, "currency=BRL"],
-		[/^\/categories\/lookup$/, `ids=${params.categoryId ?? "perf-category-1"},perf-category-2`],
 		[/^\/transactions\/$/, "limit=50"],
 		[/^\/financial-account-yields\/$/, `financialAccountId=${main}&limit=100`],
 		[/^\/financial-accounts\/options$/, "type=CREDIT_CARD"],

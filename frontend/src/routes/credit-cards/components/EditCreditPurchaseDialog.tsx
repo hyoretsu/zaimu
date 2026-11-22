@@ -54,7 +54,7 @@ interface CreditPurchaseDetailsUpdate {
 	statementDate?: string | null;
 	targetAmount?: number | null;
 	time?: string | null;
-	tagIds: string[];
+	tags: string[];
 	totalAmount: number;
 }
 type CreditPurchaseUpdate = CreditPurchaseDetailsUpdate | { installmentAmount: number };
@@ -195,7 +195,7 @@ export function EditCreditPurchaseDialog({
 	const [time, setTime] = useState(purchase.time ?? "");
 	const timeEdited = useRef(false);
 	const [statementPick, setStatementPick] = useState<string | null | undefined>(undefined);
-	const [tagIds, setTagIds] = useState(() => purchase.tags?.map(tag => tag.id) ?? purchase.tagIds ?? []);
+	const [tags, setTags] = useState(() => purchase.tags ?? []);
 	const [storeName, setStoreName] = useState(purchase.storeName ?? "");
 	const [validationError, setValidationError] = useState<string | null>(null);
 	const installmentAmountId = useId();
@@ -391,7 +391,7 @@ export function EditCreditPurchaseDialog({
 					statementDate: resolvePurchaseStatement(statementOptions, statementPick),
 				}),
 			...(updatedStoreName !== undefined && { storeName: updatedStoreName }),
-			tagIds,
+			tags,
 			targetAmount: isForeignCurrency && !isFullySynced ? submittedTargetAmount : null,
 			time: time || null,
 			totalAmount: submittedAmount,
@@ -627,7 +627,7 @@ export function EditCreditPurchaseDialog({
 									</div>
 								) : null
 							}
-							tags={<TagPicker disabled={pending} onValueChange={setTagIds} value={tagIds} />}
+							tags={<TagPicker disabled={pending} onValueChange={setTags} value={tags} />}
 							targetAmount={
 								<PurchaseTargetAmountField
 									date={date}

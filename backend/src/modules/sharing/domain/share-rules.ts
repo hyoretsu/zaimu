@@ -1,14 +1,15 @@
+import { normalizeTagText } from "~/modules/tags/application/tag-text";
 import { HttpException } from "~/shared/errors";
 import type { DataShareRuleDTO } from "../infra/DataSharesDTO";
 
 export interface NormalizedShareRule {
-	categoryId: string | null;
 	entityId: string | null;
 	entityType: NonNullable<DataShareRuleDTO["entityType"]> | null;
 	institutionId: string | null;
 	permission: DataShareRuleDTO["permission"];
 	resourceType: NonNullable<DataShareRuleDTO["resourceType"]> | null;
 	scope: DataShareRuleDTO["scope"];
+	tag: string | null;
 }
 
 const invalid = () => new HttpException("Regra de compartilhamento inválida.", 400);
@@ -18,13 +19,13 @@ export function normalizeShareRules(rules: readonly DataShareRuleDTO[]): Normali
 	const merged = new Map<string, NormalizedShareRule>();
 	for (const rule of rules) {
 		const normalized: NormalizedShareRule = {
-			categoryId: null,
 			entityId: null,
 			entityType: null,
 			institutionId: null,
 			permission: rule.permission,
 			resourceType: null,
 			scope: rule.scope,
+			tag: null,
 		};
 		if (rule.scope === "RESOURCE_TYPE") {
 			if (!rule.resourceType) throw invalid();
@@ -37,8 +38,9 @@ export function normalizeShareRules(rules: readonly DataShareRuleDTO[]): Normali
 			normalized.entityType = rule.entityType;
 			normalized.entityId = rule.entityId;
 		} else if (rule.scope === "TAG") {
-			if (!rule.categoryId) throw invalid();
-			normalized.categoryId = rule.categoryId;
+			const tag = rule.tag ? normalizeTagText(rule.tag) : "";
+			if (!tag) throw invalid();
+			normalized.tag = tag;
 		}
 		const key = [
 			normalized.scope,
@@ -46,7 +48,7 @@ export function normalizeShareRules(rules: readonly DataShareRuleDTO[]): Normali
 			normalized.institutionId,
 			normalized.entityType,
 			normalized.entityId,
-			normalized.categoryId,
+			normalized.tag,
 		].join(":");
 		const existing = merged.get(key);
 		if (!existing || normalized.permission === "EDIT") merged.set(key, normalized);

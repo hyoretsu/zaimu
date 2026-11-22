@@ -2,7 +2,6 @@ import { transactionPageDates } from "@zaimu/finance/transaction-page-dates";
 import { getAccountBalancesAtDates } from "~/modules/accounts/application/get-monetary-balances-at-dates";
 import { dailyBalanceSummary } from "~/modules/accounts/domain/daily-balance-summary";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
-import { getTagsByEntity, tagEntityType } from "~/modules/categories/application/tag-assignments";
 import { getCreditPurchaseSyncStatus } from "~/modules/creditCards/domain/credit-purchase-sync-status";
 import { ensureCurrencyRates } from "~/modules/currencies/infra/currency-exchange";
 import { getDebtSplitReturns } from "~/modules/debts/application/debt-splits";
@@ -12,11 +11,11 @@ import {
 	movementScopeSql,
 	type ScopeParams,
 } from "~/modules/sharing/application/shared-scope";
+import { getTagsByEntity, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
 import { db, queryRaw, queryRawDecimal, queryRows } from "~/shared/infra/sql";
 
 interface ListTransactionsPageInput {
-	categoryId?: string;
 	cursor?: string;
 	endDate?: string;
 	financialAccountId?: string;
@@ -24,6 +23,7 @@ interface ListTransactionsPageInput {
 	search?: string;
 	source?: "CREDIT_CARD" | "FINANCIAL_ACCOUNT";
 	startDate?: string;
+	tag?: string;
 	type?: "EXPENSE" | "INCOME" | "REFUND" | "TRANSFER";
 	visibility?: "hidden" | "visible";
 }
@@ -92,12 +92,12 @@ export const transactionPageFilterHash = (
 	new Bun.CryptoHasher("sha256")
 		.update(
 			JSON.stringify({
-				categoryId: input.categoryId ?? null,
 				endDate: input.endDate ?? null,
 				financialAccountId: input.financialAccountId ?? null,
 				search: input.search?.trim() ?? null,
 				source: input.source ?? null,
 				startDate: input.startDate ?? null,
+				tag: input.tag ?? null,
 				type: input.type ?? null,
 				userId: userId ?? null,
 				...(view?.includeShared ? { view: view.key } : {}),
@@ -224,8 +224,7 @@ WITH combined AS (
        FROM "DebtSplitParticipant" participant
        JOIN "DebtPerson" person ON person."id" = participant."debtPersonId"
        WHERE participant."debtSplitId" = debt_split."id"),
-      (SELECT string_agg(tag."name", ' ') FROM "TagAssignment" assignment
-       JOIN "Category" tag ON tag."id" = assignment."categoryId"
+      (SELECT string_agg(assignment."tag", ' ') FROM "TagAssignment" assignment
        WHERE assignment."entityType" = 'TRANSACTION' AND assignment."entityId" = t."id")) AS search_text
   FROM "Transaction" t
   LEFT JOIN "FinancialAccount" origin ON origin."id" = t."originFinancialAccountId"
@@ -279,8 +278,7 @@ WITH combined AS (
        FROM "DebtSplitParticipant" participant
        JOIN "DebtPerson" person ON person."id" = participant."debtPersonId"
        WHERE participant."debtSplitId" = debt_split."id"),
-      (SELECT string_agg(tag."name", ' ') FROM "TagAssignment" assignment
-       JOIN "Category" tag ON tag."id" = assignment."categoryId"
+      (SELECT string_agg(assignment."tag", ' ') FROM "TagAssignment" assignment
        WHERE assignment."entityType" = 'CREDIT_PURCHASE' AND assignment."entityId" = purchase."purchaseId")) AS search_text
   FROM "CreditConsumption" purchase
   LEFT JOIN "CreditPurchaseRecord" purchase_record ON purchase_record."id"=purchase."purchaseId"
@@ -300,7 +298,7 @@ WHERE ($2::date IS NULL OR "date" >= $2::date)
   AND ($4::text IS NULL OR "type" = $4::text)
   AND ($5::text IS NULL OR EXISTS (
     SELECT 1 FROM "TagAssignment" assignment
-    WHERE assignment."entityId" = CASE WHEN combined."sourceRank"=0 THEN combined."id" ELSE COALESCE((SELECT "purchaseId" FROM "CreditEntryReference" WHERE "id"=combined."id"),combined."id") END AND assignment."categoryId" = $5::text
+    WHERE assignment."entityId" = CASE WHEN combined."sourceRank"=0 THEN combined."id" ELSE COALESCE((SELECT "purchaseId" FROM "CreditEntryReference" WHERE "id"=combined."id"),combined."id") END AND assignment."tag" = $5::text
       AND assignment."entityType" = CASE WHEN combined."sourceRank" = 0 THEN 'TRANSACTION' ELSE 'CREDIT_PURCHASE' END
   ))
   AND ($6::text IS NULL OR "originFinancialAccountId" = $6::text OR "destinationFinancialAccountId" = $6::text)
@@ -336,7 +334,7 @@ export async function listTransactionsPage(
 	let sql = input.search?.trim()
 		? listSql
 		: listSql.replace(/ {4}concat_ws\(' ',[\s\S]*?\) AS search_text/g, "NULL::text AS search_text");
-	if (!input.search?.trim() && !input.categoryId && !input.source) {
+	if (!input.search?.trim() && !input.tag && !input.source) {
 		const candidates = `WITH candidates AS MATERIALIZED (
 			SELECT * FROM (
 				SELECT t."id", t."date", t."createdAt", 0 AS "sourceRank"
@@ -373,7 +371,7 @@ export async function listTransactionsPage(
 		input.startDate ?? null,
 		input.endDate ?? null,
 		input.type ?? null,
-		input.categoryId ?? null,
+		input.tag ?? null,
 		input.financialAccountId ?? null,
 		input.visibility ?? null,
 		input.source ?? null,

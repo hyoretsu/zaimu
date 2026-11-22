@@ -59,7 +59,7 @@ const initialDraft = (recurrence?: Recurrence, currency = "BRL"): UnifiedRecurri
 	ownerId: "",
 	startDate: recurrence?.startDate ?? getLocalDateKey(),
 	storeName: recurrence?.storeName ?? "",
-	tagIds: recurrence?.tagIds ?? [],
+	tags: recurrence?.tags ?? [],
 	unit: recurrence?.unit ?? "MONTH",
 });
 type RecurringRecovery = RecurringSaveRecovery<UnifiedRecurringDraft, DebtSplitInput>;
@@ -251,7 +251,7 @@ export function CreateRecurringDialog({
 									: null,
 								startDate: draft.startDate,
 								storeName: draft.storeName || null,
-								tagIds: draft.tagIds,
+								tags: draft.tags,
 								unit: draft.unit as RecurrenceUnit,
 							} satisfies RecurrenceInput;
 							if (!completedWrite) {

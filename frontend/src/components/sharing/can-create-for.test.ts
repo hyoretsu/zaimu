@@ -3,7 +3,6 @@ import type { DataShareRule } from "@/lib/api/data-shares";
 import { canCreateFor } from "./can-create-for";
 
 const rule = (overrides: Partial<DataShareRule>): DataShareRule => ({
-	categoryId: null,
 	entityId: null,
 	entityType: null,
 	id: crypto.randomUUID(),
@@ -12,6 +11,7 @@ const rule = (overrides: Partial<DataShareRule>): DataShareRule => ({
 	permission: "EDIT",
 	resourceType: null,
 	scope: "ALL",
+	tag: null,
 	...overrides,
 });
 const share = (...rules: DataShareRule[]) => ({ rules });
@@ -91,7 +91,7 @@ describe("canCreateFor", () => {
 		const scoped = share(
 			rule({ entityId: "loan", entityType: "LOAN", scope: "ENTITY" }),
 			rule({ entityId: "acc", entityType: "FINANCIAL_ACCOUNT", scope: "ENTITY" }),
-			rule({ categoryId: "tag", scope: "TAG" }),
+			rule({ scope: "TAG", tag: "tag" }),
 		);
 		for (const kind of ["BUDGET", "FINANCIAL_ACCOUNT", "LOAN", "RECURRENCE"] as const)
 			expect(canCreateFor(scoped, kind)).toBe(false);

@@ -2,15 +2,15 @@ import { creditBookEntries } from "@zaimu/finance/credit-book";
 import { importedAnticipation, withImportedAnticipation } from "@zaimu/finance/imported-anticipation";
 import Elysia, { t } from "elysia";
 import { assertCreditCardOwnership, requireUserId } from "~/modules/auth";
-import {
-	assertTagOwnership,
-	getTagsByEntity,
-	replaceEntityTags,
-	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
 import { readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
 import { ApproveImportItemBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
+import {
+	getTagsByEntity,
+	normalizeTags,
+	replaceEntityTags,
+	tagEntityType,
+} from "~/modules/tags/application/tag-assignments";
 import { enqueueImportBatch, getImportBatch } from "~/modules/transaction-imports/application/jobs";
 import {
 	BatchUploadAccepted,
@@ -263,8 +263,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					totalAmount
 			)
 				throw new HttpException("Impostos devem ter nome e não podem exceder o total da compra", 400);
-			const tagIds =
-				body.tagIds === undefined ? undefined : await assertTagOwnership(body.tagIds, userId);
+			const tags = body.tags === undefined ? undefined : normalizeTags(body.tags);
 			const description = preserveFinancedOperation(
 				current.description,
 				body.description?.trim() ?? current.description,
@@ -312,13 +311,14 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					.where((fields, functions) => functions.eq(fields.id, current.id))
 					.build(),
 			);
-			if (tagIds) {
+			if (tags) {
 				const currentTags = await getTagsByEntity(importItemTagEntityType, [current.id]);
-				if (tagIds.length || currentTags.has(current.id))
+				if (tags.length || currentTags.has(current.id))
 					await replaceEntityTags({
 						entityIds: [current.id],
 						entityType: importItemTagEntityType,
-						tagIds,
+						tags,
+						userId,
 					});
 			}
 			if (body.debtSplit !== undefined)
@@ -399,17 +399,12 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 			const itemTags = await getTagsByEntity(importItemTagEntityType, [item.id]);
 			const duplicateTags = await getTagsByEntity(tagEntityType.creditPurchase, [duplicate.id]);
 			const source = <T>(
-				field: "debtSplit" | "description" | "purchaseDate" | "storeName" | "tagIds" | "time",
+				field: "debtSplit" | "description" | "purchaseDate" | "storeName" | "tags" | "time",
 				imported: T,
 				existing: T,
 			) => (body.sources?.[field] === "duplicate" ? existing : imported);
-			const tagIds = await assertTagOwnership(
-				source(
-					"tagIds",
-					(itemTags.get(item.id) ?? []).map(tag => tag.id),
-					(duplicateTags.get(duplicate.id) ?? []).map(tag => tag.id),
-				),
-				userId,
+			const tags = normalizeTags(
+				source("tags", itemTags.get(item.id) ?? [], duplicateTags.get(duplicate.id) ?? []),
 			);
 			const debtSplit = source(
 				"debtSplit",
@@ -440,7 +435,12 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					.where((fields, functions) => functions.eq(fields.id, item.id))
 					.build(),
 			);
-			await replaceEntityTags({ entityIds: [item.id], entityType: importItemTagEntityType, tagIds });
+			await replaceEntityTags({
+				entityIds: [item.id],
+				entityType: importItemTagEntityType,
+				tags,
+				userId,
+			});
 			await replaceDebtSplit({
 				amount: Number(item.totalAmount),
 				split: item.isStatementCharge ? null : (debtSplit ?? null),

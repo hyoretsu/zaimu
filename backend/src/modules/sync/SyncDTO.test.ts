@@ -33,7 +33,6 @@ test("sync accepts legacy debt events and retains explicit native currency", asy
 test("sync serializes SQL dates and numbers against concrete entity schemas", async () => {
 	const { serializeSyncReturn } = await import("./SyncDTO");
 	const empty = {
-		categories: [],
 		creditBooks: [],
 		creditCardStatements: [],
 		creditCards: [],

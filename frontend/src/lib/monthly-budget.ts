@@ -1,3 +1,5 @@
+import { MAX_TAG_LENGTH, normalizeTag } from "./tags";
+
 type RemoteMonthlyBudget = import("./api").GetMonthlyBudgetsResponse[number];
 export type MonthlyBudget = Omit<RemoteMonthlyBudget, "createdAt" | "updatedAt" | "deletedAt"> & {
 	createdAt?: string;
@@ -23,11 +25,13 @@ export function validateMonthlyBudget(input: MonthlyBudgetInput): MonthlyBudgetI
 		throw new Error("Informe meses válidos.");
 	if (input.endMonth && input.endMonth < input.startMonth)
 		throw new Error("O mês final deve ser igual ou posterior ao inicial.");
-	if (input.source === "TAG" && !input.categoryId) throw new Error("Selecione uma tag.");
+	const tag = input.tag === null || input.tag === undefined ? "" : normalizeTag(input.tag);
+	if (input.source === "TAG" && !tag) throw new Error("Selecione uma tag.");
+	if (tag.length > MAX_TAG_LENGTH) throw new Error("A tag deve ter até 50 caracteres.");
 	return {
 		...input,
 		amount,
-		categoryId: input.source === "TAG" ? input.categoryId : null,
 		name: input.name.trim(),
+		tag: input.source === "TAG" ? tag : null,
 	};
 }

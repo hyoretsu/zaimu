@@ -11,7 +11,7 @@ import {
 	LuUsersRound,
 } from "react-icons/lu";
 import { AppBadge } from "@/components/ui/AppBadge";
-import type { FinancialAccount, Tag } from "@/lib/api";
+import type { FinancialAccount } from "@/lib/api";
 import { getTransactionAccountTypeLabel } from "@/lib/financial-account";
 import { CreditCardPaymentInvoiceLabel } from "./CreditCardPaymentInvoiceLabel";
 
@@ -41,7 +41,7 @@ export function TransactionBadges({
 	isSynced?: boolean;
 	isRecurring?: boolean;
 	storeName?: string | null;
-	tags?: Tag[];
+	tags?: string[];
 }) {
 	return (
 		<ul
@@ -155,14 +155,9 @@ export function TransactionBadges({
 				</li>
 			) : null}
 			{tags?.map(tag => (
-				<li className="min-w-0" key={tag.id}>
+				<li className="min-w-0" key={tag}>
 					<AppBadge variant="outline">
-						<span
-							aria-hidden="true"
-							className="size-2 shrink-0 rounded-full"
-							style={{ backgroundColor: tag.color || "var(--primary)" }}
-						/>
-						<span className="truncate">{tag.name}</span>
+						<span className="truncate">{tag}</span>
 					</AppBadge>
 				</li>
 			))}

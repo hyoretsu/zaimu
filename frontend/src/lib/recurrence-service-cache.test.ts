@@ -15,7 +15,6 @@ const record = {
 	name: "Receipt",
 	needsConfiguration: false,
 	startDate: "2026-10-01",
-	tagIds: [],
 	tags: [],
 	unit: "DAY",
 	updatedAt: "2026-10-01T00:00:00Z",

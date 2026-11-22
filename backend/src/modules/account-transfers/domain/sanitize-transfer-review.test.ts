@@ -5,7 +5,6 @@ test("scrubs embedded private links while preserving financial evidence and move
 		sanitizeTransferReview(
 			{
 				amount: 123,
-				categoryId: "old-tag",
 				debtSplit: { amount: 10, personId: "person" },
 				description: "private",
 				externalId: "private",
@@ -13,15 +12,13 @@ test("scrubs embedded private links while preserving financial evidence and move
 				purchaseId: "moved",
 				userId: "sender",
 			},
-			new Set(["sender", "private", "old-tag"]),
+			new Set(["sender", "private"]),
 			new Set(["moved"]),
-			new Map([["old-tag", "new-tag"]]),
 			"sender",
 			"recipient",
 		),
 	).toEqual({
 		amount: 123,
-		categoryId: "new-tag",
 		debtSplit: null,
 		description: "private",
 		externalId: "private",

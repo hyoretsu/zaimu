@@ -56,7 +56,7 @@ interface PurchaseDraft {
 	statementDate?: string | null;
 	targetAmount?: number | null;
 	time?: string | null;
-	tagIds?: string[];
+	tags?: string[];
 	totalAmount: number;
 }
 
@@ -103,7 +103,7 @@ export function CreatePurchaseDialog({
 		if (!open) return;
 		setTime(getCurrentLocalTime());
 	}, [open]);
-	const [tagIds, setTagIds] = useState<string[]>([]);
+	const [tags, setTags] = useState<string[]>([]);
 	const [storeName, setStoreName] = useState("");
 	const [cardId, setCardId] = useState(initialCardId ?? "");
 	const incomingShares = useIncomingShares();
@@ -177,7 +177,7 @@ export function CreatePurchaseDialog({
 		setDate(getLocalDateKey());
 		setStatementDate(null);
 		setTime(getCurrentLocalTime());
-		setTagIds([]);
+		setTags([]);
 		setStoreName("");
 		setCardId(initialCardId ?? "");
 	};
@@ -208,7 +208,7 @@ export function CreatePurchaseDialog({
 					? resolvePurchaseStatement(statementOptions, statementDate)
 					: null,
 			storeName: storeName.trim() || undefined,
-			tagIds,
+			tags,
 			targetAmount: isForeignCurrency && hasValidTargetAmount ? parsedTargetAmount : undefined,
 			time: time || null,
 			totalAmount: total,
@@ -406,7 +406,7 @@ export function CreatePurchaseDialog({
 									</div>
 								) : null
 							}
-							tags={<TagPicker onValueChange={setTagIds} value={tagIds} />}
+							tags={<TagPicker onValueChange={setTags} value={tags} />}
 							targetAmount={
 								<PurchaseTargetAmountField
 									date={date}

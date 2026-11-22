@@ -17,7 +17,7 @@ describe("monthly budget validation", () => {
 		expect(() => validateMonthlyBudgetFields({ ...budget, source: "TAG" })).toThrow();
 	});
 	test("non-tag plans cannot include a tag", () => {
-		expect(() => validateMonthlyBudgetFields({ ...budget, categoryId: "tag" })).toThrow();
+		expect(() => validateMonthlyBudgetFields({ ...budget, tag: "tag" })).toThrow();
 	});
 	test("blank names supported for every planning source", () => {
 		for (const name of ["", "  "]) {
@@ -25,9 +25,9 @@ describe("monthly budget validation", () => {
 				expect(() =>
 					validateMonthlyBudgetFields({
 						...budget,
-						categoryId: source === "TAG" ? "tag" : null,
 						name,
 						source,
+						tag: source === "TAG" ? "tag" : null,
 					}),
 				).not.toThrow();
 		}
@@ -42,12 +42,14 @@ describe("monthly budget validation", () => {
 
 test("savings plans need no tag and reject tagged savings", () => {
 	expect(() => validateMonthlyBudgetFields({ ...budget, source: "RESERVE" })).not.toThrow();
-	expect(() => validateMonthlyBudgetFields({ ...budget, categoryId: "tag", source: "RESERVE" })).toThrow();
+	expect(() => validateMonthlyBudgetFields({ ...budget, source: "RESERVE", tag: "tag" })).toThrow();
 });
 
 test("only uncategorized budgets allow no planned amount", () => {
 	for (const amount of [undefined, null, 0]) {
-		expect(() => validateMonthlyBudgetFields({ ...budget, amount, source: "UNCATEGORIZED" })).not.toThrow();
+		expect(() =>
+			validateMonthlyBudgetFields({ ...budget, amount, source: "UNCATEGORIZED" }),
+		).not.toThrow();
 		expect(() => validateMonthlyBudgetFields({ ...budget, amount, source: "CUSTOM" })).toThrow();
 	}
 });

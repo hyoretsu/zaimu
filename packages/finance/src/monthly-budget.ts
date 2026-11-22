@@ -4,7 +4,7 @@ export interface MonthlyBudget {
 	id: string;
 	name: string;
 	source: "TAG" | "STATEMENTS" | "CUSTOM" | "RESERVE" | "UNCATEGORIZED";
-	categoryId: string | null;
+	tag: string | null;
 	parentBudgetId?: string | null;
 	amount: number;
 	currency: string;
@@ -14,12 +14,12 @@ export interface MonthlyBudget {
 /** Single-month records override the recurring plan with the same origin and currency.
  * Title expenses and savings reserves use their name as their planning identity. */
 export function sameBudgetPlan(
-	a: Pick<MonthlyBudget, "source" | "categoryId" | "currency" | "name">,
-	b: Pick<MonthlyBudget, "source" | "categoryId" | "currency" | "name">,
+	a: Pick<MonthlyBudget, "source" | "tag" | "currency" | "name">,
+	b: Pick<MonthlyBudget, "source" | "tag" | "currency" | "name">,
 ) {
 	return (
 		a.source === b.source &&
-		a.categoryId === b.categoryId &&
+		a.tag === b.tag &&
 		a.currency === b.currency &&
 		(!["CUSTOM", "RESERVE", "UNCATEGORIZED"].includes(a.source) || a.name === b.name)
 	);
@@ -33,7 +33,7 @@ export interface BudgetCommitment {
 	amount: number;
 	currency: string;
 	date: string;
-	tagIds?: readonly string[];
+	tags?: readonly string[];
 	cardPayment?: boolean;
 	type: string;
 }
@@ -50,9 +50,7 @@ export function matchesBudgetCommitment(budget: MonthlyBudget, row: BudgetCommit
 	if (row.type !== "EXPENSE") return false;
 	return budget.source === "STATEMENTS"
 		? Boolean(row.cardPayment)
-		: budget.source === "TAG" &&
-				!row.cardPayment &&
-				Boolean(row.tagIds?.includes(budget.categoryId ?? ""));
+		: budget.source === "TAG" && !row.cardPayment && Boolean(row.tags?.includes(budget.tag ?? ""));
 }
 export interface MonthlyBudgetItem extends MonthlyBudget {
 	plannedAmount: number;

@@ -1,7 +1,6 @@
 import { createEventEnvelope } from "~/shared/application/events";
 
 const domains: Record<string, string> = {
-	categories: "category",
 	creditBooks: "creditCard",
 	creditCardStatements: "creditCard",
 	creditCards: "creditCard",

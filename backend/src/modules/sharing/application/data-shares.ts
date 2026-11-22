@@ -29,8 +29,8 @@ export async function listDataShares(userId: string): Promise<DataShareReturn[]>
 	);
 	if (!shares.length) return [];
 	const rules = await queryRaw<DataShareRuleReturn & { shareId: string }>(
-		`SELECT rule."id",rule."shareId",rule."scope",rule."resourceType",rule."institutionId",rule."entityType",rule."entityId",rule."categoryId",rule."permission",
-			COALESCE(institution."name",account."name",card_institution."name",loan."lender",budget."name",recurrence."name",tag."name") AS "label"
+		`SELECT rule."id",rule."shareId",rule."scope",rule."resourceType",rule."institutionId",rule."entityType",rule."entityId",rule."tag",rule."permission",
+			COALESCE(institution."name",account."name",card_institution."name",loan."lender",budget."name",recurrence."name",rule."tag") AS "label"
 		FROM "DataShareRule" rule
 		LEFT JOIN "FinancialInstitution" institution ON institution."id"=rule."institutionId"
 		LEFT JOIN "FinancialAccount" account ON rule."entityType"='FINANCIAL_ACCOUNT' AND account."id"=rule."entityId"
@@ -38,7 +38,6 @@ export async function listDataShares(userId: string): Promise<DataShareReturn[]>
 		LEFT JOIN "Loan" loan ON rule."entityType"='LOAN' AND loan."id"=rule."entityId"
 		LEFT JOIN "MonthlyBudget" budget ON rule."entityType"='BUDGET' AND budget."id"=rule."entityId"
 		LEFT JOIN "Recurrence" recurrence ON rule."entityType"='RECURRENCE' AND recurrence."id"=rule."entityId"
-		LEFT JOIN "Category" tag ON tag."id"=rule."categoryId"
 		WHERE rule."shareId"=ANY($1::varchar[])
 		ORDER BY CASE rule."scope" WHEN 'ALL' THEN 0 WHEN 'RESOURCE_TYPE' THEN 1 WHEN 'INSTITUTION' THEN 2 WHEN 'ENTITY' THEN 3 ELSE 4 END,rule."resourceType","label",rule."id"`,
 		[shares.map(share => share.id)],
@@ -78,7 +77,6 @@ async function assertRuleTargets(ownerId: string, rules: readonly NormalizedShar
 			);
 			if (!rows.length) throw new HttpException("Instituição não encontrada", 404);
 		}
-		if (rule.categoryId) await assertOwned("Category", rule.categoryId, "Tag não encontrada");
 		if (rule.entityType === "BUDGET")
 			await assertOwned(
 				"MonthlyBudget",
@@ -96,7 +94,7 @@ async function assertRuleTargets(ownerId: string, rules: readonly NormalizedShar
 async function insertRules(shareId: string, rules: readonly NormalizedShareRule[]) {
 	for (const rule of rules)
 		await queryRaw(
-			`INSERT INTO "DataShareRule" ("id","shareId","scope","resourceType","institutionId","entityType","entityId","categoryId","permission") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+			`INSERT INTO "DataShareRule" ("id","shareId","scope","resourceType","institutionId","entityType","entityId","tag","permission") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
 			[
 				crypto.randomUUID(),
 				shareId,
@@ -105,7 +103,7 @@ async function insertRules(shareId: string, rules: readonly NormalizedShareRule[
 				rule.institutionId,
 				rule.entityType,
 				rule.entityId,
-				rule.categoryId,
+				rule.tag,
 				rule.permission,
 			],
 		);

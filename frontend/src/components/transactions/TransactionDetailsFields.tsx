@@ -56,7 +56,7 @@ export function TransactionDetailsFields({
 	onTimeChange,
 	onDescriptionChange,
 	onStoreNameChange,
-	onTagIdsChange,
+	onTagsChange,
 	onTypeChange,
 	showDescription = true,
 	showTags = true,
@@ -65,7 +65,7 @@ export function TransactionDetailsFields({
 	isHidden = false,
 	includeYield = false,
 	showType = true,
-	tagIds,
+	tags,
 	time,
 	type,
 }: {
@@ -97,7 +97,7 @@ export function TransactionDetailsFields({
 	onTimeChange: (time: string) => void;
 	onDescriptionChange: (description: string) => void;
 	onStoreNameChange: (storeName: string) => void;
-	onTagIdsChange: (tagIds: string[]) => void;
+	onTagsChange: (tags: string[]) => void;
 	onTypeChange: (type: TransactionFormType) => void;
 	showDescription?: boolean;
 	showTags?: boolean;
@@ -106,7 +106,7 @@ export function TransactionDetailsFields({
 	isHidden?: boolean;
 	includeYield?: boolean;
 	showType?: boolean;
-	tagIds: string[];
+	tags: string[];
 	time: string;
 	type: TransactionFormType;
 }) {
@@ -290,7 +290,7 @@ export function TransactionDetailsFields({
 					value={time}
 				/>
 			</FormFieldRow>
-			{showTags ? <TagPicker onValueChange={onTagIdsChange} value={tagIds} /> : null}
+			{showTags ? <TagPicker onValueChange={onTagsChange} value={tags} /> : null}
 			{onIsHiddenChange ? (
 				<CheckboxField
 					align="start"

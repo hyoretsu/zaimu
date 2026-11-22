@@ -15,7 +15,7 @@ import { formatLocalDate, formatLocalTime } from "@/lib/date";
 import { formatDebtSplitNames } from "@/lib/debt-split";
 
 export type CreditPurchaseReconciliationField =
-	"debtSplit" | "description" | "purchaseDate" | "storeName" | "tagIds" | "time";
+	"debtSplit" | "description" | "purchaseDate" | "storeName" | "tags" | "time";
 export type CreditPurchaseReconciliationSources = Partial<
 	Record<CreditPurchaseReconciliationField, "duplicate" | "imported">
 >;
@@ -31,7 +31,7 @@ const fields: Field[] = [
 	{ key: "storeName", label: "Loja" },
 	{ key: "purchaseDate", label: "Data" },
 	{ key: "time", label: "Horário" },
-	{ key: "tagIds", label: "Tags" },
+	{ key: "tags", label: "Tags" },
 	{ key: "debtSplit", label: "Dívida" },
 ];
 function formatExistingPurchase(candidate: CreditCardImportPurchaseDuplicate, currencyCode: string) {
@@ -86,8 +86,7 @@ export function CreditPurchaseReconciliationDialog({
 		const record = source === "imported" ? item : duplicate;
 		if (field === "purchaseDate") return formatLocalDate(record.purchaseDate);
 		if (field === "time") return formatLocalTime(record.time ?? undefined) ?? "Não informado";
-		if (field === "tagIds")
-			return record.tags.length ? record.tags.map(tag => tag.name).join(", ") : "Sem tags";
+		if (field === "tags") return record.tags.length ? record.tags.join(", ") : "Sem tags";
 		if (field === "debtSplit") return formatDebtSplitNames(record.debtSplit) ?? "Sem dívida";
 		return record[field] || "Não informado";
 	};

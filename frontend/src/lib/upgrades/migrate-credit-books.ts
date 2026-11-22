@@ -42,7 +42,7 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 				LocalData<CreditCardStatement>[]
 			>,
 			request(tx.objectStore("scoped-creditPurchases").getAll()) as Promise<
-				LocalData<CreditPurchase & { categoryId?: string | null }>[]
+				LocalData<CreditPurchase & { categoryId?: string | null; tagIds?: string[] }>[]
 			>,
 			request(tx.objectStore("scoped-accounts").getAll()) as Promise<LocalData<FinancialAccount>[]>,
 		]);
@@ -54,10 +54,15 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 			if (
 				!statement ||
 				!cards.some(
-					c => c.ownerKey === row.ownerKey && c.data.id === statement.data.creditCardId && !c.deleted,
+					c =>
+						c.ownerKey === row.ownerKey &&
+						c.data.id === statement.data.creditCardId &&
+						!c.deleted,
 				)
 			)
-				throw new Error("Compra legada sem cartão ou fatura válida. Originais preservados para correção.");
+				throw new Error(
+					"Compra legada sem cartão ou fatura válida. Originais preservados para correção.",
+				);
 		}
 		for (const owner of owners) {
 			const marker = key(owner, "normalized-credit-books-v1");
@@ -69,7 +74,9 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 				);
 				const ids = new Set(cardStatements.map(row => row.data.id));
 				const source = rows.filter(row => row.ownerKey === owner && ids.has(row.data.statementId));
-				const existingBook = await request(tx.objectStore("scoped-creditBooks").get(key(owner, card.id)));
+				const existingBook = await request(
+					tx.objectStore("scoped-creditBooks").get(key(owner, card.id)),
+				);
 				if (existingBook) {
 					if (source.length)
 						throw new Error(
@@ -89,7 +96,13 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 						creditCardId: card.id,
 						purchaseDate: row.data.purchaseDate.slice(0, 10),
 						storeName: row.data.storeName ?? null,
-						tagIds: row.data.tagIds ?? [],
+						// Category ids until the text tags upgrade resolves them to names.
+						tags: [
+							...new Set([
+								...(row.data.tagIds ?? []),
+								...(row.data.categoryId ? [row.data.categoryId] : []),
+							]),
+						],
 					})),
 					cardStatements.map(row => ({
 						id: row.data.id,
@@ -106,7 +119,8 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 						ignoreStatementsBefore: card.ignoreStatementsBefore?.slice(0, 10) ?? null,
 						institutionId: account?.institutionId ?? null,
 						refundPolicy: null,
-						statementClosingInclusive: account?.institution?.creditStatementClosingInclusive ?? false,
+						statementClosingInclusive:
+							account?.institution?.creditStatementClosingInclusive ?? false,
 						statementDay: card.statementDay,
 						userId: owner.split(":").slice(1).join(":"),
 					},
@@ -117,8 +131,7 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 						externalId:
 							(
 								active.find(row => row.localId === ch.id)?.data as
-									| (CreditPurchase & { externalId?: string })
-									| undefined
+									(CreditPurchase & { externalId?: string }) | undefined
 							)?.externalId ?? null,
 						isSettled: active.find(row => row.localId === ch.id)?.data.isSettled ?? false,
 						settledByPurchaseId: ch.settledByPurchaseId ?? null,
@@ -126,7 +139,11 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 					})),
 					deletedPurchaseIds: source
 						.filter(
-							row => row.deleted && !row.data.parentId && !row.data.isRefund && !row.data.isStatementCharge,
+							row =>
+								row.deleted &&
+								!row.data.parentId &&
+								!row.data.isRefund &&
+								!row.data.isStatementCharge,
 						)
 						.map(row => row.localId),
 					installments: migration.installments.map(i => ({
@@ -141,23 +158,31 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 							cashbackAccountId: original.cashbackAccountId ?? null,
 							cashbackAmount: original.cashbackAmount ?? null,
 							cashbackYieldPeriod: original.cashbackYieldPeriod ?? null,
-							cashbackYieldReferencePercentage: original.cashbackYieldReferencePercentage ?? null,
+							cashbackYieldReferencePercentage:
+								original.cashbackYieldReferencePercentage ?? null,
 							cashbackYieldReferenceRate: original.cashbackYieldReferenceRate ?? null,
 							createdAt:
 								(original as CreditPurchase & { createdAt?: string }).createdAt ??
 								new Date(cardRow.modifiedAt).toISOString(),
 							debtSplitRule: original.debtSplit ?? null,
-							externalId: (original as CreditPurchase & { externalId?: string }).externalId ?? null,
+							externalId:
+								(original as CreditPurchase & { externalId?: string }).externalId ?? null,
 							feeAmount: original.feeAmount ?? null,
 							feeDescription: original.feeDescription ?? null,
 							installmentImportedNumbers: migration.installments
 								.filter(i => i.purchaseId === p.id && i.hasImportedAmount)
 								.map(i => i.number),
 							installmentStatementDates: p.installmentAmountsCents.map((_, index) => {
-								const i = migration.installments.find(i => i.purchaseId === p.id && i.number === index + 1);
-								const s = i && cardStatements.find(row => row.data.id === i.statementId)?.data;
+								const i = migration.installments.find(
+									i => i.purchaseId === p.id && i.number === index + 1,
+								);
+								const s =
+									i && cardStatements.find(row => row.data.id === i.statementId)?.data;
 								return s
-									? { dueDate: s.dueDate.slice(0, 10), statementDate: s.statementDate.slice(0, 10) }
+									? {
+											dueDate: s.dueDate.slice(0, 10),
+											statementDate: s.statementDate.slice(0, 10),
+										}
 									: null;
 							}),
 							recurrenceId:
@@ -186,7 +211,8 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 								(row.data as CreditPurchase & { createdAt?: string }).createdAt ??
 								new Date(row.modifiedAt).toISOString(),
 							deletedAt: null,
-							externalId: (row.data as CreditPurchase & { externalId?: string }).externalId ?? null,
+							externalId:
+								(row.data as CreditPurchase & { externalId?: string }).externalId ?? null,
 							time: row.data.time ?? null,
 							updatedAt:
 								(row.data as CreditPurchase & { updatedAt?: string }).updatedAt ??

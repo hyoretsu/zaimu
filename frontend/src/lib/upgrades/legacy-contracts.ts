@@ -1,4 +1,16 @@
-import type { DebtSplit, Tag } from "../api";
+import type { DebtSplit } from "../api";
+
+/** Tags used to be category rows referenced by id; kept only to read old local data. */
+export interface LegacyTag {
+	color?: null | string;
+	icon?: null | string;
+	id: string;
+	name: string;
+}
+export interface LegacyCategory extends LegacyTag {
+	parentId?: null | string;
+	userId?: string;
+}
 export interface Salary {
 	id: string;
 	userId: string;
@@ -14,7 +26,7 @@ export interface Salary {
 	isActive: boolean;
 	categoryId?: string;
 	tagIds?: string[];
-	tags?: Tag[];
+	tags?: LegacyTag[];
 }
 
 export interface Subscription {
@@ -34,7 +46,7 @@ export interface Subscription {
 	isActive: boolean;
 	categoryId?: string;
 	tagIds?: string[];
-	tags?: Tag[];
+	tags?: LegacyTag[];
 }
 
 export interface RecurringPayment {
@@ -57,7 +69,7 @@ export interface RecurringPayment {
 	updatedAt: string;
 	category?: string;
 	tagIds?: string[];
-	tags?: Tag[];
+	tags?: LegacyTag[];
 	day?: number;
 	type?: "INCOME" | "EXPENSE";
 }

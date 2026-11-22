@@ -42,7 +42,7 @@ type EditableItem = Omit<
 		| "isHidden"
 		| "originFinancialAccountId"
 		| "storeName"
-		| "tagIds"
+		| "tags"
 		| "time"
 		| "type"
 	>,
@@ -61,7 +61,7 @@ const toDraft = (item: TransactionImportItem): EditableItem => ({
 	originFinancialAccountId: item.originFinancialAccountId ?? null,
 	paymentCreditCardId: item.paymentCreditCardId ?? null,
 	storeName: item.storeName ?? "",
-	tagIds: item.tagIds,
+	tags: item.tags,
 	time: formatLocalTime(item.time) ?? "",
 	type: item.type,
 });
@@ -204,8 +204,8 @@ export function EditImportedTransactionDialog({
 								onStoreNameChange={storeName =>
 									setDraft(current => (current ? { ...current, storeName } : current))
 								}
-								onTagIdsChange={tagIds =>
-									setDraft(current => (current ? { ...current, tagIds } : current))
+								onTagsChange={tags =>
+									setDraft(current => (current ? { ...current, tags } : current))
 								}
 								onTimeChange={time =>
 									setDraft(current => (current ? { ...current, time } : current))
@@ -229,7 +229,7 @@ export function EditImportedTransactionDialog({
 								showDescription={draft.type !== "YIELD"}
 								showStore={draft.type === "EXPENSE"}
 								storeName={draft.storeName ?? ""}
-								tagIds={draft.tagIds}
+								tags={draft.tags}
 								time={draft.time ?? ""}
 								type={draft.type}
 							/>

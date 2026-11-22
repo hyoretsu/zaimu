@@ -98,20 +98,6 @@ try {
 				[userId],
 			);
 			await query(
-				`INSERT INTO "Category" ("id", "userId", "name", "color")
-			 SELECT 'perf-category-' || series,
-			        $1,
-			        'Categoria ' || series,
-			        CASE series % 4
-			          WHEN 0 THEN '#2563eb'
-			          WHEN 1 THEN '#16a34a'
-			          WHEN 2 THEN '#dc2626'
-			          ELSE '#9333ea'
-			        END
-			 FROM generate_series(1, 12) AS series`,
-				[userId],
-			);
-			await query(
 				`INSERT INTO "Store" ("id", "userId", "name", "normalizedName")
 			 SELECT 'perf-store-' || lpad(series::text, 4, '0'),
 			        $1,
@@ -276,12 +262,14 @@ try {
 				[userId],
 			);
 			await query(
-				`INSERT INTO "TagAssignment" ("id", "categoryId", "entityType", "entityId")
+				`INSERT INTO "TagAssignment" ("id", "userId", "tag", "entityType", "entityId")
 			 SELECT 'perf-tag-' || lpad(series::text, 10, '0'),
-            'perf-category-' || ((series % 12) + 1),
+			        $1,
+			        'Categoria ' || ((series % 12) + 1),
 			        'TRANSACTION',
 			        'perf-tx-' || lpad(series::text, 10, '0')
 			 FROM generate_series(10, 100000, 10) AS series`,
+				[userId],
 			);
 			await query(
 				`INSERT INTO "DebtConnection" ("id", "requesterId", "recipientId", "status", "respondedAt")

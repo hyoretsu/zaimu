@@ -265,7 +265,7 @@ export async function getGuestDashboardFinancialContext(
 		Omit<ForecastMovement, "date"> & {
 			date: Date;
 			description?: string | null;
-			tagIds?: readonly string[];
+			tags?: readonly string[];
 			yieldIncome?: boolean;
 		}
 	> = [];
@@ -288,7 +288,7 @@ export async function getGuestDashboardFinancialContext(
 					destinationAccountId: recurrence.destinationFinancialAccountId,
 					originAccountId: recurrence.originFinancialAccountId,
 					recurring: true,
-					tagIds: recurrence.tagIds,
+					tags: recurrence.tags,
 					...(recurrence.movement === "CARD_PAYMENT"
 						? {
 								recurringAmount:
@@ -378,7 +378,7 @@ export async function getGuestDashboardFinancialContext(
 			amount: string | number;
 			date: Date;
 			description?: string | null;
-			tagIds?: readonly string[];
+			tags?: readonly string[];
 			yieldIncome?: boolean;
 		}
 	> = [
@@ -432,7 +432,7 @@ export async function getGuestDashboardFinancialContext(
 					originAccountId: item.originFinancialAccountId,
 					recurring: Boolean(item.recurrenceId),
 					recurringAmount: recurringPayments.get(item.id),
-					tagIds: item.tags?.map(tag => tag.id),
+					tags: item.tags,
 					type: item.type as "INCOME" | "EXPENSE" | "TRANSFER",
 				})),
 		)),
@@ -487,7 +487,7 @@ export async function getGuestDashboardFinancialContext(
 		Omit<ForecastMovement, "date"> & {
 			date: Date;
 			description?: string | null;
-			tagIds?: readonly string[];
+			tags?: readonly string[];
 			yieldIncome?: boolean;
 		}
 	> = await Promise.all(

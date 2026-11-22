@@ -140,7 +140,7 @@ export async function replayNormalizedCard(query: RawQuery, cardId: string) {
 		installmentAmountsCents: (plansByPurchase.get(row.id) ?? []).map(plan => cents(plan.amount)),
 		purchaseDate: row.purchaseDate,
 		storeName: row.storeName,
-		tagIds: [],
+		tags: [],
 		totalAmountCents: cents(row.totalAmount),
 	}));
 	const statements = existingStatements.map(statement => ({

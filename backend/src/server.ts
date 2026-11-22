@@ -8,7 +8,6 @@ import {
 } from "./modules/accounts/infra";
 import { inheritAuthSession } from "./modules/auth/session";
 import { createBatchController } from "./modules/batch/infra/elysia/BatchController";
-import { CategoriesController } from "./modules/categories/infra";
 import { CreditCardImportsController } from "./modules/credit-card-imports/infra";
 import { CreditCardsController } from "./modules/creditCards/infra";
 import { CurrenciesController } from "./modules/currencies/infra/CurrenciesController";
@@ -26,6 +25,7 @@ import { ReferenceRateController } from "./modules/reference-rates/infra/Referen
 import { DataSharesController } from "./modules/sharing/infra/DataSharesController";
 import { StoresController } from "./modules/stores/infra";
 import { SyncController } from "./modules/sync";
+import { TagsController } from "./modules/tags/infra";
 import { TaxesController } from "./modules/taxes/TaxesController";
 import { TransactionImportsController } from "./modules/transaction-imports/infra";
 import { TransactionsController } from "./modules/transactions/infra";
@@ -57,7 +57,7 @@ export const server = app.use([
 	LoansController,
 	DebtsController,
 	RecurringController,
-	CategoriesController,
+	TagsController,
 	StoresController,
 	DashboardController,
 	SyncController,

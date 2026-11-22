@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
 	getAdminUsersQueryKey,
 	getBalanceAdjustmentsQueryKey,
-	getCategoriesQueryKey,
 	getCreditCardImportsQueryKey,
 	getCreditCardsByIdStatementsQueryKey,
 	getCreditCardsQueryKey,
@@ -18,6 +17,7 @@ import {
 	getOpenFinanceQueryKey,
 	getRecurringQueryKey,
 	getStoresQueryKey,
+	getTagsQueryKey,
 	getTaxDefinitionsQueryKey,
 	getTransactionImportsQueryKey,
 	getTransactionsQueryKey,
@@ -31,7 +31,6 @@ export const cacheDomainTags = {
 	accountYields: [getFinancialAccountYieldsQueryKey({})[0]],
 	balanceAdjustments: [getBalanceAdjustmentsQueryKey()[0]],
 	budgets: [getMonthlyBudgetsQueryKey()[0]],
-	categories: [getCategoriesQueryKey({})[0]],
 	creditCardImports: [getCreditCardImportsQueryKey()[0]],
 	creditCardStatements: [getCreditCardsByIdStatementsQueryKey({ path: { id: "" } })[0]],
 	creditCards: [getCreditCardsQueryKey()[0]],
@@ -40,6 +39,7 @@ export const cacheDomainTags = {
 	loans: [getLoansQueryKey()[0]],
 	recurring: [getRecurringQueryKey({})[0]],
 	stores: [getStoresQueryKey({})[0]],
+	tags: [getTagsQueryKey({})[0]],
 	transactionImports: [getTransactionImportsQueryKey()[0]],
 	transactions: [getTransactionsQueryKey({})[0]],
 } as const satisfies Record<CacheDomain, readonly string[]>;

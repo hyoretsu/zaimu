@@ -58,7 +58,7 @@ export function EditImportedCreditPurchaseDialog({
 	const [isDebt, setIsDebt] = useState(false);
 	const [purchaseDate, setPurchaseDate] = useState("");
 	const [storeName, setStoreName] = useState("");
-	const [tagIds, setTagIds] = useState<string[]>([]);
+	const [tags, setTags] = useState<string[]>([]);
 	const [totalAmount, setTotalAmount] = useState("");
 	const [time, setTime] = useState("");
 	const [statementDate, setStatementDate] = useState("");
@@ -82,7 +82,7 @@ export function EditImportedCreditPurchaseDialog({
 		setIsStatementCharge(initialData?.isStatementCharge ?? item.isStatementCharge ?? false);
 		setPurchaseDate(initialData?.purchaseDate ?? item.purchaseDate);
 		setStoreName(initialData?.storeName ?? item.storeName ?? "");
-		setTagIds(initialData?.tagIds ?? item.tagIds);
+		setTags(initialData?.tags ?? item.tags);
 		// The reviewed total already contains the taxes; the form edits the amount without them.
 		setTotalAmount(
 			String(
@@ -267,7 +267,7 @@ export function EditImportedCreditPurchaseDialog({
 								</>
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
-							tags={<TagPicker onValueChange={setTagIds} value={tagIds} />}
+							tags={<TagPicker onValueChange={setTags} value={tags} />}
 							taxes={
 								item.installments === 1 &&
 								item.installmentAmount > 0 &&
@@ -348,7 +348,7 @@ export function EditImportedCreditPurchaseDialog({
 								isStatementCharge,
 								purchaseDate,
 								storeName: storeName.trim() || null,
-								tagIds,
+								tags,
 								time: time || null,
 								totalAmount: submittedTotal,
 								...(item.metadataMissing?.includes("calendar")

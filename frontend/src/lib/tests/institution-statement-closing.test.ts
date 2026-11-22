@@ -104,9 +104,9 @@ test("visitor closing-day institution policy reaches purchases and persisted boo
 	await dataService.creditCards.updatePurchase(card.id, original.purchaseId, {
 		...input,
 		purchaseDate: "2026-09-19",
-		tagIds: [],
+		tags: [],
 	});
-	await dataService.creditCards.updatePurchase(card.id, original.purchaseId, { ...input, tagIds: [] });
+	await dataService.creditCards.updatePurchase(card.id, original.purchaseId, { ...input, tags: [] });
 	book = await dataService.creditCards.getBook(card.id);
 	expect(
 		book.statements.find(

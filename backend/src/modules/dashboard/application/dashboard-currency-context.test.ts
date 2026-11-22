@@ -247,13 +247,13 @@ test("overdue foreign invoices request FX only when a monthly plan reserves them
 	data.monthlyBudgets = [
 		{
 			amount: 8500,
-			categoryId: null,
 			currency: "BRL",
 			endMonth: null,
 			id: "invoice",
 			name: "Faturas",
 			source: "STATEMENTS",
 			startMonth: "2026-10",
+			tag: null,
 		},
 	];
 	await dashboardCurrencyContext(data, "BRL", today, true, dependencies, "2026-10-31");

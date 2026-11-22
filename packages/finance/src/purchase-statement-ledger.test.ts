@@ -10,7 +10,7 @@ const purchase: CreditPurchase = {
 	installmentAmountsCents: [10000, 10000, 10000],
 	purchaseDate: "2024-08-10",
 	storeName: "Loja",
-	tagIds: [],
+	tags: [],
 	totalAmountCents: 30000,
 };
 const statements = ["08", "09", "10"].map(month => ({

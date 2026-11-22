@@ -6,7 +6,7 @@ test("consolidates groups by domain and omits unsuccessful groups", () => {
 	const events = syncEvents(
 		"owner",
 		{
-			categories: { synced: 0 },
+			creditCards: { synced: 0 },
 			debtEvents: { synced: 1 },
 			loanPayments: { synced: 3 },
 			loans: { synced: 2 },
@@ -21,7 +21,7 @@ test("consolidates groups by domain and omits unsuccessful groups", () => {
 	expect(loan.userIds).toEqual(["owner"]);
 	expect(debt.userIds).toEqual(["owner", "peer"]);
 	expect(namespacesForEvent(loan)).toContain("loans:installments");
-	expect(namespacesForEvent(loan)).not.toContain("categories:list");
+	expect(namespacesForEvent(loan)).not.toContain("creditCards:list");
 });
 
 test("consolidated sync invalidates each changed transaction detail", () => {

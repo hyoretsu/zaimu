@@ -1,6 +1,4 @@
 export type {
-	CategoryPageReturn as CategoryPage,
-	CategoryReturn as Category,
 	CreditCardImportCreateResultReturn as CreditCardImportCreateResult,
 	CreditCardImportItemReturn as CreditCardImportItem,
 	CreditCardImportPurchaseDuplicateReturn as CreditCardImportPurchaseDuplicate,
@@ -39,7 +37,7 @@ export type {
 	StoredDebtEventReturn as StoredDebtEvent,
 	StorePageReturn as StorePage,
 	StoreReturn as Store,
-	TagReturn as Tag,
+	TagPageReturn as TagPage,
 	TransactionImportCreateResultReturn as TransactionImportCreateResult,
 	TransactionImportDuplicateReasonReturn as TransactionImportDuplicateReason,
 	TransactionImportDuplicateReturn as TransactionImportDuplicate,

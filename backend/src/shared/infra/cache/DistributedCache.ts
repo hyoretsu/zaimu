@@ -9,8 +9,6 @@ export const cacheNamespaces = [
 	"accounts:list",
 	"accounts:rate-history",
 	"accounts:yields",
-	"categories:detail",
-	"categories:list",
 	"credit-cards:overview",
 	"credit-cards:statements",
 	"currencies:preferences",

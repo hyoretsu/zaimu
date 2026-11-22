@@ -41,10 +41,11 @@ export function TransactionFilters({ filters, onChange, onClear, transactions }:
 	const [search, setSearch] = useDebouncedInput(filters.search, value =>
 		onChange({ ...filters, search: value }),
 	);
-	const categories = new Map<string, string>();
+	const tags = new Set<string>();
 	for (const transaction of transactions) {
-		for (const tag of transaction.tags ?? []) categories.set(tag.id, tag.name);
+		for (const tag of transaction.tags ?? []) tags.add(tag);
 	}
+	if (filters.tag !== "all") tags.add(filters.tag);
 	const activeFilterCount = countActiveTransactionFilters(filters);
 	const hasFilters = activeFilterCount > 0;
 	const set = <Key extends keyof TransactionFiltersValue>(key: Key, value: TransactionFiltersValue[Key]) =>
@@ -154,15 +155,15 @@ export function TransactionFilters({ filters, onChange, onClear, transactions }:
 				/>
 				<CustomSelect
 					className="min-w-0"
-					label="Categoria"
-					onValueChange={value => set("categoryId", value)}
+					label="Tag"
+					onValueChange={value => set("tag", value)}
 					options={[
-						{ label: "Todas as categorias", special: true, value: "all" },
-						...[...categories].map(([value, label]) => ({ label, value })),
+						{ label: "Todas as tags", special: true, value: "all" },
+						...[...tags].map(value => ({ label: value, value })),
 					]}
-					placeholder="Todas as categorias"
+					placeholder="Todas as tags"
 					searchable
-					value={filters.categoryId}
+					value={filters.tag}
 				/>
 				{hasFilters ? (
 					<ActionGroup className="col-span-full self-end xl:col-span-4">

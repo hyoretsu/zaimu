@@ -45,9 +45,7 @@ beforeAll(async () => {
 	for (const extension of ["pgcrypto", "pg_trgm", "unaccent"])
 		await client.query(`CREATE EXTENSION IF NOT EXISTS ${extension} WITH SCHEMA public`);
 	await client.query(await sql("../../../../../packages/sql/scripts/account-transfer-guards.sql"));
-	await client.query(
-		await sql("../../../../../packages/sql/migrations/app/20261118T2010_data_sharing/sharing.sql"),
-	);
+	await client.query(await sql("../../../../../packages/sql/scripts/data-sharing.sql"));
 	await client.end();
 	for (const id of [owner, editor, viewer, stranger])
 		await queryRaw(

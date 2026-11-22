@@ -41,7 +41,7 @@ export function getTransactionSearchText(transaction: Transaction) {
 			transaction.creditCardStatementDate?.slice(0, 7).split("-").reverse().join("/"),
 			transaction.installments ? `${transaction.installments}x` : undefined,
 			transaction.installmentAmount,
-			...(transaction.tags?.map(tag => tag.name) ?? []),
+			...(transaction.tags ?? []),
 			...(transaction.debtSplit ? ["Dívida"] : []),
 			...(transaction.debtSplit?.participants.flatMap(participant => [
 				participant.debtPersonName,

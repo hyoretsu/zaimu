@@ -83,6 +83,7 @@ import {
 	scopeValues,
 	viewCacheParameters,
 } from "~/modules/sharing/application/shared-scope";
+import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
 import { pickDeclared } from "~/shared/infra/elysia/pick-declared";
@@ -168,7 +169,7 @@ const PurchaseFields = {
 	installments: t.Optional(t.Integer({ maximum: 48, minimum: 1 })),
 	statementDate: t.Optional(t.Nullable(t.String({ format: "date" }))),
 	storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
-	tagIds: t.Optional(t.Array(t.String(), { maxItems: 20 })),
+	tags: t.Optional(TagList),
 	targetAmount: t.Optional(t.Nullable(t.Number({ exclusiveMinimum: 0 }))),
 	time: t.Optional(t.Nullable(t.String())),
 };
@@ -518,7 +519,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 							? newBookPurchase(book, {
 									...body.purchase,
 									storeName: body.purchase.storeName ?? null,
-									tagIds: body.purchase.tagIds ?? [],
+									tags: body.purchase.tags ?? [],
 								})
 							: null;
 					if (!purchase) throw new HttpException("Compra original não encontrada", 404);
@@ -548,7 +549,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						installments: t.Integer({ maximum: 48, minimum: 1 }),
 						purchaseDate: t.String({ format: "date" }),
 						storeName: t.Optional(t.String()),
-						tagIds: t.Optional(t.Array(t.String())),
+						tags: t.Optional(TagList),
 						totalAmount: t.Number({ exclusiveMinimum: 0 }),
 					}),
 				),
@@ -865,7 +866,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 							installments: body.installments ?? 1,
 							originalAmount: money.originalAmount,
 							storeName: body.storeName ?? null,
-							tagIds: body.tagIds ?? [],
+							tags: body.tags ?? [],
 							time: resolvePurchaseTime(body.time),
 							totalAmount: money.amount,
 							...(await rewardSnapshot(
@@ -1105,7 +1106,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				if (body.description !== undefined) p.description = body.description;
 				if (body.storeName !== undefined) p.storeName = body.storeName;
 				if (body.time !== undefined) p.time = body.time;
-				if (body.tagIds !== undefined) p.tagIds = body.tagIds;
+				if (body.tags !== undefined) p.tags = body.tags;
 				if (body.debtSplit !== undefined)
 					p.debtSplitRule = await convertFixedSplitAtDate(
 						body.debtSplit,

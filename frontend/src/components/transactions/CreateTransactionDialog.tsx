@@ -63,7 +63,7 @@ const initialDraft = (account?: FinancialAccount) => ({
 	paymentAmount: "",
 	paymentCreditCardId: "",
 	storeName: "",
-	tagIds: [] as string[],
+	tags: [] as string[],
 	time: getCurrentLocalTime(),
 	type: (account && account.type !== "CHECKING" ? "TRANSFER" : "EXPENSE") as Transaction["type"] | "YIELD",
 });
@@ -284,7 +284,7 @@ export function CreateTransactionDialog({
 					description: description.trim() || undefined,
 					fees: [] as FinancialFee[],
 					isHidden: draft.isHidden,
-					tagIds: draft.tagIds,
+					tags: draft.tags,
 					time: draft.time || null,
 				};
 				const incomeCurrency = draft.destinationCurrency || draft.currency;
@@ -359,7 +359,7 @@ export function CreateTransactionDialog({
 						: undefined,
 				paymentCreditCardId: draft.paymentCreditCardId || undefined,
 				storeName: draft.type === "EXPENSE" ? draft.storeName.trim() || undefined : undefined,
-				tagIds: draft.tagIds,
+				tags: draft.tags,
 				time: draft.time || null,
 				type: draft.type,
 			});
@@ -476,7 +476,7 @@ export function CreateTransactionDialog({
 								onStoreNameChange={storeName =>
 									setDraft(current => ({ ...current, storeName }))
 								}
-								onTagIdsChange={tagIds => setDraft(current => ({ ...current, tagIds }))}
+								onTagsChange={tags => setDraft(current => ({ ...current, tags }))}
 								onTimeChange={time => setDraft(current => ({ ...current, time }))}
 								onTypeChange={type => {
 									if (type === "TRANSFER") setIsDebt(false);
@@ -494,7 +494,7 @@ export function CreateTransactionDialog({
 								showStore={draft.type === "EXPENSE"}
 								showTags={draft.type !== "TRANSFER" && draft.type !== "YIELD"}
 								storeName={draft.storeName}
-								tagIds={draft.tagIds}
+								tags={draft.tags}
 								time={draft.time}
 								type={draft.type}
 							/>

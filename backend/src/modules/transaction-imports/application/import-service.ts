@@ -1,13 +1,9 @@
 import { assertBalanceAccountOwnership } from "~/modules/auth";
-import {
-	assertTagOwnership,
-	getTagsByEntity,
-	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { financialAccountCurrency } from "~/modules/currencies/application/financial-money";
 import { settleExternalReview } from "~/modules/open-finance/application/review-tracking";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
+import { getTagsByEntity, normalizeTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
 import { db, numeric, queryFirst, queryRaw, queryRows, type SqlExecutor } from "~/shared/infra/sql";
 import { importedMoney } from "./imported-money";
@@ -40,7 +36,9 @@ export async function validateItemAccounts(
 		if (!item.destinationFinancialAccountId) throw new HttpException("Selecione a conta de destino", 400);
 		if (item.destinationFinancialAccountId === item.originFinancialAccountId)
 			throw new HttpException("Escolha contas diferentes para a transferência", 400);
-		await assertBalanceAccountOwnership(item.destinationFinancialAccountId, userId, { allowPoints: true });
+		await assertBalanceAccountOwnership(item.destinationFinancialAccountId, userId, {
+			allowPoints: true,
+		});
 	}
 }
 
@@ -97,16 +95,13 @@ export async function prepareImportItem(item: ImportItemToApprove, userId: strin
 		throw new HttpException("Loja só pode ser informada em saídas", 400);
 	if (item.storeName) await resolveStore(userId, item.storeName);
 	const tags = await getTagsByEntity(importItemTagEntityType, [item.id]);
-	return assertTagOwnership(
-		(tags.get(item.id) ?? []).map(tag => tag.id),
-		userId,
-	);
+	return normalizeTags(tags.get(item.id));
 }
 
 export async function persistImportItem(
 	transaction: SqlExecutor,
 	item: ImportItemToApprove,
-	tagIds: string[],
+	tags: string[],
 	financialAccountId: string,
 	userId: string,
 ) {
@@ -174,13 +169,14 @@ export async function persistImportItem(
 				},
 			]).build(),
 		);
-	if (tagIds.length) {
+	if (tags.length) {
 		await transaction.executeStatement(
 			transaction.db.sql.public.TagAssignment.insert(
-				tagIds.map(categoryId => ({
-					categoryId,
+				tags.map(tag => ({
 					entityId: importedTransaction.id,
 					entityType: "TRANSACTION",
+					tag,
+					userId,
 				})),
 			).build(),
 		);
@@ -191,7 +187,7 @@ export async function persistImportItem(
 export async function persistReconciledImportItem(
 	transaction: SqlExecutor,
 	item: ImportItemToApprove,
-	tagIds: string[],
+	tags: string[],
 	financialAccountId: string,
 ): Promise<ReconciledImportTarget> {
 	await lockImportPayment(item);

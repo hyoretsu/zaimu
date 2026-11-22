@@ -16,7 +16,7 @@ export interface UnifiedRecurringDraft {
 	destinationFinancialAccountId: string;
 	creditCardId: string;
 	storeName: string;
-	tagIds: string[];
+	tags: string[];
 	/** Owner a new recurrence is created for; `""` (or absent) is the signed-in user. */
 	ownerId?: string;
 }

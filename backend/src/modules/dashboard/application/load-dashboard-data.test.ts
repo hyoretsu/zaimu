@@ -105,7 +105,6 @@ const creditRows = (cardId: string, amount: number): DashboardDataRow[] => {
 	return [
 		{
 			data: {
-				categoryId: null,
 				createdAt: "2026-01-10T12:00:00.000Z",
 				creditCardId: cardId,
 				description: "Compra",
@@ -116,6 +115,7 @@ const creditRows = (cardId: string, amount: number): DashboardDataRow[] => {
 				statementDates: [{ dueDate: "2026-02-10", statementDate: "2026-02-01" }],
 				storeName: null,
 				subscriptionOccurrenceDate: null,
+				tag: null,
 				totalAmount: amount,
 				updatedAt: "2026-01-10T12:00:00.000Z",
 			},

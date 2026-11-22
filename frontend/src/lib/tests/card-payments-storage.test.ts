@@ -93,7 +93,7 @@ test("upgrades v5 guest/cache payments and replays the guest service after edits
 				isRefund: false,
 				purchaseDate,
 				statementId,
-				tagIds: [],
+				tags: [],
 				totalAmount,
 			}),
 		);
@@ -108,7 +108,7 @@ test("upgrades v5 guest/cache payments and replays the guest service after edits
 			isRefund: true,
 			purchaseDate: "2024-09-10",
 			statementId: "september",
-			tagIds: [],
+			tags: [],
 			totalAmount: -10,
 		}),
 	);
@@ -157,7 +157,9 @@ test("upgrades v5 guest/cache payments and replays the guest service after edits
 	const repair = recovery.transaction("scoped-transactions", "readwrite");
 	const { requestResult, transactionDone } = await import("../idb");
 	const repairDone = transactionDone(repair);
-	expect(await requestResult(repair.objectStore("scoped-transactions").get(legacy.scopedId))).toEqual(legacy);
+	expect(await requestResult(repair.objectStore("scoped-transactions").get(legacy.scopedId))).toEqual(
+		legacy,
+	);
 	repair.objectStore("scoped-transactions").delete(`${owner}\u0000orphan`);
 	await repairDone;
 	recovery.close();
@@ -196,7 +198,10 @@ test("upgrades v5 guest/cache payments and replays the guest service after edits
 	expect(edited.reduce((sum, row) => sum + row.balanceAmount, 0)).toBe(-20);
 	await storage.localTransactions.delete("payment", owner);
 	expect(
-		(await dataService.creditCards.getStatements("card")).reduce((sum, row) => sum + row.balanceAmount, 0),
+		(await dataService.creditCards.getStatements("card")).reduce(
+			(sum, row) => sum + row.balanceAmount,
+			0,
+		),
 	).toBe(180);
 	const beforeRead = (await storage.localCreditBooks.getById("card", owner))!;
 	await storage.readLocalCreditBook("card", owner);
@@ -228,8 +233,9 @@ test("upgrades v5 guest/cache payments and replays the guest service after edits
 		(await dataService.transactions.getAll({ type: "REFUND" })).map(transaction => transaction.type),
 	).toEqual(["REFUND", "REFUND"]);
 	expect(
-		(await dataService.transactions.getAll({ type: "EXPENSE" })).find(transaction => transaction.id === "p2")
-			?.amount,
+		(await dataService.transactions.getAll({ type: "EXPENSE" })).find(
+			transaction => transaction.id === "p2",
+		)?.amount,
 	).toBe(40);
 	expect(await storage.localCreditBooks.getAll("user:outsider")).toHaveLength(0);
 	const sent = await storage.localCreditBooks.getAll(owner);
@@ -365,11 +371,11 @@ test("upgrades v5 guest/cache payments and replays the guest service after edits
 		"checkpoint-next",
 		owner,
 	);
-	expect((await storage.localAccounts.getById("checkpoint-account", owner))!.data.balanceAdjustments).toEqual(
-		[],
-	);
+	expect(
+		(await storage.localAccounts.getById("checkpoint-account", owner))!.data.balanceAdjustments,
+	).toEqual([]);
 	await storage.localTransactions.delete("checkpoint-next", owner);
-	expect((await storage.localAccounts.getById("checkpoint-account", owner))!.data.balanceAdjustments).toEqual(
-		[],
-	);
+	expect(
+		(await storage.localAccounts.getById("checkpoint-account", owner))!.data.balanceAdjustments,
+	).toEqual([]);
 });

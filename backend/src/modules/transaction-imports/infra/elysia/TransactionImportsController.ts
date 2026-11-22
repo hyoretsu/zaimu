@@ -1,12 +1,5 @@
 import Elysia, { t } from "elysia";
 import { assertBalanceAccountOwnership, requireUserId } from "~/modules/auth";
-import {
-	assertTagOwnership,
-	getTagsByEntity,
-	replaceEntityTags,
-	tagEntityType,
-	type TagSummary,
-} from "~/modules/categories/application/tag-assignments";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { calculateFinancialFees } from "~/modules/currencies/application/financial-fees";
 import {
@@ -30,6 +23,12 @@ import { getStoredRecurrence } from "~/modules/recurring/application/recurrences
 import { ApproveImportItemBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
 import { enqueueAccountsYieldRecalculations } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
+import {
+	getTagsByEntity,
+	normalizeTags,
+	replaceEntityTags,
+	tagEntityType,
+} from "~/modules/tags/application/tag-assignments";
 import { enqueueImportBatch, getImportBatch } from "~/modules/transaction-imports/application/jobs";
 import {
 	BatchUploadAccepted,
@@ -86,7 +85,7 @@ const reconciliationFields = [
 	"destinationFinancialAccountId",
 	"originFinancialAccountId",
 	"storeName",
-	"tagIds",
+	"tags",
 	"time",
 	"type",
 ] as const;
@@ -100,8 +99,7 @@ interface TransferSuggestionCandidate extends TransferSuggestionItem {
 	isHidden?: boolean;
 	originFinancialAccountId?: string | null;
 	storeName?: string | null;
-	tagIds?: string[];
-	tags?: TagSummary[];
+	tags?: string[];
 	time: string | null;
 	transactionImportId: string | null;
 }
@@ -212,7 +210,6 @@ async function getTransferSuggestionPairs(userId: string, itemIds: string[]) {
 		for (const candidate of matched) {
 			const tags = transactionTags.get(candidate.id) ?? [];
 			candidate.debtSplit = debtSplits.get(candidate.id) ?? null;
-			candidate.tagIds = tags.map(tag => tag.id);
 			candidate.tags = tags;
 		}
 	}
@@ -252,7 +249,7 @@ function duplicateReturn(candidate: {
 	originFinancialAccountId: string | null;
 	source: string;
 	storeName: string | null;
-	tags: unknown[];
+	tags: string[];
 	time: string | null;
 	type: string;
 }) {
@@ -553,7 +550,6 @@ async function getImportReturn(
 					duplicates: duplicateCandidates.map(duplicateReturn),
 					fees: item.fees as FinancialFee[],
 					requiresPaymentCard: requiredPaymentItems.has(item.id),
-					tagIds: tags.map(tag => tag.id),
 					tags,
 					transferSuggestions: (duplicateCandidates.length
 						? []
@@ -573,7 +569,6 @@ async function getImportReturn(
 							originFinancialAccountId: counterpart.originFinancialAccountId,
 							source: counterpart.source,
 							storeName: counterpart.storeName,
-							tagIds: counterpart.tagIds ?? [],
 							tags: counterpart.tags ?? [],
 							time: counterpart.time,
 							type: counterpart.type,
@@ -634,10 +629,10 @@ async function approveImport(userId: string, importId: string) {
 	const approvableItems = items.filter(
 		item => !duplicates.get(item.id) && !reconciliationTargetIds.has(item.id),
 	);
-	const tagIdsByItem = new Map<string, string[]>();
+	const tagsByItemInput = new Map<string, string[]>();
 	const debtSplitsByItem = new Map<string, Awaited<ReturnType<typeof getDebtSplitInput>>>();
 	for (const item of approvableItems) {
-		tagIdsByItem.set(item.id, await prepareImportItem(item, userId));
+		tagsByItemInput.set(item.id, await prepareImportItem(item, userId));
 		debtSplitsByItem.set(item.id, await getDebtSplitInput({ transactionImportItemId: item.id }));
 	}
 	const importedTransactions = await withTransaction(async transaction => {
@@ -651,7 +646,7 @@ async function approveImport(userId: string, importId: string) {
 				? await persistReconciledImportItem(
 						transaction,
 						item,
-						tagIdsByItem.get(item.id) ?? [],
+						tagsByItemInput.get(item.id) ?? [],
 						transactionImport.financialAccountId,
 					)
 				: null;
@@ -660,7 +655,7 @@ async function approveImport(userId: string, importId: string) {
 				: await persistImportItem(
 						transaction,
 						item,
-						tagIdsByItem.get(item.id) ?? [],
+						tagsByItemInput.get(item.id) ?? [],
 						transactionImport.financialAccountId,
 						userId,
 					);
@@ -681,7 +676,8 @@ async function approveImport(userId: string, importId: string) {
 			await replaceEntityTags({
 				entityIds: [reconciledTarget.entityId],
 				entityType: reconciledTarget.entityType,
-				tagIds: tagIdsByItem.get(item.id) ?? [],
+				tags: tagsByItemInput.get(item.id) ?? [],
+				userId,
 			});
 			await replaceDebtSplit({
 				amount: item.amount,
@@ -763,10 +759,10 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 		if (skipEmpty) return { created: 0, finished: false };
 		throw new HttpException("Não há transações sem pendências para aprovar neste dia", 400);
 	}
-	const tagIdsByItem = new Map<string, string[]>();
+	const tagsByItemInput = new Map<string, string[]>();
 	const debtSplitsByItem = new Map<string, Awaited<ReturnType<typeof getDebtSplitInput>>>();
 	for (const item of approvableItems) {
-		tagIdsByItem.set(item.id, await prepareImportItem(item, userId));
+		tagsByItemInput.set(item.id, await prepareImportItem(item, userId));
 		debtSplitsByItem.set(item.id, await getDebtSplitInput({ transactionImportItemId: item.id }));
 	}
 	const importedTransactions = await withTransaction(async transaction => {
@@ -780,7 +776,7 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 				? await persistReconciledImportItem(
 						transaction,
 						item,
-						tagIdsByItem.get(item.id) ?? [],
+						tagsByItemInput.get(item.id) ?? [],
 						transactionImport.financialAccountId,
 					)
 				: null;
@@ -789,7 +785,7 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 				: await persistImportItem(
 						transaction,
 						item,
-						tagIdsByItem.get(item.id) ?? [],
+						tagsByItemInput.get(item.id) ?? [],
 						transactionImport.financialAccountId,
 						userId,
 					);
@@ -810,7 +806,8 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 			await replaceEntityTags({
 				entityIds: [reconciledTarget.entityId],
 				entityType: reconciledTarget.entityType,
-				tagIds: tagIdsByItem.get(item.id) ?? [],
+				tags: tagsByItemInput.get(item.id) ?? [],
+				userId,
 			});
 			await replaceDebtSplit({
 				amount: item.amount,
@@ -1103,8 +1100,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 			if (next.storeName && next.type !== "EXPENSE")
 				throw new HttpException("Loja só pode ser informada em saídas", 400);
 			if (next.storeName) await resolveStore(userId, next.storeName);
-			const tagIds =
-				body.tagIds === undefined ? undefined : await assertTagOwnership(body.tagIds, userId);
+			const tags = body.tags === undefined ? undefined : normalizeTags(body.tags);
 			await executeStatement(
 				db.sql.public.TransactionImportItem.update({
 					...next,
@@ -1117,11 +1113,12 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 					.where((fields, functions) => functions.eq(fields.id, current.id))
 					.build(),
 			);
-			if (tagIds)
+			if (tags)
 				await replaceEntityTags({
 					entityIds: [current.id],
 					entityType: importItemTagEntityType,
-					tagIds,
+					tags,
+					userId,
 				});
 			if (body.debtSplit !== undefined)
 				await replaceDebtSplit({
@@ -1353,14 +1350,14 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 				]);
 				if (duplicates.get(item.id))
 					throw new HttpException("Resolva a possível duplicata antes de aprovar", 400);
-				const tagIds = await prepareImportItem(importItem, userId);
+				const tags = await prepareImportItem(importItem, userId);
 				const debtSplit = await getDebtSplitInput({ transactionImportItemId: importItem.id });
 				const result = await withTransaction(async transaction => {
 					const reconciledTarget = importItem.isReconciled
 						? await persistReconciledImportItem(
 								transaction,
 								importItem,
-								tagIds,
+								tags,
 								transactionImport.financialAccountId,
 							)
 						: null;
@@ -1369,7 +1366,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 						: await persistImportItem(
 								transaction,
 								importItem,
-								tagIds,
+								tags,
 								transactionImport.financialAccountId,
 								userId,
 							);
@@ -1383,7 +1380,8 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 					await replaceEntityTags({
 						entityIds: [result.reconciledTarget.entityId],
 						entityType: result.reconciledTarget.entityType,
-						tagIds,
+						tags,
+						userId,
 					});
 					await replaceDebtSplit({
 						amount: importItem.amount,
@@ -1530,14 +1528,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 			if (values.storeName && values.type !== "EXPENSE")
 				throw new HttpException("Loja só pode ser informada em saídas", 400);
 			if (values.storeName) await resolveStore(userId, values.storeName);
-			const tagIds = await assertTagOwnership(
-				source(
-					"tagIds",
-					(itemTags.get(item.id) ?? []).map(tag => tag.id),
-					duplicate.tagIds,
-				),
-				userId,
-			);
+			const tags = normalizeTags(source("tags", itemTags.get(item.id) ?? [], duplicate.tags));
 			if (values.paymentCreditCardId)
 				await assertCreditCardStatementOwnership(values.paymentCreditCardId, userId);
 			const duplicateDebtTarget =
@@ -1570,7 +1561,8 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 			await replaceEntityTags({
 				entityIds: [item.id],
 				entityType: importItemTagEntityType,
-				tagIds,
+				tags,
+				userId,
 			});
 			await replaceDebtSplit({
 				amount: Number(values.amount),

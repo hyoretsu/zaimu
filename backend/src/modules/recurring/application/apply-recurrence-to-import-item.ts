@@ -1,5 +1,5 @@
-import { getTagsByEntity, replaceEntityTags } from "~/modules/categories/application/tag-assignments";
 import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
+import { getTagsByEntity, replaceEntityTags } from "~/modules/tags/application/tag-assignments";
 import { queryRaw } from "~/shared/infra/sql";
 import { getStoredRecurrence } from "./recurrences";
 
@@ -32,7 +32,8 @@ export async function applyRecurrenceToImportItem(
 	await replaceEntityTags({
 		entityIds: [itemId],
 		entityType: source.entityType,
-		tagIds: tags.map(tag => tag.id),
+		tags,
+		userId,
 	});
 	if (recurrence.movement === "TRANSFER" || recurrence.movement === "CARD_PAYMENT") return applied;
 	await replaceDebtSplit({

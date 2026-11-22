@@ -17,7 +17,7 @@ const purchase: CreditPurchase = {
 	installmentAmountsCents: [10001, 10000, 10000],
 	purchaseDate: "2024-01-31",
 	storeName: "Loja",
-	tagIds: ["tag"],
+	tags: ["tag"],
 	totalAmountCents: 30001,
 };
 

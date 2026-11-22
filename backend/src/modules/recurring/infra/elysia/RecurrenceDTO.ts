@@ -1,6 +1,7 @@
 import { t } from "elysia";
 import { DebtSplitInputDTO, DebtSplitReturnDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
 import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
+import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
 
 const Id = t.String({ maxLength: 36, minLength: 1 });
 const NullableId = t.Nullable(Id);
@@ -29,7 +30,7 @@ export const RecurrenceBody = t.Object(
 		originFinancialAccountId: t.Optional(NullableId),
 		startDate: DateString,
 		storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
-		tagIds: t.Optional(t.Array(Id, { maxItems: 20 })),
+		tags: t.Optional(TagList),
 		unit: t.Union([t.Literal("DAY"), t.Literal("WEEK"), t.Literal("MONTH"), t.Literal("YEAR")]),
 	},
 	{ additionalProperties: false },
@@ -52,10 +53,7 @@ export const RecurrenceReturn = t.Object({
 	isActive: t.Boolean(),
 	materializedThrough: DateString,
 	needsConfiguration: t.Boolean(),
-	tagIds: t.Array(Id),
-	tags: t.Array(
-		t.Object({ color: t.Nullable(t.String()), icon: t.Nullable(t.String()), id: Id, name: t.String() }),
-	),
+	tags: TagList,
 	updatedAt: t.String(),
 	userId: Id,
 });

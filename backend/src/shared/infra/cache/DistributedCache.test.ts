@@ -301,31 +301,6 @@ describe("DistributedCache", () => {
 });
 
 describe("catalog and loan read consistency", () => {
-	test("category edits invalidate summary and detail while preserving other users and stores", async () => {
-		const cache = new DistributedCache(new MemoryCache());
-		await cache.remember("owner", "categories:list", {}, async () => ["old"]);
-		await cache.remember("owner", "categories:detail", { id: "category" }, async () => "old");
-		await cache.remember("peer", "categories:detail", { id: "category" }, async () => "peer");
-		await cache.remember("owner", "stores:list", {}, async () => ["store"]);
-		const namespaces = namespacesForEvent(
-			createEventEnvelope({
-				aggregateId: "category",
-				aggregateType: "category",
-				correlationId: "edit",
-				eventType: "updated",
-				payload: {},
-				userIds: ["owner"],
-			}),
-		);
-		const token = await cache.beginWrite("owner", namespaces);
-		expect(await cache.read("owner", "categories:detail", { id: "category" })).toBeUndefined();
-		await cache.finishWrite("owner", namespaces, token);
-		expect(await cache.read("owner", "categories:list", {})).toBeUndefined();
-		expect(await cache.read("owner", "categories:detail", { id: "category" })).toBeUndefined();
-		expect((await cache.read("peer", "categories:detail", { id: "category" }))?.value).toBe("peer");
-		expect((await cache.read("owner", "stores:list", {}))?.value).toEqual(["store"]);
-	});
-
 	test("loan payments invalidate detail and history together", async () => {
 		const cache = new DistributedCache(new MemoryCache());
 		await cache.remember("owner", "loans:detail", { id: "loan" }, async () => "unpaid");

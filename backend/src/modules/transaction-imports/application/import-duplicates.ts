@@ -1,8 +1,3 @@
-import {
-	getTagsByEntity,
-	replaceEntityTags,
-	type TagSummary,
-} from "~/modules/categories/application/tag-assignments";
 import { isInvoicePayment } from "~/modules/credit-card-imports/domain/invoice-payment";
 import {
 	getDebtSplitInput,
@@ -10,6 +5,7 @@ import {
 	getDebtSplitReturns,
 	replaceDebtSplit,
 } from "~/modules/debts/application";
+import { getTagsByEntity, replaceEntityTags } from "~/modules/tags/application/tag-assignments";
 import { db, executeStatement, numeric, queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { matchesDuplicateTransactionShape, uniqueTransactionMatches } from "../domain/import-reconciliation";
 import { indexDuplicateCandidates } from "./duplicate-candidate-index";
@@ -38,8 +34,7 @@ export interface DuplicateCandidate {
 	sourceImportId: string | null;
 	storeName: string | null;
 	time: string | null;
-	tagIds: string[];
-	tags: TagSummary[];
+	tags: string[];
 	debtSplit?: Awaited<ReturnType<typeof getDebtSplitReturn>>;
 	type: ImportItemType;
 }
@@ -158,7 +153,6 @@ export async function getPotentialDuplicates(
 			externalIds: externalIdsByTransaction.get(transaction.id) ?? [],
 			source: "TRANSACTION" as const,
 			sourceImportId: null,
-			tagIds: [],
 			tags: [],
 			type: transaction.type as TransactionType,
 		})),
@@ -169,7 +163,6 @@ export async function getPotentialDuplicates(
 			externalIds: item.externalId ? [item.externalId] : [],
 			source: "IMPORT_ITEM" as const,
 			sourceImportId: item.transactionImportId,
-			tagIds: [],
 			tags: [],
 			type: item.type as ImportItemType,
 		})),
@@ -254,7 +247,6 @@ export async function getPotentialDuplicates(
 		const isTransaction = candidate.source === "TRANSACTION";
 		const tags = (isTransaction ? transactionTags : importItemTags).get(candidate.id) ?? [];
 		candidate.tags = tags;
-		candidate.tagIds = tags.map(tag => tag.id);
 		candidate.debtSplit =
 			(isTransaction ? transactionDebtSplits : importItemDebtSplits).get(candidate.id) ?? null;
 	}
@@ -314,7 +306,8 @@ export async function reconcileUniqueTransactions(
 			await replaceEntityTags({
 				entityIds: [itemId],
 				entityType: importItemTagEntityType,
-				tagIds: original.tagIds,
+				tags: original.tags,
+				userId,
 			});
 			await replaceDebtSplit({
 				amount: Number(original.amount),

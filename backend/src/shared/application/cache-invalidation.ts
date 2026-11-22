@@ -18,8 +18,6 @@ export const syncCacheNamespaces: CacheNamespace[] = [
 	"accounts:list",
 	"accounts:rate-history",
 	"accounts:yields",
-	"categories:detail",
-	"categories:list",
 	"credit-cards:overview",
 	"credit-cards:statements",
 	"currencies:preferences",
@@ -55,13 +53,6 @@ export const cacheInvalidationMatrix: Record<string, NamespaceResolver> = {
 		"transactions:list",
 	],
 	accountTransfer: () => syncCacheNamespaces,
-	category: () => [
-		"categories:detail",
-		"categories:list",
-		"dashboard",
-		"schedules:overview",
-		"transactions:list",
-	],
 	creditCard: event => [
 		"accounts:detail",
 		"accounts:list",

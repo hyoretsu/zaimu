@@ -4,7 +4,7 @@ import { viewDateRange, type ViewParameter, viewString } from "@/lib/view-state"
 
 export interface TransactionFilters {
 	accountId: string;
-	categoryId: string;
+	tag: string;
 	dateRange: { endDate?: string; startDate?: string };
 	search: string;
 	source: "all" | NonNullable<Transaction["source"]>;
@@ -14,16 +14,16 @@ export interface TransactionFilters {
 
 export const initialTransactionFilters: TransactionFilters = {
 	accountId: "all",
-	categoryId: "all",
 	dateRange: {},
 	search: "",
 	source: "all",
+	tag: "all",
 	type: "all",
 	visibility: "visible",
 };
 
 export interface TransactionQueryFilters {
-	categoryId?: string;
+	tag?: string;
 	endDate?: string;
 	financialAccountId?: string;
 	search?: string;
@@ -36,7 +36,7 @@ export interface TransactionQueryFilters {
 export function toTransactionQueryFilters(filters: TransactionFilters): TransactionQueryFilters {
 	return {
 		...(filters.accountId !== "all" && { financialAccountId: filters.accountId }),
-		...(filters.categoryId !== "all" && { categoryId: filters.categoryId }),
+		...(filters.tag !== "all" && { tag: filters.tag }),
 		...filters.dateRange,
 		...(filters.search && { search: filters.search }),
 		...(filters.source !== "all" && { source: filters.source }),
@@ -53,23 +53,23 @@ export function countActiveTransactionFilters(filters: TransactionFilters) {
 		filters.source !== initialTransactionFilters.source,
 		filters.visibility !== initialTransactionFilters.visibility,
 		filters.accountId !== initialTransactionFilters.accountId,
-		filters.categoryId !== initialTransactionFilters.categoryId,
+		filters.tag !== initialTransactionFilters.tag,
 	].filter(Boolean).length;
 }
 
 export const transactionFiltersSchema = z.object({
 	accountId: viewString,
-	categoryId: viewString,
 	dateRange: viewDateRange,
 	search: viewString,
 	source: z.enum(["all", "FINANCIAL_ACCOUNT", "CREDIT_CARD"]),
+	tag: viewString,
 	type: z.enum(["all", "INCOME", "EXPENSE", "TRANSFER"]),
 	visibility: z.enum(["all", "hidden", "visible"]),
 });
 
 export const transactionFilterParameters: ViewParameter[] = [
 	{ parameter: "account", path: "accountId" },
-	{ parameter: "category", path: "categoryId" },
+	{ parameter: "tag", path: "tag" },
 	{ parameter: "startDate", path: "dateRange.startDate" },
 	{ parameter: "endDate", path: "dateRange.endDate" },
 	{ parameter: "search", path: "search" },

@@ -1,10 +1,10 @@
 import { t } from "elysia";
 import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
+import { TagText } from "~/modules/tags/infra/elysia/TagsDTO";
 
 const Month = t.String({ pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$" });
 export const MonthlyBudgetBody = t.Object({
 	amount: t.Optional(t.Nullable(t.Number({ maximum: 99999999999999, minimum: 0 }))),
-	categoryId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 	currency: t.String({ pattern: "^[A-Z]{3}$" }),
 	endMonth: t.Optional(t.Nullable(Month)),
 	name: t.String({ maxLength: 100 }),
@@ -17,6 +17,7 @@ export const MonthlyBudgetBody = t.Object({
 		t.Literal("UNCATEGORIZED"),
 	]),
 	startMonth: Month,
+	tag: t.Optional(t.Nullable(TagText)),
 });
 export type MonthlyBudgetBody = typeof MonthlyBudgetBody.static;
 /** Create body: an editor of a share may create the budget for the owner. */
@@ -27,11 +28,11 @@ export const MonthlyBudgetCreateBody = t.Object({
 export const MonthlyBudgetReturn = t.Object({
 	...MonthlyBudgetBody.properties,
 	amount: t.Number({ maximum: 99999999999999, minimum: 0 }),
-	categoryId: t.Nullable(t.String()),
 	createdAt: t.String({ format: "date-time" }),
 	deletedAt: t.Nullable(t.String({ format: "date-time" })),
 	endMonth: t.Nullable(Month),
 	id: t.String({ maxLength: 36, minLength: 1 }),
+	tag: t.Nullable(TagText),
 	updatedAt: t.String({ format: "date-time" }),
 	userId: t.String(),
 });
@@ -55,12 +56,12 @@ export const MonthlyBudgetSummaryReturn = t.Object({
 			...MonthlyBudgetBody.properties,
 			additionalAmount: t.Number(),
 			amount: t.Number({ maximum: 99999999999999, minimum: 0 }),
-			categoryId: t.Nullable(t.String()),
 			endMonth: t.Nullable(Month),
 			id: t.String({ maxLength: 36, minLength: 1 }),
 			knownAmount: t.Number(),
 			plannedAmount: t.Number(),
 			projectedAmount: t.Number(),
+			tag: t.Nullable(TagText),
 		}),
 	),
 	month: Month,

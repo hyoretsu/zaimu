@@ -17,7 +17,7 @@ const purchaseCases: Record<string, Record<string, unknown>> = {
 	},
 	purchaseForeign: { currency: "USD", totalAmount: 20 },
 	purchaseRetroactive: { installments: 12, purchaseDate: "2026-01-10" },
-	purchaseTags: { storeName: "Performance Store", tagIds: ["perf-category-1"] },
+	purchaseTags: { storeName: "Performance Store", tags: ["Categoria 1"] },
 };
 export const mutationScenarios = [
 	...Object.keys(purchaseCases),
@@ -27,7 +27,6 @@ export const mutationScenarios = [
 	"transaction",
 	"transfer",
 	"transferSuggestion",
-	"category",
 	"account",
 	"recurrence",
 	"loan",
@@ -81,10 +80,8 @@ const expectedActions = (name: string): string[] => {
 	return [
 		"create",
 		"delete",
-		...(["category", "account", "transaction", "recurrence", "debtPerson"].includes(name)
-			? ["edit"]
-			: []),
-		...(["category", "recurrence"].includes(name) ? ["readAfterWrite"] : []),
+		...(["account", "transaction", "recurrence", "debtPerson"].includes(name) ? ["edit"] : []),
+		...(name === "recurrence" ? ["readAfterWrite"] : []),
 	];
 };
 interface Context {
@@ -445,12 +442,6 @@ export async function runMutationScenario(name: string, context: Context) {
 							financialAccountId: "perf-account-main",
 						},
 						route: "/balance-adjustments",
-					},
-					category: {
-						body: { name: label },
-						detail: true,
-						edit: { name: `${label} updated` },
-						route: "/categories",
 					},
 					debtEvent: {
 						body: {

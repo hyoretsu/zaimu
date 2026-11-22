@@ -33,7 +33,6 @@ export const transactionToCreditPurchase = (transaction: Transaction): CreditPur
 		refundOfPurchaseId: transaction.refundOfPurchaseId,
 		statementId: transaction.statementId ?? "",
 		storeName: transaction.storeName,
-		tagIds: transaction.tagIds ?? transaction.tags?.map(tag => tag.id),
 		tags: transaction.tags,
 		time: transaction.time,
 		totalAmount: Number(transaction.amount),

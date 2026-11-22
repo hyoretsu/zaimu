@@ -145,7 +145,6 @@ async function discoverFixture(): Promise<SweepFixture> {
 	const fixture: SweepFixture = {};
 	fixture.account = firstId(await json("/financial-accounts/"));
 	fixture.card = firstId(await json("/credit-cards/"));
-	fixture.category = firstId(await json("/categories/"));
 	fixture.loan = firstId(await json("/loans/"));
 	fixture.recurrence = firstId(await json("/recurring/"));
 	const days = (

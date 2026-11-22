@@ -11,12 +11,6 @@ import {
 } from "~/modules/auth";
 import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownership";
 import { requireViewContext, type ViewContext } from "~/modules/auth/view-context";
-import {
-	assertTagOwnership,
-	getTagsByEntity,
-	replaceEntityTags,
-	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import {
 	creditCardCurrency,
@@ -41,10 +35,16 @@ import {
 	accountScopeSql,
 	movementScopeSql,
 	scopeValues,
-	tagScopeSql,
 	viewCacheParameters,
 } from "~/modules/sharing/application/shared-scope";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
+import {
+	getTagsByEntity,
+	normalizeTags,
+	replaceEntityTags,
+	tagEntityType,
+} from "~/modules/tags/application/tag-assignments";
+import { TagList, TagText } from "~/modules/tags/infra/elysia/TagsDTO";
 import { areTransferSuggestionTimesCompatible } from "~/modules/transaction-imports/domain/transfer-suggestions";
 import { listTransactionsPage } from "~/modules/transactions/application/list-transactions-page";
 import { transferCandidatePairs } from "~/modules/transactions/application/transfer-candidate-pairs";
@@ -133,14 +133,9 @@ const hiddenAccountName = "Conta não compartilhada";
 const scopeParams = { actor: "$1", owners: "$2" };
 
 /** Ids (among `ids`) of rows the view can see, evaluated by the shared-scope SQL fragments. */
-async function visibleIds(
-	view: ViewContext,
-	table: "Category" | "FinancialAccount" | "Transaction",
-	ids: string[],
-) {
+async function visibleIds(view: ViewContext, table: "FinancialAccount" | "Transaction", ids: string[]) {
 	if (!ids.length) return new Set<string>();
 	const scope = {
-		Category: tagScopeSql,
 		FinancialAccount: accountScopeSql,
 		Transaction: (v: ViewContext, alias: string, params: typeof scopeParams) =>
 			movementScopeSql(v, alias, params, "TRANSACTION"),
@@ -152,11 +147,7 @@ async function visibleIds(
 	return new Set(rows.map(row => row.id));
 }
 
-async function assertVisible(
-	view: ViewContext,
-	table: "Category" | "FinancialAccount" | "Transaction",
-	id: string,
-) {
+async function assertVisible(view: ViewContext, table: "FinancialAccount" | "Transaction", id: string) {
 	if (!(await visibleIds(view, table, [id])).has(id))
 		throw new HttpException("Recurso não encontrado", 404);
 }
@@ -506,13 +497,16 @@ export const TransactionsController = new Elysia({
 				"transactions:list",
 				viewCacheParameters(view, { format: 6, ...query }),
 				async () => {
-					const check = (table: "Category" | "FinancialAccount", id: string) =>
+					const check = (table: "FinancialAccount", id: string) =>
 						view.includeShared
 							? assertVisible(view, table, id)
 							: assertDirectOwnership(table, id, userId);
 					if (query.financialAccountId) await check("FinancialAccount", query.financialAccountId);
-					if (query.categoryId) await check("Category", query.categoryId);
-					return listTransactionsPage(userId, query, view);
+					return listTransactionsPage(
+						userId,
+						{ ...query, tag: normalizeTags([query.tag ?? ""])[0] },
+						view,
+					);
 				},
 			);
 			set.headers.etag = cached.etag;
@@ -526,7 +520,6 @@ export const TransactionsController = new Elysia({
 		{
 			detail: { operationId: "getTransactions", tags: ["Transactions"] },
 			query: t.Object({
-				categoryId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				cursor: t.Optional(t.String({ maxLength: 2048, minLength: 1 })),
 				endDate: t.Optional(t.String()),
 				financialAccountId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
@@ -534,6 +527,7 @@ export const TransactionsController = new Elysia({
 				search: t.Optional(t.String({ maxLength: 200 })),
 				source: t.Optional(TransactionSource),
 				startDate: t.Optional(t.String()),
+				tag: t.Optional(TagText),
 				type: t.Optional(TransactionFilterType),
 				visibility: t.Optional(TransactionVisibility),
 			}),
@@ -583,7 +577,6 @@ export const TransactionsController = new Elysia({
 						access: scoped.access,
 						debtSplit,
 						ownerId: scoped.ownerId,
-						tagIds: tags.map(tag => tag.id),
 						tags,
 					};
 				},
@@ -680,16 +673,16 @@ export const TransactionsController = new Elysia({
 					allowPoints: (body.type ?? "EXPENSE") === "INCOME" || body.type === "TRANSFER",
 				});
 			}
-			const hasExplicitTags = body.tagIds !== undefined;
+			const hasExplicitTags = body.tags !== undefined;
 			const linkedTagSource = body.recurrenceId
 				? { entityId: body.recurrenceId, entityType: "RECURRENCE" }
 				: undefined;
-			const tagIds = hasExplicitTags
-				? await assertTagOwnership(body.tagIds ?? [], userId)
+			const inputTags = hasExplicitTags
+				? normalizeTags(body.tags)
 				: linkedTagSource
-					? ((await getTagsByEntity(linkedTagSource.entityType, [linkedTagSource.entityId]))
-							.get(linkedTagSource.entityId)
-							?.map(tag => tag.id) ?? [])
+					? ((await getTagsByEntity(linkedTagSource.entityType, [linkedTagSource.entityId])).get(
+							linkedTagSource.entityId,
+						) ?? [])
 					: [];
 			if (!originFinancialAccountId && !body.destinationFinancialAccountId && !body.recurrenceId) {
 				throw new HttpException("Informe uma conta financeira ou recorrência", 400);
@@ -821,7 +814,8 @@ export const TransactionsController = new Elysia({
 				await replaceEntityTags({
 					entityIds: [transaction.id],
 					entityType: tagEntityType.transaction,
-					tagIds,
+					tags: inputTags,
+					userId,
 				});
 				const inheritedDebtSplit = body.recurrenceId
 					? await getDebtSplitInput({ recurrenceId: body.recurrenceId })
@@ -873,7 +867,6 @@ export const TransactionsController = new Elysia({
 				destinationAmount:
 					transaction.destinationAmount == null ? null : String(transaction.destinationAmount),
 				paymentAmount: transaction.paymentAmount == null ? null : String(transaction.paymentAmount),
-				tagIds: tags.map(tag => tag.id),
 				tags,
 			};
 		},
@@ -899,7 +892,7 @@ export const TransactionsController = new Elysia({
 				recurrenceId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				recurrenceOccurrenceDate: t.Optional(t.String()),
 				storeName: t.Optional(t.String({ maxLength: 200 })),
-				tagIds: t.Optional(t.Array(t.String({ maxLength: 36, minLength: 1 }), { maxItems: 20 })),
+				tags: t.Optional(TagList),
 				time: t.Optional(
 					t.Nullable(t.String({ pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$" })),
 				),
@@ -920,8 +913,7 @@ export const TransactionsController = new Elysia({
 			);
 			if (userId !== actor && (body.debtSplit !== undefined || body.matchDebtEventId))
 				throw new HttpException("Dívidas não podem ser alteradas em itens compartilhados", 403);
-			const tagIds =
-				body.tagIds !== undefined ? await assertTagOwnership(body.tagIds ?? [], userId) : undefined;
+			const inputTags = body.tags !== undefined ? normalizeTags(body.tags) : undefined;
 			const existing = await queryFirst(
 				db.sql.public.Transaction.select(...transactionColumns)
 					.where((f, fn) => fn.eq(f.id, params.id))
@@ -1181,11 +1173,12 @@ export const TransactionsController = new Elysia({
 					type: transaction.type as "EXPENSE" | "INCOME" | "TRANSFER",
 					userId,
 				});
-			if (tagIds !== undefined) {
+			if (inputTags !== undefined) {
 				await replaceEntityTags({
 					entityIds: [transaction.id],
 					entityType: tagEntityType.transaction,
-					tagIds,
+					tags: inputTags,
+					userId,
 				});
 			}
 			const recalculationDate =
@@ -1216,7 +1209,6 @@ export const TransactionsController = new Elysia({
 				destinationAmount:
 					transaction.destinationAmount == null ? null : String(transaction.destinationAmount),
 				paymentAmount: transaction.paymentAmount == null ? null : String(transaction.paymentAmount),
-				tagIds: tags.map(tag => tag.id),
 				tags,
 			};
 		},
@@ -1242,7 +1234,7 @@ export const TransactionsController = new Elysia({
 				paymentAmount: t.Optional(AssetAmountDTO),
 				paymentCreditCardId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 				storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
-				tagIds: t.Optional(t.Array(t.String({ maxLength: 36, minLength: 1 }), { maxItems: 20 })),
+				tags: t.Optional(TagList),
 				time: t.Optional(
 					t.Nullable(t.String({ pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$" })),
 				),
@@ -1278,7 +1270,8 @@ export const TransactionsController = new Elysia({
 			await replaceEntityTags({
 				entityIds: [params.id],
 				entityType: tagEntityType.transaction,
-				tagIds: [],
+				tags: [],
+				userId,
 			});
 			await deleteCreatorDebtEventForTransaction(params.id, userId);
 			await executeStatement(

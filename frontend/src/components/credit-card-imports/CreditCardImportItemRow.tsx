@@ -47,7 +47,6 @@ function toTransaction(
 		source: "CREDIT_CARD",
 		sourceName: creditCardName,
 		storeName: item.storeName,
-		tagIds: item.tagIds,
 		tags: item.tags,
 		time: item.time,
 		type: item.installmentAmount < 0 ? "REFUND" : "EXPENSE",

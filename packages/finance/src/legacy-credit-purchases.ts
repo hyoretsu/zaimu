@@ -17,7 +17,7 @@ export interface LegacyCreditPurchase {
 	description: string;
 	storeName: string | null;
 	categoryId: string | null;
-	tagIds: readonly string[];
+	tags: readonly string[];
 	purchaseDate: string;
 	totalAmount: number;
 	installments: number;
@@ -110,7 +110,7 @@ export function normalizeLegacyCreditPurchases(
 			installmentAmountsCents,
 			purchaseDate: root.purchaseDate,
 			storeName: root.storeName,
-			tagIds: [...root.tagIds],
+			tags: [...root.tags],
 			totalAmountCents,
 		};
 		purchases.push(purchase);

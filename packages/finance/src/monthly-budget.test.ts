@@ -11,13 +11,13 @@ import {
 
 const invoice: MonthlyBudget = {
 	amount: 8500,
-	categoryId: null,
 	currency: "BRL",
 	endMonth: null,
 	id: "invoice",
 	name: "Faturas",
 	source: "STATEMENTS",
 	startMonth: "2026-01",
+	tag: null,
 };
 const expense = (id: string, amount: number, date = "2026-10-10") => ({
 	amount,
@@ -61,11 +61,11 @@ test("overspending wins and duplicate commitments do not inflate known spending"
 	).toMatchObject({ additionalAmount: 0, knownAmount: 9000, projectedAmount: 9000 });
 });
 test("tag expenses exclude card payments and transfers; custom envelope has no automatic matching", () => {
-	const tag: MonthlyBudget = { ...invoice, amount: 1000, categoryId: "bills", id: "tag", source: "TAG" };
+	const tag: MonthlyBudget = { ...invoice, amount: 1000, id: "tag", source: "TAG", tag: "bills" };
 	const rows = [
-		{ ...expense("rent", 600), cardPayment: false, tagIds: ["bills"] },
-		{ ...expense("card", 400), tagIds: ["bills"] },
-		{ ...expense("transfer", 300), cardPayment: false, tagIds: ["bills"], type: "TRANSFER" },
+		{ ...expense("rent", 600), cardPayment: false, tags: ["bills"] },
+		{ ...expense("card", 400), tags: ["bills"] },
+		{ ...expense("transfer", 300), cardPayment: false, tags: ["bills"], type: "TRANSFER" },
 	];
 	const summary = monthlyBudgetSummary({
 		budgets: [tag, invoice, { ...tag, id: "custom", source: "CUSTOM" }],
@@ -116,9 +116,9 @@ test("foreign known expenses use dated conversion into native budget currency", 
 });
 
 test("expenses shared by planned tags consume cash only once, preserving cents", () => {
-	const a: MonthlyBudget = { ...invoice, amount: 1000, categoryId: "a", id: "a", source: "TAG" };
-	const b: MonthlyBudget = { ...a, categoryId: "b", id: "b" };
-	const commitments = [{ ...expense("shared", 600.01), cardPayment: false, tagIds: ["a", "b"] }];
+	const a: MonthlyBudget = { ...invoice, amount: 1000, id: "a", source: "TAG", tag: "a" };
+	const b: MonthlyBudget = { ...a, id: "b", tag: "b" };
+	const commitments = [{ ...expense("shared", 600.01), cardPayment: false, tags: ["a", "b"] }];
 	const summary = monthlyBudgetSummary({ budgets: [b, a], commitments, month: "2026-10" });
 	expect(summary.items.map(row => row.knownAmount)).toEqual([300, 300.01]);
 	expect(summary.items.reduce((total, row) => total + row.knownAmount + row.additionalAmount, 0)).toBe(
@@ -179,11 +179,11 @@ const parent: MonthlyBudget = { ...invoice, amount: 3000 };
 const market: MonthlyBudget = {
 	...invoice,
 	amount: 500,
-	categoryId: "market",
 	id: "market",
 	name: "Mercado",
 	parentBudgetId: parent.id,
 	source: "TAG",
+	tag: "market",
 };
 test("nested categories reserve only the parent envelope", () => {
 	const movements = monthlyBudgetMovements({
@@ -213,8 +213,8 @@ test("multiple children and deeper nesting preserve aggregate envelope", () => {
 	const budgets = [
 		parent,
 		{ ...market, amount: 2000 },
-		{ ...market, amount: 1500, categoryId: "other", id: "other" },
-		{ ...market, amount: 1000, categoryId: "deep", id: "deep", parentBudgetId: market.id },
+		{ ...market, amount: 1500, id: "other", tag: "other" },
+		{ ...market, amount: 1000, id: "deep", parentBudgetId: market.id, tag: "deep" },
 	];
 	expect(
 		monthlyBudgetMovements({ budgets, commitments: [], from: "2026-10-01", through: "2026-10-31" }).map(
@@ -234,7 +234,7 @@ test("monthly overrides keep children inside the effective parent", () => {
 	).toEqual([4000]);
 });
 test("child commitments roll up without adding a second reserve", () => {
-	const commitments = [{ ...expense("market", 200), cardPayment: false, tagIds: ["market"] }];
+	const commitments = [{ ...expense("market", 200), cardPayment: false, tags: ["market"] }];
 	expect(
 		monthlyBudgetMovements({
 			budgets: [parent, market],
@@ -256,8 +256,8 @@ test("hierarchy rejects cycles, missing parents, currencies and invalid validity
 });
 
 test("shared tags across ancestor and child consume the commitment once", () => {
-	const taggedParent = { ...parent, categoryId: "parent", source: "TAG" as const };
-	const commitments = [{ ...expense("shared", 100), cardPayment: false, tagIds: ["parent", "market"] }];
+	const taggedParent = { ...parent, source: "TAG" as const, tag: "parent" };
+	const commitments = [{ ...expense("shared", 100), cardPayment: false, tags: ["parent", "market"] }];
 	expect(
 		monthlyBudgetSummary({ budgets: [taggedParent, market], commitments, month: "2026-10" }).items[0]
 			?.knownAmount,
@@ -274,7 +274,7 @@ test("shared tags across ancestor and child consume the commitment once", () => 
 
 test("duplicate categories preserve adjustments and unrestricted reserves", () => {
 	for (const source of ["TAG", "STATEMENTS"] as const) {
-		const plan = { ...invoice, categoryId: source === "TAG" ? "food" : null, source };
+		const plan = { ...invoice, source, tag: source === "TAG" ? "food" : null };
 		expect(hasBudgetConflict([plan], { ...plan, name: "Other" })).toBe(true);
 		expect(hasBudgetConflict([plan], plan, plan.id)).toBe(false);
 		expect(hasBudgetConflict([plan], { ...plan, endMonth: "2026-10", startMonth: "2026-10" })).toBe(

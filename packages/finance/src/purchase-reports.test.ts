@@ -10,7 +10,7 @@ const purchase: CreditPurchase = {
 	installmentAmountsCents: [10000, 10000, 10000],
 	purchaseDate: "2024-08-10",
 	storeName: "Mercado",
-	tagIds: ["groceries"],
+	tags: ["groceries"],
 	totalAmountCents: 30000,
 };
 const refund: CreditRefund = {
@@ -29,7 +29,7 @@ test("net spending belongs to purchase period; cash credit belongs to refund cyc
 		grossAmountCents: 30000,
 		netAmountCents: 20000,
 		storeName: "Mercado",
-		tagIds: ["groceries"],
+		tags: ["groceries"],
 	});
 	expect(
 		refundCreditEntry(purchase, refund, {
