@@ -1,5 +1,6 @@
 import { type CreditBook, replayCreditBook } from "./credit-book";
-import { currentDateKey } from "./credit-card";
+import { currentDateKey, toCents } from "./credit-card";
+import { currencyScale } from "./money";
 
 /**
  * Carried debt belongs to the receiving cycle; suggest it only after that cycle closes.
@@ -11,9 +12,13 @@ export function pendingStatementPayments(book: CreditBook, today = currentDateKe
 	const inclusive = Boolean(book.card.statementClosingInclusive);
 	return statements.flatMap(statement => {
 		const open = inclusive ? statement.statementDate >= today : statement.statementDate > today;
-		if (open || statement.scheduledPaymentAmount > 0) return [];
-		const remaining = Math.max(0, statement.balanceAmount);
-		if (!remaining) return [];
+		if (open) return [];
+		const currency = book.card.currency ?? "BRL";
+		// A scheduled payment only covers part of the balance: the uncovered rest is still suggested.
+		const remainingCents =
+			toCents(statement.balanceAmount, currency) - toCents(statement.scheduledPaymentAmount, currency);
+		if (remainingCents <= 0) return [];
+		const remaining = remainingCents / currencyScale(currency);
 		return [
 			{
 				amount: remaining,

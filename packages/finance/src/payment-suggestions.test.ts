@@ -81,7 +81,7 @@ test("partial payment, final payment and cutoff remove or reduce suggestion", ()
 	expect(pendingStatementPayments(ledger, "2026-08-26")).toEqual([]);
 });
 
-test("scheduled payments hide suggestions and deletion restores them without changing current balances", () => {
+test("scheduled payments reduce suggestions (fully covered hides them) and deletion restores them without changing current balances", () => {
 	const ledger = book();
 	newBookPurchase(ledger, {
 		description: "Compra",
@@ -92,7 +92,7 @@ test("scheduled payments hide suggestions and deletion restores them without cha
 	const today = "2026-08-26";
 	const original = pendingStatementPayments(ledger, today);
 	ledger.payments.push({ amount: 40, date: "2026-08-28", id: "partial" });
-	expect(pendingStatementPayments(ledger, today)).toEqual([]);
+	expect(pendingStatementPayments(ledger, today).map(row => row.amount)).toEqual([60]);
 	ledger.payments.push({ amount: 60, date: "2026-08-28", id: "final" });
 	expect(pendingStatementPayments(ledger, today)).toEqual([]);
 	expect(
