@@ -18,6 +18,32 @@ async function protect(userId: string, entityType: string, entityId: string, kin
 	);
 }
 
+/** A transfer only exists between one owner's accounts: the side left across the boundary is a plain flow. */
+function asFlow(row: TransferRow, side: "origin" | "destination"): TransferRow {
+	if (side === "origin")
+		return {
+			...row,
+			destinationAmount: null,
+			destinationCurrency: null,
+			destinationFinancialAccountId: null,
+			type: "EXPENSE",
+		};
+	const currency = row.destinationCurrency ?? row.bookingCurrency;
+	return {
+		...row,
+		amount: row.destinationAmount ?? row.amount,
+		bookingCurrency: currency,
+		currency,
+		destinationAmount: null,
+		destinationCurrency: null,
+		exchangeRate: null,
+		fees: [],
+		originalAmount: null,
+		originFinancialAccountId: null,
+		type: "INCOME",
+	};
+}
+
 export async function moveFinancialHistory(input: {
 	senderId: string;
 	recipientId: string;
@@ -145,7 +171,7 @@ export async function moveFinancialHistory(input: {
 		} else {
 			const copyId = crypto.randomUUID();
 			moving.id = copyId;
-			const staying: TransferRow = { ...transaction };
+			let staying: TransferRow = { ...transaction };
 			for (const field of [
 				"originFinancialAccountId",
 				"destinationFinancialAccountId",
@@ -157,12 +183,25 @@ export async function moveFinancialHistory(input: {
 				if (isMoving) staying[field] = null;
 				else moving[field] = null;
 			}
+			const isPlainTransfer =
+				!transaction.paymentCreditCardId &&
+				transaction.type === "TRANSFER" &&
+				transaction.originFinancialAccountId &&
+				transaction.destinationFinancialAccountId;
+			if (isPlainTransfer) {
+				const originStays = staying.originFinancialAccountId != null;
+				staying = asFlow(staying, originStays ? "origin" : "destination");
+				Object.assign(
+					moving,
+					asFlow({ ...transaction, ...moving }, originStays ? "destination" : "origin"),
+				);
+			}
 			if (recurrenceIds.includes(String(staying.recurrenceId))) {
 				staying.recurrenceId = null;
 				staying.recurrenceOccurrenceDate = null;
 			}
 			await queryRaw(
-				`UPDATE "Transaction" SET "originFinancialAccountId"=$1,"destinationFinancialAccountId"=$2,"paymentCreditCardId"=$3,"recurrenceId"=$4,"recurrenceOccurrenceDate"=$5,"updatedAt"=now() WHERE "id"=$6`,
+				`UPDATE "Transaction" SET "originFinancialAccountId"=$1,"destinationFinancialAccountId"=$2,"paymentCreditCardId"=$3,"recurrenceId"=$4,"recurrenceOccurrenceDate"=$5,"type"=$7::"TransactionType","amount"=$8,"bookingCurrency"=$9,"currency"=$10,"destinationAmount"=$11,"destinationCurrency"=$12,"originalAmount"=$13,"exchangeRate"=$14,"fees"=$15::json,"updatedAt"=now() WHERE "id"=$6`,
 				[
 					staying.originFinancialAccountId,
 					staying.destinationFinancialAccountId,
@@ -170,6 +209,15 @@ export async function moveFinancialHistory(input: {
 					staying.recurrenceId,
 					staying.recurrenceOccurrenceDate,
 					transaction.id,
+					staying.type,
+					staying.amount,
+					staying.bookingCurrency,
+					staying.currency,
+					staying.destinationAmount,
+					staying.destinationCurrency,
+					staying.originalAmount,
+					staying.exchangeRate,
+					JSON.stringify(staying.fees ?? []),
 				],
 			);
 			await insertCopy("Transaction", moving);
@@ -191,8 +239,10 @@ export async function moveFinancialHistory(input: {
 					transactionId: copyId,
 				});
 			const kind = transaction.paymentCreditCardId ? "CARD_PAYMENT" : "TRANSFER";
-			await protect(senderId, "Transaction", String(transaction.id), kind);
-			await protect(recipientId, "Transaction", copyId, kind);
+			if (!isPlainTransfer) {
+				await protect(senderId, "Transaction", String(transaction.id), kind);
+				await protect(recipientId, "Transaction", copyId, kind);
+			}
 			movedEntities.add(copyId);
 			// Bank references follow the account side, including references in pending reviews.
 			await queryRaw(

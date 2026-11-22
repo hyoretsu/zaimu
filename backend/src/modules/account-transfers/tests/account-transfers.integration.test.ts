@@ -115,7 +115,7 @@ describe("account ownership transfers", () => {
 		await respondAccountTransfer(sender, invitation.id, "CANCELLED");
 		await expect(accept(invitation.id)).rejects.toThrow();
 	});
-	test("separates a transfer without changing either side balance or treating it as income", async () => {
+	test("turns a transfer across the ownership boundary into an expense and an income", async () => {
 		await account("split-a");
 		await account("split-b");
 		await queryRaw(
@@ -130,11 +130,19 @@ describe("account ownership transfers", () => {
 			`SELECT * FROM "Transaction" WHERE "originFinancialAccountId"='split-a' OR "destinationFinancialAccountId"='split-b'`,
 		);
 		expect(rows).toHaveLength(2);
-		expect(rows.every(row => row.type === "TRANSFER")).toBe(true);
-		expect(rows.find(row => row.userId === recipient)?.originFinancialAccountId).toBeNull();
-		await expect(queryRaw(`UPDATE "Transaction" SET "amount"=1 WHERE "id"='split'`)).rejects.toThrow(
-			"protected",
-		);
+		const kept = rows.find(row => row.userId === sender);
+		const moved = rows.find(row => row.userId === recipient);
+		expect(kept).toMatchObject({
+			destinationFinancialAccountId: null,
+			originFinancialAccountId: "split-a",
+			type: "EXPENSE",
+		});
+		expect(moved).toMatchObject({
+			destinationFinancialAccountId: "split-b",
+			originFinancialAccountId: null,
+			type: "INCOME",
+		});
+		await queryRaw(`UPDATE "Transaction" SET "amount"=1 WHERE "id"='split'`);
 	});
 	test("preserves native precision in holdings, review fingerprints and split transaction copies", async () => {
 		await queryRaw(
@@ -180,9 +188,7 @@ describe("account ownership transfers", () => {
 			await queryRaw(
 				`SELECT "amount"::text,"destinationAmount"::text,"originalAmount"::text,"paymentAmount"::text FROM "Transaction" WHERE "destinationFinancialAccountId"='precise-destination'`,
 			),
-		).toEqual([
-			{ amount: quantity, destinationAmount: quantity, originalAmount: quantity, paymentAmount: null },
-		]);
+		).toEqual([{ amount: quantity, destinationAmount: null, originalAmount: null, paymentAmount: null }]);
 		expect(
 			(
 				await queryRaw(
@@ -217,9 +223,14 @@ describe("account ownership transfers", () => {
 		const beforeBook = replayCreditBook(await loadCreditBook(queryRaw, sender, "card", false, false));
 		const invitation = await invite(["card-account"]);
 		await accept(invitation.id);
+		// The card keeps its payment through a copy, so only the payment identifiers change.
+		const withoutPaymentIds = (statements: typeof beforeBook.statements) =>
+			statements.map(statement => ({ ...statement, paymentIds: statement.paymentIds.length }));
 		expect(
-			replayCreditBook(await loadCreditBook(queryRaw, recipient, "card", false, false)).statements,
-		).toEqual(beforeBook.statements);
+			withoutPaymentIds(
+				replayCreditBook(await loadCreditBook(queryRaw, recipient, "card", false, false)).statements,
+			),
+		).toEqual(withoutPaymentIds(beforeBook.statements));
 		expect((await getFinancialAccountBalances(["payer"])).get("payer")).toBe(-50);
 		expect(
 			(await queryRaw(`SELECT * FROM "Transaction" WHERE "paymentCreditCardId"='card'`))[0]?.userId,
