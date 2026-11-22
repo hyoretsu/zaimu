@@ -54,6 +54,11 @@ interface TransactionSummaryRow {
 	destinationAccountType: null | string;
 	destinationFinancialAccountId: null | string;
 	destinationName: null | string;
+	counterpartAccountName: null | string;
+	counterpartFinancialAccountId: null | string;
+	counterpartOwnerId: null | string;
+	counterpartOwnerImage: null | string;
+	counterpartOwnerName: null | string;
 	feeAmount: null | number;
 	feeDescription: null | string;
 	hasRefund: boolean;
@@ -185,6 +190,11 @@ WITH combined AS (
     destination_rewards."kind"::text AS "destinationAccountRewardsKind",
     ${originName} AS "originName",
     ${destinationName} AS "destinationName",
+    t."counterpartFinancialAccountId",
+    ${nullable("counterpart", `COALESCE(counterpart."name", counterpart."institutionAlias", counterpart_institution."name")`)} AS "counterpartAccountName",
+    counterpart."userId" AS "counterpartOwnerId",
+    counterpart_owner."name" AS "counterpartOwnerName",
+    counterpart_owner."image" AS "counterpartOwnerImage",
     t."recurrenceId", t."paymentCreditCardId",
     NULL::date AS "creditCardStatementDate",
     payment_card."id" AS "creditCardId",
@@ -224,6 +234,9 @@ WITH combined AS (
   LEFT JOIN "FinancialAccount" destination ON destination."id" = t."destinationFinancialAccountId"
   LEFT JOIN "FinancialInstitution" destination_institution ON destination_institution."id" = destination."institutionId"
   LEFT JOIN "RewardsAccount" destination_rewards ON destination_rewards."financialAccountId" = destination."id"
+  LEFT JOIN "FinancialAccount" counterpart ON counterpart."id" = t."counterpartFinancialAccountId"
+  LEFT JOIN "FinancialInstitution" counterpart_institution ON counterpart_institution."id" = counterpart."institutionId"
+  LEFT JOIN "user" counterpart_owner ON counterpart_owner."id" = counterpart."userId"
   LEFT JOIN "CreditCard" payment_card ON payment_card."id" = t."paymentCreditCardId"
   LEFT JOIN "FinancialAccount" payment_account ON payment_account."id" = payment_card."financialAccountId"
   LEFT JOIN "FinancialInstitution" payment_institution ON payment_institution."id" = payment_account."institutionId"
@@ -241,7 +254,10 @@ WITH combined AS (
     'CREDIT_CARD' AS "originAccountType", NULL::text AS "destinationAccountType",
     NULL::text AS "originAccountRewardsKind", NULL::text AS "destinationAccountRewardsKind",
     ${purchaseAccountName} AS "originName",
-    NULL::text AS "destinationName", purchase."recurrenceId", NULL::text AS "paymentCreditCardId",
+    NULL::text AS "destinationName",
+    NULL::text AS "counterpartFinancialAccountId", NULL::text AS "counterpartAccountName", NULL::text AS "counterpartOwnerId",
+    NULL::text AS "counterpartOwnerName", NULL::text AS "counterpartOwnerImage",
+    purchase."recurrenceId", NULL::text AS "paymentCreditCardId",
     statement."statementDate" AS "creditCardStatementDate", card."id" AS "creditCardId",
     ${purchaseAccountName} AS "creditCardName",
     'CREDIT_CARD' AS "source", ${purchaseAccountName} AS "sourceName",

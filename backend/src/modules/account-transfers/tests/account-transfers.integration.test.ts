@@ -115,7 +115,7 @@ describe("account ownership transfers", () => {
 		await respondAccountTransfer(sender, invitation.id, "CANCELLED");
 		await expect(accept(invitation.id)).rejects.toThrow();
 	});
-	test("turns a transfer across the ownership boundary into an expense and an income", async () => {
+	test("keeps a transfer across the ownership boundary as one-sided transfers pointing at the other account", async () => {
 		await account("split-a");
 		await account("split-b");
 		await queryRaw(
@@ -133,14 +133,16 @@ describe("account ownership transfers", () => {
 		const kept = rows.find(row => row.userId === sender);
 		const moved = rows.find(row => row.userId === recipient);
 		expect(kept).toMatchObject({
+			counterpartFinancialAccountId: "split-b",
 			destinationFinancialAccountId: null,
 			originFinancialAccountId: "split-a",
-			type: "EXPENSE",
+			type: "TRANSFER",
 		});
 		expect(moved).toMatchObject({
+			counterpartFinancialAccountId: "split-a",
 			destinationFinancialAccountId: "split-b",
 			originFinancialAccountId: null,
-			type: "INCOME",
+			type: "TRANSFER",
 		});
 		await queryRaw(`UPDATE "Transaction" SET "amount"=1 WHERE "id"='split'`);
 	});

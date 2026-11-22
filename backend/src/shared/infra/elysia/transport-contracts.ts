@@ -770,6 +770,11 @@ export const TransactionReturn = t.Object({
 	conversionSource: t.Optional(
 		t.Union([t.Null(), t.Literal("MANUAL"), t.Literal("DAILY"), t.Literal("POINTS")]),
 	),
+	counterpartAccountName: t.Optional(t.Union([t.Null(), t.String()])),
+	counterpartFinancialAccountId: t.Optional(t.Union([t.Null(), t.String()])),
+	counterpartOwnerId: t.Optional(t.Union([t.Null(), t.String()])),
+	counterpartOwnerImage: t.Optional(t.Union([t.Null(), t.String()])),
+	counterpartOwnerName: t.Optional(t.Union([t.Null(), t.String()])),
 	createdAt: t.String(),
 	creditCardId: t.Optional(t.Nullable(t.String())),
 	creditCardName: t.Optional(t.Union([t.Null(), t.String()])),

@@ -18,21 +18,25 @@ async function protect(userId: string, entityType: string, entityId: string, kin
 	);
 }
 
-/** A transfer only exists between one owner's accounts: the side left across the boundary is a plain flow. */
-function asFlow(row: TransferRow, side: "origin" | "destination"): TransferRow {
+/**
+ * A transfer only moves money within one owner's accounts, so each owner keeps a one-sided transfer for
+ * their own account and remembers the other person's account as a display-only counterpart.
+ */
+function asOneSided(row: TransferRow, side: "origin" | "destination", counterpart: unknown): TransferRow {
 	if (side === "origin")
 		return {
 			...row,
+			counterpartFinancialAccountId: counterpart,
 			destinationAmount: null,
 			destinationCurrency: null,
 			destinationFinancialAccountId: null,
-			type: "EXPENSE",
 		};
 	const currency = row.destinationCurrency ?? row.bookingCurrency;
 	return {
 		...row,
 		amount: row.destinationAmount ?? row.amount,
 		bookingCurrency: currency,
+		counterpartFinancialAccountId: counterpart,
 		currency,
 		destinationAmount: null,
 		destinationCurrency: null,
@@ -40,7 +44,6 @@ function asFlow(row: TransferRow, side: "origin" | "destination"): TransferRow {
 		fees: [],
 		originalAmount: null,
 		originFinancialAccountId: null,
-		type: "INCOME",
 	};
 }
 
@@ -190,10 +193,22 @@ export async function moveFinancialHistory(input: {
 				transaction.destinationFinancialAccountId;
 			if (isPlainTransfer) {
 				const originStays = staying.originFinancialAccountId != null;
-				staying = asFlow(staying, originStays ? "origin" : "destination");
+				staying = asOneSided(
+					staying,
+					originStays ? "origin" : "destination",
+					originStays
+						? transaction.destinationFinancialAccountId
+						: transaction.originFinancialAccountId,
+				);
 				Object.assign(
 					moving,
-					asFlow({ ...transaction, ...moving }, originStays ? "destination" : "origin"),
+					asOneSided(
+						{ ...transaction, ...moving },
+						originStays ? "destination" : "origin",
+						originStays
+							? transaction.originFinancialAccountId
+							: transaction.destinationFinancialAccountId,
+					),
 				);
 			}
 			if (recurrenceIds.includes(String(staying.recurrenceId))) {
@@ -201,7 +216,7 @@ export async function moveFinancialHistory(input: {
 				staying.recurrenceOccurrenceDate = null;
 			}
 			await queryRaw(
-				`UPDATE "Transaction" SET "originFinancialAccountId"=$1,"destinationFinancialAccountId"=$2,"paymentCreditCardId"=$3,"recurrenceId"=$4,"recurrenceOccurrenceDate"=$5,"type"=$7::"TransactionType","amount"=$8,"bookingCurrency"=$9,"currency"=$10,"destinationAmount"=$11,"destinationCurrency"=$12,"originalAmount"=$13,"exchangeRate"=$14,"fees"=$15::json,"updatedAt"=now() WHERE "id"=$6`,
+				`UPDATE "Transaction" SET "originFinancialAccountId"=$1,"destinationFinancialAccountId"=$2,"paymentCreditCardId"=$3,"recurrenceId"=$4,"recurrenceOccurrenceDate"=$5,"type"=$7::"TransactionType","counterpartFinancialAccountId"=$16,"amount"=$8,"bookingCurrency"=$9,"currency"=$10,"destinationAmount"=$11,"destinationCurrency"=$12,"originalAmount"=$13,"exchangeRate"=$14,"fees"=$15::json,"updatedAt"=now() WHERE "id"=$6`,
 				[
 					staying.originFinancialAccountId,
 					staying.destinationFinancialAccountId,
@@ -218,6 +233,7 @@ export async function moveFinancialHistory(input: {
 					staying.originalAmount,
 					staying.exchangeRate,
 					JSON.stringify(staying.fees ?? []),
+					staying.counterpartFinancialAccountId ?? null,
 				],
 			);
 			await insertCopy("Transaction", moving);
