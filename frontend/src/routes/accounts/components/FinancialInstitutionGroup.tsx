@@ -62,7 +62,7 @@ export function FinancialInstitutionGroup({
 
 	return (
 		<article
-			className={`bg-card shadow-card hover:border-primary/30 flex min-w-0 flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${sharedGroup ? `border-l-4 ${accentOf(groupOwnerId).stripe}` : ""}`}
+			className={`bg-card shadow-card ${sharedGroup ? "hover:border-y-primary/30 hover:border-r-primary/30" : "hover:border-primary/30"} flex min-w-0 flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${sharedGroup ? `border-l-4 ${accentOf(groupOwnerId).stripe}` : ""}`}
 		>
 			<div className="flex min-w-0 items-start justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">
