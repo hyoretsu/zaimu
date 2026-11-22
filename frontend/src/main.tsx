@@ -30,7 +30,6 @@ queryClient.setDefaultOptions({
 
 configureMutationInvalidation(queryClient);
 configureQueryTags(queryClient);
-configureViewScopeReset(queryClient);
 
 const router = createRouter({
 	context: {
@@ -43,6 +42,7 @@ const router = createRouter({
 	stringifySearch: stringifyViewSearch,
 });
 
+configureViewScopeReset(queryClient, router);
 router.subscribe("onBeforeNavigate", () => telemetry.navigationStart());
 router.subscribe("onResolved", () => telemetry.navigation());
 

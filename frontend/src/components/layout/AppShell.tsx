@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { PushNotificationLifecycle } from "@/components/notifications/PushNotificationLifecycle";
-import { SharingBar } from "@/components/sharing";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { AppSidebar } from "./AppSidebar";
 import { MobileAppShell } from "./MobileAppShell";
@@ -19,10 +18,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 		<div className="bg-background min-h-dvh overflow-x-clip">
 			<PushNotificationLifecycle />
 			<AppSidebar />
-			<main className="min-h-dvh min-w-0 lg:ml-64">
-				<SharingBar />
-				{children}
-			</main>
+			<main className="min-h-dvh min-w-0 lg:ml-64">{children}</main>
 		</div>
 	);
 }

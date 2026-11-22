@@ -5,6 +5,7 @@ import { LuTrendingUp, LuWalletCards } from "react-icons/lu";
 import { CreditCardImportReviewDialog } from "@/components/credit-card-imports";
 import { HistoryCollectionObserver, TravelCurrencyBanner } from "@/components/currency";
 import { PendingNotices } from "@/components/pending-notices";
+import { DataViewSelect } from "@/components/sharing";
 import { TransactionImportReviewDialog } from "@/components/transaction-imports";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import type { DateRangeValue } from "@/components/ui/DateRangePicker/types";
@@ -86,7 +87,12 @@ export function DashboardPage() {
 				{actions => (
 					<PageHeader
 						actions={actions}
-						controls={<DashboardDateFilter onChange={setDateRange} value={dateRange} />}
+						controls={
+							<>
+								<DataViewSelect />
+								<DashboardDateFilter onChange={setDateRange} value={dateRange} />
+							</>
+						}
 						description="Seu dinheiro, compromissos e próximos passos em um só lugar."
 						subtitle={`Olá, ${user?.name?.split(" ")[0] || "visitante"}`}
 						title="Visão geral"
