@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -19,6 +20,7 @@ export function ShareRulesEditor({
 	onChange: (drafts: RuleDraft[]) => void;
 }) {
 	const targets = useShareTargets(true);
+	const [collapsed, setCollapsed] = useState<readonly string[]>([]);
 	const update = (key: string, patch: Partial<RuleDraft>) =>
 		onChange(drafts.map(draft => (draft.key === key ? { ...draft, ...patch } : draft)));
 	if (targets.isPending) return <Skeleton className="h-40 w-full" />;
@@ -43,6 +45,7 @@ export function ShareRulesEditor({
 		<div className="space-y-4">
 			{drafts.map((draft, index) => (
 				<ShareRuleCard
+					expanded={!collapsed.includes(draft.key)}
 					invalid={!isDraftComplete(draft)}
 					key={draft.key}
 					onRemove={
@@ -50,6 +53,7 @@ export function ShareRulesEditor({
 							? () => onChange(drafts.filter(item => item.key !== draft.key))
 							: undefined
 					}
+					onToggle={() => setCollapsed(toggle(collapsed, draft.key))}
 					summary={
 						isDraftComplete(draft)
 							? `${scopeLabels[draft.scope]} · ${permissionLabels[draft.permission]}`
@@ -101,7 +105,14 @@ export function ShareRulesEditor({
 					)}
 				</ShareRuleCard>
 			))}
-			<Button onClick={() => onChange([...drafts, newDraft()])} type="button" variant="outline">
+			<Button
+				onClick={() => {
+					setCollapsed(drafts.map(draft => draft.key));
+					onChange([...drafts, newDraft()]);
+				}}
+				type="button"
+				variant="outline"
+			>
 				<LuPlus /> Adicionar regra
 			</Button>
 		</div>

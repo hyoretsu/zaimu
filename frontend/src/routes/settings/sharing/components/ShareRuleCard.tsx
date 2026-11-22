@@ -1,22 +1,25 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId } from "react";
 import { LuChevronDown, LuChevronUp, LuTrash2 } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 
 /** Collapsible card for one sharing rule: title and summary stay visible, fields expand below. */
 export function ShareRuleCard({
 	children,
+	expanded,
 	invalid,
 	onRemove,
+	onToggle,
 	summary,
 	title,
 }: {
 	children: ReactNode;
+	expanded: boolean;
 	invalid: boolean;
 	onRemove?: () => void;
+	onToggle: () => void;
 	summary: string;
 	title: string;
 }) {
-	const [expanded, setExpanded] = useState(true);
 	const contentId = useId();
 	return (
 		<section className="border-border rounded-xl border">
@@ -44,7 +47,7 @@ export function ShareRuleCard({
 					aria-controls={contentId}
 					aria-expanded={expanded}
 					aria-label={expanded ? "Minimizar" : "Expandir"}
-					onClick={() => setExpanded(value => !value)}
+					onClick={onToggle}
 					size="icon"
 					type="button"
 					variant="outline"
