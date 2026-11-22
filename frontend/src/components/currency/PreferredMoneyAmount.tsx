@@ -19,7 +19,7 @@ export function PreferredMoneyAmount({
 	pending?: boolean;
 	error?: boolean;
 	/**
-	 * "plural" renders the magnitude with a small "Te devem" (positive) / "Você deve" (negative) below;
+	 * "plural" renders the magnitude, green when positive and red when negative;
 	 * "absolute" renders the magnitude only, for callers that label the direction themselves.
 	 */
 	debt?: "absolute" | "plural";
@@ -71,14 +71,9 @@ export function PreferredMoneyAmount({
 	if (debt === "absolute") return <span>{formatter.format(Math.abs(query.data))}</span>;
 	if (debt === "plural" && query.data !== 0) {
 		return (
-			<>
-				<span className={query.data > 0 ? "text-emerald-900" : "text-rose-900"}>
-					{formatter.format(Math.abs(query.data))}
-				</span>
-				<span className="block text-sm font-normal opacity-70">
-					{query.data > 0 ? "Te devem" : "Você deve"}
-				</span>
-			</>
+			<span className={query.data > 0 ? "text-emerald-900" : "text-rose-900"}>
+				{formatter.format(Math.abs(query.data))}
+			</span>
 		);
 	}
 	return (
