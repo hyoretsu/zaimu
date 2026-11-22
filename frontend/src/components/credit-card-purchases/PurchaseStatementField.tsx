@@ -14,7 +14,20 @@ export function PurchaseStatementField({
 	options: PurchaseStatementChoices | null;
 	value: string | null;
 }) {
-	if (!options || options.choices.length === 0) return null;
+	if (!options)
+		return (
+			<CustomSelect
+				autoSelectSingle={false}
+				disabled
+				isLoading
+				label="Fatura"
+				onValueChange={() => undefined}
+				options={[]}
+				placeholder="Carregando faturas…"
+				value=""
+			/>
+		);
+	if (options.choices.length === 0) return null;
 	const selected = resolvePurchaseStatement(options, value) ?? options.automatic;
 	return (
 		<CustomSelect
