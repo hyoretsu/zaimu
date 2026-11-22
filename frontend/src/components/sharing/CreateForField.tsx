@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useIncomingShares } from "@/hooks/use-data-shares";
+import { useAuthStore } from "@/stores/auth";
 import { canCreateFor, type CreatableKind, type CreateForDetail } from "./can-create-for";
 
 /**
@@ -20,6 +21,7 @@ export function CreateForField({
 	onValueChange: (ownerId: string) => void;
 	value: string;
 }) {
+	const userName = useAuthStore(state => state.user?.name);
 	const shares = useIncomingShares().filter(share => canCreateFor(share, kind));
 	const usable = (share: (typeof shares)[number]) => canCreateFor(share, kind, detail);
 	const valid = shares.some(share => share.ownerId === value && usable(share));
@@ -35,12 +37,14 @@ export function CreateForField({
 				label="Criar para"
 				onValueChange={onValueChange}
 				options={[
-					{ label: "Eu", special: true, value: "" },
-					...shares.map(share => ({
-						disabled: !usable(share),
-						label: share.ownerName,
-						value: share.ownerId,
-					})),
+					{ label: userName || "Eu", special: true, value: "" },
+					...[...shares]
+						.sort((a, b) => a.ownerName.localeCompare(b.ownerName))
+						.map(share => ({
+							disabled: !usable(share),
+							label: share.ownerName,
+							value: share.ownerId,
+						})),
 				]}
 				placeholder="Ex: Eu"
 				value={owner ? value : ""}
