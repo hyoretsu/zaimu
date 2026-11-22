@@ -985,8 +985,6 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						400,
 					);
 			}
-			if (userId !== actorId && body.debtSplit !== undefined)
-				throw new HttpException("Rateios de dívida só podem ser alterados pelo dono", 403);
 			const targetCurrency = await creditCardCurrency(destinationCardId);
 			const update = async (book: CreditBook) => {
 				const p = resolveBookPurchase(book, params.purchaseId);
