@@ -53,7 +53,7 @@ export function PreferredMoneyAmount({
 		return (
 			<span
 				aria-label="Carregando valor"
-				className="bg-muted inline-block h-6 w-32 animate-pulse rounded-xl align-middle"
+				className="bg-foreground/10 inline-block h-6 w-32 max-w-full animate-pulse rounded-xl align-middle"
 				role="img"
 			/>
 		);
@@ -62,7 +62,7 @@ export function PreferredMoneyAmount({
 		return (
 			<span
 				aria-label="Carregando valor"
-				className="bg-muted inline-block h-6 w-32 animate-pulse rounded-xl align-middle"
+				className="bg-foreground/10 inline-block h-6 w-32 max-w-full animate-pulse rounded-xl align-middle"
 				role="img"
 			/>
 		);
