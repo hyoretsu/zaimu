@@ -3,7 +3,7 @@ import { statementDueDate } from "@zaimu/finance/credit-card";
 import { purchaseStatementDates } from "@zaimu/finance/credit-purchase";
 
 /** Missing PDF dates retain the registered cycle, or the card calendar for a new cycle. */
-export function resolveImportStatementDates(
+function resolveDates(
 	dates: { statementDate?: string; dueDate?: string },
 	book: Pick<CreditBook, "card" | "statements">,
 	statementId?: string,
@@ -86,8 +86,19 @@ export function synchronizeNextImportedStatement(
 			{ dueDate: pending[0]!.dueDate, statementDate: nextStatementDate },
 			pending[0]!.id,
 		);
-	return synchronizeImportedStatementDates(
-		book,
-		resolveImportStatementDates({ statementDate: nextStatementDate }, book),
-	);
+	return synchronizeImportedStatementDates(book, resolveDates({ statementDate: nextStatementDate }, book));
+}
+
+/** A batch with a due date before its closing could never be approved, so reject it at upload. */
+export function resolveImportStatementDates(
+	dates: { statementDate?: string; dueDate?: string },
+	book: Pick<CreditBook, "card" | "statements">,
+	statementId?: string,
+) {
+	const resolved = resolveDates(dates, book, statementId);
+	if (resolved.dueDate < resolved.statementDate)
+		throw new Error(
+			`Datas da fatura inconsistentes: vencimento ${resolved.dueDate} anterior ao fechamento ${resolved.statementDate}`,
+		);
+	return resolved;
 }

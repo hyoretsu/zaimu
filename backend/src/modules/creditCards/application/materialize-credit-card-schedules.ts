@@ -1,7 +1,7 @@
 import { materializeBookInstallments } from "@zaimu/finance/credit-book";
 import { businessNow } from "@zaimu/finance/time-zone";
 import { HttpException } from "~/shared/errors";
-import { db, param, queryFirst, queryRaw } from "~/shared/infra/sql";
+import { db, param, queryFirst } from "~/shared/infra/sql";
 import { loadCreditCardScheduleCandidates } from "./credit-card-schedule-candidates";
 import { mutateCreditBook } from "./normalized-credit-book";
 
@@ -56,16 +56,6 @@ export async function getOrCreateStatement(creditCardId: string, dueDate: Date, 
 export async function materializeCreditCardSchedules(asOf = businessNow(), cardIds?: string[]) {
 	const cards = await loadCreditCardScheduleCandidates(asOf, cardIds);
 	const changedCards = new Set<string>();
-	const missing = cards.flatMap(card =>
-		card.missingStatements.map(statement => ({ ...statement, creditCardId: card.id })),
-	);
-	if (missing.length) {
-		const inserted = await queryRaw<{ creditCardId: string }>(
-			`INSERT INTO "CreditCardStatement" ("creditCardId","dueDate","statementDate","totalAmount") SELECT entry."creditCardId",entry."dueDate"::date,entry."statementDate"::date,0 FROM jsonb_to_recordset($1::jsonb) entry("creditCardId" varchar,"dueDate" text,"statementDate" text) ON CONFLICT ("creditCardId","statementDate") DO NOTHING RETURNING "creditCardId"`,
-			[JSON.stringify(missing)],
-		);
-		for (const row of inserted) changedCards.add(row.creditCardId);
-	}
 	const due = cards.filter(card => card.dueInstallments);
 	let next = 0;
 	// Each mutateCreditBook runs in its own transaction and locks only its card, so cards are independent.

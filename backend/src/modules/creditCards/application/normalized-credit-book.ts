@@ -281,6 +281,20 @@ export async function saveCreditBook(
 	if (book.card.currency !== (previous.card.currency ?? "BRL"))
 		throw new HttpException("Moeda do livro não pode ser alterada pelo sync", 409);
 	removeRedundantStatementAmounts(book);
+	// Empty statements are projections: they are derived from the card calendar, never stored.
+	const occupied = new Set([
+		...book.installments.map(item => item.statementId),
+		...book.refunds.map(item => item.creditStatementId),
+		...book.charges.map(item => item.statementId),
+	]);
+	book.statements = book.statements.filter(
+		item =>
+			item.isFullySynced ||
+			item.isPaid ||
+			item.paidAmount > 0 ||
+			item.manualTotalAmount != null ||
+			occupied.has(item.id),
+	);
 	const delta = creditBookDelta(book, previous);
 	const purchasesById = new Map(book.purchases.map(p => [p.id, p]));
 	const previousPurchases = new Map(previous.purchases.map(p => [p.id, p]));
