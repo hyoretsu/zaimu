@@ -18,6 +18,7 @@ import { DebtsController } from "./modules/debts/infra";
 import { FinancialHistoryController } from "./modules/financial-history/infra/FinancialHistoryController";
 import { LoansController } from "./modules/loans/infra";
 import { MonthlyBudgetsController } from "./modules/monthly-budgets/infra/MonthlyBudgetsController";
+import { NetworksController } from "./modules/networks/infra";
 import { NotificationsController } from "./modules/notifications/NotificationsController";
 import { OpenFinanceController } from "./modules/open-finance/infra/OpenFinanceController";
 import { RealtimeController } from "./modules/realtime/infra/RealtimeController";
@@ -48,6 +49,7 @@ export const server = app.use([
 	AccountsController,
 	BalanceAdjustmentsController,
 	InstitutionsController,
+	NetworksController,
 	FinancialAccountYieldHolidaysController,
 	FinancialAccountYieldsController,
 	TransactionsController,

@@ -14,6 +14,7 @@
 		"backend/src/modules/accounts/tests/shared-reads.integration.test.ts",
 		"backend/src/modules/accounts/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/accounts/tests/balance-adjustments.integration.test.ts",
+		"backend/src/modules/networks/tests/networks.integration.test.ts",
 		"backend/src/modules/monthly-budgets/tests/monthly-budgets.integration.test.ts",
 		"backend/src/modules/account-transfers/tests/account-transfers.integration.test.ts",
 		"backend/src/modules/credit-card-imports/tests/import-purchase-taxes.integration.test.ts",
