@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { LuUsers } from "react-icons/lu";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useDataShares, useIncomingShares } from "@/hooks/use-data-shares";
+import { cn } from "@/lib/utils";
 import { setActiveViewScope, useActiveViewScope } from "@/lib/view-scope";
 import type { ViewScope } from "@/stores/view-scope";
 
@@ -25,40 +26,44 @@ export function SharingBar() {
 	if (!incoming.length) return null;
 	const activeOwner = incoming.find(share => `user:${share.ownerId}` === scope)?.ownerName;
 	return (
-		<div className="grid gap-3 px-4 pt-4 lg:px-8">
-			{incoming.length > 0 && (
-				<section aria-label="Visão dos dados" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-					<div className="w-full sm:w-80">
-						<CustomSelect
-							label="Visão dos dados"
-							onValueChange={value => setActiveViewScope(value as ViewScope)}
-							options={[
-								{ label: "Meus dados", value: "own" },
-								{ label: "Meus dados e compartilhados", value: "all" },
-								...incoming.map(share => ({
-									label: `Meus dados e de ${share.ownerName}`,
-									value: `user:${share.ownerId}`,
-								})),
-							]}
-							placeholder="Escolha a visão"
-							sortOptions={false}
-							value={scope}
-						/>
-					</div>
-					{scope !== "own" && (
-						<p
-							className="text-muted-foreground flex min-w-0 flex-1 basis-64 items-center gap-2 text-xs"
-							role="status"
-						>
-							<LuUsers aria-hidden className="size-4 shrink-0" />
-							{activeOwner
-								? `Exibindo também os dados compartilhados por ${activeOwner}.`
-								: "Exibindo também os dados compartilhados com você."}{" "}
-							Itens de outras pessoas têm uma etiqueta com o nome do dono.
-						</p>
+		<section aria-label="Visão dos dados" className="flex items-center gap-3 px-4 pt-3 lg:px-8 lg:pt-4">
+			<div className="flex max-w-full min-w-0 items-center gap-2 sm:w-72">
+				<LuUsers
+					aria-hidden
+					className={cn(
+						"size-4 shrink-0",
+						scope === "own" ? "text-muted-foreground" : "text-primary",
 					)}
-				</section>
+				/>
+				<CustomSelect
+					className="min-w-0 flex-1 [&_button]:h-8 [&_button]:text-sm"
+					hideLabel
+					label="Visão dos dados"
+					onValueChange={value => setActiveViewScope(value as ViewScope)}
+					options={[
+						{ label: "Só meus dados", value: "own" },
+						{ label: "Meus e compartilhados", value: "all" },
+						...incoming.map(share => ({
+							label: `Meus e de ${share.ownerName}`,
+							value: `user:${share.ownerId}`,
+						})),
+					]}
+					placeholder="Escolha a visão"
+					sortOptions={false}
+					value={scope}
+				/>
+			</div>
+			{scope !== "own" && (
+				<p
+					className="text-muted-foreground hidden min-w-0 flex-1 truncate text-xs md:block"
+					role="status"
+				>
+					{activeOwner
+						? `Inclui dados compartilhados por ${activeOwner}`
+						: "Inclui dados compartilhados com você"}
+					. Itens de outras pessoas mostram o nome do dono.
+				</p>
 			)}
-		</div>
+		</section>
 	);
 }
