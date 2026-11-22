@@ -115,6 +115,7 @@
 		"backend/src/modules/credit-card-imports/domain/import-purchase-taxes.test.ts",
 		"backend/src/modules/credit-card-imports/domain/imported-installment-dates.test.ts",
 		"backend/src/modules/credit-card-imports/domain/imported-purchase-total.test.ts",
+		"backend/src/modules/credit-card-imports/domain/infer-credits-from-total.test.ts",
 		"backend/src/modules/credit-card-imports/domain/installment-amounts.test.ts",
 		"backend/src/modules/credit-card-imports/domain/inter-credit-card.test.ts",
 		"backend/src/modules/credit-card-imports/domain/inter-global-credit-card.test.ts",

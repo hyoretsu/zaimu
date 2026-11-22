@@ -145,3 +145,14 @@ Fechamento da fatura 15/10/2026
 Parcele a fatura`);
 	expect(statement.purchases[0]?.installmentAmount).toBe(-6);
 });
+
+test("infers an abbreviated, unsigned credit from the statement total", () => {
+	const statement = parseMercadoPagoCreditCardStatementText(`Vence em 20/10/2026
+Cartão Visa
+12/10 REEMB UBER ONE R$ 6,00
+08/10 LOJA R$ 100,00
+Total R$ 94,00
+Fechamento da fatura 15/10/2026
+Parcele a fatura`);
+	expect(statement.purchases.map(purchase => purchase.installmentAmount)).toEqual([-6, 100]);
+});

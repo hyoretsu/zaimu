@@ -1,5 +1,6 @@
 import { groupAnticipatedInstallments } from "./anticipated-installments";
 import type { CreditCardStatement, CreditCardStatementPurchase } from "./credit-card-statement";
+import { inferCreditsFromTotal } from "./infer-credits-from-total";
 import { normalizeMercadoPagoText } from "./mercado-pago-text";
 import { statementMoney } from "./statement-money";
 
@@ -54,6 +55,8 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 	const purchasePattern =
 		/^(\d{2})\/(\d{2})\s+(.+?)(?:\s+Parcela\s+(\d+)\s+de\s+(\d+))?\s+([−-]?[\t ]*R\$[\t ]*[−-]?[\t ]*[\d.]+,\d{2}[\t ]*[−-]?)[\t ]*$/gimu;
 	const cardsOffset = cardSectionStart - sectionStart;
+	const totalMatch = text.match(/^Total\s+R\$\s*([\d.]+,\d{2})\s*$/imu);
+	const totalCents = totalMatch ? Math.round(moneyToNumber(totalMatch[1]!) * 100) : Number.NaN;
 	const purchases: CreditCardStatementPurchase[] = [];
 	for (const match of cardSection.matchAll(purchasePattern)) {
 		if (/^pagamento\b/iu.test(match[3]!.trim())) continue;
@@ -86,7 +89,7 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 			? dateKey(dueDate.getDate(), dueDate.getMonth() + 1, dueDate.getFullYear())
 			: undefined,
 		provider: "MERCADO_PAGO",
-		purchases: groupAnticipatedInstallments(purchases),
+		purchases: groupAnticipatedInstallments(inferCreditsFromTotal(purchases, totalCents)),
 		statementDate: statementDate
 			? dateKey(statementDate.getDate(), statementDate.getMonth() + 1, statementDate.getFullYear())
 			: undefined,
