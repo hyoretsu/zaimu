@@ -2,7 +2,6 @@ import type { RecurrenceUnit } from "@zaimu/finance/recurrence";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
 import { MonthYearPicker } from "@/components/ui/DateRangePicker/MonthYearPicker";
-import { RequiredMark } from "@/components/ui/RequiredMark";
 
 export function RecurrencePeriodField({
 	id,
@@ -20,9 +19,6 @@ export function RecurrencePeriodField({
 	if (unit === "MONTH")
 		return (
 			<fieldset className="space-y-2" disabled={disabled}>
-				<legend className="mb-2 text-sm font-medium">
-					Mês da ocorrência <RequiredMark />
-				</legend>
 				<MonthYearPicker
 					disabled={disabled}
 					month={new Date(`${value}T12:00:00`)}
@@ -32,6 +28,7 @@ export function RecurrencePeriodField({
 								`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-01`,
 							);
 					}}
+					required
 				/>
 			</fieldset>
 		);
@@ -40,7 +37,7 @@ export function RecurrencePeriodField({
 			<div className="space-y-2">
 				<CustomSelect
 					disabled={disabled}
-					label="Ano da ocorrência"
+					label="Ano"
 					onValueChange={year => {
 						if (year) onChange(`${year}-01-01`);
 					}}
@@ -61,7 +58,7 @@ export function RecurrencePeriodField({
 			}
 			disabled={disabled}
 			id={id}
-			label={unit === "WEEK" ? "Semana da ocorrência" : "Dia da ocorrência"}
+			label={unit === "WEEK" ? "Semana" : "Dia"}
 			name="occurrencePeriod"
 			onValueChange={onChange}
 			required

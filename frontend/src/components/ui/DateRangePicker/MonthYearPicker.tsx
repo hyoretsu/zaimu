@@ -5,6 +5,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 interface MonthYearPickerProps {
 	disabled?: boolean;
 	month: Date;
+	required?: boolean;
 	onMonthChange: (month: Date) => void;
 }
 
@@ -13,7 +14,7 @@ const monthOptions = Array.from({ length: 12 }, (_, month) => ({
 	value: String(month),
 }));
 
-export function MonthYearPicker({ disabled, month, onMonthChange }: MonthYearPickerProps) {
+export function MonthYearPicker({ disabled, month, onMonthChange, required }: MonthYearPickerProps) {
 	const currentYear = new Date().getFullYear();
 	const yearOptions = Array.from({ length: 111 }, (_, index) => {
 		const year = currentYear - 100 + index;
@@ -33,6 +34,7 @@ export function MonthYearPicker({ disabled, month, onMonthChange }: MonthYearPic
 				}}
 				options={monthOptions}
 				placeholder="Selecione o mês"
+				required={required}
 				sortOptions={false}
 				value={String(month.getMonth())}
 			/>
@@ -44,6 +46,7 @@ export function MonthYearPicker({ disabled, month, onMonthChange }: MonthYearPic
 				}}
 				options={yearOptions}
 				placeholder="Selecione o ano"
+				required={required}
 				sortOptions={false}
 				value={String(month.getFullYear())}
 			/>
