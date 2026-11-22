@@ -1,0 +1,62 @@
+[
+  {
+    "id": "column.public.Transaction.counterpartFinancialAccountId",
+    "label": "Add column \"counterpartFinancialAccountId\" to \"Transaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "counterpartFinancialAccountId",
+        "table": "Transaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"counterpartFinancialAccountId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "counterpartFinancialAccountId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"counterpartFinancialAccountId\" on \"Transaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"counterpartFinancialAccountId\"",
+        "sql": "ALTER TABLE \"public\".\"Transaction\" ADD COLUMN \"counterpartFinancialAccountId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"counterpartFinancialAccountId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "counterpartFinancialAccountId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"counterpartFinancialAccountId\" on \"Transaction\""
+        }
+      },
+      {
+        "description": "verify column \"counterpartFinancialAccountId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "counterpartFinancialAccountId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  }
+]
