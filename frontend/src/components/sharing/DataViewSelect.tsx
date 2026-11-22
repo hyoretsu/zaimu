@@ -1,8 +1,6 @@
 import { useEffect } from "react";
-import { LuUsers } from "react-icons/lu";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useDataShares, useIncomingShares } from "@/hooks/use-data-shares";
-import { cn } from "@/lib/utils";
 import { setActiveViewScope, useOverviewViewScope } from "@/lib/view-scope";
 import type { ViewScope } from "@/stores/view-scope";
 
@@ -25,28 +23,20 @@ export function DataViewSelect() {
 
 	if (!incoming.length) return null;
 	return (
-		<div className="flex w-full items-center gap-2 sm:w-64">
-			<LuUsers
-				aria-hidden
-				className={cn("size-4 shrink-0", scope === "own" ? "text-muted-foreground" : "text-primary")}
-			/>
-			<CustomSelect
-				className="min-w-0 flex-1"
-				hideLabel
-				label="Visão dos dados"
-				onValueChange={value => setActiveViewScope(value as ViewScope)}
-				options={[
-					{ label: "Meus", value: "own" },
-					{ label: "Meus e compartilhados", value: "all" },
-					...incoming.map(share => ({
-						label: `Meus e de ${share.ownerName}`,
-						value: `user:${share.ownerId}`,
-					})),
-				]}
-				placeholder="Escolha a visão"
-				sortOptions={false}
-				value={scope}
-			/>
-		</div>
+		<CustomSelect
+			label="Visão dos dados"
+			onValueChange={value => setActiveViewScope(value as ViewScope)}
+			options={[
+				{ label: "Meus", value: "own" },
+				{ label: "Meus e compartilhados", value: "all" },
+				...incoming.map(share => ({
+					label: `Meus e de ${share.ownerName}`,
+					value: `user:${share.ownerId}`,
+				})),
+			]}
+			placeholder="Escolha a visão"
+			sortOptions={false}
+			value={scope}
+		/>
 	);
 }

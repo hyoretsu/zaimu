@@ -88,10 +88,16 @@ export function DashboardPage() {
 					<PageHeader
 						actions={actions}
 						controls={
-							<>
+							<section
+								aria-label="Filtros"
+								className="grid w-full gap-3 sm:max-w-xl sm:grid-cols-2"
+							>
+								<div className="grid content-start gap-2">
+									<p className="text-sm leading-none font-medium">Período</p>
+									<DashboardDateFilter onChange={setDateRange} value={dateRange} />
+								</div>
 								<DataViewSelect />
-								<DashboardDateFilter onChange={setDateRange} value={dateRange} />
-							</>
+							</section>
 						}
 						description="Seu dinheiro, compromissos e próximos passos em um só lugar."
 						subtitle={`Olá, ${user?.name?.split(" ")[0] || "visitante"}`}
