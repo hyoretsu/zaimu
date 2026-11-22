@@ -1,5 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { roundMoney } from "@zaimu/finance/money";
-import { type SyntheticEvent, useEffect, useState } from "react";
+import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import {
 	PurchaseFormLayout,
 	PurchaseStatementField,
@@ -31,11 +32,13 @@ import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
 import type { CreditCard, DebtSplitInput, FinancialFee } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
+import { dataService } from "@/lib/dataService";
 import { getCurrentLocalTime, getLocalDateKey } from "@/lib/date";
 import { calculateDebtSplit } from "@/lib/debt-split";
 import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
+import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { useCurrencyStore } from "@/stores/currency";
 
 interface PurchaseDraft {
@@ -121,6 +124,27 @@ export function CreatePurchaseDialog({
 	useEffect(() => {
 		if (open && initialCardId) setCardId(initialCardId);
 	}, [open, initialCardId]);
+	const identity = useCacheIdentity();
+	const accountsQuery = useQuery({
+		enabled: identity !== null && open,
+		queryFn: () => dataService.accounts.getAll(),
+		queryKey: queryKeys.accounts.list(identity!),
+	});
+	const defaultCardApplied = useRef(false);
+	useEffect(() => {
+		if (!open) {
+			defaultCardApplied.current = false;
+			return;
+		}
+		if (defaultCardApplied.current || !accountsQuery.data || cards.length === 0) return;
+		defaultCardApplied.current = true;
+		// The default card is the actor's own preference; shared owners' defaults never apply here.
+		const defaultAccountId = accountsQuery.data.find(
+			candidate => candidate.isDefaultCard && candidate.type === "CREDIT_CARD" && !candidate.isHidden,
+		)?.id;
+		const defaultCard = writableCards.find(card => card.financialAccountId === defaultAccountId);
+		if (defaultCard) setCardId(current => current || defaultCard.id);
+	}, [open, accountsQuery.data, cards]);
 	const purchaseAmount = Number(amount || 0);
 	const total = purchaseAmount;
 	const feesTotal = roundMoney(
