@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatAsset } from "@zaimu/finance/asset-amount";
-import { LuCheck, LuSend, LuX } from "react-icons/lu";
+import { LuCheck, LuEyeOff, LuSend, LuX } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import {
@@ -86,7 +86,13 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 												>[0],
 											)}{" "}
 											- {account.institutionName ?? "Sem instituição"}
-											{account.isHidden ? " - Escondida" : ""}
+											{account.isHidden ? (
+												<LuEyeOff
+													aria-label="Escondida"
+													className="ml-1.5 inline size-4 align-text-bottom"
+													role="img"
+												/>
+											) : null}
 										</p>
 										{account.type !== "CREDIT_CARD" && (
 											<div>

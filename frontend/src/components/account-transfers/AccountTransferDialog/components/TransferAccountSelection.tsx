@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { LuEyeOff } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -52,7 +53,13 @@ export function TransferAccountSelection({
 								/>
 								<span className="min-w-0 break-words">
 									{getFinancialAccountOptionLabel(account)}
-									{account.isHidden ? " - Escondida" : ""}
+									{account.isHidden ? (
+										<LuEyeOff
+											aria-label="Escondida"
+											className="ml-1.5 inline size-4 align-text-bottom"
+											role="img"
+										/>
+									) : null}
 								</span>
 							</label>
 						))
@@ -61,7 +68,13 @@ export function TransferAccountSelection({
 							.map(account => (
 								<p className="rounded-xl border p-3" key={account.id}>
 									{getFinancialAccountOptionLabel(account)}
-									{account.isHidden ? " - Escondida" : ""}
+									{account.isHidden ? (
+										<LuEyeOff
+											aria-label="Escondida"
+											className="ml-1.5 inline size-4 align-text-bottom"
+											role="img"
+										/>
+									) : null}
 								</p>
 							))}
 			</section>
@@ -99,7 +112,13 @@ export function TransferAccountSelection({
 							<span className="min-w-0 break-words">
 								<span className="block">
 									{getFinancialAccountOptionLabel(account)}
-									{account.isHidden ? " - Escondida" : ""}
+									{account.isHidden ? (
+										<LuEyeOff
+											aria-label="Escondida"
+											className="ml-1.5 inline size-4 align-text-bottom"
+											role="img"
+										/>
+									) : null}
 								</span>
 								<span className="text-muted-foreground block text-xs">
 									{related.find(link => link.id === account.id)?.reasons.join(" · ")}
