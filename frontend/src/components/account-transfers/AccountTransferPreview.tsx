@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { formatAsset } from "@zaimu/finance/asset-amount";
 import { LuCheck, LuEyeOff, LuSend, LuX } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -15,7 +14,6 @@ import {
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
 import { getFinancialAccountTypeLabel } from "@/lib/financial-account";
-import { createCurrencyFormatter } from "@/lib/format-currency";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
@@ -94,35 +92,6 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 												/>
 											) : null}
 										</p>
-										{account.type !== "CREDIT_CARD" && (
-											<div>
-												{account.rewardsKind === "POINTS" ? (
-													<p>{account.pointsBalance ?? 0} pontos</p>
-												) : (
-													account.assets.map(asset => (
-														<p key={asset.assetCode}>
-															{formatAsset(asset.balance, asset.assetCode)}
-														</p>
-													))
-												)}
-											</div>
-										)}
-										{account.statements?.map(statement => (
-											<p className="text-sm" key={statement.id}>
-												Fatura -{" "}
-												{new Date(`${statement.dueDate}T12:00:00`).toLocaleDateString(
-													"pt-BR",
-												)}
-												:{" "}
-												{createCurrencyFormatter(statement.currency).format(
-													statement.totalAmount,
-												)}{" "}
-												- Em aberto:{" "}
-												{createCurrencyFormatter(statement.currency).format(
-													statement.amountDue,
-												)}
-											</p>
-										))}
 										{account.name !== account.destinationName && (
 											<p className="text-sm">Nome ajustado para evitar conflito.</p>
 										)}
@@ -130,22 +99,10 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 								))}
 								{pending && (
 									<>
-										<dl className="grid grid-cols-2 gap-2 text-sm">
-											<dt>Transações</dt>
-											<dd>{query.data.counts.transactions}</dd>
-											<dt>Compras / faturas</dt>
-											<dd>
-												{query.data.counts.purchases} / {query.data.counts.statements}
-											</dd>
-											<dt>Recorrências transferidas</dt>
-											<dd>{query.data.counts.recurrences}</dd>
-											<dt>Recorrências pausadas</dt>
-											<dd>{query.data.counts.pausedRecurrences}</dd>
-											<dt>Movimentos separados</dt>
-											<dd>{query.data.counts.separatedMovements}</dd>
-											<dt>Importações</dt>
-											<dd>{query.data.counts.imports}</dd>
-										</dl>
+										<p className="text-muted-foreground text-sm">
+											{query.data.counts.transactions} transações e{" "}
+											{query.data.counts.statements} faturas serão transferidas.
+										</p>
 										{query.data.warnings.map(warning => (
 											<p className="text-muted-foreground text-sm" key={warning}>
 												{warning}

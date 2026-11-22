@@ -34,18 +34,18 @@ test("push tap preserves transfer review when an existing window is on authentic
 	listeners.get("notificationclick")!({
 		notification: {
 			close: () => undefined,
-			data: { url: "https://app.zaimu.com/account-transfers?transfer=invite" },
+			data: { url: "https://app.zaimu.com/?transfer=invite" },
 		},
 		waitUntil: (promise: Promise<void>) => {
 			pending = promise;
 		},
 	});
 	await pending;
-	expect(visited).toEqual(["https://app.zaimu.com/account-transfers?transfer=invite"]);
+	expect(visited).toEqual(["https://app.zaimu.com/?transfer=invite"]);
 });
 test("push tap rejects external destinations and action endpoints", () => {
 	for (const url of [
-		"https://untrusted.example/account-transfers?transfer=invite",
+		"https://untrusted.example/?transfer=invite",
 		"https://app.zaimu.com/account-transfers/invite/accept",
 	]) {
 		const { listeners, visited } = worker();

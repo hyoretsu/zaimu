@@ -7,7 +7,7 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
  let url;try {url=new URL(event.notification.data.url,self.location.origin);}catch{return;}
- if(url.origin!==self.location.origin||url.pathname.replace(/\/$/,"")!=="/account-transfers")return;
+ if(url.origin!==self.location.origin||!["","/account-transfers"].includes(url.pathname.replace(/\/$/,""))||!url.searchParams.get("transfer"))return;
  event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(async clients=>{
   const existing=clients.find(client=>new URL(client.url).origin===url.origin);
   if(existing){await existing.navigate(url.href);await existing.focus();return;}

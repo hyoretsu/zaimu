@@ -1,1 +1,0 @@
-export { AccountTransfersPage } from "./AccountTransfersPage";

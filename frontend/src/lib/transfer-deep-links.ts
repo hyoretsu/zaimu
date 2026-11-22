@@ -4,7 +4,7 @@ export function parseTransferDeepLink(raw: string): { id: string } | null {
 		const path = url.protocol === "zaimu:" ? `/${url.hostname}${url.pathname}` : url.pathname;
 		if (
 			!["https:", "http:", "zaimu:"].includes(url.protocol) ||
-			path.replace(/\/$/, "") !== "/account-transfers"
+			!["", "/account-transfers"].includes(path.replace(/\/$/, ""))
 		)
 			return null;
 		const id = url.searchParams.get("transfer");

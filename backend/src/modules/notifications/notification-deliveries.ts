@@ -33,7 +33,7 @@ export async function deliverNotifications(adapters = { sendEmail, sendPush }) {
 				await complete(delivery.id, "SKIPPED");
 				continue;
 			}
-			const url = `${(process.env.PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/$/, "")}/account-transfers?transfer=${encodeURIComponent(delivery.transferId)}`;
+			const url = `${(process.env.PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/$/, "")}/?transfer=${encodeURIComponent(delivery.transferId)}`;
 			const title =
 				delivery.event === "PENDING"
 					? "Convite de transferência de contas"

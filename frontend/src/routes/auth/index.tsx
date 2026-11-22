@@ -19,7 +19,7 @@ function LoginPage() {
 		event.preventDefault();
 		if (!(await login(email.trim(), password))) return;
 		void dataService.sync.syncAll();
-		await navigate(transfer ? { search: { transfer }, to: "/account-transfers" } : { to: "/" });
+		await navigate(transfer ? { search: { transfer }, to: "/" } : { to: "/" });
 	};
 
 	const continueAsGuest = async () => {

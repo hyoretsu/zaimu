@@ -9,7 +9,7 @@ Transfers move Zaimu registrations and history, through a reviewed invitation be
 - IDs are preserved where ownership moves as a whole. Cross-boundary plain transfers become an expense on the staying side and an income on the moving side; card payments become independent one-sided records. Protected historical records retain their financial classification; deletion affects only the current owner's copy. Detached reward credits preserve date, amount, accrual policy and existing reversals, and appear in the account statement.
 - Debt obligations and loans stay with their existing parties. Compatible schedules move without their former debt split rules. Cross-boundary schedules pause, and occurrence reservations remain occupied. Open Finance credentials stay private; bindings are detached and the recipient reconnects independently.
 - The shared catalogue remains unchanged. Per-account profile context preserves transferred rules without replacing the recipient's institution preferences.
-- `/account-transfers` lists invitations. `transfer` identifies a URL-backed review dialog. Links route through authentication and never accept automatically.
+- The "Convites de transferência" notice (`AccountTransferBanner`) opens a modal listing invitations. `/?transfer=<id>` opens the URL-backed review dialog (legacy `/account-transfers?transfer=` links are still accepted). Links route through authentication and never accept automatically.
 
 ## Push configuration
 

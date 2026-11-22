@@ -13,7 +13,7 @@ export function PushNotificationLifecycle() {
 		let cleanup: (() => void) | undefined;
 		void initializePushListeners(raw => {
 			const link = parseTransferDeepLink(raw);
-			if (link) void router.navigate({ search: { transfer: link.id }, to: "/account-transfers" });
+			if (link) void router.navigate({ search: { transfer: link.id }, to: "/" });
 		})
 			.then(unlisten => {
 				if (disposed) unlisten();

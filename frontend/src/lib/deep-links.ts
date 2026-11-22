@@ -24,7 +24,7 @@ export const parseAuthDeepLink = (rawUrl: string): AuthDeepLink | null => {
 const navigateToDeepLink = (router: AnyRouter, rawUrl: string) => {
 	const transfer = parseTransferDeepLink(rawUrl);
 	if (transfer) {
-		void router.navigate({ search: { transfer: transfer.id }, to: "/account-transfers" });
+		void router.navigate({ search: { transfer: transfer.id }, to: "/" });
 		return;
 	}
 	const link = parseAuthDeepLink(rawUrl);

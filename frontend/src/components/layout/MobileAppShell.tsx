@@ -85,15 +85,8 @@ const LoanComparisonPage = lazy(() =>
 	})),
 );
 
-const AccountTransfersPage = lazy(() =>
-	import("@/routes/account-transfers/components").then(module => ({
-		default: module.AccountTransfersPage,
-	})),
-);
-
 const screenByPath = {
 	"/": DashboardPage,
-	"/account-transfers": AccountTransfersPage,
 	"/accounts": AccountsPage,
 	"/admin": AdminPage,
 	"/admin/history": HistoryPage,

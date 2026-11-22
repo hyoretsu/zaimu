@@ -21,13 +21,6 @@ const mobileNavigationPaths = new Set<string>(mobileNavigation.map(item => item.
 const menuItems = [
 	{
 		color: "bg-primary/10 text-primary",
-		description: "Envie contas e revise convites",
-		icon: HiUsers,
-		label: "Transferências de contas",
-		to: "/account-transfers",
-	},
-	{
-		color: "bg-primary/10 text-primary",
 		description: "Planeje despesas por tag e faturas de todos os cartões",
 		icon: HiCalendarDays,
 		label: "Orçamento mensal",
