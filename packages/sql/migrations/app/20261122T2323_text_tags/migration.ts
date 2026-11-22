@@ -34,7 +34,9 @@ export default class M extends Migration<Start, End> {
       sql(
         'tags.copyNames',
         'Copy each tag name onto the rows that referenced the tag',
-        `UPDATE public."TagAssignment" assignment SET "tag"=category."name", "userId"=category."userId" FROM public."Category" category WHERE category."id"=assignment."categoryId";
+        `-- The ownership guard sees the new userId column as an owner change; this backfill only copies the former owner.
+SELECT set_config('zaimu.account_transfer','on',true);
+UPDATE public."TagAssignment" assignment SET "tag"=category."name", "userId"=category."userId" FROM public."Category" category WHERE category."id"=assignment."categoryId";
 UPDATE public."MonthlyBudget" budget SET "tag"=category."name" FROM public."Category" category WHERE category."id"=budget."categoryId";
 UPDATE public."DataShareRule" rule SET "tag"=category."name" FROM public."Category" category WHERE category."id"=rule."categoryId";
 -- Subtags no longer exist: a rule that shared a tag keeps sharing the names of its former descendants.
@@ -49,7 +51,8 @@ JOIN LATERAL (
  ) SELECT DISTINCT "name" FROM tree
 ) descendant ON true
 WHERE rule."scope"='TAG' AND rule."categoryId" IS NOT NULL
- AND NOT EXISTS (SELECT 1 FROM public."DataShareRule" same WHERE same."shareId"=rule."shareId" AND same."scope"='TAG' AND same."tag"=descendant."name");`,
+ AND NOT EXISTS (SELECT 1 FROM public."DataShareRule" same WHERE same."shareId"=rule."shareId" AND same."scope"='TAG' AND same."tag"=descendant."name");
+SELECT set_config('zaimu.account_transfer','off',true);`,
         `SELECT NOT EXISTS (SELECT 1 FROM public."TagAssignment" WHERE "tag" IS NULL OR "userId" IS NULL) AS result`,
       ),
       this.dropConstraint({
