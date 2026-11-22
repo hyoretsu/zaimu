@@ -1,0 +1,804 @@
+[
+  {
+    "id": "dropIndex.BalanceAdjustment.BalanceAdjustment_userId_account_date_key",
+    "label": "Drop index \"BalanceAdjustment_userId_account_date_key\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BalanceAdjustment_userId_account_date_key",
+        "table": "BalanceAdjustment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BalanceAdjustment_userId_account_date_key\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BalanceAdjustment_userId_account_date_key\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"BalanceAdjustment_userId_account_date_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"BalanceAdjustment_userId_account_date_key\"",
+        "sql": "DROP INDEX \"public\".\"BalanceAdjustment_userId_account_date_key\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BalanceAdjustment_userId_account_date_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BalanceAdjustment_userId_account_date_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BalanceAdjustment_userId_account_date_key\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.CryptoAccountHolding",
+    "label": "Create table \"CryptoAccountHolding\"",
+    "summary": "Creates table \"CryptoAccountHolding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "CryptoAccountHolding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"CryptoAccountHolding\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoAccountHolding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"CryptoAccountHolding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"CryptoAccountHolding\"",
+        "sql": "CREATE TABLE \"public\".\"CryptoAccountHolding\" (\n  \"assetCode\" character varying(12) NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"financialAccountId\" character varying(36) NOT NULL,\n  \"networkId\" character varying(36) NOT NULL,\n  \"updatedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"financialAccountId\", \"assetCode\", \"networkId\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"CryptoAccountHolding\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoAccountHolding\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"CryptoAccountHolding\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.BalanceAdjustment.networkId",
+    "label": "Add column \"networkId\" to \"BalanceAdjustment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "networkId",
+        "table": "BalanceAdjustment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"networkId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BalanceAdjustment",
+          "networkId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"networkId\" on \"BalanceAdjustment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"networkId\"",
+        "sql": "ALTER TABLE \"public\".\"BalanceAdjustment\" ADD COLUMN \"networkId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"networkId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BalanceAdjustment",
+          "networkId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"networkId\" on \"BalanceAdjustment\""
+        }
+      },
+      {
+        "description": "verify column \"networkId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BalanceAdjustment",
+          "networkId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Transaction.destinationNetworkId",
+    "label": "Add column \"destinationNetworkId\" to \"Transaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "destinationNetworkId",
+        "table": "Transaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"destinationNetworkId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "destinationNetworkId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"destinationNetworkId\" on \"Transaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"destinationNetworkId\"",
+        "sql": "ALTER TABLE \"public\".\"Transaction\" ADD COLUMN \"destinationNetworkId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"destinationNetworkId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "destinationNetworkId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"destinationNetworkId\" on \"Transaction\""
+        }
+      },
+      {
+        "description": "verify column \"destinationNetworkId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "destinationNetworkId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Transaction.originNetworkId",
+    "label": "Add column \"originNetworkId\" to \"Transaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "originNetworkId",
+        "table": "Transaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"originNetworkId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "originNetworkId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"originNetworkId\" on \"Transaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"originNetworkId\"",
+        "sql": "ALTER TABLE \"public\".\"Transaction\" ADD COLUMN \"originNetworkId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"originNetworkId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "originNetworkId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"originNetworkId\" on \"Transaction\""
+        }
+      },
+      {
+        "description": "verify column \"originNetworkId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Transaction",
+          "originNetworkId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BalanceAdjustment.BalanceAdjustment_networkId_idx_3898b184",
+    "label": "Create index \"BalanceAdjustment_networkId_idx_3898b184\" on \"BalanceAdjustment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BalanceAdjustment_networkId_idx_3898b184",
+        "table": "BalanceAdjustment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BalanceAdjustment_networkId_idx_3898b184\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BalanceAdjustment_networkId_idx_3898b184\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BalanceAdjustment_networkId_idx_3898b184\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BalanceAdjustment_networkId_idx_3898b184\"",
+        "sql": "CREATE INDEX \"BalanceAdjustment_networkId_idx_3898b184\" ON \"public\".\"BalanceAdjustment\" (\"networkId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BalanceAdjustment_networkId_idx_3898b184\" exists on \"BalanceAdjustment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BalanceAdjustment_networkId_idx_3898b184\"",
+          "i",
+          "I",
+          "\"public\".\"BalanceAdjustment\"",
+          "btree",
+          "[\"networkId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BalanceAdjustment.BalanceAdjustment_userId_account_network_date_key",
+    "label": "Create index \"BalanceAdjustment_userId_account_network_date_key\" on \"BalanceAdjustment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BalanceAdjustment_userId_account_network_date_key",
+        "table": "BalanceAdjustment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BalanceAdjustment_userId_account_network_date_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BalanceAdjustment_userId_account_network_date_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BalanceAdjustment_userId_account_network_date_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BalanceAdjustment_userId_account_network_date_key\"",
+        "sql": "CREATE UNIQUE INDEX \"BalanceAdjustment_userId_account_network_date_key\" ON \"public\".\"BalanceAdjustment\" (\"userId\", \"financialAccountId\", \"assetCode\", \"networkId\", \"date\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BalanceAdjustment_userId_account_network_date_key\" exists on \"BalanceAdjustment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BalanceAdjustment_userId_account_network_date_key\"",
+          "i",
+          "I",
+          "\"public\".\"BalanceAdjustment\"",
+          "btree",
+          "[\"userId\",\"financialAccountId\",\"assetCode\",\"networkId\",\"date\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoAccountHolding.CryptoAccountHolding_assetCode_idx_5ca58f33",
+    "label": "Create index \"CryptoAccountHolding_assetCode_idx_5ca58f33\" on \"CryptoAccountHolding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoAccountHolding_assetCode_idx_5ca58f33",
+        "table": "CryptoAccountHolding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoAccountHolding_assetCode_idx_5ca58f33\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoAccountHolding_assetCode_idx_5ca58f33\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoAccountHolding_assetCode_idx_5ca58f33\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoAccountHolding_assetCode_idx_5ca58f33\"",
+        "sql": "CREATE INDEX \"CryptoAccountHolding_assetCode_idx_5ca58f33\" ON \"public\".\"CryptoAccountHolding\" (\"assetCode\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoAccountHolding_assetCode_idx_5ca58f33\" exists on \"CryptoAccountHolding\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoAccountHolding_assetCode_idx_5ca58f33\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoAccountHolding\"",
+          "btree",
+          "[\"assetCode\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CryptoAccountHolding.CryptoAccountHolding_networkId_idx_3898b184",
+    "label": "Create index \"CryptoAccountHolding_networkId_idx_3898b184\" on \"CryptoAccountHolding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CryptoAccountHolding_networkId_idx_3898b184",
+        "table": "CryptoAccountHolding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CryptoAccountHolding_networkId_idx_3898b184\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoAccountHolding_networkId_idx_3898b184\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CryptoAccountHolding_networkId_idx_3898b184\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CryptoAccountHolding_networkId_idx_3898b184\"",
+        "sql": "CREATE INDEX \"CryptoAccountHolding_networkId_idx_3898b184\" ON \"public\".\"CryptoAccountHolding\" (\"networkId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CryptoAccountHolding_networkId_idx_3898b184\" exists on \"CryptoAccountHolding\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CryptoAccountHolding_networkId_idx_3898b184\"",
+          "i",
+          "I",
+          "\"public\".\"CryptoAccountHolding\"",
+          "btree",
+          "[\"networkId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.BalanceAdjustment.BalanceAdjustment_network_fkey",
+    "label": "Add foreign key \"BalanceAdjustment_network_fkey\" on \"BalanceAdjustment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BalanceAdjustment_network_fkey",
+        "table": "BalanceAdjustment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"BalanceAdjustment_network_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BalanceAdjustment_network_fkey",
+          "public",
+          "\"public\".\"BalanceAdjustment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"BalanceAdjustment_network_fkey\" on \"BalanceAdjustment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"BalanceAdjustment_network_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BalanceAdjustment\"\nADD CONSTRAINT \"BalanceAdjustment_network_fkey\"\nFOREIGN KEY (\"networkId\")\nREFERENCES \"public\".\"CryptoNetwork\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"BalanceAdjustment_network_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "BalanceAdjustment_network_fkey",
+          "public",
+          "\"public\".\"BalanceAdjustment\"",
+          "f",
+          "[\"networkId\"]",
+          "\"public\".\"CryptoNetwork\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoAccountHolding.CryptoAccountHolding_account_fkey",
+    "label": "Add foreign key \"CryptoAccountHolding_account_fkey\" on \"CryptoAccountHolding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoAccountHolding_account_fkey",
+        "table": "CryptoAccountHolding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoAccountHolding_account_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoAccountHolding_account_fkey",
+          "public",
+          "\"public\".\"CryptoAccountHolding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoAccountHolding_account_fkey\" on \"CryptoAccountHolding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoAccountHolding_account_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoAccountHolding\"\nADD CONSTRAINT \"CryptoAccountHolding_account_fkey\"\nFOREIGN KEY (\"financialAccountId\")\nREFERENCES \"public\".\"FinancialAccount\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoAccountHolding_account_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoAccountHolding_account_fkey",
+          "public",
+          "\"public\".\"CryptoAccountHolding\"",
+          "f",
+          "[\"financialAccountId\"]",
+          "\"public\".\"FinancialAccount\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoAccountHolding.CryptoAccountHolding_asset_fkey",
+    "label": "Add foreign key \"CryptoAccountHolding_asset_fkey\" on \"CryptoAccountHolding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoAccountHolding_asset_fkey",
+        "table": "CryptoAccountHolding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoAccountHolding_asset_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoAccountHolding_asset_fkey",
+          "public",
+          "\"public\".\"CryptoAccountHolding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoAccountHolding_asset_fkey\" on \"CryptoAccountHolding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoAccountHolding_asset_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoAccountHolding\"\nADD CONSTRAINT \"CryptoAccountHolding_asset_fkey\"\nFOREIGN KEY (\"assetCode\")\nREFERENCES \"public\".\"Asset\" (\"code\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoAccountHolding_asset_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoAccountHolding_asset_fkey",
+          "public",
+          "\"public\".\"CryptoAccountHolding\"",
+          "f",
+          "[\"assetCode\"]",
+          "\"public\".\"Asset\"",
+          "[\"code\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CryptoAccountHolding.CryptoAccountHolding_network_fkey",
+    "label": "Add foreign key \"CryptoAccountHolding_network_fkey\" on \"CryptoAccountHolding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CryptoAccountHolding_network_fkey",
+        "table": "CryptoAccountHolding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CryptoAccountHolding_network_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CryptoAccountHolding_network_fkey",
+          "public",
+          "\"public\".\"CryptoAccountHolding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CryptoAccountHolding_network_fkey\" on \"CryptoAccountHolding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CryptoAccountHolding_network_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CryptoAccountHolding\"\nADD CONSTRAINT \"CryptoAccountHolding_network_fkey\"\nFOREIGN KEY (\"networkId\")\nREFERENCES \"public\".\"CryptoNetwork\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CryptoAccountHolding_network_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CryptoAccountHolding_network_fkey",
+          "public",
+          "\"public\".\"CryptoAccountHolding\"",
+          "f",
+          "[\"networkId\"]",
+          "\"public\".\"CryptoNetwork\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Transaction.Transaction_destinationNetwork_fkey",
+    "label": "Add foreign key \"Transaction_destinationNetwork_fkey\" on \"Transaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Transaction_destinationNetwork_fkey",
+        "table": "Transaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Transaction_destinationNetwork_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Transaction_destinationNetwork_fkey",
+          "public",
+          "\"public\".\"Transaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Transaction_destinationNetwork_fkey\" on \"Transaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Transaction_destinationNetwork_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Transaction\"\nADD CONSTRAINT \"Transaction_destinationNetwork_fkey\"\nFOREIGN KEY (\"destinationNetworkId\")\nREFERENCES \"public\".\"CryptoNetwork\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Transaction_destinationNetwork_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Transaction_destinationNetwork_fkey",
+          "public",
+          "\"public\".\"Transaction\"",
+          "f",
+          "[\"destinationNetworkId\"]",
+          "\"public\".\"CryptoNetwork\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Transaction.Transaction_originNetwork_fkey",
+    "label": "Add foreign key \"Transaction_originNetwork_fkey\" on \"Transaction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Transaction_originNetwork_fkey",
+        "table": "Transaction"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Transaction_originNetwork_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Transaction_originNetwork_fkey",
+          "public",
+          "\"public\".\"Transaction\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Transaction_originNetwork_fkey\" on \"Transaction\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Transaction_originNetwork_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Transaction\"\nADD CONSTRAINT \"Transaction_originNetwork_fkey\"\nFOREIGN KEY (\"originNetworkId\")\nREFERENCES \"public\".\"CryptoNetwork\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Transaction_originNetwork_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Transaction_originNetwork_fkey",
+          "public",
+          "\"public\".\"Transaction\"",
+          "f",
+          "[\"originNetworkId\"]",
+          "\"public\".\"CryptoNetwork\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cryptoAccounts.cutover",
+    "invariantId": "cryptoAccounts.networkKeyedHoldings.v1",
+    "label": "Move crypto into CRYPTO accounts and key its balances by network",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Transactional crypto account and network cutover",
+        "sql": "-- One transactional cutover: crypto becomes its own account type with balances keyed by (account, asset, network).\n-- History is rewritten owner-neutrally, so the ownership guard is bypassed exactly like an account transfer does.\nSELECT set_config('zaimu.account_transfer','on',true);\n\n-- 1. Shared networks and the native network of every known crypto asset.\nINSERT INTO public.\"CryptoNetwork\" (\"id\",\"name\",\"normalizedName\",\"status\") VALUES\n ('crypto-network-bitcoin','Bitcoin','bitcoin','APPROVED'),\n ('crypto-network-ethereum','Ethereum','ethereum','APPROVED'),\n ('crypto-network-solana','Solana','solana','APPROVED'),\n ('crypto-network-polygon','Polygon','polygon','APPROVED'),\n ('crypto-network-bnb-chain','BNB Chain','bnb chain','APPROVED'),\n ('crypto-network-arbitrum','Arbitrum','arbitrum','APPROVED'),\n ('crypto-network-optimism','Optimism','optimism','APPROVED'),\n ('crypto-network-base','Base','base','APPROVED'),\n ('crypto-network-avalanche','Avalanche','avalanche','APPROVED'),\n ('crypto-network-tron','Tron','tron','APPROVED'),\n ('crypto-network-litecoin','Litecoin','litecoin','APPROVED'),\n ('crypto-network-xrp-ledger','XRP Ledger','xrp ledger','APPROVED'),\n ('crypto-network-cardano','Cardano','cardano','APPROVED'),\n ('crypto-network-dogecoin','Dogecoin','dogecoin','APPROVED'),\n ('crypto-network-polkadot','Polkadot','polkadot','APPROVED'),\n ('crypto-network-bitcoin-cash','Bitcoin Cash','bitcoin cash','APPROVED'),\n ('crypto-network-stellar','Stellar','stellar','APPROVED'),\n ('crypto-network-cosmos','Cosmos Hub','cosmos hub','APPROVED'),\n ('crypto-network-near','NEAR','near','APPROVED'),\n ('crypto-network-ton','TON','ton','APPROVED'),\n ('crypto-network-sui','Sui','sui','APPROVED'),\n ('crypto-network-aptos','Aptos','aptos','APPROVED')\nON CONFLICT (\"id\") DO NOTHING;\n\nCREATE TEMP TABLE crypto_asset_network (\"assetCode\" text PRIMARY KEY, \"networkId\" text NOT NULL) ON COMMIT DROP;\nINSERT INTO crypto_asset_network (\"assetCode\",\"networkId\") VALUES\n ('BTC','bitcoin'),('ETH','ethereum'),('SOL','solana'),('POL','polygon'),('MATIC','polygon'),('BNB','bnb-chain'),\n ('ARB','arbitrum'),('OP','optimism'),('AVAX','avalanche'),('TRX','tron'),('LTC','litecoin'),('XRP','xrp-ledger'),\n ('ADA','cardano'),('DOGE','dogecoin'),('DOT','polkadot'),('BCH','bitcoin-cash'),('XLM','stellar'),('ATOM','cosmos'),\n ('NEAR','near'),('TON','ton'),('SUI','sui'),('APT','aptos'),\n -- Tokens without a network of their own were issued on Ethereum.\n ('USDC','ethereum'),('USDT','ethereum'),('DAI','ethereum'),('LINK','ethereum'),('UNI','ethereum'),('AAVE','ethereum'),\n ('SHIB','ethereum'),('PEPE','ethereum'),('WBTC','ethereum'),('MKR','ethereum'),('CRV','ethereum'),('LDO','ethereum'),\n ('COMP','ethereum'),('SNX','ethereum'),('GRT','ethereum'),('ENS','ethereum'),('BAT','ethereum'),('SAND','ethereum'),\n ('MANA','ethereum'),('APE','ethereum'),('FET','ethereum'),('RENDER','ethereum'),('ONDO','ethereum'),('PYUSD','ethereum'),\n ('EURC','ethereum'),('TUSD','ethereum'),('USDS','ethereum');\nUPDATE crypto_asset_network SET \"networkId\"='crypto-network-'||\"networkId\";\n\n-- 2. Every denomination an account touches, split by asset kind. Declared holdings without any ledger use are \"bare\".\nCREATE TEMP TABLE account_ledger_usage (\"accountId\" text, \"assetCode\" text) ON COMMIT DROP;\nINSERT INTO account_ledger_usage\nSELECT DISTINCT \"accountId\",\"assetCode\" FROM (\n SELECT \"financialAccountId\" AS \"accountId\",\"assetCode\" FROM public.\"BalanceAdjustment\"\n UNION SELECT \"originFinancialAccountId\",\"bookingCurrency\" FROM public.\"Transaction\" WHERE \"originFinancialAccountId\" IS NOT NULL\n UNION SELECT \"destinationFinancialAccountId\",COALESCE(\"destinationCurrency\",\"bookingCurrency\") FROM public.\"Transaction\" WHERE \"destinationFinancialAccountId\" IS NOT NULL\n UNION SELECT t.\"originFinancialAccountId\",upper(fee->>'assetCode') FROM public.\"Transaction\" t CROSS JOIN LATERAL jsonb_array_elements(t.\"fees\"::jsonb) fee WHERE t.\"originFinancialAccountId\" IS NOT NULL AND fee->>'assetCode' IS NOT NULL\n UNION SELECT \"financialAccountId\",COALESCE(\"accountCurrency\",\"currency\") FROM public.\"LoanPayment\" WHERE \"financialAccountId\" IS NOT NULL\n UNION SELECT \"financialAccountId\",\"assetCode\" FROM public.\"FinancialAccountYield\"\n UNION SELECT \"financialAccountId\",\"assetCode\" FROM public.\"DetachedRewardCredit\"\n) usage WHERE \"accountId\" IS NOT NULL AND \"assetCode\" IS NOT NULL;\n\nCREATE TEMP TABLE account_crypto_usage (\"accountId\" text, \"assetCode\" text) ON COMMIT DROP;\nINSERT INTO account_crypto_usage\nSELECT DISTINCT usage.\"accountId\",usage.\"assetCode\" FROM (\n SELECT \"accountId\",\"assetCode\" FROM account_ledger_usage\n UNION SELECT \"financialAccountId\",\"assetCode\" FROM public.\"FinancialAccountAsset\"\n) usage JOIN public.\"Asset\" asset ON asset.\"code\"=usage.\"assetCode\" AND asset.\"kind\"='CRYPTO';\n\n-- 3. Cases the migration refuses to guess. Nothing has been written yet.\nDO $$ DECLARE problem text; BEGIN\n SELECT string_agg(DISTINCT usage.\"assetCode\",', ') INTO problem FROM account_crypto_usage usage\n LEFT JOIN crypto_asset_network native ON native.\"assetCode\"=usage.\"assetCode\" WHERE native.\"assetCode\" IS NULL;\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Crypto assets without a native network mapping (add them to crypto_asset_network): %',problem; END IF;\n\n SELECT string_agg(DISTINCT account.\"id\",', ') INTO problem FROM account_crypto_usage usage\n JOIN public.\"FinancialAccount\" account ON account.\"id\"=usage.\"accountId\" WHERE account.\"type\" IN ('CREDIT_CARD','REWARDS');\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Crypto held by card or rewards accounts cannot be migrated: %',problem; END IF;\n\n SELECT string_agg(DISTINCT usage.\"accountId\",', ') INTO problem FROM account_crypto_usage usage\n WHERE EXISTS (SELECT 1 FROM public.\"LoanPayment\" payment WHERE payment.\"financialAccountId\"=usage.\"accountId\" AND COALESCE(payment.\"accountCurrency\",payment.\"currency\")=usage.\"assetCode\")\n OR EXISTS (SELECT 1 FROM public.\"FinancialAccountYield\" yield WHERE yield.\"financialAccountId\"=usage.\"accountId\" AND yield.\"assetCode\"=usage.\"assetCode\")\n OR EXISTS (SELECT 1 FROM public.\"DetachedRewardCredit\" credit WHERE credit.\"financialAccountId\"=usage.\"accountId\" AND credit.\"assetCode\"=usage.\"assetCode\");\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Loan payments, yields or reward credits denominated in crypto cannot be migrated (accounts): %',problem; END IF;\n\n -- The origin account is debited the booked asset and every third-asset fee: they must share one account kind.\n SELECT string_agg(t.\"id\",', ') INTO problem FROM public.\"Transaction\" t\n WHERE t.\"originFinancialAccountId\" IS NOT NULL AND (\n  SELECT count(DISTINCT COALESCE(asset.\"kind\"='CRYPTO',false)) FROM (\n   SELECT t.\"bookingCurrency\" AS code\n   UNION SELECT upper(fee->>'assetCode') FROM jsonb_array_elements(t.\"fees\"::jsonb) fee WHERE fee->>'assetCode' IS NOT NULL\n  ) debited LEFT JOIN public.\"Asset\" asset ON asset.\"code\"=debited.code\n ) > 1;\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Transactions debit crypto and fiat from the same origin (split their fees first): %',problem; END IF;\nEND $$;\n\n-- 4. Account classes: crypto-only accounts change type in place; accounts that also have fiat ledger use are split.\nCREATE TEMP TABLE crypto_account_class (\"accountId\" text PRIMARY KEY, \"class\" text NOT NULL, \"userId\" text, \"institutionId\" text) ON COMMIT DROP;\nINSERT INTO crypto_account_class\nSELECT account.\"id\",\n CASE WHEN EXISTS (\n  SELECT 1 FROM account_ledger_usage ledger JOIN public.\"Asset\" asset ON asset.\"code\"=ledger.\"assetCode\"\n  WHERE ledger.\"accountId\"=account.\"id\" AND asset.\"kind\"='FIAT'\n ) THEN 'MIXED' ELSE 'CRYPTO_ONLY' END,\n account.\"userId\",account.\"institutionId\"\nFROM public.\"FinancialAccount\" account WHERE account.\"id\" IN (SELECT \"accountId\" FROM account_crypto_usage);\n\n-- A merged checkpoint would overwrite the balance contributed by a sibling account.\nDO $$ DECLARE problem text; BEGIN\n SELECT string_agg(DISTINCT grouped.\"userId\"||'/'||COALESCE(grouped.\"institutionId\",'-'),', ') INTO problem FROM (\n  SELECT \"userId\",\"institutionId\" FROM crypto_account_class WHERE \"class\"='MIXED'\n  GROUP BY \"userId\",\"institutionId\" HAVING count(*) > 1\n ) grouped WHERE EXISTS (\n  SELECT 1 FROM crypto_account_class source\n  JOIN public.\"BalanceAdjustment\" adjustment ON adjustment.\"financialAccountId\"=source.\"accountId\"\n  JOIN public.\"Asset\" asset ON asset.\"code\"=adjustment.\"assetCode\" AND asset.\"kind\"='CRYPTO'\n  WHERE source.\"class\"='MIXED' AND source.\"userId\"=grouped.\"userId\" AND source.\"institutionId\" IS NOT DISTINCT FROM grouped.\"institutionId\"\n );\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Several mixed accounts of one institution carry crypto balance adjustments, which cannot be merged safely (user/institution): %',problem; END IF;\nEND $$;\n\nCREATE TEMP TABLE crypto_account_group (\"userId\" text, \"institutionId\" text, \"accountId\" text NOT NULL) ON COMMIT DROP;\nINSERT INTO crypto_account_group\nSELECT \"userId\",\"institutionId\",cuid2() FROM crypto_account_class WHERE \"class\"='MIXED' GROUP BY \"userId\",\"institutionId\";\n\nINSERT INTO public.\"FinancialAccount\" (\"id\",\"userId\",\"name\",\"type\",\"isHidden\",\"institutionId\",\"countryCode\")\nSELECT target.\"accountId\",target.\"userId\",NULL,'CRYPTO',COALESCE(bool_and(account.\"isHidden\"),false),target.\"institutionId\",min(account.\"countryCode\")\nFROM crypto_account_group target\nJOIN crypto_account_class source ON source.\"class\"='MIXED' AND source.\"userId\"=target.\"userId\" AND source.\"institutionId\" IS NOT DISTINCT FROM target.\"institutionId\"\nJOIN public.\"FinancialAccount\" account ON account.\"id\"=source.\"accountId\"\nGROUP BY target.\"accountId\",target.\"userId\",target.\"institutionId\";\n\n-- (source account, crypto asset) -> account that owns it from now on.\nCREATE TEMP TABLE crypto_account_target (\"sourceAccountId\" text, \"assetCode\" text, \"targetAccountId\" text NOT NULL, \"networkId\" text NOT NULL, PRIMARY KEY (\"sourceAccountId\",\"assetCode\")) ON COMMIT DROP;\nINSERT INTO crypto_account_target\nSELECT usage.\"accountId\",usage.\"assetCode\",COALESCE(target.\"accountId\",usage.\"accountId\"),native.\"networkId\"\nFROM account_crypto_usage usage\nJOIN crypto_account_class source ON source.\"accountId\"=usage.\"accountId\"\nJOIN crypto_asset_network native ON native.\"assetCode\"=usage.\"assetCode\"\nLEFT JOIN crypto_account_group target ON source.\"class\"='MIXED' AND target.\"userId\"=source.\"userId\" AND target.\"institutionId\" IS NOT DISTINCT FROM source.\"institutionId\";\n\n-- 5. Move history and stamp the network of every crypto side and fee. A network depends only on the asset.\nUPDATE public.\"BalanceAdjustment\" adjustment SET \"financialAccountId\"=target.\"targetAccountId\",\"networkId\"=target.\"networkId\"\nFROM crypto_account_target target\nWHERE target.\"sourceAccountId\"=adjustment.\"financialAccountId\" AND target.\"assetCode\"=adjustment.\"assetCode\";\n\nUPDATE public.\"Transaction\" t SET \"originFinancialAccountId\"=target.\"targetAccountId\",\"originNetworkId\"=target.\"networkId\"\nFROM crypto_account_target target\nWHERE target.\"sourceAccountId\"=t.\"originFinancialAccountId\" AND target.\"assetCode\"=t.\"bookingCurrency\";\n\nUPDATE public.\"Transaction\" t SET \"destinationFinancialAccountId\"=target.\"targetAccountId\",\"destinationNetworkId\"=target.\"networkId\"\nFROM crypto_account_target target\nWHERE target.\"sourceAccountId\"=t.\"destinationFinancialAccountId\" AND target.\"assetCode\"=COALESCE(t.\"destinationCurrency\",t.\"bookingCurrency\");\n\nUPDATE public.\"Transaction\" t SET \"fees\"=(\n SELECT COALESCE(jsonb_agg(CASE WHEN native.\"networkId\" IS NOT NULL THEN entry.fee || jsonb_build_object('networkId',native.\"networkId\") ELSE entry.fee END ORDER BY entry.position),'[]'::jsonb)::json\n FROM jsonb_array_elements(t.\"fees\"::jsonb) WITH ORDINALITY entry(fee,position)\n LEFT JOIN crypto_asset_network native ON native.\"assetCode\"=COALESCE(upper(entry.fee->>'assetCode'),t.\"bookingCurrency\")\n)\nWHERE t.\"originNetworkId\" IS NOT NULL AND jsonb_array_length(t.\"fees\"::jsonb) > 0;\n\n-- 6. Accounts: crypto-only accounts change type; every crypto account is out of fiat defaults and yield.\nUPDATE public.\"FinancialAccount\" SET \"type\"='CRYPTO'\nWHERE \"id\" IN (SELECT \"accountId\" FROM crypto_account_class WHERE \"class\"='CRYPTO_ONLY');\n\nUPDATE public.\"FinancialAccount\" SET \"isPrimary\"=false,\"isDefaultForStatements\"=false,\"isDefaultCard\"=false,\n \"yieldReferenceType\"=NULL,\"yieldReferencePercentage\"=NULL,\"yieldFixedRate\"=NULL,\"yieldTaxIds\"='{}',\"yieldTaxRate\"=NULL,\n \"yieldPeriod\"=NULL,\"yieldTaxModes\"=NULL,\"yieldCurrency\"=NULL,\"historicalYieldSettings\"=NULL,\"legacyYieldCalendar\"=NULL\nWHERE \"type\"='CRYPTO';\n\n-- 7. Holdings: crypto leaves the fiat table and is keyed by network.\nINSERT INTO public.\"CryptoAccountHolding\" (\"financialAccountId\",\"assetCode\",\"networkId\")\nSELECT DISTINCT \"targetAccountId\",\"assetCode\",\"networkId\" FROM crypto_account_target;\n\nDELETE FROM public.\"FinancialAccountAsset\" holding USING public.\"Asset\" asset\nWHERE asset.\"code\"=holding.\"assetCode\" AND asset.\"kind\"='CRYPTO';\nDELETE FROM public.\"FinancialAccountAsset\" holding USING public.\"FinancialAccount\" account\nWHERE account.\"id\"=holding.\"financialAccountId\" AND account.\"type\"='CRYPTO';\n\n-- 8. Institutions that restrict their account types start offering the new one.\nUPDATE public.\"FinancialInstitution\" institution SET \"accountTypes\"=array_append(institution.\"accountTypes\",'CRYPTO'::varchar),\"version\"=institution.\"version\"+1,\"updatedAt\"=now()\nWHERE cardinality(institution.\"accountTypes\") > 0 AND NOT 'CRYPTO' = ANY(institution.\"accountTypes\")\nAND EXISTS (SELECT 1 FROM public.\"FinancialAccount\" account WHERE account.\"institutionId\"=institution.\"id\" AND account.\"type\"='CRYPTO');\n\n-- 9. Integrity: unique fiat checkpoints must still collide when the network is NULL.\nDROP INDEX public.\"BalanceAdjustment_userId_account_network_date_key\";\nCREATE UNIQUE INDEX \"BalanceAdjustment_userId_account_network_date_key\"\n ON public.\"BalanceAdjustment\" (\"userId\",\"financialAccountId\",\"assetCode\",\"networkId\",\"date\") NULLS NOT DISTINCT;\n\nCREATE OR REPLACE FUNCTION public.zaimu_crypto_denomination_guard() RETURNS trigger LANGUAGE plpgsql AS $$\nDECLARE side text; account_id text; asset_code text; network_id text; account_type text; asset_kind text;\nBEGIN\n FOR side IN SELECT unnest(CASE TG_TABLE_NAME\n  WHEN 'Transaction' THEN ARRAY['origin','destination']\n  ELSE ARRAY['holding'] END) LOOP\n  IF TG_TABLE_NAME='Transaction' AND side='origin' THEN\n   account_id:=NEW.\"originFinancialAccountId\"; asset_code:=NEW.\"bookingCurrency\"; network_id:=NEW.\"originNetworkId\";\n  ELSIF TG_TABLE_NAME='Transaction' THEN\n   account_id:=NEW.\"destinationFinancialAccountId\"; asset_code:=COALESCE(NEW.\"destinationCurrency\",NEW.\"bookingCurrency\"); network_id:=NEW.\"destinationNetworkId\";\n  ELSIF TG_TABLE_NAME='CryptoAccountHolding' THEN\n   account_id:=NEW.\"financialAccountId\"; asset_code:=NEW.\"assetCode\"; network_id:=NEW.\"networkId\";\n  ELSIF TG_TABLE_NAME='BalanceAdjustment' THEN\n   account_id:=NEW.\"financialAccountId\"; asset_code:=NEW.\"assetCode\"; network_id:=NEW.\"networkId\";\n  ELSE\n   account_id:=NEW.\"financialAccountId\"; asset_code:=NEW.\"assetCode\"; network_id:=NULL;\n  END IF;\n  IF account_id IS NULL THEN\n   IF network_id IS NOT NULL THEN RAISE EXCEPTION 'A network requires an account' USING ERRCODE='23514'; END IF;\n   CONTINUE;\n  END IF;\n  SELECT \"type\"::text INTO account_type FROM public.\"FinancialAccount\" WHERE \"id\"=account_id;\n  SELECT \"kind\" INTO asset_kind FROM public.\"Asset\" WHERE \"code\"=asset_code;\n  IF account_type IS NULL THEN CONTINUE; END IF;\n  IF account_type='CRYPTO' AND (asset_kind IS DISTINCT FROM 'CRYPTO' OR network_id IS NULL) THEN\n   RAISE EXCEPTION 'Crypto accounts hold only crypto assets, each on a network' USING ERRCODE='23514';\n  END IF;\n  IF account_type<>'CRYPTO' AND (asset_kind IS NOT DISTINCT FROM 'CRYPTO' OR network_id IS NOT NULL) THEN\n   RAISE EXCEPTION 'Only crypto accounts hold crypto assets and networks' USING ERRCODE='23514';\n  END IF;\n END LOOP;\n RETURN NEW;\nEND $$;\n\nCREATE TRIGGER \"CryptoAccountHolding_denomination\" BEFORE INSERT OR UPDATE ON public.\"CryptoAccountHolding\" FOR EACH ROW EXECUTE FUNCTION public.zaimu_crypto_denomination_guard();\nCREATE TRIGGER \"FinancialAccountAsset_denomination\" BEFORE INSERT OR UPDATE ON public.\"FinancialAccountAsset\" FOR EACH ROW EXECUTE FUNCTION public.zaimu_crypto_denomination_guard();\nCREATE TRIGGER \"BalanceAdjustment_denomination\" BEFORE INSERT OR UPDATE ON public.\"BalanceAdjustment\" FOR EACH ROW EXECUTE FUNCTION public.zaimu_crypto_denomination_guard();\nCREATE TRIGGER \"Transaction_denomination\" BEFORE INSERT OR UPDATE ON public.\"Transaction\" FOR EACH ROW EXECUTE FUNCTION public.zaimu_crypto_denomination_guard();\n\nCREATE OR REPLACE FUNCTION public.zaimu_crypto_account_type_guard() RETURNS trigger LANGUAGE plpgsql AS $$\nBEGIN\n IF (OLD.\"type\"='CRYPTO') IS DISTINCT FROM (NEW.\"type\"='CRYPTO') THEN\n  RAISE EXCEPTION 'An account cannot enter or leave the crypto type' USING ERRCODE='23514';\n END IF;\n RETURN NEW;\nEND $$;\nCREATE TRIGGER \"FinancialAccount_crypto_type\" BEFORE UPDATE OF \"type\" ON public.\"FinancialAccount\" FOR EACH ROW EXECUTE FUNCTION public.zaimu_crypto_account_type_guard();\n\n-- 10. Self-check before committing: no crypto on fiat accounts, no fiat or networkless crypto on crypto accounts.\nDO $$ DECLARE problem text; BEGIN\n SELECT string_agg(DISTINCT account.\"id\",', ') INTO problem FROM public.\"FinancialAccount\" account\n WHERE account.\"type\"='CRYPTO' AND (\n  EXISTS (SELECT 1 FROM public.\"FinancialAccountAsset\" holding WHERE holding.\"financialAccountId\"=account.\"id\")\n  OR EXISTS (SELECT 1 FROM public.\"BalanceAdjustment\" adjustment WHERE adjustment.\"financialAccountId\"=account.\"id\" AND adjustment.\"networkId\" IS NULL)\n  OR EXISTS (SELECT 1 FROM public.\"Transaction\" t WHERE t.\"originFinancialAccountId\"=account.\"id\" AND t.\"originNetworkId\" IS NULL)\n  OR EXISTS (SELECT 1 FROM public.\"Transaction\" t WHERE t.\"destinationFinancialAccountId\"=account.\"id\" AND t.\"destinationNetworkId\" IS NULL)\n );\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Crypto accounts with fiat or networkless rows after cutover: %',problem; END IF;\n SELECT string_agg(DISTINCT account.\"id\",', ') INTO problem FROM public.\"FinancialAccount\" account\n JOIN public.\"CryptoAccountHolding\" holding ON holding.\"financialAccountId\"=account.\"id\" WHERE account.\"type\"<>'CRYPTO';\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Crypto holdings on fiat accounts after cutover: %',problem; END IF;\n SELECT string_agg(DISTINCT t.\"id\",', ') INTO problem FROM public.\"Transaction\" t\n WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(t.\"fees\"::jsonb) fee JOIN public.\"Asset\" asset ON asset.\"code\"=COALESCE(upper(fee->>'assetCode'),t.\"bookingCurrency\") AND asset.\"kind\"='CRYPTO' WHERE fee->>'networkId' IS NULL);\n IF problem IS NOT NULL THEN RAISE EXCEPTION 'Crypto fees without a network after cutover: %',problem; END IF;\nEND $$;\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "No crypto on fiat accounts and every crypto side has a network",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM public.\"FinancialAccountAsset\" holding JOIN public.\"Asset\" asset ON asset.\"code\"=holding.\"assetCode\" WHERE asset.\"kind\"='CRYPTO') AND NOT EXISTS (SELECT 1 FROM public.\"CryptoAccountHolding\" holding JOIN public.\"FinancialAccount\" account ON account.\"id\"=holding.\"financialAccountId\" WHERE account.\"type\"<>'CRYPTO') AS result"
+      }
+    ]
+  }
+]

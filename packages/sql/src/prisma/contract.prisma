@@ -97,6 +97,10 @@ namespace public {
     updatedAt TimestampJsDate(3) @default(now())
     user User? @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
     proposals CryptoNetworkProposal[]
+    holdings CryptoAccountHolding[]
+    balanceAdjustments BalanceAdjustment[]
+    originTransactions Transaction[] @relation("TransactionOriginNetwork")
+    destinationTransactions Transaction[] @relation("TransactionDestinationNetwork")
     @@index([userId, normalizedName], map: "CryptoNetwork_userId_normalizedName_key", unique: true)
     @@index([status, normalizedName])
     @@map("CryptoNetwork")
@@ -700,6 +704,7 @@ namespace public {
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     holdings FinancialAccountAsset[]
+    cryptoHoldings CryptoAccountHolding[]
     quotes AssetQuoteSnapshot[]
     @@map("Asset")
   }
@@ -732,8 +737,24 @@ namespace public {
     @@map("FinancialAccountAsset")
   }
 
+  model CryptoAccountHolding {
+    financialAccountId VarChar(36)
+    assetCode VarChar(12)
+    networkId VarChar(36)
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    financialAccount FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Cascade, map: "CryptoAccountHolding_account_fkey", index: false)
+    asset Asset @relation(fields: [assetCode], references: [code], map: "CryptoAccountHolding_asset_fkey", index: false)
+    network CryptoNetwork @relation(fields: [networkId], references: [id], onDelete: Restrict, map: "CryptoAccountHolding_network_fkey", index: false)
+    @@id([financialAccountId, assetCode, networkId])
+    @@index([assetCode])
+    @@index([networkId])
+    @@map("CryptoAccountHolding")
+  }
+
   model FinancialAccount {
     assets FinancialAccountAsset[]
+    cryptoHoldings CryptoAccountHolding[]
     transferredProfileContext Json?
     detachedRewardCredits DetachedRewardCredit[]
     historicalYieldSettings Json?
@@ -834,6 +855,8 @@ namespace public {
 
   model BalanceAdjustment {
     assetCode VarChar(12)
+    networkId VarChar(36)?
+    network CryptoNetwork? @relation(fields: [networkId], references: [id], onDelete: Restrict, map: "BalanceAdjustment_network_fkey", index: false)
 
     id                 VarChar(36) @id(map: "BalanceAdjustment_pkey") @default(sql`cuid2()`)
     userId             VarChar(36)
@@ -845,7 +868,8 @@ namespace public {
     user               User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "BalanceAdjustment_userId_fkey", index: false)
     financialAccount   FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Cascade, map: "BalanceAdjustment_financialAccountId_fkey", index: false)
 
-    @@index([userId, financialAccountId, assetCode, date], map: "BalanceAdjustment_userId_account_date_key", unique: true)
+    @@index([userId, financialAccountId, assetCode, networkId, date], map: "BalanceAdjustment_userId_account_network_date_key", unique: true)
+    @@index([networkId])
     @@map("BalanceAdjustment")
   }
 
@@ -1677,6 +1701,10 @@ namespace public {
 
 
   model Transaction {
+    originNetworkId VarChar(36)?
+    destinationNetworkId VarChar(36)?
+    originNetwork CryptoNetwork? @relation("TransactionOriginNetwork", fields: [originNetworkId], references: [id], onDelete: Restrict, map: "Transaction_originNetwork_fkey", index: false)
+    destinationNetwork CryptoNetwork? @relation("TransactionDestinationNetwork", fields: [destinationNetworkId], references: [id], onDelete: Restrict, map: "Transaction_destinationNetwork_fkey", index: false)
     bookingCurrency VarChar(12) @default("BRL")
     destinationAmount Numeric(38, 18)?
     destinationCurrency VarChar(12)?

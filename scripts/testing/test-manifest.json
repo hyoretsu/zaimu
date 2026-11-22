@@ -236,7 +236,8 @@
 		"packages/sql/tests/prisma8-runtime.integration.test.ts",
 		"packages/sql/src/tests/query-metrics.test.ts",
 		"packages/sql/tests/data-sharing.integration.test.ts",
-		"packages/sql/tests/multi-asset-wallet.integration.test.ts"
+		"packages/sql/tests/multi-asset-wallet.integration.test.ts",
+		"packages/sql/tests/crypto-accounts.integration.test.ts"
 	],
 	"sql:unit": ["packages/sql/src/query-metrics.test.ts"]
 }
