@@ -5,6 +5,8 @@ import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores/auth";
 
+const collator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
+
 /** Rows carry `ownerId` when the active view includes other people's data; rules may only target the user's own. */
 const isOwn = (row: object, userId: string | undefined) => {
 	const ownerId = (row as { ownerId?: string }).ownerId;
@@ -54,8 +56,8 @@ export function useShareTargets(enabled: boolean) {
 				})),
 			...(loans.data ?? [])
 				.filter(loan => isOwn(loan, userId))
-				.map(loan => ({ label: `Empréstimo: ${loan.lender}`, value: `LOAN:${loan.id}` })),
-		] satisfies Option[],
+				.map(loan => ({ label: `Empréstimo ${loan.lender}`, value: `LOAN:${loan.id}` })),
+		].sort((left, right) => collator.compare(left.label, right.label)) satisfies Option[],
 		institutions: (institutions.data ?? []).map(institution => ({
 			label: institution.name,
 			value: institution.id,
