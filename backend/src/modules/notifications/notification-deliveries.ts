@@ -33,6 +33,7 @@ export async function deliverNotifications(adapters = { sendEmail, sendPush }) {
 				await complete(delivery.id, "SKIPPED");
 				continue;
 			}
+			const info = await transferEmailInfo(delivery.transferId);
 			const url = `${(process.env.PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/$/, "")}/?transfer=${encodeURIComponent(delivery.transferId)}`;
 			const title =
 				delivery.event === "PENDING"
@@ -46,11 +47,10 @@ export async function deliverNotifications(adapters = { sendEmail, sendPush }) {
 					: "Abra o Zaimu para consultar o resultado do convite.";
 			if (delivery.channel === "EMAIL")
 				await adapters.sendEmail({
-					actionLabel: "Ver transferência",
-					preview: body,
+					...transferEmailContent(delivery.event, info),
 					subject: title,
 					to: context.email,
-					url,
+					...(delivery.event === "PENDING" ? { actionLabel: "Revisar convite", url } : {}),
 				});
 			else {
 				const device = delivery.deviceId
@@ -117,4 +117,61 @@ async function complete(id: string, status: string) {
 			.where((f, fn) => fn.eq(f.id, id))
 			.build(),
 	);
+}
+
+const accountTypeLabels: Record<string, string> = {
+	CASH: "Dinheiro",
+	CHECKING: "Conta corrente",
+	CREDIT_CARD: "Cartão de crédito",
+	INVESTMENT: "Investimento",
+	REWARDS: "Recompensas",
+	SAVINGS: "Poupança",
+};
+
+interface TransferEmailInfo {
+	accounts: { institution: string | null; name: string | null; type: string }[];
+	recipientName: string;
+	senderName: string;
+}
+
+async function transferEmailInfo(transferId: string): Promise<TransferEmailInfo> {
+	const [names] = await queryRaw<{ recipientName: string; senderName: string }>(
+		`SELECT sender."name" AS "senderName",recipient."name" AS "recipientName" FROM "AccountTransfer" invitation JOIN "user" sender ON sender."id"=invitation."senderId" JOIN "user" recipient ON recipient."id"=invitation."recipientId" WHERE invitation."id"=$1`,
+		[transferId],
+	);
+	const accounts = await queryRaw<TransferEmailInfo["accounts"][number]>(
+		`SELECT account."name",account."type",institution."name" AS "institution" FROM "AccountTransferItem" item JOIN "FinancialAccount" account ON account."id"=item."accountId" LEFT JOIN "FinancialInstitution" institution ON institution."id"=account."institutionId" WHERE item."transferId"=$1 ORDER BY account."name",account."id"`,
+		[transferId],
+	);
+	return { accounts, recipientName: names?.recipientName ?? "", senderName: names?.senderName ?? "" };
+}
+
+function transferEmailContent(event: string, info: TransferEmailInfo) {
+	const items = info.accounts.map(account => {
+		const type = accountTypeLabels[account.type] ?? account.type;
+		return {
+			subtitle: account.institution ? `${type} - ${account.institution}` : type,
+			title: account.name?.trim() || type,
+		};
+	});
+	if (event === "PENDING")
+		return {
+			details: { items, itemsHeading: "Contas do convite" },
+			preview: `${info.senderName} quer transferir contas para você. Revise antes de aceitar.`,
+		};
+	return {
+		details: {
+			items,
+			itemsHeading: event === "ACCEPTED" ? "Contas transferidas" : "Contas do convite",
+			lines: [
+				event === "ACCEPTED"
+					? `As contas agora pertencem a ${info.recipientName} e deixaram de aparecer para você.`
+					: "Nenhuma conta foi transferida e tudo continua com você.",
+			],
+		},
+		preview:
+			event === "ACCEPTED"
+				? `${info.recipientName} aceitou o convite de transferência.`
+				: `${info.recipientName} recusou o convite de transferência.`,
+	};
 }

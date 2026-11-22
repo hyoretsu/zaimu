@@ -438,15 +438,17 @@ describe("account ownership transfers", () => {
 		const invitation = await invite(["notification-account"]);
 		await respondAccountTransfer(sender, invitation.id, "CANCELLED");
 		const sent: string[] = [];
+		const results: string[] = [];
 		await deliverNotifications({
 			sendEmail: async email => {
-				sent.push(email.url);
+				sent.push(email.url ?? "");
+				if (email.subject === "Transferência de contas concluída") results.push(email.to);
 			},
 			sendPush: async () => {},
 		});
 		expect(sent.some(url => url.includes(invitation.id))).toBe(false);
 		// Acceptance notifies the sender; the now-stale PENDING recipient email is skipped.
-		expect(sent.filter(url => url.includes(accepted.id))).toHaveLength(1);
+		expect(results).toHaveLength(1);
 		expect(
 			await queryRaw(
 				`SELECT "userId",event,status FROM "NotificationDelivery" WHERE "transferId"=$1 ORDER BY event`,
@@ -459,7 +461,7 @@ describe("account ownership transfers", () => {
 		const before = sent.length;
 		await deliverNotifications({
 			sendEmail: async email => {
-				sent.push(email.url);
+				sent.push(email.url ?? "");
 			},
 			sendPush: async () => {},
 		});

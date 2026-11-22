@@ -1,11 +1,19 @@
 import nodemailer from "nodemailer";
 
+export interface EmailDetails {
+	items?: { subtitle?: string; title: string }[];
+	itemsHeading?: string;
+	lines?: string[];
+}
+
 interface AuthEmail {
-	actionLabel: string;
+	/** Button and fallback link; omitted when the message already carries everything the reader needs. */
+	actionLabel?: string;
+	details?: EmailDetails;
 	preview: string;
 	subject: string;
 	to: string;
-	url: string;
+	url?: string;
 }
 
 const publicWebUrl = () => (process.env.PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/$/, "");
@@ -30,13 +38,38 @@ const createTransport = () => {
 const escapeHtml = (value: string) =>
 	value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-export const authEmailHtml = ({ actionLabel, preview, subject, url }: Omit<AuthEmail, "to">) => {
+const detailsHtml = ({ items = [], itemsHeading, lines = [] }: EmailDetails) =>
+	`${lines.map(line => `<p style="margin:16px 0 0;color:#57546B;font-size:16px;line-height:1.65">${escapeHtml(line)}</p>`).join("")}${
+		items.length
+			? `<div style="margin-top:24px">${itemsHeading ? `<p style="margin:0 0 8px;color:#77748A;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase">${escapeHtml(itemsHeading)}</p>` : ""}${items
+					.map(
+						item =>
+							`<div style="margin-top:8px;padding:14px 16px;border:1px solid #E4E2F4;border-radius:14px"><p style="margin:0;color:#242424;font-size:15px;font-weight:800;line-height:1.4">${escapeHtml(item.title)}</p>${item.subtitle ? `<p style="margin:2px 0 0;color:#77748A;font-size:13px;line-height:1.4">${escapeHtml(item.subtitle)}</p>` : ""}</div>`,
+					)
+					.join("")}</div>`
+			: ""
+	}`;
+
+const actionHtml = (actionLabel: string, url: string) => {
+	const safeUrl = escapeHtml(url);
+	return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:28px">
+											<tr>
+												<td bgcolor="#4F53B7" style="border-radius:12px">
+													<a href="${safeUrl}" target="_blank" style="display:inline-block;padding:14px 22px;color:#FFFFFF;font-size:15px;font-weight:800;line-height:1;text-decoration:none">${escapeHtml(actionLabel)}</a>
+												</td>
+											</tr>
+										</table>
+										<div style="margin-top:28px;padding:16px;background:#FFF8E6;border:1px solid #FFE7A6;border-radius:12px">
+											<p style="margin:0 0 6px;color:#6B5A2B;font-size:12px;line-height:1.5;font-weight:700">Se o botão não funcionar, use este endereço:</p>
+											<a href="${safeUrl}" target="_blank" style="color:#4F53B7;font-size:12px;line-height:1.5;word-break:break-all">${safeUrl}</a>
+										</div>`;
+};
+
+export const authEmailHtml = ({ actionLabel, details, preview, subject, url }: Omit<AuthEmail, "to">) => {
 	const appUrl = escapeHtml(publicWebUrl());
 	const bannerUrl = `${appUrl}/brand/zaimu-email-banner.png`;
-	const safeActionLabel = escapeHtml(actionLabel);
 	const safePreview = escapeHtml(preview);
 	const safeSubject = escapeHtml(subject);
-	const safeUrl = escapeHtml(url);
 
 	return `<!doctype html>
 		<html lang="pt-BR">
@@ -65,17 +98,8 @@ export const authEmailHtml = ({ actionLabel, preview, subject, url }: Omit<AuthE
 									<td style="border-top:1px solid #ECEAF7;padding:32px">
 										<h1 style="margin:0 0 12px;color:#242424;font-size:28px;line-height:1.25;font-weight:800">${safeSubject}</h1>
 										<p style="margin:0;color:#57546B;font-size:16px;line-height:1.65">${safePreview}</p>
-										<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:28px">
-											<tr>
-												<td bgcolor="#4F53B7" style="border-radius:12px">
-													<a href="${safeUrl}" target="_blank" style="display:inline-block;padding:14px 22px;color:#FFFFFF;font-size:15px;font-weight:800;line-height:1;text-decoration:none">${safeActionLabel}</a>
-												</td>
-											</tr>
-										</table>
-										<div style="margin-top:28px;padding:16px;background:#FFF8E6;border:1px solid #FFE7A6;border-radius:12px">
-											<p style="margin:0 0 6px;color:#6B5A2B;font-size:12px;line-height:1.5;font-weight:700">Se o botão não funcionar, use este endereço:</p>
-											<a href="${safeUrl}" target="_blank" style="color:#4F53B7;font-size:12px;line-height:1.5;word-break:break-all">${safeUrl}</a>
-										</div>
+										${details ? detailsHtml(details) : ""}
+										${actionLabel && url ? actionHtml(actionLabel, url) : ""}
 									</td>
 								</tr>
 								<tr>
@@ -92,13 +116,31 @@ export const authEmailHtml = ({ actionLabel, preview, subject, url }: Omit<AuthE
 		</html>`;
 };
 
-export const sendEmail = async ({ actionLabel, preview, subject, to, url }: AuthEmail) => {
+export const sendEmail = async ({ actionLabel, details, preview, subject, to, url }: AuthEmail) => {
 	const from = process.env.SMTP_FROM ?? "Zaimu <nao-responda@zaimu.app>";
 	await createTransport().sendMail({
 		from,
-		html: authEmailHtml({ actionLabel, preview, subject, url }),
+		html: authEmailHtml({ actionLabel, details, preview, subject, url }),
 		subject,
-		text: `${subject}\n\n${preview}\n\n${actionLabel}: ${url}\n\nZaimu · Seu dinheiro, sem ruído.`,
+		text: [
+			subject,
+			preview,
+			...(details?.lines ?? []),
+			details?.items?.length
+				? [
+						details.itemsHeading,
+						...details.items.map(
+							item => `- ${item.title}${item.subtitle ? ` (${item.subtitle})` : ""}`,
+						),
+					]
+						.filter(Boolean)
+						.join("\n")
+				: "",
+			actionLabel && url ? `${actionLabel}: ${url}` : "",
+			"Zaimu · Seu dinheiro, sem ruído.",
+		]
+			.filter(Boolean)
+			.join("\n\n"),
 		to,
 	});
 };
