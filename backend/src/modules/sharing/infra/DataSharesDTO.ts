@@ -30,6 +30,19 @@ export const DataShareEntityType = t.Union([
 	t.Literal("RECURRENCE"),
 ]);
 export const DataSharePermission = t.Union([t.Literal("VIEW"), t.Literal("EDIT")]);
+export const DataShareColor = t.Union([
+	t.Literal("amber"),
+	t.Literal("emerald"),
+	t.Literal("indigo"),
+	t.Literal("orange"),
+	t.Literal("pink"),
+	t.Literal("rose"),
+	t.Literal("sky"),
+	t.Literal("teal"),
+	t.Literal("violet"),
+]);
+export const DataShareColorDTO = t.Object({ color: t.Nullable(DataShareColor) });
+export type DataShareColorDTO = typeof DataShareColorDTO.static;
 export const DataAccess = t.Union([t.Literal("OWNER"), t.Literal("EDIT"), t.Literal("VIEW")]);
 
 const id = t.String({ maxLength: 36, minLength: 1 });
@@ -72,6 +85,7 @@ export const DataShareReturn = t.Object({
 	ownerEmail: t.String(),
 	ownerId: t.String(),
 	ownerName: t.String(),
+	recipientColor: t.Nullable(DataShareColor),
 	recipientEmail: t.String(),
 	recipientId: t.String(),
 	recipientName: t.String(),

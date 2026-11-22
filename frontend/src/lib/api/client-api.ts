@@ -9,7 +9,7 @@ import { useAuthStore } from "@/stores/auth";
 import { isBatchAction } from "../../../../shared/batch-policy";
 import { activeCurrency } from "../currency-context";
 import { getCurrentCacheIdentity } from "../query-cache";
-import { getActiveViewScope, VIEW_HEADER } from "../view-scope";
+import { getRequestViewScope, VIEW_HEADER } from "../view-scope";
 import { ActionBatchQueue } from "./ActionBatchQueue";
 
 export type { ResponseConfig, ResponseErrorConfig } from "@hyoretsu/kubb/client";
@@ -75,7 +75,7 @@ export default async function legacyClient<TData, TError = unknown, TVariables =
 	const identity = getCurrentCacheIdentity();
 	const version = sessionVersion;
 	const headers = new Headers({ "X-Currency": activeCurrency() });
-	const viewScope = getActiveViewScope();
+	const viewScope = getRequestViewScope(config.url);
 	if (viewScope !== "own") headers.set(VIEW_HEADER, viewScope);
 	new Headers(config.headers).forEach((value, name) => headers.set(name, value));
 	const additionalHeaders = options?.headers;

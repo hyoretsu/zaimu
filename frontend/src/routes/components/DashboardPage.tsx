@@ -17,7 +17,7 @@ import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { dataService } from "@/lib/dataService";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { useActiveViewScope } from "@/lib/view-scope";
+import { useOverviewViewScope } from "@/lib/view-scope";
 import { viewDateRange, viewDateRangeParameters } from "@/lib/view-state";
 import {
 	DashboardAccounts,
@@ -38,7 +38,7 @@ export function DashboardPage() {
 	const user = useAuthStore((state: AuthState) => state.user);
 	const identity = useCacheIdentity();
 	// The view is part of the query key; subscribe so a change refetches.
-	useActiveViewScope();
+	useOverviewViewScope();
 	const [dateRange, setDateRange] = useUrlViewState<DateRangeValue>(
 		"dashboard.range",
 		getTodayRange,

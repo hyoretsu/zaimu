@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useIncomingShares } from "@/hooks/use-data-shares";
-import { useActiveViewScope } from "@/lib/view-scope";
 import { canCreateFor, type CreatableKind, type CreateForDetail } from "./can-create-for";
 
 /**
@@ -21,14 +20,9 @@ export function CreateForField({
 	onValueChange: (ownerId: string) => void;
 	value: string;
 }) {
-	const scope = useActiveViewScope();
 	const shares = useIncomingShares().filter(share => canCreateFor(share, kind));
-	// Forms pick accounts and budgets from the loaded data, so only owners included in the view are usable.
-	const inView = (ownerId: string) => scope === "all" || scope === `user:${ownerId}`;
-	const usable = (share: (typeof shares)[number]) =>
-		inView(share.ownerId) && canCreateFor(share, kind, detail);
+	const usable = (share: (typeof shares)[number]) => canCreateFor(share, kind, detail);
 	const valid = shares.some(share => share.ownerId === value && usable(share));
-	const hidden = shares.filter(share => !inView(share.ownerId));
 	useEffect(() => {
 		if (value && !valid) onValueChange("");
 	}, [onValueChange, valid, value]);
@@ -54,12 +48,6 @@ export function CreateForField({
 			{owner && (
 				<p className="text-muted-foreground text-xs">
 					Será criado na conta de {owner.ownerName}, que verá e poderá alterar este item.
-				</p>
-			)}
-			{!owner && hidden.length > 0 && (
-				<p className="text-muted-foreground text-xs">
-					Para criar para {hidden.map(share => share.ownerName).join(", ")}, inclua os dados dessa
-					pessoa em "Visão dos dados".
 				</p>
 			)}
 		</div>

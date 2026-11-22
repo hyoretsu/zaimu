@@ -2,7 +2,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { type AuthState, useAuthStore } from "@/stores/auth";
 import { activeCurrency } from "./currency-context";
 import { refreshQueries } from "./refresh-queries";
-import { getActiveViewScope } from "./view-scope";
+import { getDashboardViewScope } from "./view-scope";
 
 export type CacheIdentity = `guest:${string}` | `user:${string}`;
 
@@ -83,7 +83,7 @@ export const queryKeys = {
 				...domainKey(identity, "dashboard"),
 				"comparison",
 				activeCurrency(),
-				getActiveViewScope(),
+				getDashboardViewScope(),
 				parameters,
 			] as const,
 		detail: (identity: CacheIdentity, parameters: unknown) =>
@@ -91,7 +91,7 @@ export const queryKeys = {
 				...domainKey(identity, "dashboard"),
 				"detail",
 				activeCurrency(),
-				getActiveViewScope(),
+				getDashboardViewScope(),
 				parameters,
 			] as const,
 	},

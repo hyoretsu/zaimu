@@ -5,6 +5,7 @@ import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { type NormalizedShareRule, normalizeShareRules } from "../domain/share-rules";
 import type {
 	CreateDataShareDTO,
+	DataShareColorDTO,
 	DataShareReturn,
 	DataShareRuleDTO,
 	DataShareRuleReturn,
@@ -19,7 +20,7 @@ export async function listDataShares(userId: string): Promise<DataShareReturn[]>
 	const shares = await queryRaw<ShareRow>(
 		`SELECT share."id",share."ownerId",share."recipientId",share."status",
 			owner."name" AS "ownerName",owner."email" AS "ownerEmail",
-			recipient."name" AS "recipientName",recipient."email" AS "recipientEmail",
+			recipient."name" AS "recipientName",share."recipientColor",recipient."email" AS "recipientEmail",
 			${timestamp('share."createdAt"')} AS "createdAt",${timestamp('share."respondedAt"')} AS "respondedAt",${timestamp('share."revokedAt"')} AS "revokedAt"
 		FROM "DataShare" share JOIN "user" owner ON owner."id"=share."ownerId" JOIN "user" recipient ON recipient."id"=share."recipientId"
 		WHERE share."ownerId"=$1 OR share."recipientId"=$1
@@ -212,6 +213,16 @@ export async function revokeDataShare(userId: string, id: string) {
 		const result = await findShare(userId, id);
 		await notify(result, "REVOKED", userId);
 		return result;
+	});
+}
+
+/** The colour is the recipient's personal label for the sharer, so only the recipient may change it. */
+export async function setDataShareColor(userId: string, id: string, color: DataShareColorDTO["color"]) {
+	return withRawTransaction(async () => {
+		const share = await findShare(userId, id);
+		if (share.recipientId !== userId) throw new HttpException("Compartilhamento não encontrado", 404);
+		await queryRaw(`UPDATE "DataShare" SET "recipientColor"=$2 WHERE "id"=$1`, [id, color]);
+		return findShare(userId, id);
 	});
 }
 

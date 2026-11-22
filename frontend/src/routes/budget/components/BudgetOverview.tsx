@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { useActiveViewScope } from "@/lib/view-scope";
 import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
 import { budgetMoney } from "./budget-display";
@@ -18,8 +17,6 @@ export function BudgetOverview({
 	onMonthChange: (month: string) => void;
 }) {
 	const identity = useCacheIdentity();
-	// The view is part of the query key; subscribe so a change refetches.
-	useActiveViewScope();
 	const currency = useCurrencyStore(state => state.currency);
 	const currencyReady = useCurrencyStore(state => !state.loading && state.owner === identity);
 	const parameters = {

@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { useActiveViewScope } from "@/lib/view-scope";
+import { useOverviewViewScope } from "@/lib/view-scope";
 import { viewChartParameters, viewChartPeriod } from "@/lib/view-state";
 import { useCurrencyStore } from "@/stores/currency";
 import { ChartPeriodFilter, type ChartPeriodSettings } from "./components";
@@ -25,7 +25,7 @@ function formatAxisLabel(startDate: string) {
 export function DashboardComparisonChart() {
 	const identity = useCacheIdentity();
 	// The view is part of the query key; subscribe so a change refetches.
-	useActiveViewScope();
+	useOverviewViewScope();
 	const currencyCode = useCurrencyStore(state => state.currency);
 	const currencyReady = useCurrencyStore(state => !state.loading && state.owner === identity);
 	const [settings, setSettings] = useUrlViewState<ChartPeriodSettings>(

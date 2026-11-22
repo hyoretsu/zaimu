@@ -7,8 +7,9 @@ import {
 	replaceDataShareRules,
 	respondDataShare,
 	revokeDataShare,
+	setDataShareColor,
 } from "../application/data-shares";
-import { CreateDataShareDTO, DataShareReturn, DataShareRulesDTO } from "./DataSharesDTO";
+import { CreateDataShareDTO, DataShareColorDTO, DataShareReturn, DataShareRulesDTO } from "./DataSharesDTO";
 
 const params = t.Object({ id: t.String({ maxLength: 36 }) });
 
@@ -45,6 +46,17 @@ export const DataSharesController = new Elysia({ prefix: "/shares" })
 		async ({ request, params }) => revokeDataShare(await requireUserId(request), params.id),
 		{
 			detail: { operationId: "postSharesByIdRevoke", tags: ["Data sharing"] },
+			params,
+			response: DataShareReturn,
+		},
+	)
+	.put(
+		"/:id/color",
+		async ({ request, params, body }) =>
+			setDataShareColor(await requireUserId(request), params.id, body.color),
+		{
+			body: DataShareColorDTO,
+			detail: { operationId: "putSharesByIdColor", tags: ["Data sharing"] },
 			params,
 			response: DataShareReturn,
 		},
