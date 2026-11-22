@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LuArrowRight, LuCreditCard } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -24,6 +24,7 @@ export function DashboardCreditCards({
 	totalAvailableCredit,
 	currencyCode = "BRL",
 }: Pick<Dashboard, "creditCards" | "totalAvailableCredit"> & { currencyCode?: string }) {
+	const ownerStripe = useOwnerStripe();
 	const currency = createCurrencyFormatter(currencyCode);
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "cards";
@@ -34,7 +35,7 @@ export function DashboardCreditCards({
 	const rows = (items: typeof ordered) =>
 		items.map(card => (
 			<div
-				className={`flex items-start justify-between gap-5 rounded-xl border p-3 ${ownerStripeClass(card)}`}
+				className={`flex items-start justify-between gap-5 rounded-xl border p-3 ${ownerStripe(card)}`}
 				key={card.id}
 			>
 				<div className="min-w-0">

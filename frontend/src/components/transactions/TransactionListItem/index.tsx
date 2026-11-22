@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { LuDollarSign, LuLandmark, LuPencil, LuTrash2 } from "react-icons/lu";
 import { MoneyFees } from "@/components/currency";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
-import { isForeign, isReadOnly, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
 import type { Transaction } from "@/lib/api";
 import { formatDebtSplitBadge } from "@/lib/debt-split";
@@ -44,6 +44,7 @@ export function TransactionListItem({
 	title?: ReactNode;
 	transaction: Transaction;
 }) {
+	const ownerStripe = useOwnerStripe();
 	const currencyCode = transaction.bookingCurrency ?? "BRL";
 	const formatCurrency = (value: number) => createCurrencyFormatter(currencyCode).format(value);
 	const isCreditCardPurchase = transaction.source === "CREDIT_CARD";
@@ -216,7 +217,7 @@ export function TransactionListItem({
 					<MoneyFees currency={transaction.currency ?? currencyCode} fees={transaction.fees} />
 				</div>
 			}
-			className={cn(className, ownerStripeClass(transaction))}
+			className={cn(className, ownerStripe(transaction))}
 			icon={
 				icon ?? (
 					<div

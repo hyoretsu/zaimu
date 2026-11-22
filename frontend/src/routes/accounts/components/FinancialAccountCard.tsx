@@ -17,7 +17,7 @@ import {
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { ownerAccent, OwnerBadge } from "@/components/sharing";
+import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import {
 	ImportTransactionsDialog,
 	supportsTransactionImport,
@@ -74,6 +74,7 @@ export function FinancialAccountCard({
 	onUpdate: Parameters<typeof CreateFinancialAccountDialog>[0]["onUpdate"];
 	rewardAccounts: FinancialAccount[];
 }) {
+	const accentOf = useOwnerAccent();
 	const [statementAccountId, setStatementAccountId] = useUrlModalSelection("statementAccountId", [
 		`account.${account.id}.transactions.groups`,
 	]);
@@ -100,7 +101,7 @@ export function FinancialAccountCard({
 	const accountHasCustomTitle = Boolean(account.name?.trim() && listName !== typeLabel);
 	return (
 		<article
-			className={`group bg-card shadow-card hover:border-primary/30 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${shared ? `border-l-4 ${ownerAccent(account.ownerId!).stripe}` : ""} ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
+			className={`group bg-card shadow-card hover:border-primary/30 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${shared ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""} ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
 		>
 			<div className="flex min-h-16 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 				<div className="flex min-w-0 flex-1 items-start gap-3">
@@ -109,23 +110,24 @@ export function FinancialAccountCard({
 					</span>
 					<div className="min-w-0">
 						<h2 className="text-base leading-snug font-bold break-words">{listName}</h2>
-						{shared && (
-							<OwnerBadge
-								access={account.access ?? "OWNER"}
-								className="mt-1"
-								ownerId={account.ownerId ?? ""}
-							/>
-						)}
 						{institutionName && (
 							<p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-sm">
 								<LuLandmark className="size-3.5 shrink-0" />
 								<span className="truncate">{institutionName}</span>
 							</p>
 						)}
-						{accountHasCustomTitle && (
-							<AppBadge className="mt-1 flex" variant="secondary">
-								{typeLabel}
-							</AppBadge>
+						{(accountHasCustomTitle || shared) && (
+							<div className="mt-1 flex flex-wrap items-center gap-1.5">
+								{accountHasCustomTitle && (
+									<AppBadge variant="secondary">{typeLabel}</AppBadge>
+								)}
+								{shared && (
+									<OwnerBadge
+										access={account.access ?? "OWNER"}
+										ownerId={account.ownerId ?? ""}
+									/>
+								)}
+							</div>
 						)}
 					</div>
 				</div>

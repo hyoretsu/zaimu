@@ -1,6 +1,6 @@
 import { LuPencil, LuUndo2 } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { isForeign, isReadOnly, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -22,12 +22,13 @@ export function BudgetAdjustmentRow({
 	onEdit: () => void;
 	onRestore: () => void;
 }) {
+	const ownerStripe = useOwnerStripe();
 	return (
 		<li
 			className={cn(
 				"flex min-w-0 flex-wrap items-center justify-between gap-3 py-3",
 				isForeign(item) && "pl-3",
-				ownerStripeClass(item),
+				ownerStripe(item),
 			)}
 		>
 			<div className="min-w-0 flex-1">

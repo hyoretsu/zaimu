@@ -12,6 +12,8 @@ export type DataShareResourceType =
 	| "REWARDS"
 	| "SAVINGS";
 export type DataShareEntityType = "BUDGET" | "FINANCIAL_ACCOUNT" | "LOAN" | "RECURRENCE";
+export type DataShareColor =
+	"amber" | "emerald" | "indigo" | "orange" | "pink" | "rose" | "sky" | "teal" | "violet";
 export type DataShareStatus = "ACCEPTED" | "DECLINED" | "PENDING" | "REVOKED";
 
 export interface DataShareRuleInput {
@@ -34,6 +36,8 @@ export interface DataShare {
 	ownerEmail: string;
 	ownerId: string;
 	ownerName: string;
+	/** Colour the recipient picked for this sharer; null keeps the automatic one. */
+	recipientColor: DataShareColor | null;
 	recipientEmail: string;
 	recipientId: string;
 	recipientName: string;
@@ -49,6 +53,8 @@ const shareUrl = (id: string, suffix = "") => `${base}/${encodeURIComponent(id)}
 export const dataShares = {
 	accept: async (id: string) =>
 		(await client<DataShare>({ method: "POST", url: shareUrl(id, "/accept") })).data,
+	color: async (id: string, color: DataShareColor | null) =>
+		(await client<DataShare>({ data: { color }, method: "PUT", url: shareUrl(id, "/color") })).data,
 	create: async (data: { recipientEmail: string; rules: DataShareRuleInput[] }) =>
 		(await client<DataShare>({ data, method: "POST", url: base })).data,
 	decline: async (id: string) =>

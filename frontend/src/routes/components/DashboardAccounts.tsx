@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { LuArrowRight, LuLandmark } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import {
@@ -32,6 +32,7 @@ interface DashboardAccountsProps extends Pick<Dashboard, "accounts"> {
 }
 
 export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps) {
+	const ownerStripe = useOwnerStripe();
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "accounts";
 	const setOpen = (open: boolean) => setPanel(open ? "accounts" : null);
@@ -78,7 +79,7 @@ export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps)
 									: index >= mobilePreviewLimit
 										? "hidden items-center justify-between rounded-xl border p-3 lg:flex"
 										: "flex items-center justify-between rounded-xl border p-3"
-							} ${ownerStripeClass(account)}`}
+							} ${ownerStripe(account)}`}
 							key={account.id}
 						>
 							<span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -120,7 +121,7 @@ export function DashboardAccounts({ accounts, endDate }: DashboardAccountsProps)
 								)}
 								{ordered.map(account => (
 									<div
-										className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${ownerStripeClass(account)}`}
+										className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${ownerStripe(account)}`}
 										key={account.id}
 									>
 										<div className="min-w-0">

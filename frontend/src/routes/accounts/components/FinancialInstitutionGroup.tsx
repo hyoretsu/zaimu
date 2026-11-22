@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { LuLandmark, LuList, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { ownerAccent, OwnerBadge } from "@/components/sharing";
+import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +39,7 @@ export function FinancialInstitutionGroup({
 	pending: boolean;
 	rewardAccounts: FinancialAccount[];
 }) {
+	const accentOf = useOwnerAccent();
 	const [openInstitutionId, setOpenInstitutionId] = useUrlModalSelection("institutionId");
 	const singleAccount = accounts.length === 1 ? accounts[0] : null;
 	const [statementAccountId, setStatementAccountId] = useUrlModalSelection("statementAccountId", [
@@ -61,7 +62,7 @@ export function FinancialInstitutionGroup({
 
 	return (
 		<article
-			className={`bg-card shadow-card hover:border-primary/30 flex min-w-0 flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${sharedGroup ? `border-l-4 ${ownerAccent(groupOwnerId).stripe}` : ""}`}
+			className={`bg-card shadow-card hover:border-primary/30 flex min-w-0 flex-col gap-4 rounded-2xl border p-5 transition hover:-translate-y-0.5 ${sharedGroup ? `border-l-4 ${accentOf(groupOwnerId).stripe}` : ""}`}
 		>
 			<div className="flex min-w-0 items-start justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">

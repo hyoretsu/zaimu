@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type DataShare, type DataShareRuleInput, dataShares } from "@/lib/api/data-shares";
+import {
+	type DataShare,
+	type DataShareColor,
+	type DataShareRuleInput,
+	dataShares,
+} from "@/lib/api/data-shares";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores/auth";
 
@@ -28,6 +33,7 @@ export function useIncomingShares(): DataShare[] {
 
 type Action =
 	| { kind: "accept" | "decline" | "revoke"; id: string }
+	| { kind: "color"; id: string; color: DataShareColor | null }
 	| { kind: "create"; recipientEmail: string; rules: DataShareRuleInput[] }
 	| { kind: "removeRule"; id: string; ruleId: string }
 	| { kind: "replaceRules"; id: string; rules: DataShareRuleInput[] };
@@ -41,6 +47,8 @@ export function useDataShareAction() {
 			switch (action.kind) {
 				case "accept":
 					return dataShares.accept(action.id);
+				case "color":
+					return dataShares.color(action.id, action.color);
 				case "create":
 					return dataShares.create({ recipientEmail: action.recipientEmail, rules: action.rules });
 				case "decline":

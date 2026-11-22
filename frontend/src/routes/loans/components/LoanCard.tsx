@@ -1,7 +1,7 @@
 import { HiBanknotes, HiCheckCircle, HiClock } from "react-icons/hi2";
 import { LuListChecks } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import type { Loan } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "./loan-format";
@@ -14,6 +14,7 @@ export function LoanCard({
 	onPayments?: () => void;
 	isPaid?: boolean;
 }) {
+	const ownerStripe = useOwnerStripe();
 	const paidInstallments = loan.paidInstallments || 0;
 	const remainingInstallments = loan.remainingInstallments ?? loan.totalInstallments;
 	const progress = Math.min(100, (paidInstallments / loan.totalInstallments) * 100);
@@ -30,7 +31,7 @@ export function LoanCard({
 		: `${loan.interestRate * 100}% p.m.`;
 
 	return (
-		<div className={cn("card space-y-4 p-4", ownerStripeClass(loan))}>
+		<div className={cn("card space-y-4 p-4", ownerStripe(loan))}>
 			{/* Header */}
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 flex-1 items-center gap-3">

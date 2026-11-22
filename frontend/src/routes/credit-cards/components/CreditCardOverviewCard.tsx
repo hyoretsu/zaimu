@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LuCalendarClock, LuPlus, LuReceiptText, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { ownerAccent, OwnerBadge } from "@/components/sharing";
+import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Progress } from "@/components/ui/Progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
@@ -21,6 +21,7 @@ export function CreditCardOverviewCard({
 	onViewStatements: () => void;
 	managementActions?: ReactNode;
 }) {
+	const accentOf = useOwnerAccent();
 	const currencyCode = card.currency ?? "BRL";
 	const readOnly = card.access === "VIEW";
 	const shared = card.access !== undefined && card.access !== "OWNER";
@@ -33,7 +34,7 @@ export function CreditCardOverviewCard({
 
 	return (
 		<article
-			className={`bg-card shadow-card flex h-full flex-col overflow-hidden rounded-3xl border ${shared && card.ownerId ? `border-l-4 ${ownerAccent(card.ownerId).stripe}` : ""}`}
+			className={`bg-card shadow-card flex h-full flex-col overflow-hidden rounded-3xl border ${shared && card.ownerId ? `border-l-4 ${accentOf(card.ownerId).stripe}` : ""}`}
 		>
 			<div className="bg-brand-indigo relative min-h-44 overflow-hidden p-6 text-white">
 				<div className="bg-brand-yellow/25 absolute -top-16 -right-12 size-48 rounded-full" />

@@ -1,5 +1,3 @@
-import { ownerAccent } from "./owner-colors";
-
 export interface Ownable {
 	access?: "EDIT" | "OWNER" | "VIEW";
 	ownerId?: string;
@@ -11,10 +9,6 @@ export const isReadOnly = (row?: Ownable | null) => row?.access === "VIEW";
 /** True for records that belong to another Zaimu user. */
 export const isForeign = (row?: Ownable | null): row is Required<Ownable> =>
 	Boolean(row?.ownerId) && Boolean(row?.access) && row?.access !== "OWNER";
-
-/** Coloured left border for other people's records; empty for own records. */
-export const ownerStripeClass = (row?: Ownable | null) =>
-	row && isForeign(row) ? `border-l-4 ${ownerAccent(row.ownerId!).stripe}` : "";
 
 const asOwnable = (row?: object | null) => (row ?? undefined) as Ownable | undefined;
 

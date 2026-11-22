@@ -7,6 +7,7 @@ import { useDataShareAction } from "@/hooks/use-data-shares";
 import type { DataShare, DataShareRule } from "@/lib/api/data-shares";
 import { toast } from "@/lib/toast";
 import { label, permissionLabels, resourceTypeLabels, scopeLabels, statusLabels } from "./share-labels";
+import { ShareColorPicker } from "./ShareColorPicker";
 import { ShareDialog } from "./ShareDialog";
 
 const ruleTarget = (rule: DataShareRule) =>
@@ -54,6 +55,7 @@ export function ShareCard({ direction, share }: { direction: "in" | "out"; share
 					</li>
 				))}
 			</ul>
+			{direction === "in" && share.status === "ACCEPTED" && <ShareColorPicker share={share} />}
 			{active && (
 				<div className="flex flex-wrap gap-2">
 					{direction === "in" && share.status === "PENDING" && (

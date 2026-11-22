@@ -1,4 +1,4 @@
-import { isForeign, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
@@ -23,6 +23,7 @@ export function DashboardForecastItem({
 	forecast: Dashboard["forecasts"][number];
 	variant: "compact" | "detailed";
 }) {
+	const ownerStripe = useOwnerStripe();
 	const currency = createCurrencyFormatter(currencyCode);
 	const occurrence = new Date(`${forecast.date}T12:00:00`);
 	const name = forecast.type === "CARD" ? `Fatura ${forecast.name}` : forecast.name;
@@ -31,7 +32,7 @@ export function DashboardForecastItem({
 	const badge = isForeign(forecast) ? (
 		<OwnerBadge access={forecast.access} className="mt-1" ownerId={forecast.ownerId} />
 	) : null;
-	const stripe = ownerStripeClass(forecast);
+	const stripe = ownerStripe(forecast);
 	const amountClassName = isIncome ? "text-emerald-600" : "text-rose-600";
 	if (variant === "detailed") {
 		return (

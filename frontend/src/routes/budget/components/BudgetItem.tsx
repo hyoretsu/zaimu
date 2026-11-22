@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LuPencil, LuTrash2 } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { isForeign, isReadOnly, OwnerBadge, ownerStripeClass } from "@/components/sharing";
+import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -23,12 +23,13 @@ export function BudgetItem({
 	onEdit: () => void;
 	onDelete: () => void;
 }) {
+	const ownerStripe = useOwnerStripe();
 	return (
 		<li className="min-w-0">
 			<div
 				className={cn(
 					"grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-4",
-					ownerStripeClass(item),
+					ownerStripe(item),
 				)}
 			>
 				<div className="min-w-0">

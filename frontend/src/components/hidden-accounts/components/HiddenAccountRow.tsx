@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { LuEye } from "react-icons/lu";
-import { ownerAccent, OwnerBadge } from "@/components/sharing";
+import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { dataService } from "@/lib/dataService";
@@ -15,6 +15,7 @@ export type HiddenAccount = FinancialAccountLabel & {
 };
 
 export function HiddenAccountRow({ account }: { account: HiddenAccount }) {
+	const accentOf = useOwnerAccent();
 	const readOnly = account.access === "VIEW";
 	const shared = Boolean(account.ownerId) && account.access !== undefined && account.access !== "OWNER";
 	const isCard = account.type === "CREDIT_CARD";
@@ -27,7 +28,7 @@ export function HiddenAccountRow({ account }: { account: HiddenAccount }) {
 	});
 	return (
 		<div
-			className={`bg-card flex items-center justify-between gap-3 rounded-xl border p-3 ${shared ? `border-l-4 ${ownerAccent(account.ownerId!).stripe}` : ""}`}
+			className={`bg-card flex items-center justify-between gap-3 rounded-xl border p-3 ${shared ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""}`}
 		>
 			<span className="flex min-w-0 flex-wrap items-center gap-2">
 				<span className="truncate">{getFinancialAccountOptionLabel(account)}</span>
