@@ -21,7 +21,7 @@ import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useGetAccountTransfersRelatedAccounts } from "@/lib/api";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountDisplayName } from "@/lib/financial-account";
+import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
@@ -214,7 +214,7 @@ export function AccountTransferDialog({
 														setSelection([]);
 													}}
 													options={(accounts.data ?? []).map(account => ({
-														label: getFinancialAccountDisplayName(account),
+														label: getFinancialAccountOptionLabel(account),
 														value: account.id,
 													}))}
 													placeholder="Selecione uma conta"

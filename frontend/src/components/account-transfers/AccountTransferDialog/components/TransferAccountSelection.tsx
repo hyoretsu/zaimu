@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { FinancialAccount } from "@/lib/api";
-import { getFinancialAccountDisplayName } from "@/lib/financial-account";
+import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 
 export function TransferAccountSelection({
 	accounts,
@@ -51,7 +51,7 @@ export function TransferAccountSelection({
 									onCheckedChange={checked => onToggleBase?.(account.id, checked === true)}
 								/>
 								<span className="min-w-0 break-words">
-									{getFinancialAccountDisplayName(account)}
+									{getFinancialAccountOptionLabel(account)}
 									{account.isHidden ? " - Escondida" : ""}
 								</span>
 							</label>
@@ -60,7 +60,7 @@ export function TransferAccountSelection({
 							.filter(account => baseIds.includes(account.id))
 							.map(account => (
 								<p className="rounded-xl border p-3" key={account.id}>
-									{getFinancialAccountDisplayName(account)}
+									{getFinancialAccountOptionLabel(account)}
 									{account.isHidden ? " - Escondida" : ""}
 								</p>
 							))}
@@ -98,7 +98,7 @@ export function TransferAccountSelection({
 							/>
 							<span className="min-w-0 break-words">
 								<span className="block">
-									{getFinancialAccountDisplayName(account)}
+									{getFinancialAccountOptionLabel(account)}
 									{account.isHidden ? " - Escondida" : ""}
 								</span>
 								<span className="text-muted-foreground block text-xs">
