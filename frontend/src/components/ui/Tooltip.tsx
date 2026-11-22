@@ -33,7 +33,7 @@ function TooltipTrigger({ ...props }: ComponentProps<typeof TooltipPrimitive.Tri
 function TooltipContent({
 	className,
 	sideOffset = 0,
-	sticky = "always",
+	sticky = "partial",
 	children,
 	style,
 	...props
@@ -49,6 +49,7 @@ function TooltipContent({
 				)}
 				collisionPadding={16}
 				data-slot="tooltip-content"
+				hideWhenDetached
 				sideOffset={sideOffset}
 				sticky={sticky}
 				style={{ zIndex, ...style }}

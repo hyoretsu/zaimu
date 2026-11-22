@@ -20,7 +20,7 @@ function PopoverContent({
 	align = "center",
 	portal = true,
 	sideOffset = 4,
-	sticky = "always",
+	sticky = "partial",
 	side = "bottom",
 	ref,
 	style,
@@ -40,6 +40,7 @@ function PopoverContent({
 			)}
 			collisionPadding={16}
 			data-slot="popover-content"
+			hideWhenDetached
 			ref={node => {
 				popupRef(node);
 				placement.ref(node);

@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { useActiveViewScope } from "@/lib/view-scope";
 import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
-import { BudgetMonthPicker } from "./BudgetMonthPicker";
 import { budgetMoney } from "./budget-display";
+import { BudgetMonthPicker } from "./BudgetMonthPicker";
 
 export function BudgetOverview({
 	month,
@@ -17,6 +18,8 @@ export function BudgetOverview({
 	onMonthChange: (month: string) => void;
 }) {
 	const identity = useCacheIdentity();
+	// The view is part of the query key; subscribe so a change refetches.
+	useActiveViewScope();
 	const currency = useCurrencyStore(state => state.currency);
 	const currencyReady = useCurrencyStore(state => !state.loading && state.owner === identity);
 	const parameters = {
@@ -49,7 +52,9 @@ export function BudgetOverview({
 				</div>
 			) : forecast.isError || !period ? (
 				<div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-					<p className="text-muted-foreground">Não foi possível calcular disponibilidade deste mês.</p>
+					<p className="text-muted-foreground">
+						Não foi possível calcular disponibilidade deste mês.
+					</p>
 					<Button
 						onClick={() => {
 							void forecast.refetch();
@@ -66,28 +71,28 @@ export function BudgetOverview({
 					<dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
 						<div>
 							<dt className="text-muted-foreground text-xs">Entradas previstas</dt>
-							<dd className="mt-1 font-semibold text-lg tabular-nums">
+							<dd className="mt-1 text-lg font-semibold tabular-nums">
 								{budgetMoney(period.income, currency)}
 							</dd>
 						</div>
 						<div>
 							<dt className="text-muted-foreground text-xs">Despesas previstas</dt>
-							<dd className="mt-1 font-semibold text-lg tabular-nums">
+							<dd className="mt-1 text-lg font-semibold tabular-nums">
 								{budgetMoney(period.expenses, currency)}
 							</dd>
 						</div>
 						<div className="col-span-2 sm:col-span-1">
 							<dt className="text-muted-foreground text-xs">Disponível para planejar</dt>
 							<dd
-								className={`mt-1 font-bold text-xl tabular-nums ${period.net < 0 ? "text-destructive" : "text-primary"}`}
+								className={`mt-1 text-xl font-bold tabular-nums ${period.net < 0 ? "text-destructive" : "text-primary"}`}
 							>
 								{budgetMoney(period.net, currency)}
 							</dd>
 						</div>
 					</dl>
 					<p className="text-muted-foreground text-xs">
-						Entradas realizadas e agendadas no mês, sem rendimentos. Despesas incluem plano, ajustes e gastos
-						conhecidos, sem duplicação. Saldo anterior não entra neste limite.
+						Entradas realizadas e agendadas no mês, sem rendimentos. Despesas incluem plano,
+						ajustes e gastos conhecidos, sem duplicação. Saldo anterior não entra neste limite.
 					</p>
 					{forecast.isFetching && (
 						<p className="text-muted-foreground text-xs" role="status">

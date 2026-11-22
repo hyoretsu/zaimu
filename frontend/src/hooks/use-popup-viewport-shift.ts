@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useState } from "react";
 
-/** Use the whole visual viewport before introducing overflow on an unconstrained popup. */
+/** Cap the popup height to the visual viewport; the popup itself stays anchored to its trigger and never follows the screen. */
 export function usePopupViewportShift(enabled = true) {
 	const [element, setElement] = useState<HTMLDivElement | null>(null);
 	const ref = useCallback((node: HTMLDivElement | null) => setElement(node), []);
@@ -14,11 +14,6 @@ export function usePopupViewportShift(enabled = true) {
 			const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 16;
 			const height = Math.max(0, bottom - top);
 			element.style.setProperty("--popup-viewport-height", `${height}px`);
-			// Measure the positioning wrapper, which is unaffected by our child translation.
-			const originalTop =
-				element.parentElement?.getBoundingClientRect().top ?? element.getBoundingClientRect().top;
-			const shift = Math.max(top, Math.min(originalTop, bottom - element.offsetHeight)) - originalTop;
-			element.style.translate = `0 ${shift}px`;
 		};
 		const schedule = () => {
 			cancelAnimationFrame(frame);
@@ -46,7 +41,6 @@ export function usePopupViewportShift(enabled = true) {
 			window.removeEventListener("scroll", schedule, true);
 			viewport?.removeEventListener("resize", schedule);
 			viewport?.removeEventListener("scroll", schedule);
-			element.style.translate = "";
 		};
 	}, [element, enabled]);
 

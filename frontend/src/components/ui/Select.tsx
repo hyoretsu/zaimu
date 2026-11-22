@@ -65,7 +65,7 @@ function SelectContent({
 	position = "item-aligned",
 	scrollButtons = true,
 	align = "center",
-	sticky = "always",
+	sticky = "partial",
 	ref,
 	style,
 	viewportClassName,
@@ -94,6 +94,7 @@ function SelectContent({
 				collisionPadding={16}
 				data-align-trigger={position === "item-aligned"}
 				data-slot="select-content"
+				hideWhenDetached
 				position={position}
 				ref={node => {
 					popupRef(node);
