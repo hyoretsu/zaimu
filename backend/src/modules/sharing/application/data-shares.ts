@@ -180,6 +180,14 @@ export async function respondDataShare(userId: string, id: string, action: "ACCE
 		if (share.status === action) return share;
 		if (share.status !== "PENDING")
 			throw new HttpException("Este convite já foi respondido ou encerrado.", 409);
+		// Declining leaves no trace: the invitation disappears from both people's lists.
+		if (action === "DECLINED") {
+			const declined = { ...share, status: action } as DataShareReturn;
+			await notify(declined, action, userId);
+			await queryRaw(`DELETE FROM "DataShareRule" WHERE "shareId"=$1`, [id]);
+			await queryRaw(`DELETE FROM "DataShare" WHERE "id"=$1`, [id]);
+			return declined;
+		}
 		await queryRaw(
 			`UPDATE "DataShare" SET "status"=$1,"respondedAt"=now(),"updatedAt"=now() WHERE "id"=$2`,
 			[action, id],
