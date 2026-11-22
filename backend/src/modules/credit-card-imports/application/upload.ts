@@ -24,6 +24,7 @@ import { existingImportRoots } from "../domain/existing-import-roots";
 import { existingPurchaseImportValues } from "../domain/existing-purchase-import-values";
 import { filterZeroValuePurchases } from "../domain/filter-zero-value-purchases";
 import { withFinancingSource, withFinancingTarget } from "../domain/financing-source-reference";
+import { resolvePlaceholderOriginals } from "../domain/placeholder-originals";
 import {
 	resolveImportStatementDates,
 	synchronizeNextImportedStatement,
@@ -142,11 +143,9 @@ export async function createUploadedCreditCardImport(
 			const existingInstallments = existingCardEntries.filter(p =>
 				existingRootIds.includes(p.purchaseId ?? p.id),
 			);
-			const newPurchases = selectNewImportPurchases(
-				purchases,
-				existingRoots,
-				existingInstallments,
-				pending,
+			const newPurchases = resolvePlaceholderOriginals(
+				selectNewImportPurchases(purchases, existingRoots, existingInstallments, pending),
+				existingCardEntries,
 			);
 			for (const purchase of newPurchases) {
 				if (
@@ -247,7 +246,12 @@ export async function createUploadedCreditCardImport(
 			await executeStatement(
 				db.sql.public.CreditCardImportItem.insert(
 					newPurchases.map(
-						({ financingSourceExternalId, financingTargetExternalId, ...purchase }) => ({
+						({
+							financingSourceExternalId,
+							financingTargetExternalId,
+							placeholderOriginal: _placeholderOriginal,
+							...purchase
+						}) => ({
 							...purchase,
 							creditCardImportId: creditCardImport.id,
 							description: financingSourceExternalId

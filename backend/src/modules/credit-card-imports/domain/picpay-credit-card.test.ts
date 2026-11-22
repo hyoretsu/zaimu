@@ -73,6 +73,7 @@ Subtotal dos lançamentos 11,99
 		{
 			currentInstallment: 10,
 			description: "FIN CINEPOLIS · IOF R$ 0,18",
+			financingSourceIndex: 3,
 			installmentAmount: 10.34,
 			installments: 16,
 			purchaseDate: "2025-11-09",
@@ -81,6 +82,7 @@ Subtotal dos lançamentos 11,99
 		{
 			currentInstallment: 10,
 			description: "FIN CINEPOLIS · IOF R$ 0,24",
+			financingSourceIndex: 4,
 			installmentAmount: 10.54,
 			installments: 11,
 			purchaseDate: "2025-11-09",
@@ -94,6 +96,15 @@ Subtotal dos lançamentos 11,99
 			purchaseDate: "2026-08-07",
 			totalAmount: 11.99,
 		},
+		...[0, 1].map(() => ({
+			currentInstallment: 1,
+			description: "CINEPOLIS",
+			installmentAmount: 0,
+			installments: 1,
+			placeholderOriginal: true,
+			purchaseDate: "2025-11-09",
+			totalAmount: 0,
+		})),
 	]);
 });
 
@@ -184,7 +195,7 @@ Subtotal dos lançamentos`);
 for (const fixture of [
 	{
 		cashback: -0.27,
-		count: 24,
+		count: 32,
 		dueDate: "2025-12-25",
 		file: "picpay-2025-12.txt",
 		financedCount: 8,
@@ -195,7 +206,7 @@ for (const fixture of [
 	},
 	{
 		cashback: -2.03,
-		count: 17,
+		count: 23,
 		dueDate: "2026-02-25",
 		file: "picpay-2026-02.txt",
 		financedCount: 6,
@@ -215,13 +226,18 @@ for (const fixture of [
 		});
 		expect(statement.purchases).toHaveLength(fixture.count);
 		expect(
-			statement.purchases.reduce((sum, purchase) => sum + Math.round(purchase.installmentAmount * 100), 0),
+			statement.purchases.reduce(
+				(sum, purchase) => sum + Math.round(purchase.installmentAmount * 100),
+				0,
+			),
 		).toBe(fixture.totalCents);
-		expect(statement.purchases.find(purchase => purchase.description.includes("CASHBACK"))).toMatchObject({
-			description: "Reembolso - CASHBACK PICPAY CARD",
-			installmentAmount: fixture.cashback,
-			totalAmount: fixture.cashback,
-		});
+		expect(statement.purchases.find(purchase => purchase.description.includes("CASHBACK"))).toMatchObject(
+			{
+				description: "Reembolso - CASHBACK PICPAY CARD",
+				installmentAmount: fixture.cashback,
+				totalAmount: fixture.cashback,
+			},
+		);
 		expect(
 			statement.purchases.some(purchase => /PAGAMENTO DE FATURA|^IOF /u.test(purchase.description)),
 		).toBe(false);
@@ -235,11 +251,13 @@ for (const fixture of [
 			installments: 16,
 			purchaseDate: "2025-11-09",
 		});
-		expect(statement.purchases.find(purchase => purchase.description === "AMAZON MARKETP")).toMatchObject({
-			currentInstallment: fixture.installment,
-			installmentAmount: 16.59,
-			installments: 12,
-			purchaseDate: "2025-10-30",
-		});
+		expect(statement.purchases.find(purchase => purchase.description === "AMAZON MARKETP")).toMatchObject(
+			{
+				currentInstallment: fixture.installment,
+				installmentAmount: 16.59,
+				installments: 12,
+				purchaseDate: "2025-10-30",
+			},
+		);
 	});
 }

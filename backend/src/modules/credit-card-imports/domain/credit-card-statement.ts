@@ -1,10 +1,5 @@
 export type CreditCardImportProvider =
-	| "MERCADO_PAGO"
-	| "BRADESCO"
-	| "INTER"
-	| "NUBANK"
-	| "PICPAY"
-	| "WILL_BANK";
+	"MERCADO_PAGO" | "BRADESCO" | "INTER" | "NUBANK" | "PICPAY" | "WILL_BANK";
 
 export interface CreditCardStatementPurchase {
 	/** Original date token before provider-specific installment date inference. */
@@ -15,6 +10,8 @@ export interface CreditCardStatementPurchase {
 	financingSourceIndex?: number;
 	installmentAmount: number;
 	installments: number;
+	/** Zero-value original synthesized for a financing whose source purchase is not in the statement. */
+	placeholderOriginal?: boolean;
 	purchaseDate: string;
 	totalAmount: number;
 }

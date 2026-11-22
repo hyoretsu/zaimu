@@ -21,7 +21,8 @@ function linkFinancedSources(purchases: CreditCardStatementPurchase[], credits: 
 	for (const amount of credits) {
 		const matches = originalIndexes.filter(
 			index =>
-				!creditedIndexes.includes(index) && Math.round(purchases[index]!.installmentAmount * 100) === amount,
+				!creditedIndexes.includes(index) &&
+				Math.round(purchases[index]!.installmentAmount * 100) === amount,
 		);
 		if (matches.length !== 1) throw new Error("Crédito do parcelamento sem compra original inequívoca");
 		creditedIndexes.push(matches[0]!);
@@ -29,7 +30,9 @@ function linkFinancedSources(purchases: CreditCardStatementPurchase[], credits: 
 	const available = [...creditedIndexes];
 	for (const purchase of purchases) {
 		if (!purchase.description.startsWith("FIN ") || !available.length) continue;
-		const merchant = normalizeMerchant(purchase.description.split(" · IOF R$ ")[0]!.replace(/^FIN /u, ""));
+		const merchant = normalizeMerchant(
+			purchase.description.split(" · IOF R$ ")[0]!.replace(/^FIN /u, ""),
+		);
 		const matched = available.find(index => {
 			const original = normalizeMerchant(purchases[index]!.description);
 			return merchant.length >= 3 && (original.startsWith(merchant) || merchant.startsWith(original));
@@ -39,6 +42,23 @@ function linkFinancedSources(purchases: CreditCardStatementPurchase[], credits: 
 		available.splice(available.indexOf(matched), 1);
 	}
 	if (available.length) throw new Error("Crédito do parcelamento sem parcela financiada correspondente");
+}
+
+/** Later installments of a financing carry no credit line: keep a metadata-less original to be completed or reconciled. */
+function addPlaceholderOriginals(purchases: CreditCardStatementPurchase[]) {
+	for (const purchase of [...purchases]) {
+		if (!purchase.description.startsWith("FIN ") || purchase.financingSourceIndex !== undefined) continue;
+		purchases.push({
+			currentInstallment: 1,
+			description: purchase.description.split(" · IOF R$ ")[0]!.replace(/^FIN /u, "").trim(),
+			installmentAmount: 0,
+			installments: 1,
+			placeholderOriginal: true,
+			purchaseDate: purchase.purchaseDate,
+			totalAmount: 0,
+		});
+		purchase.financingSourceIndex = purchases.length - 1;
+	}
 }
 
 function parseFullDate(value: string) {
@@ -53,7 +73,10 @@ function inferPurchaseDate(day: number, month: number, statementDate: Date, curr
 		const year = statementDate.getFullYear() - yearsAgo;
 		const date = new Date(year, month - 1, day);
 		const monthDistance = statementMonth - (year * 12 + month - 1);
-		return { date, score: Math.abs(monthDistance - currentInstallment + 1) * 10 + Math.abs(monthDistance) };
+		return {
+			date,
+			score: Math.abs(monthDistance - currentInstallment + 1) * 10 + Math.abs(monthDistance),
+		};
 	});
 	const selected = candidates
 		.filter(candidate => candidate.date <= statementDate)
@@ -97,7 +120,8 @@ function parseFinancedOperations(text: string, statementDate: Date) {
 		const description = match[3]!.trim();
 		const date = `${match[1]}/${match[2]}`;
 		if (/^IOF\s+(?:DIARIO|DIÁRIO|ADICIONAL)\s+PARCELADO$/iu.test(description)) {
-			if (lastFinanced?.date !== date) throw new Error("IOF do parcelamento sem operação correspondente");
+			if (lastFinanced?.date !== date)
+				throw new Error("IOF do parcelamento sem operação correspondente");
 			lastFinanced.feeCents += Math.round(amount * 100);
 			const purchase = lastFinanced.purchase;
 			purchase.installmentAmount = (lastFinanced.baseCents + lastFinanced.feeCents) / 100;
@@ -118,7 +142,12 @@ function parseFinancedOperations(text: string, statementDate: Date) {
 			description: `FIN ${financed[1]!.trim()} · IOF R$ 0,00`,
 			installmentAmount: amount,
 			installments,
-			purchaseDate: inferPurchaseDate(Number(match[1]), Number(match[2]), statementDate, currentInstallment),
+			purchaseDate: inferPurchaseDate(
+				Number(match[1]),
+				Number(match[2]),
+				statementDate,
+				currentInstallment,
+			),
 			statementPurchaseDate: `${match[1]}/${match[2]}`,
 			totalAmount: Math.round(amount * installments * 100) / 100,
 		};
@@ -165,7 +194,10 @@ export function parsePicPayCreditCardStatementText(text: string): CreditCardStat
 			if (currentInstallment < 1 || installments < currentInstallment || installments > 48) continue;
 			purchases.push({
 				currentInstallment,
-				description: description.replace(/\s*PARC(?:ELA)?\s*0?\d{1,2}\s*(?:\/|DE)\s*0?\d{1,2}\s*$/iu, ""),
+				description: description.replace(
+					/\s*PARC(?:ELA)?\s*0?\d{1,2}\s*(?:\/|DE)\s*0?\d{1,2}\s*$/iu,
+					"",
+				),
 				installmentAmount,
 				installments,
 				purchaseDate: inferPurchaseDate(
@@ -206,6 +238,7 @@ export function parsePicPayCreditCardStatementText(text: string): CreditCardStat
 	))
 		credits.push(Math.round(-moneyToNumber(match[1]!) * 100));
 	if (credits.length) linkFinancedSources(purchases, credits);
+	addPlaceholderOriginals(purchases);
 	if (!purchases.length) throw new Error("Nenhuma compra foi encontrada na fatura");
 	return {
 		dueDate: dueDate ? dateKey(dueDate) : undefined,

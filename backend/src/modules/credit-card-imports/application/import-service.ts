@@ -46,6 +46,7 @@ import { canBulkApprovePurchase } from "../domain/bulk-approval";
 import {
 	isPotentialPurchaseRefinancing,
 	matchesExistingCreditPurchase,
+	matchesPlaceholderOriginal,
 	requiresPurchaseReconciliation,
 } from "../domain/credit-card-import-reconciliation";
 import { existingPurchaseImportValues } from "../domain/existing-purchase-import-values";
@@ -177,6 +178,7 @@ export async function getPotentialDuplicates(
 								candidate.installments === item.installments &&
 								dateKey(candidate.purchaseDate) === dateKey(item.purchaseDate)
 							: matchesExistingCreditPurchase(item, candidate, 1) ||
+								matchesPlaceholderOriginal(item, candidate) ||
 								(!candidate.isSettled &&
 									!candidate.settledByPurchaseId &&
 									isPotentialPurchaseRefinancing(item, candidate))),

@@ -98,3 +98,24 @@ export function isPotentialPurchaseRefinancing(
 export function requiresPurchaseReconciliation(item: { createdAt: Date | string; updatedAt: Date | string }) {
 	return new Date(item.updatedAt).getTime() > new Date(item.createdAt).getTime();
 }
+
+/** A metadata-less original (zero total) accepts the real purchase of the same merchant once it is imported. */
+export function matchesPlaceholderOriginal(item: ImportedPurchaseShape, candidate: ExistingPurchaseShape) {
+	const key = (value: string) =>
+		value
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/gu, "")
+			.replace(/[^a-z\d]/giu, "")
+			.toLowerCase();
+	const imported = key(item.description);
+	const existing = key(candidate.description);
+	return (
+		Number(candidate.totalAmount) === 0 &&
+		Number(candidate.installmentAmount) === 0 &&
+		Number(item.installmentAmount) > 0 &&
+		dateKey(candidate.purchaseDate) >= dateKey(item.purchaseDate) &&
+		imported.length >= 3 &&
+		existing.length >= 3 &&
+		(imported.startsWith(existing) || existing.startsWith(imported))
+	);
+}
