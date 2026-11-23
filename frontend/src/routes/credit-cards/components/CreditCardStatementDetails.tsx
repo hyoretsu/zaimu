@@ -8,6 +8,7 @@ import {
 	LuPencil,
 	LuPlus,
 	LuReceiptText,
+	LuSlidersHorizontal,
 } from "react-icons/lu";
 import {
 	CreditCardImportReviewDialog,
@@ -32,6 +33,7 @@ import { formatLocalDate } from "@/lib/date";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
 import { AnticipateCreditPurchaseDialog } from "./AnticipateCreditPurchaseDialog";
+import { CardAdjustmentForm } from "./CardAdjustmentForm";
 import { isVisibleStatementPurchase } from "./credit-card-statement-purchases";
 import { getCreditCardStatementStatus } from "./credit-card-statement-status";
 import { CreditCardPaymentRow } from "./CreditCardPaymentRow";
@@ -63,6 +65,7 @@ export function CreditCardStatementDetails({
 	const identity = useCacheIdentity();
 	const [editingStatement, setEditingStatement] = useState(false);
 	const [isImportOpen, setIsImportOpen] = useState(false);
+	const [isAdjustingCard, setIsAdjustingCard] = useState(false);
 	const [reviewingImportId, setReviewingImportId] = useState<string | null>(null);
 	const [pendingDeleteIds, setPendingDeleteIds] = useState<Set<string>>(new Set());
 	const [pendingUpdateIds, setPendingUpdateIds] = useState<Set<string>>(new Set());
@@ -568,10 +571,22 @@ export function CreditCardStatementDetails({
 											setEditingStatement(true);
 										},
 									},
+									{
+										icon: LuSlidersHorizontal,
+										label: "Ajustar fatura",
+										onClick: () => setIsAdjustingCard(true),
+									},
 								]
 					}
 				/>
 			</ActionGroup>
+			{isAdjustingCard ? (
+				<CardAdjustmentForm
+					card={card.ignoreStatementsBefore ? card : null}
+					cards={[card]}
+					onClose={() => setIsAdjustingCard(false)}
+				/>
+			) : null}
 			<ImportCreditCardStatementDialog
 				cards={[card]}
 				defaultCardId={card.id}
