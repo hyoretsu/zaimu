@@ -9,7 +9,8 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { useOverviewViewScope } from "@/lib/view-scope";
 import { viewChartParameters, viewChartPeriod } from "@/lib/view-state";
 import { useCurrencyStore } from "@/stores/currency";
-import { ChartPeriodFilter, type ChartPeriodSettings } from "./components";
+import { ChartPeriodFilter } from "./components/ChartPeriodFilter";
+import type { ChartPeriodSettings } from "./components/types";
 
 const DashboardPeriodChart = lazy(() =>
 	import("./components/DashboardPeriodChart").then(module => ({

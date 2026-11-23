@@ -1,6 +1,8 @@
 import type { RecurrenceAssociationTarget } from "@zaimu/finance/recurrence";
+import { lazy, Suspense } from "react";
 import type { Transaction } from "@/lib/api";
-import AssociateRecurrenceDialog from "./AssociateRecurrenceDialog";
+
+const AssociateRecurrenceDialog = lazy(() => import("./AssociateRecurrenceDialog"));
 
 export interface PendingImportRecurrence {
 	date: string;
@@ -31,11 +33,13 @@ export function AssociateImportedRecurrenceDialog({
 	onSelect: (recurrence: PendingImportRecurrence) => void;
 }) {
 	return (
-		<AssociateRecurrenceDialog
-			initialDate={date}
-			onAssociate={onSelect}
-			onOpenChange={onOpenChange}
-			target={target}
-		/>
+		<Suspense fallback={null}>
+			<AssociateRecurrenceDialog
+				initialDate={date}
+				onAssociate={onSelect}
+				onOpenChange={onOpenChange}
+				target={target}
+			/>
+		</Suspense>
 	);
 }

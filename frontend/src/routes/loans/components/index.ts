@@ -7,7 +7,6 @@ export { LoanContractEditor } from "./LoanContractEditor";
 export { LoanContractFields } from "./LoanContractFields";
 export { LoanContractDialog } from "./LoanContractDialog";
 export { LoanOperationForm } from "./LoanOperationForm";
-export { LoanPlannerDialog } from "./LoanPlannerDialog";
 export { LoanPlannerContent } from "./LoanPlannerContent";
 export { LoanPlannerResults } from "./LoanPlannerResults";
 export { LoanPlannerChart } from "./LoanPlannerChart";
