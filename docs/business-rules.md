@@ -18,11 +18,11 @@ Evolução por período apresenta dois gráficos alinhados pelos mesmos período
 
 ## Carteiras multiativo
 
-Contas monetárias contêm posições independentes por ativo, com quantidades decimais exatas. O saldo nativo não é substituído pelo equivalente na moeda preferida. Totais convertem cada posição pela cotação da data financeira; ausência de cotação torna o total indisponível, sem ocultar a posição nem somar parcialmente. Previsões usam a data de referência atual para valoração futura, sem fingir conhecer cotações futuras.
+Contas monetárias contêm posições independentes por ativo (e, no cripto, por rede), com quantidades decimais exatas. Contas fiduciárias guardam somente ativos fiat e contas do tipo `CRYPTO` somente ativos cripto; os dois nunca se misturam na mesma conta. O saldo nativo não é substituído pelo equivalente na moeda preferida. Totais convertem cada posição pela cotação da data financeira; ausência de cotação torna o total indisponível, sem ocultar a posição nem somar parcialmente. Previsões usam a data de referência atual para valoração futura, sem fingir conhecer cotações futuras.
 
 Novas posições com saldo inicial não zero criam um ajuste de abertura. Alterações de saldo de posições existentes usam ajustes, sem sobrescrever o histórico. Ativos podem ser removidos da conta enquanto não tiverem ajustes de saldo, transações, rendimentos ou pagamentos; com histórico, a remoção é recusada. Rendimentos valem para todas as posições fiduciárias da conta, cada uma como base própria e independente; posições não fiduciárias não rendem. A conta exige ao menos uma posição fiduciária para configurar ou registrar rendimentos. Pontos continuam não monetários, sem posições ou cotações.
 
-Cada lado da transação preserva sua denominação: `amount` em `bookingCurrency`, `originalAmount` em `currency`, `destinationAmount` em `destinationCurrency` e `paymentAmount` em `paymentCurrency`. Taxas de rede podem debitar outro ativo da origem. Cartões, empréstimos, dívidas e planejamento permanecem fiat; pagamentos a partir de cripto exigem contraparte fiat explícita ou conversão histórica válida. Rateios de dívida em cripto são rejeitados.
+Cada lado da transação preserva sua denominação: `amount` em `bookingCurrency`, `originalAmount` em `currency`, `destinationAmount` em `destinationCurrency` e `paymentAmount` em `paymentCurrency`. Taxas de rede podem debitar outro ativo da origem, sempre numa conta `CRYPTO`. Cartões, empréstimos, dívidas e planejamento permanecem fiat; pagamentos a partir de cripto exigem contraparte fiat explícita ou conversão histórica válida. Rateios de dívida em cripto são rejeitados.
 
 Cashback institucional sem ativo explícito usa a moeda do cartão. Um ativo explícito cria um snapshot da quantidade nativa e da denominação no momento da compra. Edições e estornos preservam esse snapshot e repartem reversões cumulativas na precisão do ativo, sem recriar a recompensa a partir de cotação atual. Configurações de pontos não usam ativo monetário.
 
@@ -38,11 +38,19 @@ Não pode haver dois planejamentos com vigências sobrepostas para a mesma tag e
 
 Quando uma despesa corresponde a várias categorias planejadas, seu valor é distribuído igualmente entre os planejamentos aplicáveis, preservando centavos e evitando abatimento duplicado. Fatura vencida ainda aberta no mês com planejamento ativo de Faturas mantém seu saldo conhecido reservado no último dia desse mês, caso essa data ainda seja futura. Meses encerrados não geram saídas retroativas de planejamento.
 
+## Redes cripto
+
+Rede cripto (Ethereum, Solana, Bitcoin etc.) é uma entidade global compartilhada, identificada somente pelo nome, usada para distinguir onde um ativo cripto está. Ela é curada como as instituições: qualquer usuário pode sugerir uma rede; a rede sugerida fica pendente e só o autor pode usá-la até a revisão, enquanto redes aprovadas são visíveis a todos. Administradores aprovam, rejeitam ou mesclam; o que administradores criam pela tela administrativa é aprovado automaticamente, preservando proposta e auditoria. Rejeição exige motivo, que é enviado ao autor por notificação. A revisão confirma a versão vista: se a rede mudou desde então, a decisão pede nova confirmação. Cada usuário tem no máximo 20 sugestões pendentes. Nomes iguais, ignorando caixa, acentos e espaços extras, são a mesma rede.
+
+Mesclar uma rede em outra reaponta posições, ajustes de saldo, transações e taxas para a rede escolhida, na mesma transação, e preserva proposta e auditoria. Uma rede em uso nunca é excluída.
+
+Todo saldo, ajuste de saldo e lado cripto de transação informa rede; fiat nunca informa. Mover um ativo entre redes é uma transferência com taxa, não uma conversão. A cotação continua por ativo, independente da rede. Rede aprovada ou pendente do próprio usuário pode ser escolhida; rede de outro usuário ainda pendente ou rejeitada não.
+
 ## Ajustes de saldo
 
-Um ajuste registra o saldo real de uma conta ao fim de uma data. Ele não é entrada nem saída e não participa de categorias, faturas ou dívidas. Existe no máximo um ajuste por conta, ativo e data. O saldo antes da data segue as movimentações registradas; na data, o ajuste fixa o saldo de fechamento. Movimentações anteriores ou do mesmo dia alteram automaticamente a diferença implícita do ajuste, preservando o saldo real informado. Movimentações posteriores partem desse saldo, até o próximo ajuste. Excluir o ajuste remove esse ponto de referência e recalcula o histórico.
+Um ajuste registra o saldo real de uma conta ao fim de uma data. Ele não é entrada nem saída e não participa de categorias, faturas ou dívidas. Existe no máximo um ajuste por conta, ativo, rede (apenas cripto) e data. O saldo antes da data segue as movimentações registradas; na data, o ajuste fixa o saldo de fechamento. Movimentações anteriores ou do mesmo dia alteram automaticamente a diferença implícita do ajuste, preservando o saldo real informado. Movimentações posteriores partem desse saldo, até o próximo ajuste. Excluir o ajuste remove esse ponto de referência e recalcula o histórico.
 
-A listagem agrupa ajustes por conta e mostra suas datas em ordem decrescente. Cada data compara o saldo calculado antes daquele ajuste com o saldo real informado. Uma conta pode ter ajustes em vários dias; adicionar uma data ao grupo mantém a conta selecionada. Duplicatas da mesma conta, ativo e dia são rejeitadas antes de salvar; ativos distintos podem ter ajustes na mesma data.
+A listagem agrupa ajustes por conta e mostra suas datas em ordem decrescente. Cada data compara o saldo calculado antes daquele ajuste com o saldo real informado. Uma conta pode ter ajustes em vários dias; adicionar uma data ao grupo mantém a conta selecionada. Duplicatas da mesma conta, ativo, rede e dia são rejeitadas antes de salvar; ativos distintos, ou o mesmo ativo em redes distintas, podem ter ajustes na mesma data.
 
 Contas de Cashback em dinheiro aceitam ajuste de saldo nos modos conectado e visitante. Cartões de crédito e contas de pontos não aceitam ajuste de saldo. Rendimentos da data são calculados antes da aplicação do ajuste.
 
@@ -342,13 +350,13 @@ A tela de orçamento prioriza listagem compacta do plano geral. Exceções mensa
 
 ## Carteira multi-ativo
 
-Uma conta é um contêiner com um saldo por ativo (fiat e cripto), por exemplo EUR, USD e BRL numa conta estilo Wise, ou BTC, ETH e USDC numa carteira cripto. Ativos de moedas diferentes nunca são somados sem conversão: o total da conta é derivado na moeda preferida com a cotação da data correspondente e, sem cotação, mostra indisponibilidade.
+Uma conta é um contêiner com um saldo por ativo, por exemplo EUR, USD e BRL numa conta fiat estilo Wise, ou BTC, ETH e USDC numa conta `CRYPTO`. Cada conta é fiat ou `CRYPTO`: contas fiat guardam só ativos fiat e contas `CRYPTO` só ativos cripto, sem mistura. O tipo `CRYPTO` ("Cripto") não pode ser adotado nem abandonado por uma conta existente; para mudar, cria-se outra conta. Ativos de moedas diferentes nunca são somados sem conversão: o total da conta é derivado na moeda preferida com a cotação da data correspondente e, sem cotação, mostra indisponibilidade.
 
-Cripto é registrada manualmente, sem sincronização on-chain. Valores cripto mantêm até 18 casas decimais; fiat segue a precisão da moeda. Ajustes de saldo valem por ativo.
+Cripto é registrada manualmente, sem sincronização on-chain. Valores cripto mantêm até 18 casas decimais; fiat segue a precisão da moeda. O saldo de uma conta `CRYPTO` é identificado por ativo e rede: o mesmo ativo em duas redes (por exemplo USDC em Ethereum e em Solana) tem saldos e ajustes independentes. Ativos fiat não têm rede. Ajustes de saldo valem por ativo e, no cripto, por rede. Contas `CRYPTO` não têm rendimento, cartões, recompensas, empréstimos nem Open Finance.
 
-Taxas de rede (gas) são taxas da transação em seu próprio ativo, que pode diferir do ativo movimentado (gas em ETH num swap de USDC), e debitam a conta de origem separadamente. Valor de chegada é o valor recebido no ativo de destino, já líquido de taxas descontadas dele. Taxas e valor de chegada aparecem em seu ativo, com equivalente na moeda preferida quando houver cotação.
+Cada lado cripto de uma transação informa sua rede de origem e de destino; lados fiat nunca têm rede. Taxas de rede (gas) são taxas da transação em seu próprio ativo, que pode diferir do ativo movimentado (gas em ETH num swap de USDC); taxas cripto carregam uma rede e debitam separadamente a conta `CRYPTO` de origem, de modo que uma taxa cripto exige origem `CRYPTO`. Transferir de uma conta para ela mesma só é permitido numa conta `CRYPTO`, entre redes diferentes (ponte entre redes), e admite taxa. Valor de chegada é o valor recebido no ativo de destino, já líquido de taxas descontadas dele. Taxas e valor de chegada aparecem em seu ativo, com equivalente na moeda preferida quando houver cotação.
 
-Cartões, empréstimos, orçamentos e planejamentos continuam em moeda fiat. Rendimento automático vale só para ativos fiat.
+Cartões, empréstimos, orçamentos e planejamentos continuam em moeda fiat. Rendimento automático vale só para ativos fiat, em contas fiat.
 
 ## Exibição monetária e consolidação
 
@@ -378,7 +386,7 @@ O cadastro e a edição de cartões permitem qualquer combinação de dias de fe
 
 ## Benefícios dos cartões por instituição e perfil
 
-Cada instituição define os tipos de conta que oferece (conta corrente, poupança, investimentos, dinheiro, cartão de crédito e pontos/cashback), configurados pelo admin ou por sugestão aprovada, como uma carteira cripto que só oferece investimentos e cartão. Lista vazia significa todos os tipos. Contas novas só podem usar tipos oferecidos; contas existentes não são alteradas ao remover um tipo, e contas de recompensas criadas automaticamente para cartões não dependem dessa lista.
+Cada instituição define os tipos de conta que oferece (conta corrente, poupança, investimentos, dinheiro, cartão de crédito, pontos/cashback e cripto), configurados pelo admin ou por sugestão aprovada, como uma corretora ou carteira cripto que oferece apenas contas do tipo cripto. Lista vazia significa todos os tipos. Contas novas só podem usar tipos oferecidos; contas existentes não são alteradas ao remover um tipo, e contas de recompensas criadas automaticamente para cartões não dependem dessa lista.
 
 Cashback, pontos e ajuste de vencimento para dia útil são regras da instituição/perfil, configuradas exclusivamente pelo admin. O cadastro e a edição de um cartão não permitem ativar, desativar ou alterar esses benefícios. A instituição define o padrão; um perfil pode herdar esse padrão ou substituí-lo integralmente, inclusive liberando cashback que não existe no padrão ou desativando um benefício. A configuração inclui tipo da recompensa, taxa, conversão de pontos, taxa de referência, percentual da referência e periodicidade do rendimento.
 
