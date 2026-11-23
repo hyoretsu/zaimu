@@ -1,6 +1,5 @@
 import {
 	LuArrowRight,
-	LuCloudDownload,
 	LuCreditCard,
 	LuLandmark,
 	LuReceiptText,
@@ -29,7 +28,6 @@ export function TransactionBadges({
 	creditCardPayment,
 	debtPersonName,
 	detachedLabel,
-	isSynced = false,
 	isRecurring = false,
 	storeName,
 	tags,
@@ -38,7 +36,6 @@ export function TransactionBadges({
 	creditCardPayment?: { cardName: string; cardId: string; statementDate?: string };
 	debtPersonName?: string;
 	detachedLabel?: string;
-	isSynced?: boolean;
 	isRecurring?: boolean;
 	storeName?: string | null;
 	tags?: string[];
@@ -88,14 +85,6 @@ export function TransactionBadges({
 					<AppBadge variant="outline">
 						<LuUnlink aria-hidden="true" className="text-amber-600" />
 						<span>{detachedLabel}</span>
-					</AppBadge>
-				</li>
-			) : null}
-			{isSynced ? (
-				<li>
-					<AppBadge variant="outline">
-						<LuCloudDownload aria-hidden="true" className="text-emerald-600" />
-						<span>Sincronizada</span>
 					</AppBadge>
 				</li>
 			) : null}
