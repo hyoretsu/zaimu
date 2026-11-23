@@ -66,6 +66,18 @@ describe("canCreateFor", () => {
 			if (other !== kind) expect(canCreateFor(typed, other)).toBe(false);
 	});
 
+	test("crypto accounts have no resource-type share, only ALL and institution rules", () => {
+		for (const resourceType of ["CHECKING_ACCOUNTS", "INVESTMENTS", "SAVINGS"] as const)
+			expect(
+				canCreateFor(share(rule({ resourceType, scope: "RESOURCE_TYPE" })), "FINANCIAL_ACCOUNT", {
+					accountType: "CRYPTO",
+				}),
+			).toBe(false);
+		expect(
+			canCreateFor(share(rule({ scope: "ALL" })), "FINANCIAL_ACCOUNT", { accountType: "CRYPTO" }),
+		).toBe(true);
+	});
+
 	test("INSTITUTION covers non-rewards accounts of that institution", () => {
 		const bank = share(rule({ institutionId: "bank", scope: "INSTITUTION" }));
 		expect(

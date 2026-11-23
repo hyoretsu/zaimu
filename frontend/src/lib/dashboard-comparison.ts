@@ -20,7 +20,7 @@ import {
 } from "@zaimu/finance/recurrence";
 import { pendingRecurrenceDates, projectRecurrenceCreditBook } from "@zaimu/finance/recurrence-projection";
 import { addDays, format, startOfDay } from "date-fns";
-import { fiatAssets, primaryCurrency } from "./account-assets";
+import { assetsByCode, fiatAssets, primaryCurrency } from "./account-assets";
 import type { DashboardPeriod, FinancialAccountYield } from "./api";
 import { activeCurrency } from "./currency-context";
 import { valueAssetPosition } from "./currency-conversion";
@@ -122,7 +122,7 @@ export async function getGuestDashboardFinancialContext(
 			await Promise.all(
 				historicalAccountsAt(date).map(async account =>
 					Promise.all(
-						account.assets.map(async asset => ({
+						assetsByCode(account.assets).map(async asset => ({
 							...account,
 							balance: isCryptoAsset(asset.assetCode)
 								? await valueAssetPosition(

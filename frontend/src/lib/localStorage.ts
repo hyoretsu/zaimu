@@ -41,7 +41,9 @@ import type { Recurrence, RecurrenceOccurrence } from "./recurrence";
 import { cachedYieldCalendar } from "./yield-calendar";
 
 const DB_NAME = "zaimu-local";
-const DB_VERSION = 18;
+const DB_VERSION = 19;
+/** Version that keyed holdings, adjustments and transaction sides by crypto network. */
+const NETWORK_SCHEMA_VERSION = 19;
 
 const LOCAL_STORES = {
 	accounts: "accounts",
@@ -172,6 +174,15 @@ async function openLocalDb(): Promise<IDBDatabase> {
 				if (!store.indexNames.contains("ownerKey")) store.createIndex("ownerKey", "ownerKey");
 				if (!store.indexNames.contains("ownerModifiedAt"))
 					store.createIndex("ownerModifiedAt", ["ownerKey", "modifiedAt"]);
+				// Synced rows cached before holdings were keyed by network have no reader: drop them (the next sync
+				// refills them). Guest rows exist only here and are normalized on read instead.
+				if (event.oldVersion > 0 && event.oldVersion < NETWORK_SCHEMA_VERSION)
+					store.openCursor().onsuccess = cursorEvent => {
+						const cursor = (cursorEvent.target as IDBRequest<IDBCursorWithValue | null>).result;
+						if (!cursor) return;
+						if (String(cursor.value?.ownerKey ?? "").startsWith("user:")) cursor.delete();
+						cursor.continue();
+					};
 				if (domain === "transactions" && !store.indexNames.contains("ownerDate"))
 					store.createIndex("ownerDate", ["ownerKey", "data.date", "localId"]);
 				// Point lookups of everything linked to one recurrence; rows without a recurrence are not indexed.
@@ -606,6 +617,7 @@ export async function mutateLocalBalanceAdjustment(
 		balance?: string | number;
 		date?: string;
 		financialAccountId?: string;
+		networkId?: string | null;
 	},
 	remove = false,
 ) {
@@ -649,12 +661,24 @@ export async function mutateLocalBalanceAdjustment(
 			if (input.balance == null || (isCryptoAsset(code) && typeof input.balance !== "string"))
 				throw new Error("Informe um saldo decimal válido");
 			decimalToUnits(String(input.balance), code);
+			const networkId = input.networkId ?? null;
+			if (
+				target.data.type === "CRYPTO"
+					? !networkId || !isCryptoAsset(code)
+					: networkId || isCryptoAsset(code)
+			)
+				throw new Error(
+					target.data.type === "CRYPTO"
+						? "Informe um ativo cripto e sua rede"
+						: "Ativos cripto exigem uma conta cripto",
+				);
 			if (
 				target.data.balanceAdjustments?.some(
 					item =>
 						item.id !== id &&
 						item.date.slice(0, 10) === date &&
-						(item.assetCode ?? target.data.yieldCurrency) === code,
+						(item.assetCode ?? target.data.yieldCurrency) === code &&
+						(item.networkId ?? null) === networkId,
 				)
 			)
 				throw new Error("Já existe um ajuste nesta data para esta conta");
@@ -677,6 +701,7 @@ export async function mutateLocalBalanceAdjustment(
 					financialAccountId: row.data.id,
 					id,
 					name: row.data.name,
+					networkId: input.networkId ?? null,
 				});
 			}
 			if (row !== target && entries.length === (row.data.balanceAdjustments ?? []).length) continue;

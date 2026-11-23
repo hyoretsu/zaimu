@@ -7,6 +7,7 @@ export const ACCOUNT_TYPE_OPTIONS: { label: string; value: AccountType }[] = [
 	{ label: "Poupança", value: "SAVINGS" },
 	{ label: "Investimentos", value: "INVESTMENT" },
 	{ label: "Dinheiro", value: "CASH" },
+	{ label: "Cripto", value: "CRYPTO" },
 	{ label: "Cartão de crédito", value: "CREDIT_CARD" },
 	{ label: "Pontos / cashback", value: "REWARDS" },
 ];
@@ -23,3 +24,13 @@ export function offeredAccountTypes(institution?: { accountTypes?: string[] | nu
 export const INSTITUTION_ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPE_OPTIONS.filter(
 	option => option.value !== "CASH",
 );
+
+/** Crypto accounts hold only crypto assets, each on a network. */
+export function isCryptoAccount(account: { type: string } | null | undefined) {
+	return account?.type === "CRYPTO";
+}
+
+/** Fiat-only flows (payment defaults, cards, loans, recurring, yield) never use crypto accounts. */
+export function isFiatAccount(account: { type: string } | null | undefined) {
+	return !!account && account.type !== "CRYPTO";
+}

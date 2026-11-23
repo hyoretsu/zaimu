@@ -736,3 +736,51 @@ for (const size of [10, 10000, 100000]) {
 		expect(reads).toBeLessThanOrEqual(size * 4);
 	});
 }
+
+describe("crypto accounts", () => {
+	const wallet: FinancialAccount = {
+		...baseAccount,
+		assets: [],
+		balanceAdjustments: [
+			{
+				assetCode: "USDC",
+				balance: "50",
+				calculatedBalance: "0",
+				date: "2026-01-02",
+				financialAccountId: "account",
+				id: "adj",
+				networkId: "eth",
+			},
+		],
+		id: "account",
+		type: "CRYPTO",
+		yieldCurrency: null,
+	};
+	test("balances are replayed per network and never earn yield", () => {
+		const [account] = calculateFinancialAccountBalances(
+			[wallet],
+			[
+				{
+					amount: "20",
+					bookingCurrency: "USDC",
+					date: "2026-01-05",
+					destinationFinancialAccountId: "account",
+					destinationNetworkId: "sol",
+					id: "move",
+					originFinancialAccountId: "account",
+					originNetworkId: "eth",
+				},
+			],
+			[],
+			[],
+			new Date("2026-02-01T12:00:00"),
+		);
+		expect(account?.assets).toEqual([
+			{ assetCode: "USDC", balance: "30.000000", networkId: "eth" },
+			{ assetCode: "USDC", balance: "20.000000", networkId: "sol" },
+		]);
+	});
+	test("is labelled Cripto", () => {
+		expect(getFinancialAccountDisplayName(wallet)).toBe("Cripto");
+	});
+});

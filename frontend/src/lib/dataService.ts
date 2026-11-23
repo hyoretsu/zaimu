@@ -153,6 +153,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import {
 	assetBalance,
+	assetKey,
 	fiatAccountBalance,
 	fiatAssets,
 	groupAccountAssets,
@@ -228,7 +229,7 @@ import type {
 import { ConnectivityError } from "./api/client-api";
 import { type ImportProgress, resumeImportBatch, waitForImportBatch } from "./api/import-job-progress";
 import { loanContractsApi } from "./api/loan-contracts";
-import type { BalanceAdjustment } from "./balance-adjustment";
+import type { BalanceAdjustment, BalanceAdjustmentInput } from "./balance-adjustment";
 import { guestCashbackSnapshot } from "./cashback-snapshot";
 import { type CatalogPageOptions, localCatalogPage } from "./catalog-pagination";
 import { assertOwnerOnline, withoutGuestOwner } from "./create-owner";
@@ -501,7 +502,11 @@ export const dataService = {
 				const now = new Date();
 				let newAccount: FinancialAccount = {
 					...accountData,
-					assets: (data.assets ?? []).map(asset => ({ ...asset, balance: "0" })),
+					assets: (data.assets ?? []).map(asset => ({
+						...asset,
+						balance: "0",
+						networkId: asset.networkId ?? null,
+					})),
 					balanceAdjustments: (data.assets ?? [])
 						.filter(asset => !/^0(?:\.0+)?$/.test(asset.balance))
 						.map(asset => ({
@@ -513,6 +518,7 @@ export const dataService = {
 							financialAccountId: "",
 							id: crypto.randomUUID(),
 							name: data.name ?? null,
+							networkId: asset.networkId ?? null,
 						})),
 					createdAt: now.toISOString(),
 					id: crypto.randomUUID(),
@@ -526,14 +532,16 @@ export const dataService = {
 					// Derived from the first fiat holding; the form value only covers cards and holding-less accounts.
 					yieldCurrency:
 						fiatAssets(data.assets)[0]?.assetCode ??
-						(data.yieldCurrency !== undefined
-							? data.yieldCurrency
-							: ((data.countryCode
-									? countryCurrency(
-											data.countryCode,
-											useCurrencyStore.getState().currencies,
-										)
-									: null) ?? activeCurrency())),
+						(data.type === "CRYPTO"
+							? null
+							: data.yieldCurrency !== undefined
+								? data.yieldCurrency
+								: ((data.countryCode
+										? countryCurrency(
+												data.countryCode,
+												useCurrencyStore.getState().currencies,
+											)
+										: null) ?? activeCurrency())),
 					...(data.yieldPeriod && {
 						yieldRateHistories: [
 							{
@@ -690,7 +698,7 @@ export const dataService = {
 				return (await localAccounts.getAll())
 					.filter(({ data }) => !type || data.type === type)
 					.map(({ data }) => ({
-						assets: data.assets,
+						assets: data.assets.map(asset => ({ ...asset, networkId: asset.networkId ?? null })),
 						currency: primaryCurrency(data) ?? "BRL",
 						id: data.id,
 						institution: data.institution ? { name: data.institution.name } : null,
@@ -868,11 +876,19 @@ export const dataService = {
 				if (data.assets) {
 					const added = data.assets.filter(
 						asset =>
-							!existing.data.assets.some(previous => previous.assetCode === asset.assetCode),
+							!existing.data.assets.some(
+								previous =>
+									assetKey(previous.assetCode, previous.networkId) ===
+									assetKey(asset.assetCode, asset.networkId),
+							),
 					);
 					updated.assets = [
 						...existing.data.assets,
-						...added.map(asset => ({ ...asset, balance: "0" })),
+						...added.map(asset => ({
+							...asset,
+							balance: "0",
+							networkId: asset.networkId ?? null,
+						})),
 					];
 					if (!existing.data.creditCard)
 						updated.yieldCurrency =
@@ -890,6 +906,7 @@ export const dataService = {
 								financialAccountId: id,
 								id: crypto.randomUUID(),
 								name: updated.name,
+								networkId: asset.networkId ?? null,
 							})),
 					];
 				}
@@ -1265,7 +1282,7 @@ export const dataService = {
 
 	// ============== TRANSACTIONS ==============
 	balanceAdjustments: {
-		async create(data: Pick<BalanceAdjustment, "assetCode" | "balance" | "date" | "financialAccountId">) {
+		async create(data: BalanceAdjustmentInput) {
 			if (isGuestMode()) return mutateLocalBalanceAdjustment(data);
 			return postBalanceAdjustments({ body: data }).then(result => result.data);
 		},
@@ -1304,7 +1321,11 @@ export const dataService = {
 						return {
 							...adjustment,
 							calculatedBalance: calculated
-								? assetBalance(calculated.assets, adjustment.assetCode)
+								? assetBalance(
+										calculated.assets,
+										adjustment.assetCode,
+										adjustment.networkId ?? null,
+									)
 								: "0",
 						};
 					}),
@@ -1312,10 +1333,7 @@ export const dataService = {
 			}
 			return getBalanceAdjustments({}).then(result => result.data);
 		},
-		async update(
-			id: string,
-			data: Pick<BalanceAdjustment, "assetCode" | "balance" | "date" | "financialAccountId">,
-		) {
+		async update(id: string, data: BalanceAdjustmentInput) {
 			if (isGuestMode()) return mutateLocalBalanceAdjustment({ ...data, id });
 			return patchBalanceAdjustmentsById({ body: data, path: { id } }).then(result => result.data);
 		},
@@ -3957,6 +3975,10 @@ export const dataService = {
 						})),
 						financialAccounts: accounts.map(a => ({
 							...a.data,
+							assets: a.data.assets.map(asset => ({
+								...asset,
+								networkId: asset.networkId ?? null,
+							})),
 							balance: a.data.pointsBalance ?? null,
 						})),
 						financialAccountYieldHolidays: [],
@@ -4588,8 +4610,13 @@ export const dataService = {
 					financialAccountId: string;
 					currency: string;
 					amount: string | number;
+					networkId?: string | null;
 				}>;
-				endingBalances?: Array<{ currency: string; amount: string | number }>;
+				endingBalances?: Array<{
+					currency: string;
+					amount: string | number;
+					networkId?: string | null;
+				}>;
 				transactions: Transaction[];
 			}>;
 			hasMore: boolean;
@@ -4636,6 +4663,7 @@ export const dataService = {
 									amount: asset.balance,
 									currency: asset.assetCode,
 									financialAccountId: account.id,
+									networkId: asset.networkId ?? null,
 								})),
 							),
 							date,
