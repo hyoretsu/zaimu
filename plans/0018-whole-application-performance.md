@@ -112,7 +112,7 @@ GETs não cacheáveis, uploads, operações em lote, sync e jobs terão cenário
 ### 5. Frontend, guest, importações, sync e workers
 
 - [x] Substituir requests de revisão por cartão por resumo agregado na listagem e detalhes lazy. Resumo inclui contagem de revisões pendentes; contrato por cartão permanece para consulta individual.
-- [ ] Auditar mounting, modais fechados, abas ocultas, retries, foco e invalidação. Evitar requests duplicadas ou por registro; preservar divisão lógica de dados/sessão.
+- [ ] Auditar mounting, modais fechados, abas ocultas, retries, foco e invalidação. Progresso parcial (perf-a3): retry padrão de queries 2 -> política que não repete respostas 4xx/5xx (falha de 3 requests para 1); polling de 5 s de ajustes de saldo removido (12 req/min por diálogo aberto -> 0, invalidação por mutação já cobre); taxas de câmbio de dias passados servidas do snapshot local (1 request por par/data uma única vez, antes 1 por cache miss de 60 min). Pendente: lote de taxas por data, polling de 30 s de shares/transferências, auditoria de modais fechados. Evitar requests duplicadas ou por registro; preservar divisão lógica de dados/sessão.
 - [x] Fazer code splitting das telas e módulos pesados, incluindo referências diretas do shell mobile. Preservar estado/scroll exigidos pelo plano 0010.
 - [ ] Medir chunks, parsing, gráficos, ícones, fontes e imagens. Carregar gráficos, PDF e formulários pesados sob demanda.
 - [ ] Perfilar commits React, DOM e long tasks; virtualizar listas volumosas preservando ScrollArea, acessibilidade, geometria e navegação.
