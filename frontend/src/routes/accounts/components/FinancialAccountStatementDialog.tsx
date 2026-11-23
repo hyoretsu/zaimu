@@ -38,6 +38,7 @@ import type { MoneyPosition } from "@/lib/consolidated-money";
 import { dataService } from "@/lib/dataService";
 import { type FinancialAccountYieldEntry, getFinancialAccountDisplayName } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { AccountAssetBreakdown } from "./AccountAssetBreakdown";
 import { BalanceAdjustmentsDialog } from "./BalanceAdjustmentsDialog";
 import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { DetachedRewardHistory } from "./DetachedRewardHistory";
@@ -217,6 +218,9 @@ export function FinancialAccountStatementDialog({
 							</span>
 						</div>
 					)}
+					{account.type === "CRYPTO" && (
+						<AccountAssetBreakdown assets={account.assets} currency={primaryCurrency(account)} />
+					)}
 				</DialogHeader>
 				<DialogBody>
 					<div className="space-y-5 pb-20">
@@ -309,7 +313,7 @@ export function FinancialAccountStatementDialog({
 													},
 												]
 											: []),
-										...(account.type !== "REWARDS"
+										...(account.type !== "REWARDS" && account.type !== "CRYPTO"
 											? [
 													{
 														disabled: !supportsTransactionImport(account),
@@ -319,7 +323,7 @@ export function FinancialAccountStatementDialog({
 													},
 												]
 											: []),
-										...(account.type !== "CREDIT_CARD"
+										...(account.type !== "CREDIT_CARD" && account.type !== "CRYPTO"
 											? [
 													{
 														disabled: recalculateYield.isPending,
@@ -376,7 +380,7 @@ export function FinancialAccountStatementDialog({
 						}
 					/>
 				</ActionGroup>
-				{account.type !== "REWARDS" && (
+				{account.type !== "REWARDS" && account.type !== "CRYPTO" && (
 					<>
 						<ImportTransactionsDialog
 							defaultFinancialAccountId={account.id}

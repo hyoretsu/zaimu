@@ -48,9 +48,10 @@ export function ExportStatementDialog({
 				transactions.push(...page.days.flatMap(day => day.transactions));
 				cursor = page.nextCursor ?? undefined;
 			} while (cursor);
+			const networks = await dataService.networks.getAll();
 			downloadCsv(
 				`extrato-${getFinancialAccountDisplayName(account)}.csv`,
-				buildStatementCsv(transactions, account.id),
+				buildStatementCsv(transactions, account.id, networks),
 			);
 			showToast("Extrato exportado.", "positive");
 			onOpenChange(false);

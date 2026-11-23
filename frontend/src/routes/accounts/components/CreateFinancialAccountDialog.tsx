@@ -49,6 +49,12 @@ import { useCurrencyStore } from "@/stores/currency";
 import { AccountYieldFields } from "./AccountYieldFields";
 import { CardCalendarTransitionFields } from "./CardCalendarTransitionFields";
 import { CardPayerFields } from "./CardPayerFields";
+import {
+	type CryptoHoldingDraft,
+	CryptoHoldingsEditor,
+	newCryptoHolding,
+	validateCryptoHoldings,
+} from "./CryptoHoldingsEditor";
 import { RecalculateCurrentDayYieldDialog } from "./RecalculateCurrentDayYieldDialog";
 
 const types = ACCOUNT_TYPE_OPTIONS;
@@ -138,6 +144,10 @@ export function CreateFinancialAccountDialog({
 		account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")),
 	);
 	const [ownerId, setOwnerId] = useState("");
+	const [holdings, setHoldings] = useState<CryptoHoldingDraft[]>([newCryptoHolding()]);
+	const isCrypto = type === "CRYPTO";
+	// Crypto accounts have no default currency and never earn yield.
+	const earnsYield = type !== "CREDIT_CARD" && type !== "CRYPTO";
 	const [paymentAccountId, setPaymentAccountId] = useState<string | null>(
 		account?.creditCard?.paymentAccountId ?? null,
 	);
@@ -235,6 +245,7 @@ export function CreateFinancialAccountDialog({
 		setDueDay(String(account?.creditCard?.dueDay ?? 17));
 		setTransitionOverride(null);
 		setOwnerId("");
+		setHoldings([newCryptoHolding()]);
 		setPaymentAccountId(account?.creditCard?.paymentAccountId ?? null);
 		setPaymentSuggestionsEnabled(account?.creditCard?.paymentSuggestionsEnabled ?? true);
 		setYieldEnabled(Boolean(account?.yieldFixedRate || (!isGuestMode && account?.yieldReferenceType)));
@@ -267,7 +278,7 @@ export function CreateFinancialAccountDialog({
 		onOpenChange?.(nextOpen);
 	};
 	const yieldConfigurationChanged = () => {
-		if (!account || type === "CREDIT_CARD") return false;
+		if (!account || !earnsYield) return false;
 		return (
 			(yieldEnabled && yieldFixedRate ? Number(yieldFixedRate) : null) !==
 				(account.yieldFixedRate ?? null) ||
@@ -298,7 +309,8 @@ export function CreateFinancialAccountDialog({
 		if (!institution) error = "Selecione a instituição.";
 		if (institution && !offeredTypes.includes(type))
 			error = "A instituição não oferece esse tipo de conta.";
-		if (!currency || isCryptoAsset(currency)) error = "Selecione uma moeda fiduciária.";
+		if (isCrypto) error = error ?? validateCryptoHoldings(holdings);
+		else if (!currency || isCryptoAsset(currency)) error = "Selecione uma moeda fiduciária.";
 		setValidationError(error);
 		return !error;
 	};
@@ -307,7 +319,16 @@ export function CreateFinancialAccountDialog({
 		try {
 			if (calendarTransition) assertCalendarPeriod(calendarTransition);
 			const data = {
-				countryCode,
+				countryCode: isCrypto ? undefined : countryCode,
+				...(isCrypto && !account
+					? {
+							assets: holdings.map(holding => ({
+								assetCode: holding.assetCode,
+								balance: holding.balance || "0",
+								networkId: holding.networkId,
+							})),
+						}
+					: {}),
 				creditCard:
 					type === "CREDIT_CARD"
 						? {
@@ -345,36 +366,31 @@ export function CreateFinancialAccountDialog({
 							}
 						: undefined,
 				type,
-				yieldCurrency: currency,
+				yieldCurrency: isCrypto ? undefined : currency,
 				...(account && { recalculateCurrentDay }),
 				yieldFixedRate:
-					type !== "CREDIT_CARD" && yieldEnabled && yieldFixedRate
+					earnsYield && yieldEnabled && yieldFixedRate
 						? Number(yieldFixedRate)
 						: account
 							? null
 							: undefined,
 				yieldPeriod:
-					type !== "CREDIT_CARD" && yieldEnabled && yieldFixedRate
-						? yieldPeriod
-						: account
-							? null
-							: undefined,
+					earnsYield && yieldEnabled && yieldFixedRate ? yieldPeriod : account ? null : undefined,
 				yieldReferencePercentage:
-					type !== "CREDIT_CARD" && !isGuestMode && yieldEnabled && yieldReferenceType
+					earnsYield && !isGuestMode && yieldEnabled && yieldReferenceType
 						? Number(yieldReferencePercentage)
 						: account
 							? null
 							: undefined,
 				yieldReferenceType:
-					type !== "CREDIT_CARD" && !isGuestMode && yieldEnabled && yieldReferenceType
+					earnsYield && !isGuestMode && yieldEnabled && yieldReferenceType
 						? yieldReferenceType
 						: account
 							? null
 							: undefined,
-				yieldTaxIds:
-					type !== "CREDIT_CARD" && yieldEnabled ? yieldTaxIds : account ? null : undefined,
+				yieldTaxIds: earnsYield && yieldEnabled ? yieldTaxIds : account ? null : undefined,
 				yieldTaxModes:
-					type !== "CREDIT_CARD" && yieldEnabled
+					earnsYield && yieldEnabled
 						? pickTaxModes(yieldTaxModes, [
 								...yieldTaxIds,
 								...(yieldTaxRate !== "" ? ["fixed"] : []),
@@ -383,7 +399,7 @@ export function CreateFinancialAccountDialog({
 							? null
 							: undefined,
 				yieldTaxRate:
-					type !== "CREDIT_CARD" && yieldEnabled && yieldTaxRate !== ""
+					earnsYield && yieldEnabled && yieldTaxRate !== ""
 						? Number(yieldTaxRate)
 						: account
 							? null
@@ -450,7 +466,7 @@ export function CreateFinancialAccountDialog({
 							? "Atualize os dados desta conta."
 							: cardOnly
 								? "Configure os dados do cartão de crédito."
-								: "Inclua conta bancária, dinheiro, investimento ou recompensas."}
+								: "Inclua conta bancária, dinheiro, investimento, cripto ou recompensas."}
 					</DialogDescription>
 				</DialogHeader>
 				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={handleSubmit}>
@@ -520,31 +536,33 @@ export function CreateFinancialAccountDialog({
 									/>
 								))}
 						</div>
-						<div className="grid gap-5 sm:grid-cols-2">
-							<CustomSelect
-								disabled={!institution}
-								label="País"
-								onValueChange={value => {
-									setCountry(value);
-								}}
-								options={availableCountries.map(value => ({
-									label: countryNames.of(value) ?? value,
-									value,
-								}))}
-								placeholder="Selecione um país"
-								searchable
-								value={countryCode}
-							/>
-							<CurrencySelect
-								currencies={supportedCurrencies.filter(code => !isCryptoAsset(code))}
-								disabled={!institution}
-								label={type === "CREDIT_CARD" ? "Moeda" : "Moeda padrão"}
-								onValueChange={setCurrency}
-								placeholder={currencyLabel(userCurrency)}
-								required={false}
-								value={currency}
-							/>
-						</div>
+						{!isCrypto && (
+							<div className="grid gap-5 sm:grid-cols-2">
+								<CustomSelect
+									disabled={!institution}
+									label="País"
+									onValueChange={value => {
+										setCountry(value);
+									}}
+									options={availableCountries.map(value => ({
+										label: countryNames.of(value) ?? value,
+										value,
+									}))}
+									placeholder="Selecione um país"
+									searchable
+									value={countryCode}
+								/>
+								<CurrencySelect
+									currencies={supportedCurrencies.filter(code => !isCryptoAsset(code))}
+									disabled={!institution}
+									label={type === "CREDIT_CARD" ? "Moeda" : "Moeda padrão"}
+									onValueChange={setCurrency}
+									placeholder={currencyLabel(userCurrency)}
+									required={false}
+									value={currency}
+								/>
+							</div>
+						)}
 
 						<FormField
 							autoComplete="off"
@@ -556,7 +574,7 @@ export function CreateFinancialAccountDialog({
 							type="text"
 							value={name}
 						/>
-						{type !== "CREDIT_CARD" && (
+						{earnsYield && (
 							<AccountYieldFields
 								allowReference={!isGuestMode}
 								enabled={yieldEnabled}
@@ -576,6 +594,9 @@ export function CreateFinancialAccountDialog({
 								taxModes={yieldTaxModes}
 								taxRate={yieldTaxRate}
 							/>
+						)}
+						{isCrypto && !account && (
+							<CryptoHoldingsEditor holdings={holdings} onChange={setHoldings} />
 						)}
 						{type === "REWARDS" && (
 							<div className="bg-muted/35 grid gap-5 rounded-2xl border p-4">
@@ -729,14 +750,11 @@ export function CreateFinancialAccountDialog({
 							className="cursor-pointer disabled:cursor-not-allowed"
 							disabled={
 								pending ||
-								!currency ||
+								(!isCrypto && !currency) ||
 								!institution ||
 								(type === "CREDIT_CARD" && !creditLimit) ||
-								(type !== "CREDIT_CARD" &&
-									yieldEnabled &&
-									!yieldFixedRate &&
-									!yieldReferenceType) ||
-								(type !== "CREDIT_CARD" &&
+								(earnsYield && yieldEnabled && !yieldFixedRate && !yieldReferenceType) ||
+								(earnsYield &&
 									yieldEnabled &&
 									yieldReferenceType &&
 									!yieldReferencePercentage) ||

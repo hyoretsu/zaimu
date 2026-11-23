@@ -1,9 +1,11 @@
 import { formatAsset } from "@zaimu/finance/asset-amount";
 import { LuPencil, LuTrash2 } from "react-icons/lu";
+import { useNetworks } from "@/components/network-suggestions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
+import { assetLabel } from "@/lib/account-assets";
 import type { BalanceAdjustment } from "@/lib/balance-adjustment";
 import { formatLocalDate } from "@/lib/date";
 
@@ -18,6 +20,7 @@ export function BalanceAdjustmentRow({
 	onEdit: (adjustment: BalanceAdjustment) => void;
 	onRemove: (adjustment: BalanceAdjustment) => void;
 }) {
+	const networks = useNetworks().data;
 	return (
 		<div
 			className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
@@ -25,6 +28,11 @@ export function BalanceAdjustmentRow({
 		>
 			<div className="min-w-0">
 				<p className="text-muted-foreground text-sm">{formatLocalDate(adjustment.date)}</p>
+				{adjustment.networkId && (
+					<p className="text-sm font-medium">
+						{assetLabel(adjustment.assetCode, adjustment.networkId, networks)}
+					</p>
+				)}
 				<p className="text-muted-foreground text-sm">
 					Saldo sem ajuste:{" "}
 					{adjustment.calculatedBalance == null

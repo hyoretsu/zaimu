@@ -154,9 +154,11 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 														? "Renda variável"
 														: account.type === "CASH"
 															? "Dinheiro"
-															: account.type === "REWARDS"
-																? "Recompensas"
-																: "Conta corrente"}
+															: account.type === "CRYPTO"
+																? "Cripto"
+																: account.type === "REWARDS"
+																	? "Recompensas"
+																	: "Conta corrente"}
 											</p>
 										</div>
 										<div className="flex shrink-0 flex-col items-end gap-2 text-right">

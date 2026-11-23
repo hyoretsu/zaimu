@@ -177,7 +177,7 @@ export function AccountsPage() {
 			<SuggestionHubDialog
 				onOpenChange={setIsSuggestionOpen}
 				open={isSuggestionOpen}
-				types={["INSTITUTION", "MERGE"] satisfies SuggestionType[]}
+				types={["INSTITUTION", "MERGE", "NETWORK"] satisfies SuggestionType[]}
 			/>
 			<PendingNotices
 				accountTransfers
