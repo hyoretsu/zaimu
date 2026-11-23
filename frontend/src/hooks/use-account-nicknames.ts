@@ -29,7 +29,6 @@ export function useSetAccountNickname() {
 			financialAccountId: string;
 			nickname: null | string;
 		}) => dataShares.setNickname(financialAccountId, nickname),
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: ["identity", identity, "account-nicknames"] }),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["identity", identity] }),
 	});
 }

@@ -675,6 +675,8 @@ const financialAccountOptionPrefixes = {
 } as const;
 
 export type FinancialAccountLabel = Pick<FinancialAccount, "name" | "type"> & {
+	/** The user's private nickname for an account shared by someone else; shown instead of the name. */
+	nickname?: string | null;
 	institution?:
 		| (Pick<NonNullable<FinancialAccount["institution"]>, "name"> &
 				Partial<NonNullable<FinancialAccount["institution"]>>)
@@ -684,7 +686,12 @@ export type FinancialAccountLabel = Pick<FinancialAccount, "name" | "type"> & {
 const displayNameCollator = new Intl.Collator("pt-BR", { sensitivity: "base" });
 
 export function getFinancialAccountDisplayName(account: FinancialAccountLabel) {
-	return account.name?.trim() || account.institution?.name || financialAccountTypeLabels[account.type];
+	return (
+		account.nickname?.trim() ||
+		account.name?.trim() ||
+		account.institution?.name ||
+		financialAccountTypeLabels[account.type]
+	);
 }
 
 export function getFinancialAccountSummaryName(
@@ -705,6 +712,7 @@ export function getFinancialAccountSummaryName(
 }
 
 export function getFinancialAccountTitle(account: FinancialAccountLabel) {
+	if (account.nickname?.trim()) return account.nickname.trim();
 	const name = account.name?.trim();
 	const repeatsInstitution =
 		name &&
@@ -714,6 +722,7 @@ export function getFinancialAccountTitle(account: FinancialAccountLabel) {
 }
 
 export function getFinancialAccountOptionLabel(account: FinancialAccountLabel) {
+	if (account.nickname?.trim()) return account.nickname.trim();
 	const displayName = getFinancialAccountDisplayName(account);
 	return displayName === financialAccountTypeLabels[account.type]
 		? displayName

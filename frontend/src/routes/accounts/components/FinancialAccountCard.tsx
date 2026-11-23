@@ -17,7 +17,7 @@ import {
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { AccountNicknameButton, OwnerBadge, useOwnerAccent } from "@/components/sharing";
+import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import {
 	ImportTransactionsDialog,
 	supportsTransactionImport,
@@ -132,7 +132,6 @@ export function FinancialAccountCard({
 					</div>
 				</div>
 				<div className="flex shrink-0 items-center gap-2 self-end sm:self-start">
-					{shared && <AccountNicknameButton financialAccountId={account.id} name={listName} />}
 					{readOnly ? (
 						<Tooltip>
 							<TooltipTrigger asChild>

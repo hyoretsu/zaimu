@@ -5,9 +5,9 @@ import { getLocalDateKey } from "./date";
 export { calculateStatementBalances as applyStatementCredits } from "@zaimu/finance/credit-card";
 
 export function getCreditCardDisplayName(
-	card: Pick<CreditCard, "accountName"> & { institutionName?: string | null },
+	card: Pick<CreditCard, "accountName"> & { institutionName?: string | null; nickname?: string | null },
 ) {
-	return card.accountName?.trim() || card.institutionName || "Cartão de crédito";
+	return card.nickname?.trim() || card.accountName?.trim() || card.institutionName || "Cartão de crédito";
 }
 
 export function getCurrentCreditCardStatement(

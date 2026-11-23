@@ -219,6 +219,7 @@ import type {
 	TransactionImportSummary,
 } from "./api";
 import { ConnectivityError } from "./api/client-api";
+import { dataShares } from "./api/data-shares";
 import { type ImportProgress, resumeImportBatch, waitForImportBatch } from "./api/import-job-progress";
 import { loanContractsApi } from "./api/loan-contracts";
 import type { BalanceAdjustment } from "./balance-adjustment";
@@ -472,6 +473,23 @@ const recurrenceService = createRecurrenceService({
 	},
 });
 
+/** Tags other people's accounts and cards with the user's private nickname, which labels show instead of the name. */
+async function withAccountNicknames<T extends { access?: string; ownerId?: string }>(
+	rows: T[],
+	accountIdOf: (row: T) => string,
+): Promise<(T & { nickname?: string })[]> {
+	if (!rows.some(row => row.ownerId && row.access && row.access !== "OWNER")) return rows;
+	const nicknames = new Map(
+		(await dataShares.nicknames().catch(() => [])).flatMap(item =>
+			item.nickname ? [[item.financialAccountId, item.nickname] as const] : [],
+		),
+	);
+	return rows.map(row => {
+		const nickname = nicknames.get(accountIdOf(row));
+		return nickname && row.ownerId && row.access !== "OWNER" ? { ...row, nickname } : row;
+	});
+}
+
 export const dataService = {
 	accounts: {
 		async create(draft: FinancialAccountDraft): Promise<FinancialAccount> {
@@ -672,7 +690,7 @@ export const dataService = {
 					owner,
 				),
 			);
-			return accounts;
+			return withAccountNicknames(accounts, account => account.id);
 		},
 
 		async getById(id: string): Promise<FinancialAccount | null> {
@@ -682,9 +700,10 @@ export const dataService = {
 			const owner = getCurrentCacheIdentity();
 			if (!owner) throw new Error("Identidade local indisponível.");
 			try {
-				return await getFinancialAccountsById({ path: { id } }).then(result =>
+				const account = await getFinancialAccountsById({ path: { id } }).then(result =>
 					normalizeAccountAssets(result.data),
 				);
+				return (await withAccountNicknames([account], item => item.id))[0]!;
 			} catch (error) {
 				if (!isConnectivityError(error) || getCurrentCacheIdentity() !== owner) throw error;
 				// Fallback to local cache
@@ -1843,7 +1862,7 @@ export const dataService = {
 					owner,
 				),
 			);
-			return cards;
+			return withAccountNicknames(cards, card => card.financialAccountId);
 		},
 		async getBook(cardId: string): Promise<CreditBookView> {
 			return isGuestMode()
