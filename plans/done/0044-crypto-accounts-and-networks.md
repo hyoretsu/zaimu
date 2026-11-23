@@ -1,6 +1,6 @@
-# 0043 — Contas cripto e redes
+# 0044 — Contas cripto e redes
 
-Status: em andamento.
+Status: código concluído em 2026-11-23. Validação e aprovação do desenvolvedor pendentes.
 
 ## Contexto
 
@@ -16,7 +16,7 @@ Hoje cripto e fiat convivem na mesma conta: saldo por `(financialAccountId, asse
 - Cotação (`AssetQuoteSnapshot`) continua por ativo, independente da rede.
 - Contas `CRYPTO`: sem rendimento, sem cartão, sem rewards, sem open-finance (já eram fiat-only); cripto continua registrada manualmente.
 - Taxa em ativo diferente do principal debita a **conta de origem**; por isso uma taxa cripto exige origem `CRYPTO`.
-- `AGENTS.md` pede plano numerado: criar `plans/NNNN-crypto-accounts-and-networks.md` (próximo número livre entre `plans/`, `done/`, `discarded/`; ≥0043) como primeiro commit e movê-lo para `done/` ao fim.
+- `AGENTS.md` pede plano numerado: criar `plans/NNNN-crypto-accounts-and-networks.md` (número 0044, o próximo livre) como primeiro commit e movê-lo para `done/` ao fim.
 
 ## Modelo de dados (`packages/sql/src/prisma/contract.prisma`)
 
@@ -80,8 +80,17 @@ Hoje cripto e fiat convivem na mesma conta: saldo por `(financialAccountId, asse
 - [x] 1. Plano
 - [x] 2. Contrato + migrations A/B + teste de migração
 - [x] 3. Módulo `networks` + endpoints + SDK
-- [ ] 4. Razão, transações, imports e sync no backend
-- [ ] 5. Frontend base (tipos, cache, dataService)
-- [ ] 6. Formulários e exibição
-- [ ] 7. Admin e curadoria de redes
-- [ ] 8. Docs; plano para `plans/done/`
+- [x] 4. Razão, transações, imports e sync no backend
+- [x] 5. Frontend base (tipos, cache, dataService)
+- [x] 6. Formulários e exibição
+- [x] 7. Admin e curadoria de redes
+- [x] 8. Docs; plano para `plans/done/`
+
+## Pendências para validação do desenvolvedor
+
+- Rodar a migração `crypto_accounts` contra uma cópia dos dados reais: ela aborta com relatório se houver ativo cripto sem rede nativa mapeada, origem que debita cripto e fiat juntos, cripto em cartão/rewards ou várias contas mistas da mesma instituição com ajustes cripto.
+- `DataShareResourceType` não tem tipo `CRYPTO`: contas cripto só são compartilhadas por regras "Tudo", instituição ou entidade (exigiria migração própria).
+- Conta `CRYPTO` transferida a outro usuário com rede ainda `PENDING` deixa a rede invisível ao destinatário.
+- A fixture dos testes (`installContractFixture`) não instala os triggers de denominação; os testes cobrem as regras na camada de aplicação e o teste de migração cobre os triggers.
+- Validação visual feita com fixtures mockadas, sem a pilha completa; o runner `test:integration` não rodou aqui (exige RabbitMQ), os testes novos foram rodados contra Postgres descartável.
+- O IndexedDB local foi para a versão 19 e descarta as linhas sincronizadas (`user:`); o próximo sync as recarrega.
