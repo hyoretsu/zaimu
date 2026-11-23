@@ -47,6 +47,11 @@ export interface DataShare {
 	status: DataShareStatus;
 }
 
+export interface AccountNickname {
+	financialAccountId: string;
+	nickname: null | string;
+}
+
 const base = "/shares";
 const shareUrl = (id: string, suffix = "") => `${base}/${encodeURIComponent(id)}${suffix}`;
 
@@ -61,6 +66,8 @@ export const dataShares = {
 		(await client<DataShare>({ method: "POST", url: shareUrl(id, "/decline") })).data,
 	list: async (signal?: AbortSignal) =>
 		(await client<DataShare[]>({ method: "GET", signal, url: base })).data,
+	nicknames: async (signal?: AbortSignal) =>
+		(await client<AccountNickname[]>({ method: "GET", signal, url: `${base}/nicknames` })).data,
 	removeRule: async (id: string, ruleId: string) =>
 		(
 			await client<DataShare>({
@@ -72,4 +79,12 @@ export const dataShares = {
 		(await client<DataShare>({ data: { rules }, method: "PUT", url: shareUrl(id, "/rules") })).data,
 	revoke: async (id: string) =>
 		(await client<DataShare>({ method: "POST", url: shareUrl(id, "/revoke") })).data,
+	setNickname: async (financialAccountId: string, nickname: null | string) =>
+		(
+			await client<AccountNickname>({
+				data: { nickname },
+				method: "PUT",
+				url: `${base}/nicknames/${encodeURIComponent(financialAccountId)}`,
+			})
+		).data,
 };

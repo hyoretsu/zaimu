@@ -16,6 +16,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { primaryCurrency } from "@/lib/account-assets";
@@ -124,6 +125,7 @@ export function CreateTransactionDialog({
 		});
 	}, [account?.id, open]);
 	const ownerLabel = useOwnerLabel();
+	const incomingShares = useIncomingShares();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
 		queryFn: () => dataService.accounts.getAll(),
@@ -176,10 +178,13 @@ export function CreateTransactionDialog({
 		transferOriginAccount &&
 		transferDestination &&
 		ownerKey(transferOriginAccount) !== ownerKey(transferDestination)
-			? ownerLabel(
-					"",
-					isForeign(transferDestination) ? transferDestination : transferOriginAccount,
-				).replace(/^ — /, "")
+			? (incomingShares.find(
+					share =>
+						share.ownerId ===
+						ownerKey(
+							isForeign(transferDestination) ? transferDestination : transferOriginAccount,
+						),
+				)?.ownerName ?? "Outra pessoa")
 			: undefined;
 	const primaryAccounts =
 		draft.type === "INCOME"

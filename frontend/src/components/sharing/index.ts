@@ -1,3 +1,4 @@
+export { AccountNicknameButton } from "./AccountNicknameButton";
 export {
 	type CreatableAccountType,
 	type CreatableKind,

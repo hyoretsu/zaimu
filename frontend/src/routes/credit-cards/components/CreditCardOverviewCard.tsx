@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LuCalendarClock, LuPlus, LuReceiptText, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
+import { AccountNicknameButton, OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Progress } from "@/components/ui/Progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
@@ -52,8 +52,17 @@ export function CreditCardOverviewCard({
 					<div className="mt-1 flex h-7 items-center justify-between gap-2">
 						<p className="text-sm text-white/65">vencimento dia {card.dueDay}</p>
 						{shared && (
-							<span className="bg-card inline-flex shrink-0 rounded-full">
-								<OwnerBadge access={card.access ?? "OWNER"} ownerId={card.ownerId ?? ""} />
+							<span className="flex shrink-0 items-center gap-1">
+								<span className="bg-card inline-flex rounded-full">
+									<OwnerBadge
+										access={card.access ?? "OWNER"}
+										ownerId={card.ownerId ?? ""}
+									/>
+								</span>
+								<AccountNicknameButton
+									financialAccountId={card.financialAccountId}
+									name={getCreditCardDisplayName(card)}
+								/>
 							</span>
 						)}
 					</div>
