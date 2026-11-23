@@ -109,10 +109,28 @@ export const assertCreditCardOwnership = async (creditCardId: string, userId: st
 		throw new HttpException("Cartão não encontrado", 404);
 };
 
+/** Crypto accounts only take part in ledger transactions; every fiat-only flow rejects them with this message. */
+export const cryptoAccountRejection = "Contas cripto não podem ser usadas neste fluxo";
+
+export const assertNotCryptoAccount = async (accountId: string | null | undefined) => {
+	if (!accountId) return;
+	const account = await queryFirst(
+		db.sql.public.FinancialAccount.select("type")
+			.where((fields, functions) => functions.eq(fields.id, accountId))
+			.limit(1)
+			.build(),
+	);
+	if (account?.type === "CRYPTO") throw new HttpException(cryptoAccountRejection, 400);
+};
+
 export const assertBalanceAccountOwnership = async (
 	accountId: string,
 	userId: string,
-	{ allowCashback = false, allowPoints = false }: { allowCashback?: boolean; allowPoints?: boolean } = {},
+	{
+		allowCashback = false,
+		allowCrypto = false,
+		allowPoints = false,
+	}: { allowCashback?: boolean; allowCrypto?: boolean; allowPoints?: boolean } = {},
 ) => {
 	const account = await queryFirst(
 		db.sql.public.FinancialAccount.select("id", "type", "userId")
@@ -128,6 +146,7 @@ export const assertBalanceAccountOwnership = async (
 		throw new HttpException("Conta financeira não encontrada", 404);
 	if (account.type === "CREDIT_CARD")
 		throw new HttpException("Cartão de crédito não possui saldo próprio", 400);
+	if (account.type === "CRYPTO" && !allowCrypto) throw new HttpException(cryptoAccountRejection, 400);
 	if (account.type === "REWARDS") {
 		const rewardsAccount = await queryFirst(
 			db.sql.public.RewardsAccount.select("kind")
