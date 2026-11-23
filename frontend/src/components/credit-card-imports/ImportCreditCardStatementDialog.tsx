@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuFileUp } from "react-icons/lu";
+import { useOwnerLabel } from "@/components/sharing";
 import { StatementFilePicker } from "@/components/transaction-imports";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -45,6 +46,7 @@ export function ImportCreditCardStatementDialog({
 }) {
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
+	const ownerLabel = useOwnerLabel();
 	const [creditCardId, setCreditCardId] = useState(defaultCardId ?? "");
 	const [statementId, setStatementId] = useState("new");
 	const statements = useQuery({
@@ -192,7 +194,7 @@ export function ImportCreditCardStatementDialog({
 									label="Cartão que receberá as compras"
 									onValueChange={selectCard}
 									options={selectableCards.map(card => ({
-										label: getCreditCardDisplayName(card),
+										label: ownerLabel(getCreditCardDisplayName(card), card),
 										value: card.id,
 									}))}
 									placeholder="Selecione o cartão"
