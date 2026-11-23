@@ -157,7 +157,7 @@ export default class M extends Migration<Start, End> {
         label: 'Move crypto into CRYPTO accounts and key its balances by network',
         operationClass: 'data', target: { id: 'postgres' }, precheck: [],
         execute: [{ description: 'Transactional crypto account and network cutover', sql: readFileSync(new URL('./cutover.sql', import.meta.url), 'utf8') }],
-        postcheck: [{ description: 'No crypto on fiat accounts and every crypto side has a network', sql: `SELECT NOT EXISTS (SELECT 1 FROM public."FinancialAccountAsset" holding JOIN public."Asset" asset ON asset."code"=holding."assetCode" WHERE asset."kind"='CRYPTO') AND NOT EXISTS (SELECT 1 FROM public."CryptoAccountHolding" holding JOIN public."FinancialAccount" account ON account."id"=holding."financialAccountId" WHERE account."type"<>'CRYPTO') AS result` }],
+        postcheck: [{ description: 'No crypto on fiat accounts and every crypto side has a network', sql: `SELECT NOT EXISTS (SELECT 1 FROM public."FinancialAccountAsset" holding JOIN public."Asset" asset ON asset."code"=holding."assetCode" WHERE asset."kind"='CRYPTO') AND NOT EXISTS (SELECT 1 FROM public."CryptoAccountHolding" holding JOIN public."FinancialAccount" account ON account."id"=holding."financialAccountId" WHERE account."type"::text<>'CRYPTO') AS result` }],
       }),
     ];
   }
