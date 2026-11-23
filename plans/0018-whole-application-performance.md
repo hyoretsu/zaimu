@@ -634,3 +634,9 @@ Próxima etapa: validar fallback de cache e persistência incremental contra reg
 - Defeito achado pela varredura e corrigido: `GET /transactions/transfer-suggestions` retornava 500 (`time` é `time without time zone` e o filtro regex introduzido na otimização anterior exigia texto).
 - Frontend: uma passada de `navigation.spec.ts` em diagnóstico mostrou `usableMs` cumulativo e 500/404 nas rotas; baixa confiança, não é aceite. Telas mais lentas por diferença: `/`, `/recurring`, `/loans`, `/credit-cards`, `/accounts`, `/transactions`.
 - Pendências: correções de dashboard/loader, planejador de empréstimos, leituras sem cache e leituras de contas em andamento; matriz oficial, repetição com host ocioso, cobertura das 170 rotas puladas, fixture grande por cartão, validação nativa e plano 0018 seguem abertos. Nada aqui constitui aceite.
+
+## Progresso: bundle frontend (perf-a4)
+
+- Pré-carga de entrada (index.html, JS+CSS): 27 arquivos, 1.837 kB bruto / 434 kB gzip. O módulo IndexedDB do guest (`localStorage.ts`, 131 kB) entrava no bundle inicial pelo `__root` e pelo store de moeda. Passou a ser importado dinamicamente (`lib/local-meta.ts` como fachada lazy): 24 arquivos, 1.667 kB bruto / 382 kB gzip (-9% / -12%).
+- Imports dinâmicos ineficazes (DashboardPeriodChart/recharts, LoanPlannerDialog, AssociateRecurrenceDialog) agora geram chunks próprios; build sem avisos `INEFFECTIVE_DYNAMIC_IMPORT`.
+- Pendente: chunk `api` (651 kB, SDK gerado inteiro, pré-carregado), leituras integrais por proprietário no IndexedDB guest (paginação em memória por `localCursorPage`), virtualização de listas, profiling de commits React. Grafana responde `/api/health` mas não foi consultado (sem credenciais); métricas de frontend foram medidas pelo build local (`vite build`).
