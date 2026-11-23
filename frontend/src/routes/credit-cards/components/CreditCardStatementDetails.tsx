@@ -573,7 +573,7 @@ export function CreditCardStatementDetails({
 									},
 									{
 										icon: LuSlidersHorizontal,
-										label: "Ajustar fatura",
+										label: "Ajustar cartão",
 										onClick: () => setIsAdjustingCard(true),
 									},
 								]
