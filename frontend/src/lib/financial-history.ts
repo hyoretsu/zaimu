@@ -12,6 +12,7 @@ import {
 	postFinancialHistoryCollectionsResponseSchema,
 } from "./api";
 import { SessionChangedError } from "./api/client-api";
+import { getLocalDateKey } from "./date";
 import { localMeta } from "./localStorage";
 import { getCurrentCacheIdentity } from "./query-cache";
 
@@ -86,11 +87,22 @@ export const readCurrencyEstimate = (id: string, currency: string) =>
 			}).then(result => result.data),
 		getFinancialHistoryCollectionsByIdEstimateResponseSchema,
 	);
-export const readCurrencyRate = (date: string, from: string, to: string) => {
+const rateKey = (params: { date: string; from: string; to: string }) =>
+	`financial-history:/rate?date=${encodeURIComponent(params.date)}&from=${encodeURIComponent(params.from)}&to=${encodeURIComponent(params.to)}:`;
+
+/** Rates of days before today never change, so a stored snapshot answers without a request. */
+export async function readCurrencyRate(date: string, from: string, to: string) {
 	const params = { date: date.slice(0, 10), from: from.toUpperCase(), to: to.toUpperCase() };
+	const owner = getCurrentCacheIdentity();
+	if (owner && /^\d{4}-\d{2}-\d{2}$/.test(params.date) && params.date < getLocalDateKey(new Date())) {
+		const stored = getFinancialHistoryRateResponseSchema.safeParse(
+			await localMeta.get(rateKey(params), owner),
+		);
+		if (stored.success && stored.data) return stored.data;
+	}
 	return historyValue(
-		`financial-history:/rate?date=${encodeURIComponent(params.date)}&from=${encodeURIComponent(params.from)}&to=${encodeURIComponent(params.to)}:`,
+		rateKey(params),
 		() => getFinancialHistoryRate({ query: params, ...historyConfig() }).then(result => result.data),
 		getFinancialHistoryRateResponseSchema,
 	);
-};
+}

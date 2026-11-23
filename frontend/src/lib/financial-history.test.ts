@@ -29,7 +29,12 @@ beforeEach(() => {
 			},
 		},
 	});
-	useAuthStore.setState({ guestId: "history-first", isAuthenticated: false, isGuestMode: true, user: null });
+	useAuthStore.setState({
+		guestId: "history-first",
+		isAuthenticated: false,
+		isGuestMode: true,
+		user: null,
+	});
 	request = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(rate));
 	read = spyOn(localMeta, "get").mockImplementation(async (key, owner) => cached.get(`${owner}:${key}`));
 	write = spyOn(localMeta, "set").mockImplementation(async (key, value, owner) => {
@@ -77,4 +82,10 @@ test("late public history responses never populate another identity", async () =
 	);
 	await expect(readCurrencyRate("2026-10-01", "USD", "BRL")).rejects.toBeInstanceOf(SessionChangedError);
 	expect(write).not.toHaveBeenCalled();
+});
+test("past-day rates are served from the stored snapshot without another request", async () => {
+	await readCurrencyRate("2026-10-01", "USD", "BRL");
+	await readCurrencyRate("2026-10-01", "USD", "BRL");
+	await readCurrencyRate("2026-10-01", "usd", "brl");
+	expect(request).toHaveBeenCalledTimes(1);
 });
