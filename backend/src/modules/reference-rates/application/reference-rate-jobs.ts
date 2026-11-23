@@ -145,12 +145,32 @@ export async function enqueueAccountsYieldRecalculations(
 	);
 	for (const account of accounts) await enqueueAccountYieldRecalculation(account.id, fromDate, cause);
 }
-export async function ensureReferenceRateBootstrapJobs(now = businessNow()) {
-	return requestHistoryCollection(
-		"INTEREST",
-		["CDI", "SELIC", "IPCA", "TR"],
-		dateKey(yieldSchedulerClock(now).date),
-	);
+/** A settled bootstrap is revalidated at most this often per process; the scheduler ticks every minute. */
+const bootstrapRecheckMs = 30 * 60_000;
+let settledBootstrap: { checkedAt: number; referenceDate: string } | undefined;
+export function resetReferenceRateBootstrapMemo() {
+	settledBootstrap = undefined;
+}
+export async function ensureReferenceRateBootstrapJobs(
+	now = businessNow(),
+	request: typeof requestHistoryCollection = requestHistoryCollection,
+	clock = Date.now,
+) {
+	const referenceDate = dateKey(yieldSchedulerClock(now).date);
+	// Once every unit of the window is completed there is nothing to schedule until the date rolls over, so the
+	// per-minute tick skips the write transaction, advisory locks and full-window coverage scans.
+	if (
+		settledBootstrap?.referenceDate === referenceDate &&
+		clock() - settledBootstrap.checkedAt < bootstrapRecheckMs
+	)
+		return null;
+	const collection = await request("INTEREST", ["CDI", "SELIC", "IPCA", "TR"], referenceDate);
+	const state = collection?.progress.state;
+	settledBootstrap =
+		state === "COMPLETED" || state === "COMPLETED_WITH_GAPS"
+			? { checkedAt: clock(), referenceDate }
+			: undefined;
+	return collection;
 }
 export async function enqueueDailyReferenceRateFetches(now = businessNow()) {
 	const window = recentReferenceRateWindow(now);
