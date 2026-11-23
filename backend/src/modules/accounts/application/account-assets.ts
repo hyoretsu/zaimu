@@ -1,6 +1,7 @@
 import { cryptoAssets } from "@zaimu/finance/crypto-assets";
 import { currencyDigits, registerAssetDecimals } from "@zaimu/finance/money";
 import { supportedCurrencies } from "~/modules/currencies/application/currency-catalog";
+import { visibleNetwork } from "~/modules/networks/application/visible-network";
 import { HttpException } from "~/shared/errors";
 import { queryRawDecimal } from "~/shared/infra/sql";
 
@@ -29,26 +30,52 @@ export async function ensureAccountAssetCatalog(assetCode: string) {
 	);
 }
 
+export interface ResolvedAccountAsset extends AccountAsset {
+	/** Network of a crypto holding; always null for fiat. */
+	networkId: string | null;
+}
+
+export interface AccountAssetOptions {
+	userId?: string;
+	fiatOnly?: boolean;
+	create?: boolean;
+	/** Crypto holdings are keyed by network: pass it to pick (or, with `create`, declare) the holding. */
+	networkId?: string | null;
+}
+
 /** Ambiguous containers require an explicit selection; no account-wide currency fallback. */
 export async function resolveAccountAsset(
 	accountId: string,
 	requestedCode?: string | null,
-	options: { userId?: string; fiatOnly?: boolean; create?: boolean } = {},
-) {
+	options: AccountAssetOptions = {},
+): Promise<ResolvedAccountAsset> {
 	const requested = requestedCode?.trim().toUpperCase();
 	if (requested && !/^[A-Z0-9]{2,12}$/.test(requested))
 		throw new HttpException("Selecione um ativo válido", 400);
 	if (options.create && requested) await attachAccountAsset(accountId, requested, options);
-	const rows = await queryRawDecimal<AccountAsset>(
+	const rows = await queryRawDecimal<ResolvedAccountAsset>(
 		`
- SELECT holding."assetCode",asset."kind",asset."decimals" FROM "FinancialAccountAsset" holding
+ SELECT holding."assetCode",holding."networkId",asset."kind",asset."decimals" FROM (
+  SELECT "financialAccountId","assetCode",NULL::text AS "networkId" FROM "FinancialAccountAsset"
+  UNION ALL SELECT "financialAccountId","assetCode","networkId" FROM "CryptoAccountHolding"
+ ) holding
  JOIN "Asset" asset ON asset."code"=holding."assetCode"
  JOIN "FinancialAccount" account ON account."id"=holding."financialAccountId"
  WHERE holding."financialAccountId"=$1 AND ($2::text IS NULL OR holding."assetCode"=$2)
  AND ($3::text IS NULL OR account."userId"=$3) AND (NOT $4::boolean OR asset."kind"='FIAT')
- ORDER BY holding."assetCode"`,
-		[accountId, requested ?? null, options.userId ?? null, options.fiatOnly ?? false],
+ AND (NOT $5::boolean OR holding."networkId" IS NOT DISTINCT FROM $6::text)
+ ORDER BY holding."assetCode",holding."networkId" NULLS FIRST`,
+		[
+			accountId,
+			requested ?? null,
+			options.userId ?? null,
+			options.fiatOnly ?? false,
+			options.networkId !== undefined,
+			options.networkId ?? null,
+		],
 	);
+	if (rows.length > 1 && rows.every(row => row.assetCode === rows[0].assetCode))
+		throw new HttpException("Selecione a rede do ativo", 400);
 	if (rows.length !== 1)
 		throw new HttpException(
 			rows.length ? "Selecione o ativo da conta" : "A conta não possui o ativo selecionado",
@@ -60,13 +87,9 @@ export async function resolveAccountAsset(
 }
 
 /** Assets are declared lazily: the first movement in a denomination adds it to the account. */
-async function attachAccountAsset(
-	accountId: string,
-	assetCode: string,
-	options: { userId?: string; fiatOnly?: boolean },
-) {
-	const [account] = await queryRawDecimal(
-		`SELECT 1 FROM "FinancialAccount" WHERE "id"=$1 AND ($2::text IS NULL OR "userId"=$2)`,
+async function attachAccountAsset(accountId: string, assetCode: string, options: AccountAssetOptions) {
+	const [account] = await queryRawDecimal<{ type: string; userId: string }>(
+		`SELECT "type"::text AS "type","userId" FROM "FinancialAccount" WHERE "id"=$1 AND ($2::text IS NULL OR "userId"=$2)`,
 		[accountId, options.userId ?? null],
 	);
 	if (!account) return;
@@ -74,17 +97,46 @@ async function attachAccountAsset(
 	const [asset] = await queryRawDecimal<{ kind: string }>(`SELECT "kind" FROM "Asset" WHERE "code"=$1`, [
 		assetCode,
 	]);
-	if (!asset || (options.fiatOnly && asset.kind !== "FIAT")) return;
+	if (!asset) return;
+	await assertHoldingDenomination(account.userId, account.type, asset.kind, options.networkId);
+	if (account.type === "CRYPTO") {
+		await queryRawDecimal(
+			`INSERT INTO "CryptoAccountHolding" ("financialAccountId","assetCode","networkId") VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+			[accountId, assetCode, options.networkId],
+		);
+		return;
+	}
+	if (options.fiatOnly && asset.kind !== "FIAT") return;
 	await queryRawDecimal(
 		`INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ($1,$2,0) ON CONFLICT ("financialAccountId","assetCode") DO NOTHING`,
 		[accountId, assetCode],
 	);
 	// The default currency is user-chosen; only fill it in when the account has none yet.
-	if (asset.kind === "FIAT")
-		await queryRawDecimal(
-			`UPDATE "FinancialAccount" SET "yieldCurrency"=$2 WHERE "id"=$1 AND "yieldCurrency" IS NULL`,
-			[accountId, assetCode],
-		);
+	await queryRawDecimal(
+		`UPDATE "FinancialAccount" SET "yieldCurrency"=$2 WHERE "id"=$1 AND "yieldCurrency" IS NULL`,
+		[accountId, assetCode],
+	);
+}
+
+/**
+ * Crypto accounts hold crypto assets on a visible network; every other account holds fiat and no network.
+ * The database triggers enforce the same invariant, this gives callers a precise 400 first.
+ */
+export async function assertHoldingDenomination(
+	userId: string,
+	accountType: string,
+	assetKind: string,
+	networkId?: string | null,
+) {
+	if (accountType === "CRYPTO") {
+		if (assetKind !== "CRYPTO") throw new HttpException("Contas cripto só aceitam ativos cripto", 400);
+		if (!networkId) throw new HttpException("Selecione a rede do ativo", 400);
+		await visibleNetwork(userId, networkId);
+		return;
+	}
+	if (assetKind === "CRYPTO")
+		throw new HttpException("Ativos cripto só podem ser mantidos em contas do tipo Cripto", 400);
+	if (networkId) throw new HttpException("Ativos fiduciários não possuem rede", 400);
 }
 
 export async function assertFiatHolding(accountId: string, assetCode: string, userId?: string) {

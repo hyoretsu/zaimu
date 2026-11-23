@@ -1,11 +1,12 @@
 import { queryRawDecimal } from "~/shared/infra/sql";
-import { monetaryBalancesSql } from "./monetary-balances-sql";
+import { monetaryBalancesSql, monetaryBalancesSqlFor } from "./monetary-balances-sql";
 
 interface MonetaryBalanceRow {
 	[key: string]: unknown;
 	accountId: string;
 	assetCode: string;
 	assetKind: "FIAT" | "CRYPTO";
+	networkId: string | null;
 	balance: string;
 	currency: string;
 	date: string;
@@ -19,13 +20,11 @@ export async function getAccountBalancesAtDates(userId: string, dates: Date[], a
 	const dateKeys = [...new Set(dates.map(date => date.toISOString().slice(0, 10)))];
 	if (dateKeys.length === 0) return [];
 	if (accountIds)
-		return queryRawDecimal<MonetaryBalanceRow>(
-			monetaryBalancesSql.replace(
-				'WHERE account."userId"=$1',
-				'WHERE account."userId"=$1 AND account."id"=ANY($3::text[])',
-			),
-			[userId, dateKeys, [...new Set(accountIds)]],
-		);
+		return queryRawDecimal<MonetaryBalanceRow>(monetaryBalancesSqlFor('account."id"=ANY($3::text[])'), [
+			userId,
+			dateKeys,
+			[...new Set(accountIds)],
+		]);
 	return queryRawDecimal<MonetaryBalanceRow>(monetaryBalancesSql, [userId, dateKeys]);
 }
 

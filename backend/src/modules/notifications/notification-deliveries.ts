@@ -123,6 +123,7 @@ const accountTypeLabels: Record<string, string> = {
 	CASH: "Dinheiro",
 	CHECKING: "Conta corrente",
 	CREDIT_CARD: "Cartão de crédito",
+	CRYPTO: "Cripto",
 	INVESTMENT: "Investimento",
 	REWARDS: "Recompensas",
 	SAVINGS: "Poupança",

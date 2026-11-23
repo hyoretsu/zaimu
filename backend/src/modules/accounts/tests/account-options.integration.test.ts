@@ -60,7 +60,9 @@ test("options use one query, preserve hidden accounts and omit financial/private
 			);
 			expect(row.currency).toBe("BRL");
 			expect(row.yieldCurrency).toBeNull();
-			expect(row.assets).toEqual([{ assetCode: "BRL", balance: "0.000000000000000000" }]);
+			expect(row.assets).toEqual([
+				{ assetCode: "BRL", balance: "0.000000000000000000", networkId: null },
+			]);
 		}
 	});
 });

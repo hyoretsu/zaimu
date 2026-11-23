@@ -81,6 +81,13 @@ import {
 const HoldingDTO = t.Object({
 	assetCode: t.String({ pattern: "^[A-Z0-9]{2,12}$" }),
 	balance: t.Optional(t.String({ pattern: "^-?\\d{1,20}(\\.\\d{1,18})?$" })),
+	/** Required for crypto holdings (CRYPTO accounts); absent or null for fiat. */
+	networkId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
+});
+const HoldingReturn = t.Object({
+	assetCode: t.String(),
+	balance: t.String(),
+	networkId: t.Nullable(t.String()),
 });
 const Id = t.String({ maxLength: 36, minLength: 1 });
 const FinancialAccountType = t.Union([
@@ -88,6 +95,7 @@ const FinancialAccountType = t.Union([
 	t.Literal("SAVINGS"),
 	t.Literal("INVESTMENT"),
 	t.Literal("CASH"),
+	t.Literal("CRYPTO"),
 	t.Literal("CREDIT_CARD"),
 	t.Literal("REWARDS"),
 ]);
@@ -296,7 +304,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				200: t.Array(
 					t.Object({
 						access: t.Optional(DataAccess),
-						assets: t.Array(HoldingDTO),
+						assets: t.Array(HoldingReturn),
 						currency: t.Nullable(t.String()),
 						id: Id,
 						institution: t.Nullable(t.Object({ name: t.String() })),

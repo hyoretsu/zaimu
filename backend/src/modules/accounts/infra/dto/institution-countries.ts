@@ -5,6 +5,7 @@ export const institutionAccountTypes = [
 	"SAVINGS",
 	"INVESTMENT",
 	"CASH",
+	"CRYPTO",
 	"CREDIT_CARD",
 	"REWARDS",
 ] as const;

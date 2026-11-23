@@ -12,7 +12,7 @@ import { businessDateSql } from "~/shared/infra/sql/business-date";
 import { resolveAccountAsset } from "./account-assets";
 import { cashbackReversalsSql } from "./cashback-reversals-sql";
 import { getFinancialInstitutionYieldPolicies } from "./get-financial-institution-yield-policies";
-import { monetaryBalancesSql } from "./monetary-balances-sql";
+import { monetaryBalancesSqlFor } from "./monetary-balances-sql";
 import { yieldMovementsSql } from "./yield-movements-sql";
 
 export function calculateCashbackValue(
@@ -313,10 +313,7 @@ export async function getFinancialAccountBalances(
 	const userIds = [...new Set(monetary.map(account => account.userId))];
 	for (const userId of userIds) {
 		const rows = await queryRawDecimal<{ accountId: string; assetCode: string; balance: string }>(
-			monetaryBalancesSql.replace(
-				'WHERE account."userId"=$1',
-				'WHERE account."userId"=$1 AND account."id"=ANY($3::text[])',
-			),
+			monetaryBalancesSqlFor('account."id"=ANY($3::text[])'),
 			[
 				userId,
 				[asOf.toISOString().slice(0, 10)],

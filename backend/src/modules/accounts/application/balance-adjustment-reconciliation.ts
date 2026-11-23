@@ -3,28 +3,40 @@ import { roundMoney } from "@zaimu/finance/money";
 import type { RawQuery } from "~/modules/creditCards/application/normalized-statement-replay";
 import { businessDateSql } from "~/shared/infra/sql/business-date";
 import { resolveAccountAsset } from "./account-assets";
-import { monetaryBalancesSql } from "./monetary-balances-sql";
+import { monetaryBalancesSqlFor } from "./monetary-balances-sql";
 
 // Use the same ledger as balances/dashboard, excluding only this checkpoint.
-const withoutCheckpointSql = monetaryBalancesSql
-	.replace('WHERE checkpoint."userId"=$1 AND', 'WHERE checkpoint."id" <> $3 AND checkpoint."userId"=$1 AND')
-	.replace('WHERE account."userId"=$1', 'WHERE account."userId"=$1 AND account."id"=$4');
+const withoutCheckpointSql = monetaryBalancesSqlFor('account."id"=$4').replace(
+	'WHERE checkpoint."userId"=$1 AND',
+	'WHERE checkpoint."id" <> $3 AND checkpoint."userId"=$1 AND',
+);
 
 export async function balanceBeforeAdjustment(
 	query: RawQuery,
 	userId: string,
-	adjustment: { id: string; financialAccountId: string; date: Date | string; assetCode: string },
+	adjustment: {
+		id: string;
+		financialAccountId: string;
+		date: Date | string;
+		assetCode: string;
+		networkId?: string | null;
+	},
 ) {
 	const date =
 		adjustment.date instanceof Date
 			? adjustment.date.toISOString().slice(0, 10)
 			: adjustment.date.slice(0, 10);
-	const rows = await query<{ accountId: string; assetCode: string; balance: string }>(
-		withoutCheckpointSql,
-		[userId, [date], adjustment.id, adjustment.financialAccountId],
-	);
+	const rows = await query<{
+		accountId: string;
+		assetCode: string;
+		networkId: string | null;
+		balance: string;
+	}>(withoutCheckpointSql, [userId, [date], adjustment.id, adjustment.financialAccountId]);
 	const row = rows.find(
-		row => row.accountId === adjustment.financialAccountId && row.assetCode === adjustment.assetCode,
+		row =>
+			row.accountId === adjustment.financialAccountId &&
+			row.assetCode === adjustment.assetCode &&
+			(row.networkId ?? null) === (adjustment.networkId ?? null),
 	);
 	if (!row) throw new Error("Conta do ajuste não encontrada");
 	return String(row.balance);
@@ -45,8 +57,9 @@ export async function reconcileBalanceAdjustments(
 		date: string;
 		balance: string;
 		assetCode: string;
+		networkId: string | null;
 	}>(
-		`SELECT "id", "financialAccountId", "date"::text, "balance"::text AS "balance", "assetCode"
+		`SELECT "id", "financialAccountId", "date"::text, "balance"::text AS "balance", "assetCode", "networkId"
 		 FROM "BalanceAdjustment" WHERE "userId"=$1 AND "financialAccountId"=$2 AND "date"<=${businessDateSql} AND "date">=$3::date AND ($4::date IS NULL OR "date"<$4::date)
 		 ORDER BY "date", "id" FOR UPDATE`,
 		[userId, accountId, fromDate, beforeDate],
@@ -54,7 +67,10 @@ export async function reconcileBalanceAdjustments(
 	const removed: string[] = [];
 	for (const adjustment of adjustments) {
 		const calculated = await balanceBeforeAdjustment(query, userId, adjustment);
-		const asset = await resolveAccountAsset(accountId, adjustment.assetCode, { userId });
+		const asset = await resolveAccountAsset(accountId, adjustment.assetCode, {
+			networkId: adjustment.networkId,
+			userId,
+		});
 		const matches =
 			asset.kind === "FIAT"
 				? roundMoney(Number(calculated), asset.assetCode) ===

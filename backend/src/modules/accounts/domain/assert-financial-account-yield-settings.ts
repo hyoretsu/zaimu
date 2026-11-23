@@ -22,6 +22,8 @@ export function assertFinancialAccountYieldSettings(settings: {
 	const hasYield = hasFixedRate || hasReferencePercentage || hasReferenceType;
 	if (settings.type === "CREDIT_CARD" && (hasYield || hasPeriod || hasTaxRate || hasTaxType))
 		throw new HttpException("Cartão de crédito não pode ter rendimento", 400);
+	if (settings.type === "CRYPTO" && (hasYield || hasPeriod || hasTaxRate || hasTaxType))
+		throw new HttpException("Contas cripto não podem ter rendimento", 400);
 	if (hasFixedRate && !hasPeriod) throw new HttpException("Informe o período da taxa fixa", 400);
 	if (!hasFixedRate && hasPeriod) throw new HttpException("Remova o período sem uma taxa fixa", 400);
 	if (hasReferenceType !== hasReferencePercentage)

@@ -35,6 +35,7 @@ export interface DashboardDataRow extends Record<string, unknown> {
 export interface DashboardBalanceRow extends Record<string, unknown> {
 	accountId: string;
 	assetCode?: string;
+	networkId?: string | null;
 	currency?: string;
 	balance: number | string;
 	date: string;

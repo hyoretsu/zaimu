@@ -80,6 +80,7 @@ async function assertYieldAccount(accountId: string, userId: string) {
 	if (!account) throw new HttpException("Conta não encontrada", 404);
 	if (account.type === "CREDIT_CARD")
 		throw new HttpException("Cartão de crédito não possui rendimento", 400);
+	if (account.type === "CRYPTO") throw new HttpException("Contas cripto não possuem rendimento", 400);
 	return account;
 }
 
@@ -94,6 +95,7 @@ async function assertVisibleYieldAccount(accountId: string, view: ViewContext) {
 	if (!account) throw new HttpException("Conta não encontrada", 404);
 	if (account.type === "CREDIT_CARD")
 		throw new HttpException("Cartão de crédito não possui rendimento", 400);
+	if (account.type === "CRYPTO") throw new HttpException("Contas cripto não possuem rendimento", 400);
 	return account;
 }
 

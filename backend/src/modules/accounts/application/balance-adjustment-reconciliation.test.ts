@@ -6,14 +6,29 @@ import { reconcileBalanceAdjustments } from "./balance-adjustment-reconciliation
 test("reconciliation locks checkpoints, compares full ledger without current point, and preserves one-cent differences", async () => {
 	const deleted: string[] = [];
 	const checkpoints = [
-		{ assetCode: "BRL", balance: "100", date: "2026-01-02", financialAccountId: "account", id: "first" },
-		{ assetCode: "BRL", balance: "150", date: "2026-01-03", financialAccountId: "account", id: "second" },
+		{
+			assetCode: "BRL",
+			balance: "100",
+			date: "2026-01-02",
+			financialAccountId: "account",
+			id: "first",
+			networkId: null,
+		},
+		{
+			assetCode: "BRL",
+			balance: "150",
+			date: "2026-01-03",
+			financialAccountId: "account",
+			id: "second",
+			networkId: null,
+		},
 		{
 			assetCode: "BRL",
 			balance: "180.01",
 			date: "2026-01-04",
 			financialAccountId: "account",
 			id: "third",
+			networkId: null,
 		},
 	];
 	const query: RawQuery = async <T>(sql: string, values: unknown[] = []) => {
@@ -38,7 +53,7 @@ test("reconciliation locks checkpoints, compares full ledger without current poi
 		expect(deleted).toEqual(["first", "second"]);
 		expect(assetQuery).toHaveBeenCalledTimes(3);
 		for (const [, values] of assetQuery.mock.calls) {
-			expect(values).toEqual(["account", "BRL", "user", false]);
+			expect(values).toEqual(["account", "BRL", "user", false, true, null]);
 		}
 	} finally {
 		assetQuery.mockRestore();
@@ -54,6 +69,7 @@ test("reconciliation removes exact native crypto checkpoints but preserves a one
 			date: "2026-01-02",
 			financialAccountId: "account",
 			id: "exact",
+			networkId: "net-eth",
 		},
 		{
 			assetCode: "ETH",
@@ -61,6 +77,7 @@ test("reconciliation removes exact native crypto checkpoints but preserves a one
 			date: "2026-01-03",
 			financialAccountId: "account",
 			id: "one-wei",
+			networkId: "net-eth",
 		},
 	];
 	const query: RawQuery = async <T>(statement: string, values: unknown[] = []) => {
@@ -72,7 +89,8 @@ test("reconciliation removes exact native crypto checkpoints but preserves a one
 		expect(statement).toContain('checkpoint."id" <> $3');
 		return [
 			{ accountId: "account", assetCode: "BRL", balance: "999" },
-			{ accountId: "account", assetCode: "ETH", balance: "1.000000000000000001" },
+			{ accountId: "account", assetCode: "ETH", balance: "5", networkId: "net-sol" },
+			{ accountId: "account", assetCode: "ETH", balance: "1.000000000000000001", networkId: "net-eth" },
 		] as T[];
 	};
 	const assetQuery = spyOn(sql, "queryRawDecimal").mockImplementation(
@@ -83,7 +101,7 @@ test("reconciliation removes exact native crypto checkpoints but preserves a one
 		expect(deleted).toEqual(["exact"]);
 		expect(assetQuery).toHaveBeenCalledTimes(2);
 		for (const [, values] of assetQuery.mock.calls) {
-			expect(values).toEqual(["account", "ETH", "user", false]);
+			expect(values).toEqual(["account", "ETH", "user", false, true, "net-eth"]);
 		}
 	} finally {
 		assetQuery.mockRestore();

@@ -288,7 +288,9 @@ export type RewardsAccountReturn = typeof RewardsAccountReturn.static;
 
 export const FinancialAccountReturn = t.Object({
 	...sharedOwnership,
-	assets: t.Array(t.Object({ assetCode: t.String(), balance: t.String() })),
+	assets: t.Array(
+		t.Object({ assetCode: t.String(), balance: t.String(), networkId: t.Nullable(t.String()) }),
+	),
 	balance: t.Union([t.Null(), t.Number()]),
 	cardRulesProfiles: t.Optional(
 		t.Array(
@@ -351,6 +353,7 @@ export const FinancialAccountReturn = t.Object({
 		t.Literal("SAVINGS"),
 		t.Literal("INVESTMENT"),
 		t.Literal("CASH"),
+		t.Literal("CRYPTO"),
 		t.Literal("CREDIT_CARD"),
 		t.Literal("REWARDS"),
 	]),
@@ -846,6 +849,7 @@ export const TransactionReturn = t.Object({
 			t.Literal("SAVINGS"),
 			t.Literal("INVESTMENT"),
 			t.Literal("CASH"),
+			t.Literal("CRYPTO"),
 			t.Literal("CREDIT_CARD"),
 			t.Literal("REWARDS"),
 		]),
@@ -877,6 +881,7 @@ export const TransactionReturn = t.Object({
 			t.Literal("SAVINGS"),
 			t.Literal("INVESTMENT"),
 			t.Literal("CASH"),
+			t.Literal("CRYPTO"),
 			t.Literal("CREDIT_CARD"),
 			t.Literal("REWARDS"),
 		]),

@@ -17,6 +17,8 @@ const AdjustmentBody = t.Object({
 	balance: t.String({ pattern: "^-?\\d{1,20}(\\.\\d{1,18})?$" }),
 	date: DateKey,
 	financialAccountId: t.String({ maxLength: 36, minLength: 1 }),
+	/** Required for crypto assets (the holding's network); forbidden for fiat. */
+	networkId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 });
 
 // SQL DATE columns arrive as YYYY-MM-DD; the previous driver returned local-midnight Dates, so keep the calendar day local.
@@ -105,6 +107,7 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 						financialAccountId: f.BalanceAdjustment.financialAccountId,
 						id: f.BalanceAdjustment.id,
 						institutionName: f.FinancialInstitution.name,
+						networkId: f.BalanceAdjustment.networkId,
 						updatedAt: f.BalanceAdjustment.updatedAt,
 						userId: f.BalanceAdjustment.userId,
 					}))
@@ -153,8 +156,10 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 			const actorId = await requireUserId(request);
 			const userId = await adjustmentOwner(body.financialAccountId, actorId);
 			await assertEligibleAccount(userId, body.financialAccountId);
+			const networkId = body.networkId ?? null;
 			const asset = await resolveAccountAsset(body.financialAccountId, body.assetCode, {
 				create: true,
+				networkId,
 				userId,
 			});
 			decimalToUnits(body.balance, asset.assetCode);
@@ -167,6 +172,9 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 							fn.eq(f.financialAccountId, body.financialAccountId),
 							fn.eq(f.date, body.date),
 							fn.eq(f.assetCode, body.assetCode),
+							networkId === null
+								? fn.raw`${f.networkId} IS NULL`.returns("pg/bool@1")
+								: fn.eq(f.networkId, networkId),
 						),
 					)
 					.build(),
@@ -180,10 +188,11 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 						balance: numeric<38, 18>(body.balance),
 						date: body.date,
 						financialAccountId: body.financialAccountId,
+						networkId: networkId as never,
 						userId,
 					},
 				])
-					.returning("id", "financialAccountId", "date", "balance", "assetCode")
+					.returning("id", "financialAccountId", "date", "balance", "assetCode", "networkId")
 					.build(),
 			);
 			await enqueueAccountYieldRecalculation(
@@ -201,8 +210,10 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 			const actorId = await requireUserId(request);
 			const userId = await adjustmentOwner(body.financialAccountId, actorId);
 			await assertEligibleAccount(userId, body.financialAccountId);
+			const networkId = body.networkId ?? null;
 			const asset = await resolveAccountAsset(body.financialAccountId, body.assetCode, {
 				create: true,
+				networkId,
 				userId,
 			});
 			decimalToUnits(body.balance, asset.assetCode);
@@ -221,6 +232,9 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 							fn.eq(f.financialAccountId, body.financialAccountId),
 							fn.eq(f.date, body.date),
 							fn.eq(f.assetCode, body.assetCode),
+							networkId === null
+								? fn.raw`${f.networkId} IS NULL`.returns("pg/bool@1")
+								: fn.eq(f.networkId, networkId),
 							fn.ne(f.id, params.id),
 						),
 					)
@@ -241,6 +255,8 @@ export const BalanceAdjustmentsController = new Elysia({ prefix: "/balance-adjus
 							"pg/date-string@1",
 						),
 						financialAccountId: varchar(body.financialAccountId),
+						networkId:
+							networkId === null ? fn.raw`NULL`.returns("sql/varchar@1") : varchar(networkId),
 						updatedAt: fn.raw`now()`.returns("pg/timestamp-date@1"),
 					};
 				})

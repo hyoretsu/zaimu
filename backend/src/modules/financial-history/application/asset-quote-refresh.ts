@@ -10,7 +10,7 @@ export function refreshHeldAssetQuotes(): Promise<void> {
 	if (Date.now() < nextRefresh) return Promise.resolve();
 	pending = (async () => {
 		const rows = await queryRaw<{ assetCode: string }>(
-			`SELECT DISTINCT holding."assetCode" FROM "FinancialAccountAsset" holding JOIN "Asset" asset ON asset."code"=holding."assetCode" WHERE asset."kind"='CRYPTO' AND asset."quoteProvider" LIKE 'brapi:%' ORDER BY holding."assetCode"`,
+			`SELECT DISTINCT holding."assetCode" FROM "CryptoAccountHolding" holding JOIN "Asset" asset ON asset."code"=holding."assetCode" WHERE asset."kind"='CRYPTO' AND asset."quoteProvider" LIKE 'brapi:%' ORDER BY holding."assetCode"`,
 		);
 		const date = businessNow().toISOString().slice(0, 10);
 		for (const row of rows) {
