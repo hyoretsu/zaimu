@@ -647,3 +647,8 @@ Próxima etapa: validar fallback de cache e persistência incremental contra reg
 - Antes: ~0,6-0,85 s por tick, sempre. Depois: janela estável é revalidada no máximo a cada 30 min e na virada de data; ticks intermediários não tocam o banco. Não medido localmente (sem banco de performance ativo); redução esperada ~30× no trabalho do agendador.
 - Outbox: confirmação de publicação passa de um UPDATE por evento para um UPDATE por lote (~125 mil claims/dia, ~230 mil INSERT/UPDATE no total).
 - Pendente: polling ocioso do outbox (500 ms, ~125 mil claims/dia), `RedisBudget`/`redis.send` (~490 s/dia) e `requestHistoryCollection` com dateKey/shiftDay (~800 mil chamadas/dia) em outras janelas de coleta.
+
+### Varredura backend: endpoints lentos e SQL (Grafana)
+
+- Grafana (Prometheus/Tempo anônimos) em 1 dia: `/credit-cards/payment-suggestions` média 0,92 s e ~155 s acumulados; `readCreditBook` ~1.107 s acumulados, quase todo vindo desse endpoint (uma leitura completa por cartão, cada uma em transação própria). `/dashboard/comparison` média 7,9 s (worker de CPU) segue como maior pendência.
+- Sugestões de pagamento agora leem cada livro pelo leitor de faturas sem transação (sem BEGIN/COMMIT, sem consulta de tombstones, sem resolver titular por cartão). Medição local antes/depois não executada: runner de integração indisponível (sem imagem `postgres:16` e migração falhou no Postgres de desenvolvimento); validar pela média do endpoint no Grafana após deploy.
