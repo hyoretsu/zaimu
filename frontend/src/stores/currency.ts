@@ -9,7 +9,7 @@ const fiatCurrencies = (codes: string[]) => codes.filter(code => !isCryptoAsset(
 import { getCurrencyPreferences, getFinancialHistoryCurrencies, patchCurrencyPreferences } from "@/lib/api";
 import { setActiveCurrency } from "@/lib/currency-context";
 import { detectCurrencyLocation } from "@/lib/currency-location";
-import { localMeta } from "@/lib/localStorage";
+import { localMeta } from "@/lib/local-meta";
 import { getCurrentCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "./auth";
 

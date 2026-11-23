@@ -13,7 +13,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { localMeta } from "@/lib/localStorage";
+import { localMeta } from "@/lib/local-meta";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
@@ -24,7 +24,9 @@ export function TravelCurrencyBanner() {
 	const [open, setOpen] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const key =
-		owner && preferredCurrency && location ? travelSuggestionKey(owner, preferredCurrency, location) : null;
+		owner && preferredCurrency && location
+			? travelSuggestionKey(owner, preferredCurrency, location)
+			: null;
 	const queryKey = ["identity", owner, "travel-currency-dismissal", key];
 	const dismissal = useQuery({
 		enabled: !!key && !!owner,
@@ -51,13 +53,16 @@ export function TravelCurrencyBanner() {
 			setOpen(false);
 			showToast(`Moeda padrão alterada para ${target}`, "positive");
 		} catch (error) {
-			showToast(error instanceof Error ? error.message : "Não foi possível alterar a moeda", "negative");
+			showToast(
+				error instanceof Error ? error.message : "Não foi possível alterar a moeda",
+				"negative",
+			);
 		} finally {
 			setSaving(false);
 		}
 	};
 	return (
-		<aside className="card space-y-3 border border-primary-500/30 p-4">
+		<aside className="card border-primary-500/30 space-y-3 border p-4">
 			<p className="flex items-center gap-2 font-semibold">
 				<LuGlobe /> Moeda da sua localização: {target}
 			</p>
@@ -74,7 +79,10 @@ export function TravelCurrencyBanner() {
 								showToast("Sugestão dispensada para esta localização", "info");
 							})
 							.catch(error =>
-								showToast(error instanceof Error ? error.message : "Não foi possível dispensar", "negative"),
+								showToast(
+									error instanceof Error ? error.message : "Não foi possível dispensar",
+									"negative",
+								),
 							);
 					}}
 					variant="outline"
@@ -99,8 +107,8 @@ export function TravelCurrencyBanner() {
 					<DialogBody>
 						<div>
 							<DialogDescription>
-								Novos cadastros e totais usarão {target}. Compras, contas e cartões existentes mantêm seus
-								valores e moedas.
+								Novos cadastros e totais usarão {target}. Compras, contas e cartões existentes
+								mantêm seus valores e moedas.
 							</DialogDescription>
 						</div>
 					</DialogBody>

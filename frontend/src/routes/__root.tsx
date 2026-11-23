@@ -6,10 +6,8 @@ import { AppShell } from "@/components/layout";
 import { useFormKeys } from "@/hooks/use-form-keys";
 import { useOpenFinanceAutoSync } from "@/hooks/use-open-finance";
 import { useScrollKeys } from "@/hooks/use-scroll-keys";
-import { initLocalDb, materializeLocalCreditBooks } from "@/lib/localStorage";
 import { getCurrentCacheIdentity, invalidateCacheOperation, useCacheIdentity } from "@/lib/query-cache";
 import { connectRealtimeInvalidation } from "@/lib/realtime";
-import { materializeLocalRecurrences } from "@/lib/recurrence-service";
 import { cachedTaxCatalog, fetchTaxCatalog } from "@/lib/tax-catalog";
 import { toast } from "@/lib/toast";
 import { useAuthStore, useThemeStore } from "@/stores";
@@ -59,7 +57,8 @@ function RootComponent() {
 	});
 	const localDatabase = useQuery({
 		enabled: isInitialized && isGuestMode && !isAuthenticated,
-		queryFn: initLocalDb,
+		// Guest storage is only needed in guest mode; keep it out of the startup bundle.
+		queryFn: () => import("@/lib/localStorage").then(module => module.initLocalDb()),
 		queryKey: ["local-database"],
 		retry: false,
 	});
@@ -74,6 +73,10 @@ function RootComponent() {
 		let active = true;
 		const materialize = async () => {
 			try {
+				const [{ materializeLocalCreditBooks }, { materializeLocalRecurrences }] = await Promise.all([
+					import("@/lib/localStorage"),
+					import("@/lib/recurrence-service"),
+				]);
 				const recurringChanged = await materializeLocalRecurrences(identity);
 				if (active && recurringChanged)
 					await invalidateCacheOperation(queryClient, identity, "recurring");
