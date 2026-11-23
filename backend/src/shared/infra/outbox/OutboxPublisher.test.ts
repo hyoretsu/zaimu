@@ -39,12 +39,12 @@ describe("OutboxPublisher", () => {
 		} as unknown as EventBrokerPort;
 		const outbox = {
 			claim: mock(async () => [{ ...event, attempts: 1 }]),
-			markPublished: mock(async () => {}),
+			markPublishedMany: mock(async () => {}),
 			release: mock(async () => {}),
 		} as unknown as PostgresOutbox;
 		await new OutboxPublisher(broker, outbox).publishBatch();
 		expect(outbox.release).toHaveBeenCalledWith(event.eventId, expect.any(Error));
-		expect(outbox.markPublished).not.toHaveBeenCalled();
+		expect(outbox.markPublishedMany).toHaveBeenCalledWith([]);
 	});
 
 	test("routes recovered commands and marks them only after confirmation", async () => {
@@ -52,7 +52,7 @@ describe("OutboxPublisher", () => {
 		const broker = { publish: mock(async () => {}) } as unknown as EventBrokerPort;
 		const outbox = {
 			claim: mock(async () => [{ ...command, attempts: 2 }]),
-			markPublished: mock(async () => {}),
+			markPublishedMany: mock(async () => {}),
 			release: mock(async () => {}),
 		} as unknown as PostgresOutbox;
 		await new OutboxPublisher(broker, outbox).publishBatch();
@@ -61,6 +61,6 @@ describe("OutboxPublisher", () => {
 			"reference-rate-fetch",
 			expect.objectContaining({ eventId: event.eventId }),
 		);
-		expect(outbox.markPublished).toHaveBeenCalledWith(event.eventId);
+		expect(outbox.markPublishedMany).toHaveBeenCalledWith([event.eventId]);
 	});
 });

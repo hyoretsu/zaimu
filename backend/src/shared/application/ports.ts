@@ -39,4 +39,5 @@ export interface EventBrokerPort {
 export interface OutboxPort {
 	append(event: EventEnvelope): Promise<void>;
 	markPublished(eventId: string): Promise<void>;
+	markPublishedMany?(eventIds: readonly string[]): Promise<void>;
 }

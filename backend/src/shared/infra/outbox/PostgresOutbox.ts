@@ -47,6 +47,13 @@ export class PostgresOutbox implements OutboxPort {
 			[eventId],
 		);
 	}
+	async markPublishedMany(eventIds: readonly string[]) {
+		if (!eventIds.length) return;
+		await executeRaw(
+			`UPDATE "public"."OutboxEvent" SET "publishedAt" = now(), "lockedUntil" = NULL, "updatedAt" = now() WHERE "id" = ANY($1::varchar[])`,
+			[eventIds],
+		);
+	}
 	async claim(limit = 100, leaseMs = 30_000): Promise<PendingOutboxEvent[]> {
 		const rows = await queryRaw<{
 			aggregateId: string;

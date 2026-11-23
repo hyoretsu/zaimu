@@ -12,6 +12,7 @@ export class OutboxPublisher {
 		const startedAt = performance.now();
 		const events = await this.outbox.claim();
 		let failed = 0;
+		const published: string[] = [];
 		for (const event of events) {
 			try {
 				const command = event.eventType.startsWith("command.");
@@ -24,12 +25,14 @@ export class OutboxPublisher {
 						event,
 					),
 				);
-				await this.outbox.markPublished(event.eventId);
+				published.push(event.eventId);
 			} catch (error) {
 				failed++;
 				await this.outbox.release(event.eventId, error);
 			}
 		}
+		// One statement per batch instead of one write per event; a crash before it only republishes after the lease.
+		await this.outbox.markPublishedMany(published);
 		if (events.length > 0)
 			console.info(
 				JSON.stringify({
