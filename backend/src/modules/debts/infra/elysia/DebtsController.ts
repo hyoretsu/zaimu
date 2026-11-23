@@ -7,6 +7,7 @@ import {
 	findOrCreatePerson,
 	getAccessibleDebtEvent,
 	getOwnedDebtPerson,
+	listDebtPeople,
 	normalizeDebtPersonName,
 	resolveDebtPersonConnection,
 } from "~/modules/debts/application";
@@ -19,7 +20,7 @@ import {
 } from "~/shared/application/pagination-cursor";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
-import { db, executeStatement, param, queryFirst, queryRows } from "~/shared/infra/sql";
+import { db, executeStatement, param, queryFirst, queryRaw, queryRows } from "~/shared/infra/sql";
 import { requirePendingInvitationRecipient } from "./debt-invitation";
 import { normalizeDebtLedgerPerson } from "./debt-ledger-person";
 import {
@@ -52,6 +53,17 @@ const isDebtEventCursor = (value: unknown): value is DebtEventCursor => {
 		(candidate.date === null || typeof candidate.date === "string") && typeof candidate.id === "string"
 	);
 };
+
+/** People of `ownerId` the actor may use in a debt split: their own, or those of someone who shares data with EDIT. */
+async function requireDebtOwner(actorId: string, ownerId: string) {
+	if (ownerId === actorId) return ownerId;
+	const shared = await queryRaw(
+		`SELECT 1 FROM "DataShare" WHERE "ownerId"=$1 AND "recipientId"=$2 AND "status"='ACCEPTED'`,
+		[ownerId, actorId],
+	);
+	if (!shared.length) throw new HttpException("Compartilhamento não encontrado", 404);
+	return ownerId;
+}
 
 async function getConnection(connectionId: string | null | undefined) {
 	if (!connectionId) return undefined;
@@ -629,6 +641,32 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 		},
 	)
 
+	.get(
+		"/owners/:ownerId/people",
+		async ({ params, request }) =>
+			listDebtPeople(await requireDebtOwner(await requireUserId(request), params.ownerId)),
+		{
+			detail: { operationId: "getDebtsOwnersByOwnerIdPeople", tags: ["Debts"] },
+			params: t.Object({ ownerId: t.String({ maxLength: 36, minLength: 1 }) }),
+			response: t.Array(t.Object({ id: t.String(), name: t.String() })),
+		},
+	)
+	.post(
+		"/owners/:ownerId/people",
+		async ({ body, params, request }) => {
+			const person = await findOrCreatePerson(
+				await requireDebtOwner(await requireUserId(request), params.ownerId),
+				body.name,
+			);
+			return { id: person.id, name: person.name };
+		},
+		{
+			body: t.Object({ name: t.String({ maxLength: 100, minLength: 1 }) }),
+			detail: { operationId: "postDebtsOwnersByOwnerIdPeople", tags: ["Debts"] },
+			params: t.Object({ ownerId: t.String({ maxLength: 36, minLength: 1 }) }),
+			response: t.Object({ id: t.String(), name: t.String() }),
+		},
+	)
 	.post(
 		"/people",
 		async ({ body, request }) => {

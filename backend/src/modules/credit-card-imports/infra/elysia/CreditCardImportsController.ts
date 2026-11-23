@@ -3,7 +3,6 @@ import { importedAnticipation, withImportedAnticipation } from "@zaimu/finance/i
 import Elysia, { t } from "elysia";
 import { assertCreditCardOwnership, requireEditableOwner, requireUserId } from "~/modules/auth";
 import { readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
-import { findOrCreatePerson, listDebtPeople } from "~/modules/debts/application/debt-people";
 import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
 import { ApproveImportItemBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
 import {
@@ -637,32 +636,6 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 			];
 		},
 		{ detail: { operationId: "getCreditCardImportsByIdRefundSources" } },
-	)
-	.get(
-		"/:id/debt-people",
-		async ({ params, request }) =>
-			listDebtPeople(await requireImportOwner(await requireUserId(request), params.id)),
-		{
-			detail: { operationId: "getCreditCardImportsByIdDebtPeople" },
-			params: t.Object({ id: t.String({ maxLength: 36, minLength: 1 }) }),
-			response: t.Array(t.Object({ id: t.String(), name: t.String() })),
-		},
-	)
-	.post(
-		"/:id/debt-people",
-		async ({ body, params, request }) => {
-			const person = await findOrCreatePerson(
-				await requireImportOwner(await requireUserId(request), params.id),
-				body.name,
-			);
-			return { id: person.id, name: person.name };
-		},
-		{
-			body: t.Object({ name: t.String({ maxLength: 100, minLength: 1 }) }),
-			detail: { operationId: "postCreditCardImportsByIdDebtPeople" },
-			params: t.Object({ id: t.String({ maxLength: 36, minLength: 1 }) }),
-			response: t.Object({ id: t.String(), name: t.String() }),
-		},
 	)
 	.patch(
 		"/:id/items/:itemId/refund-review",

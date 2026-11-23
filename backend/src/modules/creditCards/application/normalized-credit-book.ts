@@ -991,10 +991,12 @@ export async function readCreditBook(
 	cardId: string,
 	metadata = true,
 	view: ViewContext = ownView(userId),
-	debtUserId = userId,
+	debtUserId?: string,
 ) {
 	const owner = await resolveCardOwner(view, cardId);
-	return withRawTransaction(query => loadCreditBook(query, owner, cardId, false, metadata, debtUserId));
+	return withRawTransaction(query =>
+		loadCreditBook(query, owner, cardId, false, metadata, debtUserId ?? owner),
+	);
 }
 export async function presentCreditBook(
 	book: CreditBook,

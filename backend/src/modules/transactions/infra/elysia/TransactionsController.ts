@@ -661,8 +661,8 @@ export const TransactionsController = new Elysia({
 				creditCardId: body.paymentCreditCardId,
 				recurrenceId: body.recurrenceId,
 			});
-			if (userId !== actor && (body.debtSplit || body.matchDebtEventId))
-				throw new HttpException("Dívidas não podem ser alteradas em itens compartilhados", 403);
+			if (userId !== actor && body.matchDebtEventId)
+				throw new HttpException("Conciliações de dívida só podem ser feitas pelo dono", 403);
 			if (body.paymentCreditCardId) {
 				if ((body.type ?? "EXPENSE") !== "EXPENSE")
 					throw new HttpException("Apenas saídas podem pagar um cartão", 400);
@@ -968,8 +968,8 @@ export const TransactionsController = new Elysia({
 				actor,
 				"Transação não encontrada",
 			);
-			if (userId !== actor && (body.debtSplit !== undefined || body.matchDebtEventId))
-				throw new HttpException("Dívidas não podem ser alteradas em itens compartilhados", 403);
+			if (userId !== actor && body.matchDebtEventId)
+				throw new HttpException("Conciliações de dívida só podem ser feitas pelo dono", 403);
 			const inputTags = body.tags !== undefined ? normalizeTags(body.tags) : undefined;
 			const existing = await queryFirst(
 				db.sql.public.Transaction.select(...transactionColumns)
