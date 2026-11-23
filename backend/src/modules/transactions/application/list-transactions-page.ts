@@ -53,6 +53,7 @@ interface TransactionSummaryRow {
 	destinationAccountRewardsKind: null | string;
 	destinationAccountType: null | string;
 	destinationFinancialAccountId: null | string;
+	destinationNetworkId: null | string;
 	destinationName: null | string;
 	counterpartAccountName: null | string;
 	counterpartFinancialAccountId: null | string;
@@ -70,6 +71,7 @@ interface TransactionSummaryRow {
 	originAccountRewardsKind: null | string;
 	originAccountType: null | string;
 	originFinancialAccountId: null | string;
+	originNetworkId: null | string;
 	originName: null | string;
 	ownerId: string;
 	parentId: null | string;
@@ -185,6 +187,7 @@ WITH combined AS (
     t."description", t."storeName", t."isHidden", t."type"::text AS "type",
     t."createdAt", t."userId" AS "ownerId", ${access("t", "Transaction")} AS "access",
     t."originFinancialAccountId", t."destinationFinancialAccountId",
+    t."originNetworkId", t."destinationNetworkId",
     origin."type"::text AS "originAccountType", destination."type"::text AS "destinationAccountType",
     origin_rewards."kind"::text AS "originAccountRewardsKind",
     destination_rewards."kind"::text AS "destinationAccountRewardsKind",
@@ -251,6 +254,7 @@ WITH combined AS (
     CASE WHEN purchase."isRefund" THEN 'REFUND' ELSE 'EXPENSE' END AS "type",
     purchase."createdAt", purchase."userId" AS "ownerId", ${access("purchase_record", "CreditPurchaseRecord")} AS "access",
     account."id" AS "originFinancialAccountId", NULL::text AS "destinationFinancialAccountId",
+    NULL::text AS "originNetworkId", NULL::text AS "destinationNetworkId",
     'CREDIT_CARD' AS "originAccountType", NULL::text AS "destinationAccountType",
     NULL::text AS "originAccountRewardsKind", NULL::text AS "destinationAccountRewardsKind",
     ${purchaseAccountName} AS "originName",

@@ -2,6 +2,11 @@ import { decimalToUnits, unitsToDecimal } from "@zaimu/finance/asset-amount";
 import { roundMoney, toMinorUnits } from "@zaimu/finance/money";
 import { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
+import { cryptoAccountRejection } from "~/modules/auth/ownership";
+import {
+	assertFiatSide,
+	resolveCryptoSideAsset,
+} from "~/modules/transactions/application/transaction-networks";
 import { HttpException } from "~/shared/errors";
 import { queryRaw } from "~/shared/infra/sql";
 import { convertAssetAmount } from "../infra/asset-exchange";
@@ -17,8 +22,30 @@ export const FinancialFeeDTO = t.Object({
 	type: t.Union([t.Literal("FIXED"), t.Literal("PERCENTAGE")]),
 });
 export type FinancialFee = typeof FinancialFeeDTO.static;
-export async function financialAccountCurrency(accountId?: string | null, requestedAsset?: string) {
+/**
+ * Asset an account side moves. Crypto accounts resolve only for callers that pass `crypto` (ledger
+ * transactions), which also names the network; every other flow is fiat-only and rejects them.
+ */
+export async function financialAccountCurrency(
+	accountId?: string | null,
+	requestedAsset?: string,
+	crypto?: { defaultAsset?: string; networkId?: string | null; userId: string },
+) {
 	if (!accountId) return requestedAsset ?? "BRL";
+	const [account] = await queryRaw<{ type: string }>(
+		`SELECT "type"::text AS "type" FROM "FinancialAccount" WHERE "id"=$1`,
+		[accountId],
+	);
+	if (account?.type === "CRYPTO") {
+		if (!crypto) throw new HttpException(cryptoAccountRejection, 400);
+		return resolveCryptoSideAsset(
+			accountId,
+			requestedAsset ?? crypto.defaultAsset,
+			crypto.networkId,
+			crypto.userId,
+		);
+	}
+	await assertFiatSide(requestedAsset, crypto?.networkId);
 	return (await resolveAccountAsset(accountId, requestedAsset, { create: true })).assetCode;
 }
 export async function creditCardCurrency(cardId: string) {
@@ -97,6 +124,8 @@ export async function resolveFinancialMoney(
 export interface AssetFinancialFee {
 	amount: string;
 	assetCode?: string;
+	/** Network a crypto fee is paid on; it debits the origin account's holding on that network. */
+	networkId?: string | null;
 	name: string;
 	type: "FIXED" | "PERCENTAGE";
 }
