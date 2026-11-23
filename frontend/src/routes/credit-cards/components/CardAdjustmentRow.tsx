@@ -1,4 +1,5 @@
 import { LuPencil, LuTrash2 } from "react-icons/lu";
+import { useOwnerLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
@@ -19,10 +20,11 @@ export function CardAdjustmentRow({
 	pending: boolean;
 	statementDate: string | null;
 }) {
+	const ownerLabel = useOwnerLabel();
 	return (
 		<div className="flex items-center justify-between gap-3 rounded-xl border p-3">
 			<div className="min-w-0">
-				<p className="truncate font-medium">{getCreditCardDisplayName(card)}</p>
+				<p className="truncate font-medium">{ownerLabel(getCreditCardDisplayName(card), card)}</p>
 				<p className="text-muted-foreground text-sm">
 					{statementDate
 						? `Faturas até ${formatLocalMonthYear(statementDate)} desconsideradas`
