@@ -15,6 +15,8 @@ export function FinancialFeeFields({
 	maxItems,
 	onChange,
 	currencyCode = "BRL",
+	assetKind,
+	defaultNetworkId = null,
 	selectableAsset = false,
 }: {
 	fees: FinancialFee[];
@@ -24,6 +26,10 @@ export function FinancialFeeFields({
 	maxItems?: number;
 	onChange: (fees: FinancialFee[]) => void;
 	currencyCode?: string;
+	/** Kind of every fee asset: crypto fees (origin on a CRYPTO account) carry a network, fiat fees never do. */
+	assetKind?: "crypto" | "fiat";
+	/** Network preselected for new crypto fees (the origin network). */
+	defaultNetworkId?: string | null;
 	selectableAsset?: boolean;
 }) {
 	return (
@@ -45,6 +51,7 @@ export function FinancialFeeFields({
 				{description ? <p className="text-muted-foreground text-xs">{description}</p> : null}
 				{fees.map((fee, index) => (
 					<FinancialFeeRow
+						assetKind={assetKind}
 						baseAmount={baseAmount}
 						currencyCode={currencyCode}
 						fee={fee}
@@ -64,7 +71,18 @@ export function FinancialFeeFields({
 					<Button
 						disabled={maxItems !== undefined && fees.length >= maxItems}
 						onClick={() => {
-							onChange([...fees, { amount: 0, name: "IOF", type: "FIXED" }]);
+							onChange([
+								...fees,
+								assetKind === "crypto"
+									? {
+											amount: 0,
+											assetCode: currencyCode,
+											name: "Taxa de rede",
+											networkId: defaultNetworkId,
+											type: "FIXED",
+										}
+									: { amount: 0, name: "IOF", type: "FIXED" },
+							]);
 							showToast("Taxa adicionada.", "info");
 						}}
 						type="button"

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
 import {
 	isForeign,
@@ -44,6 +44,7 @@ import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
+import { describeSides, isCryptoAccount, networkPayload, normalizeSides, sidesError } from "./crypto-sides";
 import { TransactionDetailsFields } from "./TransactionDetailsFields";
 
 function validAssetAmount(value: string, code: string) {
@@ -64,9 +65,11 @@ const initialDraft = (account?: FinancialAccount) => ({
 	destinationAmount: "",
 	destinationCurrency: "",
 	destinationFinancialAccountId: "",
+	destinationNetworkId: "",
 	fees: [] as FinancialFee[],
 	isHidden: false,
 	originFinancialAccountId: "",
+	originNetworkId: "",
 	paymentAmount: "",
 	paymentCreditCardId: "",
 	storeName: "",
@@ -94,7 +97,7 @@ export function CreateTransactionDialog({
 }) {
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
-	const [draft, setDraft] = useState(() => initialDraft(account));
+	const [rawDraft, setDraft] = useState(() => initialDraft(account));
 	const primaryInitialized = useRef(false);
 	const currencyExplicit = useRef(false);
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
@@ -153,6 +156,22 @@ export function CreateTransactionDialog({
 					: current,
 			);
 	}, [open, accountsQuery.data, account]);
+	const findAccount = (id: string) =>
+		accountsQuery.data?.find(item => item.id === id) ?? (account?.id === id ? account : undefined);
+	const originAccountId =
+		account && rawDraft.type !== "TRANSFER" ? account.id : rawDraft.originFinancialAccountId;
+	const destinationAccountId =
+		account && rawDraft.type !== "TRANSFER" ? account.id : rawDraft.destinationFinancialAccountId;
+	const originAccount = findAccount(originAccountId);
+	const destinationAccount = findAccount(destinationAccountId);
+	// Assets, networks and fees follow the chosen accounts: derived on render, never stored.
+	const draft = useMemo(
+		() => normalizeSides(rawDraft, originAccount, destinationAccount, effectiveCurrency),
+		[rawDraft, originAccount, destinationAccount, effectiveCurrency],
+	);
+	const sides = describeSides(draft.type, originAccount, destinationAccount);
+	const sidesMessage = sidesError(draft, originAccount, destinationAccount);
+	const originIsCrypto = sides.originCrypto;
 	const payableStatementsQuery = useQuery({
 		enabled: identity !== null && open && draft.type === "EXPENSE",
 		queryFn: () => dataService.creditCards.getAll(),
@@ -183,6 +202,7 @@ export function CreateTransactionDialog({
 	const writableAccounts = writableRows(accountsQuery.data ?? []);
 	const balanceDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
+		.filter(account => !isCryptoAccount(account))
 		.toSorted(compareFinancialAccountsByOptionLabel);
 	const transferOriginAccount = writableAccounts.find(
 		item => item.id === (account?.id ?? draft.originFinancialAccountId),
@@ -194,8 +214,15 @@ export function CreateTransactionDialog({
 	const incomeDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
+	// Card payments are fiat-only; a crypto account may be both sides of a bridge.
 	const sourceAccounts = getTransactionSourceAccounts(writableAccounts)
-		.filter(account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId)
+		.filter(account => !draft.paymentCreditCardId || !isCryptoAccount(account))
+		.filter(
+			account =>
+				draft.type !== "TRANSFER" ||
+				account.id !== draft.destinationFinancialAccountId ||
+				isCryptoAccount(account),
+		)
 		.toSorted(compareFinancialAccountsByOptionLabel);
 	const transferDestination = writableAccounts.find(
 		item => item.id === draft.destinationFinancialAccountId,
@@ -330,6 +357,7 @@ export function CreateTransactionDialog({
 					currency: draft.currency,
 					fees: draft.fees,
 					originFinancialAccountId,
+					originNetworkId: draft.originNetworkId || null,
 					type: "EXPENSE",
 				});
 				try {
@@ -339,6 +367,7 @@ export function CreateTransactionDialog({
 						bookingCurrency: primaryCurrency(sharedDestination) ?? incomeCurrency,
 						currency: incomeCurrency,
 						destinationFinancialAccountId,
+						destinationNetworkId: draft.destinationNetworkId || null,
 						type: "INCOME",
 					});
 					return { statement: null, transaction: income };
@@ -364,6 +393,7 @@ export function CreateTransactionDialog({
 				date: draft.date,
 				debtSplit: isDebt && !isCryptoAsset(draft.currency) ? debtSplit : undefined,
 				description: description.trim() || undefined,
+				...networkPayload(draft),
 				destinationAmount:
 					draft.type === "TRANSFER" &&
 					draft.destinationAmount &&
@@ -448,6 +478,49 @@ export function CreateTransactionDialog({
 								}
 								counterpartIsPoints={pointsConversion.counterpartIsPoints}
 								counterpartValue={counterpartValue}
+								cryptoSides={{
+									assetKind: sides.assetKind,
+									destinationAssetKind: sides.destinationAssetKind,
+									destinationNetwork:
+										sides.destinationCrypto && draft.type === "TRANSFER"
+											? {
+													label: "Rede de destino",
+													onChange: destinationNetworkId =>
+														setDraft(current => ({
+															...current,
+															destinationNetworkId,
+														})),
+													value: draft.destinationNetworkId,
+												}
+											: undefined,
+									feeAssetKind: sides.feeAssetKind,
+									feeDefaultNetworkId: draft.originNetworkId || undefined,
+									originNetwork:
+										draft.type === "INCOME" && sides.destinationCrypto
+											? {
+													label: "Rede",
+													onChange: destinationNetworkId =>
+														setDraft(current => ({
+															...current,
+															destinationNetworkId,
+														})),
+													value: draft.destinationNetworkId,
+												}
+											: sides.originCrypto
+												? {
+														label:
+															draft.type === "TRANSFER"
+																? "Rede de origem"
+																: "Rede",
+														onChange: originNetworkId =>
+															setDraft(current => ({
+																...current,
+																originNetworkId,
+															})),
+														value: draft.originNetworkId,
+													}
+												: undefined,
+								}}
 								currencyCode={
 									draft.type === "YIELD"
 										? (primaryCurrency(account) ?? draft.currency)
@@ -527,7 +600,7 @@ export function CreateTransactionDialog({
 								time={draft.time}
 								type={draft.type}
 							/>
-							{draft.type === "EXPENSE" ? (
+							{draft.type === "EXPENSE" && !originIsCrypto ? (
 								<CustomSelect
 									autoSelectSingle={false}
 									disabled={payableStatementsQuery.isPending}
@@ -556,6 +629,7 @@ export function CreateTransactionDialog({
 							) : null}
 							{draft.type === "EXPENSE" &&
 							!draft.paymentCreditCardId &&
+							!originIsCrypto &&
 							!isCryptoAsset(draft.currency) &&
 							payableLoans.length > 0 ? (
 								<CustomSelect
@@ -629,7 +703,10 @@ export function CreateTransactionDialog({
 																	? account && accountId !== account.id
 																		? account.id
 																		: current.destinationFinancialAccountId ===
-																			  accountId
+																					accountId &&
+																			  !isCryptoAccount(
+																					findAccount(accountId),
+																			  )
 																			? ""
 																			: current.destinationFinancialAccountId
 																	: "",
@@ -666,7 +743,11 @@ export function CreateTransactionDialog({
 											}))
 										}
 										options={transferDestinationAccounts
-											.filter(account => account.id !== draft.originFinancialAccountId)
+											.filter(
+												account =>
+													account.id !== draft.originFinancialAccountId ||
+													isCryptoAccount(account),
+											)
 											.map(account => ({
 												label: ownerLabel(
 													getFinancialAccountOptionLabel(account),
@@ -680,6 +761,11 @@ export function CreateTransactionDialog({
 										value={draft.destinationFinancialAccountId}
 									/>
 								)}
+							{sidesMessage && (originIsCrypto || sides.destinationCrypto) ? (
+								<p className="text-muted-foreground text-xs" role="status">
+									{sidesMessage}
+								</p>
+							) : null}
 							{sharedTransferOwner ? (
 								<p className="text-muted-foreground text-xs">
 									{sharedTransferOwner} é outra pessoa: será registrada uma saída na conta
@@ -710,6 +796,7 @@ export function CreateTransactionDialog({
 									!fee.name.trim() || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(fee.amount)),
 							) ||
 							!primaryAccountId ||
+							sidesMessage !== null ||
 							(pointsConversion.counterpart !== null &&
 								!/^[+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(counterpartValue)) ||
 							(draft.type === "TRANSFER" &&

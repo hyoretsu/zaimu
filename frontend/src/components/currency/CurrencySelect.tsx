@@ -13,6 +13,7 @@ export function currencyLabel(code: string) {
 
 export function CurrencySelect({
 	allowCrypto = false,
+	assetKind,
 	currencies: allowedCurrencies,
 	value,
 	onValueChange,
@@ -22,6 +23,8 @@ export function CurrencySelect({
 	required = true,
 }: {
 	allowCrypto?: boolean;
+	/** Restricts the options to one kind: crypto sides of a CRYPTO account, fiat for any other account. */
+	assetKind?: "crypto" | "fiat";
 	currencies?: string[];
 	value: string;
 	onValueChange: (value: string) => void;
@@ -32,10 +35,17 @@ export function CurrencySelect({
 }) {
 	const currencies = useCurrencyStore(state => state.currencies);
 	const codes = allowedCurrencies ?? [
-		...new Set([...currencies, ...(allowCrypto ? cryptoAssets.map(asset => asset.code) : [])]),
+		...new Set([
+			...currencies,
+			...(allowCrypto || assetKind === "crypto" ? cryptoAssets.map(asset => asset.code) : []),
+		]),
 	];
 	const options = codes
-		.filter(code => allowCrypto || !isCryptoAsset(code))
+		.filter(code =>
+			assetKind
+				? (assetKind === "crypto") === isCryptoAsset(code)
+				: allowCrypto || !isCryptoAsset(code),
+		)
 		.map(value => ({ keywords: [value], label: currencyLabel(value), value }));
 	return (
 		<CustomSelect
@@ -43,7 +53,10 @@ export function CurrencySelect({
 			label={label}
 			onValueChange={onValueChange}
 			options={options}
-			placeholder={placeholder ?? (allowCrypto ? "Ex: BTC - Bitcoin" : "Ex: US$ - Dólar americano")}
+			placeholder={
+				placeholder ??
+				(allowCrypto || assetKind === "crypto" ? "Ex: BTC - Bitcoin" : "Ex: US$ - Dólar americano")
+			}
 			required={required}
 			searchable
 			value={value}
