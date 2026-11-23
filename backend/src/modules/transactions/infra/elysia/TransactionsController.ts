@@ -47,6 +47,11 @@ import {
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import { areTransferSuggestionTimesCompatible } from "~/modules/transaction-imports/domain/transfer-suggestions";
 import { listTransactionsPage } from "~/modules/transactions/application/list-transactions-page";
+import {
+	resolveAssetKind,
+	resolveTransactionNetworks,
+	type TransactionKind,
+} from "~/modules/transactions/application/transaction-networks";
 import { transferCandidatePairs } from "~/modules/transactions/application/transfer-candidate-pairs";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
@@ -62,12 +67,15 @@ import {
 	withTransaction,
 } from "~/shared/infra/sql";
 
+const NetworkIdDTO = t.String({ maxLength: 36, minLength: 1 });
 const AssetCodeDTO = t.String({ pattern: "^[A-Za-z0-9]{2,12}$" });
 const AssetAmountDTO = t.String({ pattern: "^\\d{1,20}(\\.\\d{1,18})?$" });
 const AssetFeeDTO = t.Object({
 	amount: AssetAmountDTO,
 	assetCode: t.Optional(AssetCodeDTO),
 	name: t.String({ maxLength: 100, minLength: 1 }),
+	/** Required when the fee is paid in a crypto asset: the network of the origin holding it debits. */
+	networkId: t.Optional(t.Nullable(NetworkIdDTO)),
 	type: t.Union([t.Literal("FIXED"), t.Literal("PERCENTAGE")]),
 });
 const transactionColumns = [
@@ -94,9 +102,25 @@ const transactionColumns = [
 	"recurrenceOccurrenceDate",
 	"originFinancialAccountId",
 	"destinationFinancialAccountId",
+	"originNetworkId",
+	"destinationNetworkId",
 	"createdAt",
 	"updatedAt",
 ] as const;
+
+/** Account and network that book the principal: the destination for income or when there is no origin. */
+function bookingSide(side: {
+	destinationAccountId?: string | null;
+	destinationNetworkId?: string | null;
+	originAccountId?: string | null;
+	originNetworkId?: string | null;
+	type: string;
+}) {
+	const onDestination = side.type === "INCOME" || !side.originAccountId;
+	return onDestination
+		? { accountId: side.destinationAccountId, networkId: side.destinationNetworkId }
+		: { accountId: side.originAccountId, networkId: side.originNetworkId };
+}
 
 /** Date-only columns arrive as `YYYY-MM-DD`; the API contract keeps serializing them as UTC-midnight instants. */
 const withDateInstants = <Row extends { date: string; recurrenceOccurrenceDate: string | null }>(
@@ -504,7 +528,7 @@ export const TransactionsController = new Elysia({
 			const cached = await distributedCache.remember(
 				userId,
 				"transactions:list",
-				viewCacheParameters(view, { format: 6, ...query }),
+				viewCacheParameters(view, { format: 7, ...query }),
 				async () => {
 					const check = (table: "Category" | "FinancialAccount", id: string) =>
 						view.includeShared
@@ -547,7 +571,7 @@ export const TransactionsController = new Elysia({
 			const cached = await distributedCache.remember(
 				userId,
 				`transactions:detail:${params.id}`,
-				viewCacheParameters(view, { format: 4 }),
+				viewCacheParameters(view, { format: 5 }),
 				async () => {
 					const [scoped] = await queryRaw<{ access: "EDIT" | "OWNER" | "VIEW"; ownerId: string }>(
 						`SELECT t."userId" AS "ownerId", ${accessSql("t", "Transaction", scopeParams)} AS "access" FROM "Transaction" t WHERE t."id"=$3 AND ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}`,
@@ -565,13 +589,16 @@ export const TransactionsController = new Elysia({
 					await ensureCurrencyRates(
 						transaction.date,
 						transaction.currency,
-						await financialAccountCurrency(
-							(transaction.type === "INCOME"
-								? transaction.destinationFinancialAccountId
-								: transaction.originFinancialAccountId) ??
-								transaction.destinationFinancialAccountId,
-							transaction.bookingCurrency,
-						),
+						// Crypto sides are denominated in the booked asset itself; reads never declare holdings.
+						transaction.originNetworkId || transaction.destinationNetworkId
+							? transaction.bookingCurrency
+							: await financialAccountCurrency(
+									(transaction.type === "INCOME"
+										? transaction.destinationFinancialAccountId
+										: transaction.originFinancialAccountId) ??
+										transaction.destinationFinancialAccountId,
+									transaction.bookingCurrency,
+								),
 					);
 					const [tagsByTransaction, debtSplit] = await Promise.all([
 						getTagsByEntity(tagEntityType.transaction, [transaction.id]),
@@ -671,12 +698,14 @@ export const TransactionsController = new Elysia({
 				else
 					await assertBalanceAccountOwnership(originFinancialAccountId, actor, {
 						allowCashback: (body.type ?? "EXPENSE") === "EXPENSE" || body.type === "TRANSFER",
+						allowCrypto: true,
 						allowPoints: (body.type ?? "EXPENSE") !== "INCOME",
 					});
 			}
 			if (body.destinationFinancialAccountId) {
 				await assertBalanceAccountOwnership(body.destinationFinancialAccountId, actor, {
 					allowCashback: (body.type ?? "EXPENSE") === "INCOME",
+					allowCrypto: true,
 					allowPoints: (body.type ?? "EXPENSE") === "INCOME" || body.type === "TRANSFER",
 				});
 			}
@@ -731,6 +760,15 @@ export const TransactionsController = new Elysia({
 						409,
 					);
 			}
+			const originNetworkId = body.originNetworkId ?? null;
+			const destinationNetworkId = body.destinationNetworkId ?? null;
+			const booking = bookingSide({
+				destinationAccountId: body.destinationFinancialAccountId,
+				destinationNetworkId,
+				originAccountId: originFinancialAccountId,
+				originNetworkId,
+				type: body.type ?? "EXPENSE",
+			});
 			const money = await resolveAssetFinancialMoney({
 				amount: body.amount,
 				currency: body.currency,
@@ -741,15 +779,11 @@ export const TransactionsController = new Elysia({
 						? [{ amount: body.feeAmount, name: body.feeDescription ?? "Taxa", type: "FIXED" }]
 						: []),
 				targetCurrency: await financialAccountCurrency(
-					(body.type === "INCOME"
-						? body.destinationFinancialAccountId
-						: originFinancialAccountId) ?? body.destinationFinancialAccountId,
+					booking.accountId ?? body.destinationFinancialAccountId,
 					body.bookingCurrency ?? body.currency,
+					{ networkId: booking.networkId, userId: actor },
 				),
 			});
-			for (const fee of money.fees)
-				if (fee.assetCode && fee.assetCode !== money.bookingCurrency && originFinancialAccountId)
-					await financialAccountCurrency(originFinancialAccountId, fee.assetCode);
 			const explicitSides =
 				(await isPointsAccount(originFinancialAccountId)) ||
 				(Boolean(originFinancialAccountId) &&
@@ -763,6 +797,11 @@ export const TransactionsController = new Elysia({
 					? await financialAccountCurrency(
 							body.destinationFinancialAccountId,
 							body.destinationCurrency,
+							{
+								defaultAsset: money.bookingCurrency,
+								networkId: destinationNetworkId,
+								userId: actor,
+							},
 						)
 					: null,
 				explicitSides,
@@ -773,6 +812,20 @@ export const TransactionsController = new Elysia({
 			});
 			if (isCryptoAsset(money.bookingCurrency) && (body.debtSplit || body.matchDebtEventId))
 				throw new HttpException("Dívidas exigem ativo fiat", 400);
+			const networks = await resolveTransactionNetworks({
+				bookingCurrency: money.bookingCurrency,
+				currency: money.currency,
+				destinationAccountId: body.destinationFinancialAccountId,
+				destinationCurrency: sides.destinationCurrency,
+				destinationNetworkId,
+				fees: money.fees,
+				fiatOnly: Boolean(body.paymentCreditCardId || body.recurrenceId),
+				originAccountId: originFinancialAccountId,
+				originNetworkId,
+				type: body.type ?? "EXPENSE",
+				userId: actor,
+			});
+			await declareFiatFeeAssets(originFinancialAccountId, money.fees);
 			await lockPaymentResources(body.paymentCreditCardId, originFinancialAccountId);
 			let transaction = await findExistingOccurrence();
 			let wasCreated = false;
@@ -790,11 +843,13 @@ export const TransactionsController = new Elysia({
 								destinationAmount: nullableNumeric<38, 18>(sides.destinationAmount),
 								destinationCurrency: sides.destinationCurrency,
 								destinationFinancialAccountId: body.destinationFinancialAccountId,
+								destinationNetworkId: networks.destinationNetworkId,
 								exchangeRate: nullableNumeric<38, 18>(money.exchangeRate),
 								fees: money.fees.map(fee => ({ ...fee })),
 								isHidden: body.isHidden ?? false,
 								originalAmount: numeric<38, 18>(money.originalAmount),
 								originFinancialAccountId,
+								originNetworkId: networks.originNetworkId,
 								paymentAmount: nullableNumeric<38, 18>(sides.paymentAmount),
 								paymentCreditCardId: body.paymentCreditCardId,
 								paymentCurrency: sides.paymentCurrency,
@@ -888,12 +943,14 @@ export const TransactionsController = new Elysia({
 				destinationAmount: t.Optional(AssetAmountDTO),
 				destinationCurrency: t.Optional(AssetCodeDTO),
 				destinationFinancialAccountId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
+				destinationNetworkId: t.Optional(t.Nullable(NetworkIdDTO)),
 				feeAmount: t.Optional(AssetAmountDTO),
 				feeDescription: t.Optional(t.String({ maxLength: 100 })),
 				fees: t.Optional(t.Array(AssetFeeDTO, { maxItems: 20 })),
 				isHidden: t.Optional(t.Boolean()),
 				matchDebtEventId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				originFinancialAccountId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
+				originNetworkId: t.Optional(t.Nullable(NetworkIdDTO)),
 				paymentAmount: t.Optional(AssetAmountDTO),
 				paymentCreditCardId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				recurrenceId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
@@ -956,11 +1013,13 @@ export const TransactionsController = new Elysia({
 			if (originFinancialAccountId)
 				await assertBalanceAccountOwnership(originFinancialAccountId, userId, {
 					allowCashback: transactionType === "EXPENSE" || transactionType === "TRANSFER",
+					allowCrypto: true,
 					allowPoints: transactionType !== "INCOME",
 				});
 			if (destinationFinancialAccountId)
 				await assertBalanceAccountOwnership(destinationFinancialAccountId, userId, {
 					allowCashback: transactionType === "INCOME",
+					allowCrypto: true,
 					allowPoints: transactionType === "INCOME" || transactionType === "TRANSFER",
 				});
 			if (
@@ -978,7 +1037,22 @@ export const TransactionsController = new Elysia({
 			}
 			if (body.storeName) await resolveStore(userId, body.storeName);
 
+			// Clearing an account clears its network unless the caller says otherwise.
+			const originNetworkId =
+				body.originNetworkId !== undefined
+					? body.originNetworkId
+					: body.originFinancialAccountId === null
+						? null
+						: existing.originNetworkId;
+			const destinationNetworkId =
+				body.destinationNetworkId !== undefined
+					? body.destinationNetworkId
+					: body.destinationFinancialAccountId === null
+						? null
+						: existing.destinationNetworkId;
 			const moneyChanged =
+				body.originNetworkId !== undefined ||
+				body.destinationNetworkId !== undefined ||
 				body.amount !== undefined ||
 				body.currency !== undefined ||
 				body.bookingCurrency !== undefined ||
@@ -988,6 +1062,13 @@ export const TransactionsController = new Elysia({
 				body.originFinancialAccountId !== undefined ||
 				body.destinationFinancialAccountId !== undefined ||
 				body.type !== undefined;
+			const booking = bookingSide({
+				destinationAccountId: destinationFinancialAccountId,
+				destinationNetworkId,
+				originAccountId: originFinancialAccountId,
+				originNetworkId,
+				type: transactionType,
+			});
 			const money = moneyChanged
 				? await resolveAssetFinancialMoney({
 						amount: body.amount ?? String(existing.originalAmount ?? existing.amount),
@@ -1007,17 +1088,12 @@ export const TransactionsController = new Elysia({
 									: []
 								: (existing.fees as never)),
 						targetCurrency: await financialAccountCurrency(
-							(transactionType === "INCOME"
-								? destinationFinancialAccountId
-								: originFinancialAccountId) ?? destinationFinancialAccountId,
+							booking.accountId ?? destinationFinancialAccountId,
 							body.bookingCurrency ?? existing.bookingCurrency,
+							{ networkId: booking.networkId, userId: actor },
 						),
 					})
 				: undefined;
-			if (money && originFinancialAccountId)
-				for (const fee of money.fees)
-					if (fee.assetCode && fee.assetCode !== money.bookingCurrency)
-						await financialAccountCurrency(originFinancialAccountId, fee.assetCode);
 			const paymentCreditCardId =
 				body.paymentCreditCardId !== undefined
 					? body.paymentCreditCardId
@@ -1044,6 +1120,11 @@ export const TransactionsController = new Elysia({
 							? await financialAccountCurrency(
 									destinationFinancialAccountId,
 									body.destinationCurrency ?? existing.destinationCurrency ?? undefined,
+									{
+										defaultAsset: money?.bookingCurrency ?? existing.bookingCurrency,
+										networkId: destinationNetworkId,
+										userId: actor,
+									},
 								)
 							: null,
 						explicitSides:
@@ -1067,6 +1148,22 @@ export const TransactionsController = new Elysia({
 				(body.debtSplit || body.matchDebtEventId)
 			)
 				throw new HttpException("Dívidas exigem ativo fiat", 400);
+			const networks = sidesChanged
+				? await resolveTransactionNetworks({
+						bookingCurrency: money?.bookingCurrency ?? existing.bookingCurrency,
+						currency: money?.currency ?? existing.currency,
+						destinationAccountId: destinationFinancialAccountId,
+						destinationCurrency: sides?.destinationCurrency ?? existing.destinationCurrency,
+						destinationNetworkId,
+						fees: (money?.fees ?? existing.fees ?? []) as never,
+						fiatOnly: Boolean(paymentCreditCardId || existing.recurrenceId),
+						originAccountId: originFinancialAccountId,
+						originNetworkId,
+						type: transactionType as TransactionKind,
+						userId: actor,
+					})
+				: undefined;
+			if (money) await declareFiatFeeAssets(originFinancialAccountId, money.fees);
 			// Record history for changed fields
 			const historyEntries: Array<{
 				transactionId: string;
@@ -1142,6 +1239,10 @@ export const TransactionsController = new Elysia({
 					}),
 					...(body.destinationFinancialAccountId !== undefined && {
 						destinationFinancialAccountId: body.destinationFinancialAccountId,
+					}),
+					...(networks && {
+						destinationNetworkId: networks.destinationNetworkId,
+						originNetworkId: networks.originNetworkId,
 					}),
 					updatedAt: new Date(),
 				})
@@ -1233,12 +1334,14 @@ export const TransactionsController = new Elysia({
 				destinationFinancialAccountId: t.Optional(
 					t.Nullable(t.String({ maxLength: 36, minLength: 1 })),
 				),
+				destinationNetworkId: t.Optional(t.Nullable(NetworkIdDTO)),
 				feeAmount: t.Optional(AssetAmountDTO),
 				feeDescription: t.Optional(t.String({ maxLength: 100 })),
 				fees: t.Optional(t.Array(AssetFeeDTO, { maxItems: 20 })),
 				isHidden: t.Optional(t.Boolean()),
 				matchDebtEventId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				originFinancialAccountId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
+				originNetworkId: t.Optional(t.Nullable(NetworkIdDTO)),
 				paymentAmount: t.Optional(AssetAmountDTO),
 				paymentCreditCardId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 				storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
@@ -1306,6 +1409,17 @@ export const TransactionsController = new Elysia({
 			}),
 		},
 	);
+
+/** Fiat fees in another currency than the booked one are declared lazily on the (non-crypto) origin account. */
+async function declareFiatFeeAssets(
+	originAccountId: string | null | undefined,
+	fees: readonly { assetCode?: string }[],
+) {
+	if (!originAccountId) return;
+	for (const fee of fees)
+		if (fee.assetCode && (await resolveAssetKind(fee.assetCode)) === "FIAT")
+			await financialAccountCurrency(originAccountId, fee.assetCode);
+}
 
 async function lockPaymentResources(cardId: string | null | undefined, accountId: string | null | undefined) {
 	if (cardId)

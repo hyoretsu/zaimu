@@ -12,7 +12,11 @@ import {
 import { businessNow } from "@zaimu/finance/time-zone";
 import { resolveTransactionMoneySides } from "@zaimu/finance/transaction-money";
 import { assertFiatHolding, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
-import { assertBalanceAccountOwnership, assertCreditCardOwnership } from "~/modules/auth";
+import {
+	assertBalanceAccountOwnership,
+	assertCreditCardOwnership,
+	assertNotCryptoAccount,
+} from "~/modules/auth";
 import type { ViewContext } from "~/modules/auth/view-context";
 import {
 	assertTagOwnership,
@@ -230,6 +234,8 @@ export async function saveRecurrence(
 			...input,
 			debtSplit: input.debtSplit === undefined ? existingSplit : input.debtSplit,
 		} as RecurrenceBody;
+		await assertNotCryptoAccount(next.originFinancialAccountId);
+		await assertNotCryptoAccount(next.destinationFinancialAccountId);
 		const accountId =
 			next.movement === "INCOME" ? next.destinationFinancialAccountId : next.originFinancialAccountId;
 		const linkedCurrency =
