@@ -41,7 +41,7 @@ import { validateTags } from "./tags";
 import { cachedYieldCalendar } from "./yield-calendar";
 
 const DB_NAME = "zaimu-local";
-const DB_VERSION = 19;
+const DB_VERSION = 20;
 /** Version that keyed holdings, adjustments and transaction sides by crypto network. */
 const NETWORK_SCHEMA_VERSION = 19;
 
@@ -184,6 +184,9 @@ async function openLocalDb(): Promise<IDBDatabase> {
 					};
 				if (domain === "transactions" && !store.indexNames.contains("ownerDate"))
 					store.createIndex("ownerDate", ["ownerKey", "data.date", "localId"]);
+				// Card books only need the payments of their own card; rows without one are not indexed.
+				if (domain === "transactions" && !store.indexNames.contains("ownerPaymentCard"))
+					store.createIndex("ownerPaymentCard", ["ownerKey", "data.paymentCreditCardId"]);
 				// Point lookups of everything linked to one recurrence; rows without a recurrence are not indexed.
 				if (
 					(domain === "transactions" || domain === "recurrenceOccurrences") &&
@@ -312,6 +315,31 @@ export async function getByRecurrenceId<T>(
 			)) as LocalData<T>[]
 		).filter(item => !item.deleted);
 	});
+}
+
+/** Rows of a transactions store paying one credit card, via `ownerPaymentCard` (scan when the index is missing). */
+async function paymentRowsOfCard(
+	store: IDBObjectStore,
+	owner: StorageOwner,
+	cardId: string,
+): Promise<LocalData<Transaction>[]> {
+	const rows = (await requestResult(
+		store.indexNames.contains("ownerPaymentCard")
+			? store.index("ownerPaymentCard").getAll([owner, cardId])
+			: store.index("ownerKey").getAll(owner),
+	)) as LocalData<Transaction>[];
+	return rows.filter(row => !row.deleted && row.data.paymentCreditCardId === cardId);
+}
+
+/** Live transactions paying one credit card, without reading every transaction of the owner. */
+export async function getPaymentsOfCreditCard(
+	cardId: string,
+	ownerKey?: StorageOwner,
+): Promise<LocalData<Transaction>[]> {
+	const owner = requireOwner(ownerKey);
+	return runTransaction(scopedStoreName("transactions"), "readonly", store =>
+		paymentRowsOfCard(store, owner, cardId),
+	);
 }
 
 export async function getAllWithTombstones<T>(
@@ -1069,16 +1097,13 @@ export async function mutateLocalCreditBook<T>(
 				accountRow?.data.institutionProfileChanges,
 			).workingDueDate,
 		});
-		const transactions = (await requestResult(
-			tx.objectStore("scoped-transactions").index("ownerKey").getAll(owner),
-		)) as LocalData<Transaction>[];
-		book.payments = transactions
-			.filter(row => !row.deleted && row.data.paymentCreditCardId === cardId)
-			.map(row => ({
+		book.payments = (await paymentRowsOfCard(tx.objectStore("scoped-transactions"), owner, cardId)).map(
+			row => ({
 				amount: cardPaymentAmount(row.data, book.card.currency),
 				date: row.data.date.slice(0, 10),
 				id: row.data.id,
-			}));
+			}),
+		);
 		const oldPolicy = book.card.refundPolicy;
 		const previousBook = structuredClone(book);
 		const result = operation(book);
@@ -1227,17 +1252,14 @@ export async function transferLocalCreditBookPurchase(
 			Object.assign(source, { ...structuredClone(sourceRow.data), card: source.card });
 		if (destinationRow && !destinationRow.deleted)
 			Object.assign(destination, { ...structuredClone(destinationRow.data), card: destination.card });
-		const transactions = (await requestResult(
-			tx.objectStore("scoped-transactions").index("ownerKey").getAll(owner),
-		)) as LocalData<Transaction>[];
 		for (const book of [source, destination])
-			book.payments = transactions
-				.filter(row => !row.deleted && row.data.paymentCreditCardId === book.card.id)
-				.map(row => ({
-					amount: cardPaymentAmount(row.data, book.card.currency),
-					date: row.data.date.slice(0, 10),
-					id: row.data.id,
-				}));
+			book.payments = (
+				await paymentRowsOfCard(tx.objectStore("scoped-transactions"), owner, book.card.id)
+			).map(row => ({
+				amount: cardPaymentAmount(row.data, book.card.currency),
+				date: row.data.date.slice(0, 10),
+				id: row.data.id,
+			}));
 		moveBookPurchase(source, destination, purchaseId);
 		update(destination, cardRow.data);
 		materializeBookInstallments(source, asOf);
@@ -1292,7 +1314,7 @@ export async function readLocalCreditBook(
 	const [stored, cardRow, transactions] = await Promise.all([
 		localCreditBooks.getById(cardId, owner),
 		localCreditCards.getById(cardId, owner),
-		preloadedTransactions ?? localTransactions.getAll(owner),
+		preloadedTransactions ?? getPaymentsOfCreditCard(cardId, owner),
 	]);
 	if (!cardRow || cardRow.deleted) throw new Error("Cartão não encontrado");
 	const card = cardRow.data;

@@ -663,3 +663,9 @@ Próxima etapa: validar fallback de cache e persistência incremental contra reg
 
 - Causa: quatro módulos alcançáveis da entrada (`query-tags`, `tax-catalog`, `stores/currency`, `use-open-finance`/`api/open-finance`) importavam o barrel `@/lib/api`, que reexporta `generated/api/index.ts` com os 256 clientes; o grafo estático ligava a entrada a todos e o chunk `api` (651 kB, 87 kB gzip) era pré-carregado. Agora importam diretamente os módulos usados (`generated/api/clients/*`, `hooks/*/useGet*` para as chaves de query).
 - Antes/depois (`vite build`, arquivos de index.html: JS+CSS): 1.667 kB bruto → 1.119 kB (-33%); gzip -9 ~382 kB → ~330 kB. Chunk `api` (549 kB) passa a ser carregado sob demanda. Não medido em rede/LCP real.
+
+### Frontend: índice de pagamentos por cartão no IndexedDB visitante (perf-b4, 2026-11-23)
+
+- `readLocalCreditBook` e as transações de mover compra/atualizar livro liam todas as transações do proprietário (`ownerKey.getAll`) e filtravam `paymentCreditCardId` em memória, uma vez por cartão. `DB_VERSION` 20 cria o índice `ownerPaymentCard` (`[ownerKey, data.paymentCreditCardId]`); leituras usam `getPaymentsOfCreditCard`/`paymentRowsOfCard`, com varredura de fallback se o índice faltar (banco avançado pela limpeza de stores aposentados). Leituras que já recebem as transações pré-carregadas (dashboard, faturas) não mudam.
+- Antes/depois: leitura por cartão passa de O(transações do proprietário) para O(pagamentos do cartão); teste cobre upgrade v19→v20, exclusão de linhas apagadas e isolamento de proprietário. Sem medição de tempo em 100 mil registros nesta máquina (load ~36). Pendente: telas de transações/dashboard visitante ainda leem tudo porque saldos diários exigem todos os movimentos (cálculo integral, candidato a worker incremental).
+- Falha preexistente: `dataService.test.ts` "statement day approval…" falha igualmente antes e depois destas mudanças.
