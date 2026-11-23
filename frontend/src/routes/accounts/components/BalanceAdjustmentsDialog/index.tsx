@@ -118,7 +118,49 @@ export function BalanceAdjustmentsDialog({
 				}}
 			/>
 		) : null;
-	return (
+	// The account dialog must not nest in the list dialog: a nested dialog stays closed while its owner is closed.
+	const accountDialog =
+		open && accountId !== null ? (
+			<AccountAdjustmentsDialog
+				entries={groups.find(([id]) => id === accountId)?.[1] ?? []}
+				error={adjustmentsQuery.isError || accountsQuery.isError}
+				isPending={id => !!pending[`${identity}:balance-adjustment:${id}`]}
+				loading={adjustmentsQuery.isPending || accountsQuery.isPending}
+				name={
+					(account ? getFinancialAccountOptionLabel(account) : undefined) ??
+					accountNames.get(accountId) ??
+					groups.find(([id]) => id === accountId)?.[1][0]?.name ??
+					"Conta"
+				}
+				onAdd={() => {
+					setRecoveredDraft({
+						adjustment: null,
+						balance: "",
+						date: getLocalDateKey(),
+						financialAccountId: accountId,
+					});
+					setEditing("new");
+				}}
+				onClose={() => {
+					setAccountId(null);
+					if (account) {
+						setEditing(null);
+						setRecoveredDraft(null);
+						onOpenChange(false);
+					}
+				}}
+				onEdit={adjustment => {
+					setRecoveredDraft(null);
+					setEditing(adjustment);
+				}}
+				onRemove={remove}
+			>
+				{form}
+			</AccountAdjustmentsDialog>
+		) : (
+			form
+		);
+	const listDialog = (
 		<Dialog
 			onOpenChange={value => {
 				if (!value) {
@@ -192,46 +234,14 @@ export function BalanceAdjustmentsDialog({
 					</Button>
 				</DialogFooter>
 			</DialogContent>
-			{open && accountId !== null ? (
-				<AccountAdjustmentsDialog
-					entries={groups.find(([id]) => id === accountId)?.[1] ?? []}
-					error={adjustmentsQuery.isError || accountsQuery.isError}
-					isPending={id => !!pending[`${identity}:balance-adjustment:${id}`]}
-					loading={adjustmentsQuery.isPending || accountsQuery.isPending}
-					name={
-						(account ? getFinancialAccountOptionLabel(account) : undefined) ??
-						accountNames.get(accountId) ??
-						groups.find(([id]) => id === accountId)?.[1][0]?.name ??
-						"Conta"
-					}
-					onAdd={() => {
-						setRecoveredDraft({
-							adjustment: null,
-							balance: "",
-							date: getLocalDateKey(),
-							financialAccountId: accountId,
-						});
-						setEditing("new");
-					}}
-					onClose={() => {
-						setAccountId(null);
-						if (account) {
-							setEditing(null);
-							setRecoveredDraft(null);
-							onOpenChange(false);
-						}
-					}}
-					onEdit={adjustment => {
-						setRecoveredDraft(null);
-						setEditing(adjustment);
-					}}
-					onRemove={remove}
-				>
-					{form}
-				</AccountAdjustmentsDialog>
-			) : (
-				form
-			)}
 		</Dialog>
+	);
+	return account ? (
+		accountDialog
+	) : (
+		<>
+			{listDialog}
+			{accountDialog}
+		</>
 	);
 }
