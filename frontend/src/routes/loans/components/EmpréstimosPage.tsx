@@ -79,6 +79,13 @@ export function EmpréstimosPage() {
 			<PageHeader
 				actions={[
 					{
+						disabled: createPending,
+						icon: LuPlus,
+						label: "Adicionar empréstimo",
+						onClick: () => setCreateOpen(true),
+						variant: "default",
+					},
+					{
 						icon: LuChartNoAxesCombined,
 						label: "Planejar antecipações",
 						onClick: () => setPlannerOpen(true),
@@ -90,13 +97,6 @@ export function EmpréstimosPage() {
 						onClick: () =>
 							void navigate({ search: { from: "loans" }, to: "/tools/loan-comparison" }),
 						variant: "outline",
-					},
-					{
-						disabled: createPending,
-						icon: LuPlus,
-						label: "Adicionar empréstimo",
-						onClick: () => setCreateOpen(true),
-						variant: "default",
 					},
 				]}
 				backTo="/more"

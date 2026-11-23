@@ -160,6 +160,12 @@ export function CreditCardsPage() {
 			<PageHeader
 				actions={[
 					{
+						icon: LuPlus,
+						label: "Novo cartão",
+						onClick: () => setIsCreateCardOpen(true),
+						variant: "default",
+					},
+					{
 						disabled: !cards.data?.length,
 						icon: LuCreditCard,
 						label: "Nova compra",
@@ -181,12 +187,6 @@ export function CreditCardsPage() {
 						icon: LuLightbulb,
 						label: "Sugerir à equipe",
 						onClick: () => setIsSuggestionOpen(true),
-					},
-					{
-						icon: LuPlus,
-						label: "Novo cartão",
-						onClick: () => setIsCreateCardOpen(true),
-						variant: "default",
 					},
 				]}
 				description="Acompanhe limite, previsão de fatura e parcelamentos."

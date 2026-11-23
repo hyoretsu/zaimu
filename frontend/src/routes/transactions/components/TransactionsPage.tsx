@@ -336,13 +336,13 @@ export function TransactionsPage() {
 		<PageContainer className="space-y-6">
 			<PageHeader
 				actions={[
-					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
 					{
 						icon: HiPlus,
 						label: "Adicionar",
 						onClick: () => setIsModalOpen(true),
 						variant: "default",
 					},
+					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
 				]}
 				description="Acompanhe entradas, saídas, transferências e rendimentos."
 				title="Transações"

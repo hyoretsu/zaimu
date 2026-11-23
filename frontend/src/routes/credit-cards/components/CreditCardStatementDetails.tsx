@@ -552,6 +552,11 @@ export function CreditCardStatementDetails({
 							: [
 									{ icon: LuPlus, label: "Nova compra", onClick: onAddPurchase },
 									{
+										icon: LuSlidersHorizontal,
+										label: "Ajustar cartão",
+										onClick: () => setIsAdjustingCard(true),
+									},
+									{
 										icon: LuFileUp,
 										label: "Importar fatura",
 										onClick: () => setIsImportOpen(true),
@@ -570,11 +575,6 @@ export function CreditCardStatementDetails({
 											setRecoveredAction(null);
 											setEditingStatement(true);
 										},
-									},
-									{
-										icon: LuSlidersHorizontal,
-										label: "Ajustar cartão",
-										onClick: () => setIsAdjustingCard(true),
 									},
 								]
 					}
