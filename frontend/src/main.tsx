@@ -8,6 +8,7 @@ import { TooltipProvider } from "@/components/ui/Tooltip";
 import { configureModalRecoveryNavigation } from "@/lib/background-modal-actions";
 import { initializeDeepLinks } from "@/lib/deep-links";
 import { configureMutationInvalidation } from "@/lib/mutation-cache";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { configureQueryTags } from "@/lib/query-tags";
 import { telemetry } from "./lib/observability";
 import { parseViewSearch, stringifyViewSearch } from "./lib/view-state";
@@ -22,7 +23,7 @@ queryClient.setDefaultOptions({
 	mutations: { retry: 0 },
 	queries: {
 		refetchOnWindowFocus: true,
-		retry: 2,
+		retry: shouldRetryQuery,
 		staleTime: 1000 * 60 * 5,
 	},
 });
