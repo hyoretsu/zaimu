@@ -69,7 +69,8 @@ export function PaymentSuggestionForm({
 			!Number.isFinite(Number(amount)) ||
 			!(Number(amount) > 0) ||
 			!accounts.data?.some(
-				account => account.id === accountId && !["CREDIT_CARD", "REWARDS"].includes(account.type),
+				account =>
+					account.id === accountId && !["CREDIT_CARD", "REWARDS", "CRYPTO"].includes(account.type),
 			) ||
 			!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
 			!Number.isFinite(parsedDate.getTime()) ||
@@ -210,7 +211,10 @@ export function PaymentSuggestionForm({
 									setAttemptId(crypto.randomUUID());
 								}}
 								options={(accounts.data ?? [])
-									.filter(account => !["CREDIT_CARD", "REWARDS"].includes(account.type))
+									.filter(
+										account =>
+											!["CREDIT_CARD", "REWARDS", "CRYPTO"].includes(account.type),
+									)
 									.map(account => ({
 										label: getFinancialAccountOptionLabel(account),
 										value: account.id,
