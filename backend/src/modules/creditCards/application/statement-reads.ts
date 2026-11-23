@@ -35,7 +35,7 @@ const replacements: [fragment: string, sql: string][] = [
 		`SELECT i.* FROM "CreditInstallmentRecord" i WHERE i."purchaseId" = ANY(${cardPurchaseIds})`,
 	],
 ];
-const readBook = (userId: string, cardId: string) =>
+export const readStatementBook = (userId: string, cardId: string) =>
 	loadCreditBook(
 		async (text, values) => {
 			if (text.includes('FROM "CreditBookTombstone"')) return [];
@@ -56,7 +56,7 @@ export async function readProjectedStatementBook(
 ) {
 	const owner = await resolveCardOwner(view, cardId);
 	const [book, inputs] = await Promise.all([
-		readBook(owner, cardId),
+		readStatementBook(owner, cardId),
 		readRecurrenceProjectionInputs(owner, cardId),
 	]);
 	return { book, projected: await projectRecurringCreditBook(book, undefined, inputs) };

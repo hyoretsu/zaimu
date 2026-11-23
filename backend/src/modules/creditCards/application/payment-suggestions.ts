@@ -11,9 +11,10 @@ import { accountIdScopeSql, scopeValues } from "~/modules/sharing/application/sh
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction, withTransaction } from "~/shared/infra/sql";
 import { hasPaymentBalance } from "../domain/statement-balance";
-import { loadCreditBook, readCreditBook } from "./normalized-credit-book";
+import { loadCreditBook } from "./normalized-credit-book";
 import { presentSuggestedPayment } from "./present-suggested-payment";
 import { recalculateStatementPayments } from "./statement-payments";
+import { readStatementBook } from "./statement-reads";
 
 export async function getPaymentSuggestions(userId: string, view: ViewContext = ownView(userId)) {
 	const cards = await queryRaw<{ id: string; paymentAccountId: string; cardName: string; ownerId: string }>(
@@ -30,7 +31,7 @@ WHERE ${accountIdScopeSql(view, 'c."financialAccountId"', { actor: "$1", owners:
 	return (
 		await Promise.all(
 			cards.map(async card =>
-				pendingStatementPayments(await readCreditBook(userId, card.id, false, view)).map(row => ({
+				pendingStatementPayments(await readStatementBook(card.ownerId, card.id)).map(row => ({
 					...row,
 					cardName: card.cardName,
 					financialAccountId: card.paymentAccountId,
