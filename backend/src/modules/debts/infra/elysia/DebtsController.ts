@@ -4,6 +4,7 @@ import { requireUserId } from "~/modules/auth";
 import { assertSupportedCurrency, defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import {
 	createDebtEvent,
+	findOrCreatePerson,
 	getAccessibleDebtEvent,
 	getOwnedDebtPerson,
 	normalizeDebtPersonName,
@@ -51,40 +52,6 @@ const isDebtEventCursor = (value: unknown): value is DebtEventCursor => {
 		(candidate.date === null || typeof candidate.date === "string") && typeof candidate.id === "string"
 	);
 };
-
-async function findOrCreatePerson(userId: string, name: string) {
-	const displayName = name.trim().replace(/\s+/g, " ");
-	if (!displayName) throw new HttpException("Informe o nome da pessoa", 400);
-	const normalizedName = normalizeDebtPersonName(displayName);
-	const existing = await queryFirst(
-		db.sql.public.DebtPerson.select("id", "name", "normalizedName", "connectionId", "hiddenAt")
-			.where((fields, functions) =>
-				functions.and(
-					functions.eq(fields.userId, userId),
-					functions.eq(fields.normalizedName, normalizedName),
-				),
-			)
-			.limit(1)
-			.build(),
-	);
-	if (existing) {
-		if (existing.hiddenAt) {
-			await executeStatement(
-				db.sql.public.DebtPerson.update({ hiddenAt: null, updatedAt: new Date() })
-					.where((fields, functions) => functions.eq(fields.id, existing.id))
-					.build(),
-			);
-		}
-		return { ...existing, hiddenAt: null };
-	}
-	const person = await queryFirst(
-		db.sql.public.DebtPerson.insert([{ name: displayName, normalizedName, userId }])
-			.returning("id", "name", "normalizedName", "connectionId", "hiddenAt")
-			.build(),
-	);
-	if (!person) throw new HttpException("Pessoa não criada", 500);
-	return person;
-}
 
 async function getConnection(connectionId: string | null | undefined) {
 	if (!connectionId) return undefined;
