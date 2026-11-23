@@ -49,13 +49,13 @@ export function CreditCardOverviewCard({
 				</div>
 				<div className="relative mt-7">
 					<h2 className="text-xl font-bold">{getCreditCardDisplayName(card)}</h2>
-					{shared && (
-						<span className="bg-card mt-1 inline-flex rounded-full">
-							<OwnerBadge access={card.access ?? "OWNER"} ownerId={card.ownerId ?? ""} />
-						</span>
-					)}
-					<div className="mt-1 flex items-center justify-between gap-2">
+					<div className="mt-1 flex h-7 items-center justify-between gap-2">
 						<p className="text-sm text-white/65">vencimento dia {card.dueDay}</p>
+						{shared && (
+							<span className="bg-card inline-flex shrink-0 rounded-full">
+								<OwnerBadge access={card.access ?? "OWNER"} ownerId={card.ownerId ?? ""} />
+							</span>
+						)}
 					</div>
 				</div>
 				{managementActions && (
