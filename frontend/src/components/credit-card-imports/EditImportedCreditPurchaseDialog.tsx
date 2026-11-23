@@ -329,13 +329,15 @@ export function EditImportedCreditPurchaseDialog({
 									'input[name="imported-purchase-raw-total"]',
 								)?.value ?? totalAmount,
 							);
+							if (!Number.isFinite(submittedBase) || submittedBase <= 0) {
+								showToast("Informe o valor total da compra.", "negative");
+								return;
+							}
 							if (
 								!taxPurchaseItemId &&
-								(!Number.isFinite(submittedBase) ||
-									submittedBase <= 0 ||
-									submittedTaxes.some(
-										tax => !tax.name || !Number.isFinite(tax.amount) || tax.amount <= 0,
-									))
+								submittedTaxes.some(
+									tax => !tax.name || !Number.isFinite(tax.amount) || tax.amount <= 0,
+								)
 							) {
 								showToast("Informe taxas válidas com nome e valor positivo.", "negative");
 								return;
