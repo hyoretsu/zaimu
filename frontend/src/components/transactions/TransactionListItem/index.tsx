@@ -79,21 +79,26 @@ export function TransactionListItem({
 	const originName = transaction.originName || transaction.sourceName;
 	const destinationName =
 		transaction.destinationName || (transaction.type === "INCOME" ? transaction.sourceName : undefined);
-	// A detached transfer lost the link to the account that moved to someone else; say so instead of a generic name.
-	const otherPersonAccount = transaction.detachedKind ? "Conta de outra pessoa" : "Conta sem vínculo";
-	// The other side of a transfer that crossed to another person: their account when shared, else the person.
+	// The other side of a transfer that crossed to another person is shown as that person, with their account
+	// name after a dash when the viewer can see it.
+	const counterpartPersonName = transaction.counterpartOwnerName || "Outra pessoa";
 	const counterpart: TransactionBadgeAccount | undefined = transaction.counterpartFinancialAccountId
-		? transaction.counterpartAccountName
-			? { id: transaction.counterpartFinancialAccountId, name: transaction.counterpartAccountName }
-			: {
-					id: transaction.counterpartFinancialAccountId,
-					name: transaction.counterpartOwnerName || "Outra pessoa",
-					person: {
-						image: transaction.counterpartOwnerImage ?? undefined,
-						name: transaction.counterpartOwnerName || "Outra pessoa",
-					},
-				}
+		? {
+				id: transaction.counterpartFinancialAccountId,
+				name: transaction.counterpartAccountName
+					? `${counterpartPersonName} — ${transaction.counterpartAccountName}`
+					: counterpartPersonName,
+				person: {
+					image: transaction.counterpartOwnerImage ?? undefined,
+					name: counterpartPersonName,
+				},
+			}
 		: undefined;
+	const otherPerson = (id: string): TransactionBadgeAccount => ({
+		id,
+		name: "Outra pessoa",
+		person: { name: "Outra pessoa" },
+	});
 	const ownSide: TransactionBadgeAccount = {
 		id: transaction.originFinancialAccountId || transaction.destinationFinancialAccountId || "account",
 		name:
@@ -115,26 +120,22 @@ export function TransactionListItem({
 				: [counterpart, ownSide]
 			: transaction.type === "TRANSFER"
 				? [
-						{
-							id: transaction.originFinancialAccountId || "origin",
-							name:
-								originName ||
-								(transaction.originFinancialAccountId
-									? "Conta de origem"
-									: otherPersonAccount),
-							rewardsKind: transaction.originAccountRewardsKind ?? undefined,
-							type: transaction.originAccountType ?? undefined,
-						},
-						{
-							id: transaction.destinationFinancialAccountId || "destination",
-							name:
-								destinationName ||
-								(transaction.destinationFinancialAccountId
-									? "Conta de destino"
-									: otherPersonAccount),
-							rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
-							type: transaction.destinationAccountType ?? undefined,
-						},
+						transaction.originFinancialAccountId
+							? {
+									id: transaction.originFinancialAccountId,
+									name: originName || "Conta de origem",
+									rewardsKind: transaction.originAccountRewardsKind ?? undefined,
+									type: transaction.originAccountType ?? undefined,
+								}
+							: otherPerson("origin"),
+						transaction.destinationFinancialAccountId
+							? {
+									id: transaction.destinationFinancialAccountId,
+									name: destinationName || "Conta de destino",
+									rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
+									type: transaction.destinationAccountType ?? undefined,
+								}
+							: otherPerson("destination"),
 					]
 				: [
 						{
@@ -156,11 +157,8 @@ export function TransactionListItem({
 										: transaction.originAccountType) ?? undefined),
 						},
 					];
-	const detachedLabel = transaction.detachedKind
-		? transaction.detachedKind === "CARD_PAYMENT"
-			? "Pagamento de fatura separado"
-			: "Histórico separado"
-		: undefined;
+	const detachedLabel =
+		transaction.detachedKind === "CARD_PAYMENT" ? "Pagamento de fatura separado" : undefined;
 	const tags = transaction.tags;
 	const creditCardPayment =
 		transaction.source !== "CREDIT_CARD" && transaction.paymentCreditCardId
