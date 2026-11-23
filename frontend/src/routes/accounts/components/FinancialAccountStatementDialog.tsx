@@ -1,16 +1,14 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
+	LuDatabase,
 	LuDownload,
-	LuEye,
-	LuEyeOff,
 	LuFileUp,
 	LuPencil,
 	LuPlus,
 	LuRefreshCw,
 	LuScale,
 	LuSend,
-	LuTrash2,
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
@@ -341,30 +339,36 @@ export function FinancialAccountStatementDialog({
 													},
 												]
 											: []),
-										...(account.type !== "REWARDS"
-											? [
-													{
-														disabled: !supportsTransactionImport(account),
-														icon: LuFileUp,
-														label: "Importar extrato",
-														onClick: () => setImportOpen(true),
-													},
-												]
-											: []),
-										...(account.type !== "CREDIT_CARD"
-											? [
-													{
-														disabled: recalculateYield.isPending,
-														icon: LuRefreshCw,
-														label: "Recalcular rendimentos",
-														onClick: () => recalculateYield.mutate(),
-													},
-												]
-											: []),
 										{
-											icon: LuDownload,
-											label: "Exportar CSV",
-											onClick: () => setExportOpen(true),
+											icon: LuDatabase,
+											label: "Dados",
+											submenu: [
+												...(account.type !== "REWARDS"
+													? [
+															{
+																disabled: !supportsTransactionImport(account),
+																icon: LuFileUp,
+																label: "Importar extrato",
+																onClick: () => setImportOpen(true),
+															},
+														]
+													: []),
+												{
+													icon: LuDownload,
+													label: "Exportar CSV",
+													onClick: () => setExportOpen(true),
+												},
+												...(account.type !== "CREDIT_CARD"
+													? [
+															{
+																disabled: recalculateYield.isPending,
+																icon: LuRefreshCw,
+																label: "Recalcular rendimentos",
+																onClick: () => recalculateYield.mutate(),
+															},
+														]
+													: []),
+											],
 										},
 										{
 											icon: LuPlus,
@@ -377,30 +381,6 @@ export function FinancialAccountStatementDialog({
 														icon: LuPencil,
 														label: "Editar conta",
 														onClick: () => setEditingAccount(true),
-													},
-												]
-											: []),
-										...(onHide
-											? [
-													{
-														icon: account.isHidden ? LuEye : LuEyeOff,
-														label: account.isHidden
-															? "Mostrar conta"
-															: "Esconder conta",
-														onClick: onHide,
-													},
-												]
-											: []),
-										...(onDelete
-											? [
-													{
-														confirmation: `Excluir ${displayName} permanentemente?`,
-														icon: LuTrash2,
-														label: "Excluir conta",
-														onClick: () => {
-															onOpenChange(false);
-															void onDelete();
-														},
 													},
 												]
 											: []),
@@ -440,6 +420,23 @@ export function FinancialAccountStatementDialog({
 						account={account}
 						contextual
 						institutions={institutions}
+						manage={{
+							deleteConfirmation: `Excluir ${displayName} permanentemente?`,
+							hidden: account.isHidden ?? false,
+							onDelete: onDelete
+								? () => {
+										setEditingAccount(false);
+										onOpenChange(false);
+										void onDelete();
+									}
+								: undefined,
+							onHide: onHide
+								? () => {
+										setEditingAccount(false);
+										onHide();
+									}
+								: undefined,
+						}}
 						onCreate={async () => undefined}
 						onOpenChange={setEditingAccount}
 						onUpdate={onUpdate}

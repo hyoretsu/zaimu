@@ -8,6 +8,8 @@ export interface PageAction {
 	disabled?: boolean;
 	icon: IconType;
 	label: string;
-	onClick: () => void;
+	onClick?: () => void;
+	/** Agrupa ações relacionadas: o item abre uma lista interna em vez de executar algo. */
+	submenu?: PageAction[];
 	variant?: ComponentProps<typeof Button>["variant"];
 }
