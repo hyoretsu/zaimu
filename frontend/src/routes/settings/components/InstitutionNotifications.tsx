@@ -16,6 +16,13 @@ const statusNames: Record<string, string> = {
 	ASSOCIATED: "Associada",
 	REJECTED: "Rejeitada",
 };
+function notificationText(type: string, status: string | undefined) {
+	const result = statusNames[status ?? ""] ?? "Revisada";
+	if (type === "INSTITUTION_REVIEW") return "Proposta institucional aguarda revisão";
+	if (type === "NETWORK_REVIEW") return "Proposta de rede cripto aguarda revisão";
+	if (type === "NETWORK_REVIEW_RESULT") return `Resultado da proposta de rede cripto: ${result}`;
+	return `Resultado da proposta: ${result}`;
+}
 export function InstitutionNotifications() {
 	const guest = useAuthStore(state => state.isGuestMode);
 	const userId = useAuthStore(state => state.user?.id);
@@ -39,11 +46,7 @@ export function InstitutionNotifications() {
 			) : query.data?.length ? (
 				query.data.map(item => (
 					<article className="grid gap-2 rounded-xl border p-3" key={item.id}>
-						<p className="text-sm">
-							{item.type === "INSTITUTION_REVIEW"
-								? "Proposta institucional aguarda revisão"
-								: `Resultado da proposta: ${statusNames[item.payload.status ?? ""] ?? "Revisada"}`}
-						</p>
+						<p className="text-sm">{notificationText(item.type, item.payload.status)}</p>
 						{item.payload.reason && (
 							<p className="text-muted-foreground text-sm">{item.payload.reason}</p>
 						)}
