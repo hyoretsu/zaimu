@@ -19,7 +19,7 @@ export function useDataShares() {
 		enabled: authenticated,
 		queryFn: ({ signal }) => dataShares.list(signal),
 		queryKey: dataSharesKey(identity),
-		refetchInterval: 30000,
+		refetchInterval: 60_000,
 		retry: false,
 	});
 }

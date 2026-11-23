@@ -32,7 +32,7 @@ export function useAccountTransfers() {
 			return result;
 		},
 		queryKey: ["identity", identity, "account-transfers"],
-		refetchInterval: 30000,
+		refetchInterval: 60_000,
 		retry: false,
 	});
 }
