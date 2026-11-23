@@ -80,7 +80,7 @@ export function AccountNicknameButton({
 							<Input
 								maxLength={60}
 								onChange={event => setDraft(event.currentTarget.value)}
-								placeholder="Ex: Mercado Pago do Painho"
+								placeholder="Ex: Conta da família"
 								value={draft}
 							/>
 						</DialogBody>

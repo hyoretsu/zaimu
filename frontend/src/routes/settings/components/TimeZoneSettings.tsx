@@ -47,7 +47,7 @@ export function TimeZoneSettings() {
 						},
 						...zones.map(value => ({ label: value, value })),
 					]}
-					placeholder="Ex: America/Recife"
+					placeholder="Ex: America/Sao_Paulo"
 					searchable
 					value={query.data?.preferredTimeZone ?? "automatic"}
 				/>

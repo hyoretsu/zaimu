@@ -45,7 +45,8 @@ export function DebtPersonPicker({
 	const createPerson = useMutation({
 		meta: { cacheOperations: ["debt"] },
 		mutationFn: (name: string) => dataService.debts.createPerson(name),
-		onError: error => showToast(error instanceof Error ? error.message : "Pessoa não criada.", "negative"),
+		onError: error =>
+			showToast(error instanceof Error ? error.message : "Pessoa não criada.", "negative"),
 		onSuccess: async person => {
 			onValueChange(person.id);
 			setSearch("");
@@ -69,26 +70,30 @@ export function DebtPersonPicker({
 	};
 
 	return (
-		<div className="grid min-w-0 max-w-full gap-2">
-			<p className="font-medium text-sm">
+		<div className="grid max-w-full min-w-0 gap-2">
+			<p className="text-sm font-medium">
 				Pessoa {required ? <span className="text-destructive">*</span> : null}
 			</p>
 			<Popover onOpenChange={setOpen} open={open}>
 				<PopoverTrigger asChild>
 					<Button
 						aria-label="Selecionar pessoa da dívida"
-						className="h-auto min-h-10 w-full min-w-0 max-w-full cursor-pointer justify-between rounded-2xl px-3 py-2 font-normal"
+						className="h-auto min-h-10 w-full max-w-full min-w-0 cursor-pointer justify-between rounded-2xl px-3 py-2 font-normal"
 						disabled={disabled}
 						type="button"
 						variant="outline"
 					>
 						<span className="flex min-w-0 flex-1 items-center gap-2">
 							<LuUserRound className="shrink-0" />
-							<span className={selected ? "min-w-0 truncate" : "min-w-0 truncate text-muted-foreground"}>
+							<span
+								className={
+									selected ? "min-w-0 truncate" : "text-muted-foreground min-w-0 truncate"
+								}
+							>
 								{selected?.name ?? "Selecione uma pessoa"}
 							</span>
 						</span>
-						<LuChevronDown className="shrink-0 text-muted-foreground" />
+						<LuChevronDown className="text-muted-foreground shrink-0" />
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent
@@ -106,7 +111,7 @@ export function DebtPersonPicker({
 								event.preventDefault();
 								createOrSelect();
 							}}
-							placeholder="Ex: Ana Souza"
+							placeholder="Ex: Nome da pessoa"
 							type="text"
 							value={search}
 						/>

@@ -38,7 +38,7 @@ export function AccountNicknameField({
 			maxLength={60}
 			name="account-nickname"
 			onChange={event => onChange(event.currentTarget.value)}
-			placeholder="Ex: Mercado Pago do Painho"
+			placeholder="Ex: Conta da família"
 			type="text"
 			value={value}
 		/>
