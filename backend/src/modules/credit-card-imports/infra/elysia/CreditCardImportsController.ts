@@ -1,7 +1,7 @@
 import { creditBookEntries } from "@zaimu/finance/credit-book";
 import { importedAnticipation, withImportedAnticipation } from "@zaimu/finance/imported-anticipation";
 import Elysia, { t } from "elysia";
-import { assertCreditCardOwnership, requireUserId } from "~/modules/auth";
+import { assertCreditCardOwnership, requireEditableOwner, requireUserId } from "~/modules/auth";
 import { readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
 import { ApproveImportItemBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
@@ -29,6 +29,7 @@ import {
 	getImport,
 	getImportReturn,
 	getPotentialDuplicates,
+	requireImportOwner,
 } from "../../application/import-service";
 import { approveReviewedRefund, saveRefundReview } from "../../application/refund-review";
 import { CreateCreditCardImportBody, createUploadedCreditCardImport } from "../../application/upload";
@@ -78,7 +79,8 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 						`SELECT import."id", import."fileName", count(item."id")::integer AS "pendingItemCount"
 			 FROM "CreditCardImport" import
 			 LEFT JOIN "CreditCardImportItem" item ON item."creditCardImportId" = import."id"
-			 WHERE import."userId" = $1 AND import."status" = 'PENDING'
+			 JOIN "CreditCard" card ON card."id" = import."creditCardId"
+			 WHERE (import."userId" = $1 OR public.zaimu_shared_access($1, 'CreditCard', to_jsonb(card))) AND import."status" = 'PENDING'
 			 GROUP BY import."id", import."fileName", import."createdAt"
 			 ORDER BY "pendingItemCount" ASC, import."createdAt" DESC`,
 						[userId],
@@ -97,7 +99,8 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.get(
 		"/:id",
 		async ({ params, query, request, set }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			const userId = await requireImportOwner(actorId, params.id);
 			const cached = await distributedCache.remember(
 				userId,
 				`imports:detail:${params.id}`,
@@ -153,8 +156,13 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 		"/",
 		async ({ body, request }) => {
 			const userId = await requireUserId(request);
-			await assertCreditCardOwnership(body.creditCardId, userId);
-			return createUploadedCreditCardImport(userId, body);
+			const ownerId = await requireEditableOwner(
+				"CreditCard",
+				body.creditCardId,
+				userId,
+				"Cartão não encontrado",
+			);
+			return createUploadedCreditCardImport(ownerId, body);
 		},
 		{
 			body: CreateCreditCardImportBody,
@@ -165,7 +173,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.patch(
 		"/:id/items/:itemId",
 		async ({ body, params, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireImportOwner(await requireUserId(request), params.id);
 			const creditCardImport = await getImport(userId, params.id);
 			if (creditCardImport.status !== "PENDING")
 				throw new HttpException("Esta importação já foi aprovada", 400);
@@ -339,7 +347,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.post(
 		"/:id/items/:itemId/reconcile",
 		async ({ body, params, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireImportOwner(await requireUserId(request), params.id);
 			const creditCardImport = await getImport(userId, params.id);
 			if (creditCardImport.status !== "PENDING")
 				throw new HttpException("Esta importação já foi aprovada", 400);
@@ -458,7 +466,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.post(
 		"/:id/items/:itemId/approve",
 		async ({ params, request, body }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireImportOwner(await requireUserId(request), params.id);
 			return body?.recurrence
 				? approveWithRecurrence(userId, params.id, params.itemId, body.recurrence)
 				: approveItems(userId, params.id, params.itemId);
@@ -471,7 +479,12 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.post(
 		"/:id/approve",
 		async ({ params, request, body }) =>
-			approveItems(await requireUserId(request), params.id, undefined, body?.includeUnmatched ?? true),
+			approveItems(
+				await requireImportOwner(await requireUserId(request), params.id),
+				params.id,
+				undefined,
+				body?.includeUnmatched ?? true,
+			),
 		{
 			body: t.Optional(t.Object({ includeUnmatched: t.Optional(t.Boolean()) })),
 			detail: { operationId: "postCreditCardImportsByIdApprove" },
@@ -480,7 +493,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.delete(
 		"/:id",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireImportOwner(await requireUserId(request), params.id);
 			const creditCardImport = await getImport(userId, params.id);
 			if (creditCardImport.status !== "PENDING")
 				throw new HttpException("Importação já finalizada", 400);
@@ -504,7 +517,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.get(
 		"/:id/tax-sources",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireImportOwner(await requireUserId(request), params.id);
 			const imported = await getImport(userId, params.id);
 			const book = await readCreditBook(userId, imported.creditCardId);
 			return creditBookEntries(book)
@@ -549,7 +562,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.get(
 		"/:id/refund-sources",
 		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+			const userId = await requireImportOwner(await requireUserId(request), params.id);
 			const imported = await getImport(userId, params.id);
 			await combinePendingAnticipationRefunds(userId, params.id);
 			const book = await readCreditBook(userId, imported.creditCardId);
@@ -625,12 +638,22 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 	.patch(
 		"/:id/items/:itemId/refund-review",
 		async ({ params, body, request }) =>
-			saveRefundReview(await requireUserId(request), params.id, params.itemId, body),
+			saveRefundReview(
+				await requireImportOwner(await requireUserId(request), params.id),
+				params.id,
+				params.itemId,
+				body,
+			),
 		{ body: RefundImportReviewDTO, response: SavedRefundImportReviewReturn },
 	)
 	.post(
 		"/:id/items/:itemId/approve-refund",
 		async ({ params, body, request }) =>
-			approveReviewedRefund(await requireUserId(request), params.id, params.itemId, body),
+			approveReviewedRefund(
+				await requireImportOwner(await requireUserId(request), params.id),
+				params.id,
+				params.itemId,
+				body,
+			),
 		{ body: RefundImportReviewDTO, response: t.Object({ created: t.Number(), finished: t.Boolean() }) },
 	);

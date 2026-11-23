@@ -6,6 +6,7 @@ import {
 	withImportedAnticipation,
 	withoutImportedAnticipation,
 } from "@zaimu/finance/imported-anticipation";
+import { requireEditableOwner } from "~/modules/auth/ownership";
 import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
 import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import {
@@ -255,6 +256,26 @@ async function reconcileUniquePurchases(userId: string, importId: string, credit
 			});
 		}
 	});
+}
+
+/**
+ * Owner of an import the actor may work on: the actor itself or someone with EDIT access to the
+ * card the import belongs to. Imports are stored under the card owner, so every owner-scoped
+ * loader receives this id instead of the actor.
+ */
+export async function requireImportOwner(actorId: string, importId: string) {
+	const [row] = await queryRaw<{ creditCardId: string; userId: string }>(
+		`SELECT "creditCardId","userId" FROM "CreditCardImport" WHERE "id"=$1`,
+		[importId],
+	);
+	if (!row) throw new HttpException("Importação de fatura não encontrada", 404);
+	if (row.userId === actorId) return actorId;
+	return requireEditableOwner(
+		"CreditCard",
+		row.creditCardId,
+		actorId,
+		"Importação de fatura não encontrada",
+	);
 }
 
 export async function getImport(userId: string, importId: string) {
