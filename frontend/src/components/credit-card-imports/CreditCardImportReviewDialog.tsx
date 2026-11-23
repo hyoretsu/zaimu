@@ -284,8 +284,8 @@ export function CreditCardImportReviewDialog({
 								title="Não foi possível carregar a importação"
 							/>
 						) : (
-							<div className="">
-								<div className="bg-card divide-y rounded-2xl border shadow-sm">
+							<div className="pr-3">
+								<div className="grid gap-3">
 									{items.map(item => (
 										<CreditCardImportItemRow
 											creditCardId={creditCardImportData!.creditCardId}
@@ -313,7 +313,7 @@ export function CreditCardImportReviewDialog({
 										/>
 									))}
 									{creditCardImport.hasNextPage && (
-										<ActionGroup className="p-3">
+										<ActionGroup>
 											<Button
 												className="cursor-pointer disabled:cursor-not-allowed"
 												disabled={creditCardImport.isFetchingNextPage}
