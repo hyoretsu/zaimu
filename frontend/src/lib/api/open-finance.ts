@@ -1,15 +1,13 @@
 import type { OpenFinanceBinding } from "./domain";
-import {
-	deleteOpenFinance,
-	deleteOpenFinanceConnectionsById,
-	getOpenFinance,
-	getOpenFinanceSync,
-	postOpenFinanceConnections,
-	postOpenFinanceConnectionsDiscover,
-	postOpenFinanceSync,
-	putOpenFinanceConnectionsByIdBindings,
-	putOpenFinanceCredentials,
-} from "./generated/api";
+import { deleteOpenFinance } from "./generated/api/clients/deleteOpenFinance";
+import { deleteOpenFinanceConnectionsById } from "./generated/api/clients/deleteOpenFinanceConnectionsById";
+import { getOpenFinance } from "./generated/api/clients/getOpenFinance";
+import { getOpenFinanceSync } from "./generated/api/clients/getOpenFinanceSync";
+import { postOpenFinanceConnections } from "./generated/api/clients/postOpenFinanceConnections";
+import { postOpenFinanceConnectionsDiscover } from "./generated/api/clients/postOpenFinanceConnectionsDiscover";
+import { postOpenFinanceSync } from "./generated/api/clients/postOpenFinanceSync";
+import { putOpenFinanceConnectionsByIdBindings } from "./generated/api/clients/putOpenFinanceConnectionsByIdBindings";
+import { putOpenFinanceCredentials } from "./generated/api/clients/putOpenFinanceCredentials";
 
 export const openFinanceApi = {
 	addConnection: (itemId: string) =>

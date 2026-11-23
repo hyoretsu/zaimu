@@ -6,7 +6,9 @@ import { create } from "zustand";
 const withCryptoCatalog = (codes: string[]) =>
 	[...new Set([...codes, ...cryptoAssets.map(asset => asset.code)])].sort();
 const fiatCurrencies = (codes: string[]) => codes.filter(code => !isCryptoAsset(code));
-import { getCurrencyPreferences, getFinancialHistoryCurrencies, patchCurrencyPreferences } from "@/lib/api";
+import { getCurrencyPreferences } from "@/lib/api/generated/api/clients/getCurrencyPreferences";
+import { getFinancialHistoryCurrencies } from "@/lib/api/generated/api/clients/getFinancialHistoryCurrencies";
+import { patchCurrencyPreferences } from "@/lib/api/generated/api/clients/patchCurrencyPreferences";
 import { setActiveCurrency } from "@/lib/currency-context";
 import { detectCurrencyLocation } from "@/lib/currency-location";
 import { localMeta } from "@/lib/local-meta";

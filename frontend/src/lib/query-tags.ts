@@ -1,28 +1,26 @@
 import type { QueryClient } from "@tanstack/react-query";
-import {
-	getAdminUsersQueryKey,
-	getBalanceAdjustmentsQueryKey,
-	getCreditCardImportsQueryKey,
-	getCreditCardsByIdStatementsQueryKey,
-	getCreditCardsQueryKey,
-	getCryptoNetworksQueryKey,
-	getDashboardQueryKey,
-	getDebtsQueryKey,
-	getFinancialAccountsQueryKey,
-	getFinancialAccountYieldHolidaysQueryKey,
-	getFinancialAccountYieldsQueryKey,
-	getFinancialHistoryAdminCoverageQueryKey,
-	getFinancialInstitutionsQueryKey,
-	getLoansQueryKey,
-	getMonthlyBudgetsQueryKey,
-	getOpenFinanceQueryKey,
-	getRecurringQueryKey,
-	getStoresQueryKey,
-	getTagsQueryKey,
-	getTaxDefinitionsQueryKey,
-	getTransactionImportsQueryKey,
-	getTransactionsQueryKey,
-} from "./api";
+import { getBalanceAdjustmentsQueryKey } from "./api/generated/api/hooks/accounts/useGetBalanceAdjustments";
+import { getFinancialAccountsQueryKey } from "./api/generated/api/hooks/accounts/useGetFinancialAccounts";
+import { getFinancialAccountYieldsQueryKey } from "./api/generated/api/hooks/accounts/useGetFinancialAccountYields";
+import { getAdminUsersQueryKey } from "./api/generated/api/hooks/admin/useGetAdminUsers";
+import { getCreditCardImportsQueryKey } from "./api/generated/api/hooks/creditCardImports/useGetCreditCardImports";
+import { getCreditCardsQueryKey } from "./api/generated/api/hooks/creditCards/useGetCreditCards";
+import { getCreditCardsByIdStatementsQueryKey } from "./api/generated/api/hooks/creditCards/useGetCreditCardsByIdStatements";
+import { getDashboardQueryKey } from "./api/generated/api/hooks/dashboard/useGetDashboard";
+import { getDebtsQueryKey } from "./api/generated/api/hooks/debts/useGetDebts";
+import { getFinancialAccountYieldHolidaysQueryKey } from "./api/generated/api/hooks/financialAccountYieldHolidays/useGetFinancialAccountYieldHolidays";
+import { getFinancialHistoryAdminCoverageQueryKey } from "./api/generated/api/hooks/financialHistory/useGetFinancialHistoryAdminCoverage";
+import { getFinancialInstitutionsQueryKey } from "./api/generated/api/hooks/institutions/useGetFinancialInstitutions";
+import { getLoansQueryKey } from "./api/generated/api/hooks/loans/useGetLoans";
+import { getMonthlyBudgetsQueryKey } from "./api/generated/api/hooks/monthlyBudgets/useGetMonthlyBudgets";
+import { getCryptoNetworksQueryKey } from "./api/generated/api/hooks/networks/useGetCryptoNetworks";
+import { getOpenFinanceQueryKey } from "./api/generated/api/hooks/openFinance/useGetOpenFinance";
+import { getRecurringQueryKey } from "./api/generated/api/hooks/recurring/useGetRecurring";
+import { getStoresQueryKey } from "./api/generated/api/hooks/stores/useGetStores";
+import { getTagsQueryKey } from "./api/generated/api/hooks/tags/useGetTags";
+import { getTaxDefinitionsQueryKey } from "./api/generated/api/hooks/taxDefinitions/useGetTaxDefinitions";
+import { getTransactionImportsQueryKey } from "./api/generated/api/hooks/transactionImports/useGetTransactionImports";
+import { getTransactionsQueryKey } from "./api/generated/api/hooks/transactions/useGetTransactions";
 import { type CacheIdentity, getCurrentCacheIdentity, queryKeys } from "./query-cache";
 
 type CacheDomain = keyof typeof queryKeys;

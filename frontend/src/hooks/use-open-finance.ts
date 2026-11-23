@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { openFinanceApi } from "@/lib/api";
+import { openFinanceApi } from "@/lib/api/open-finance";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { showToast, useAuthStore } from "@/stores";
 export const openFinanceKeys = {
@@ -81,6 +81,9 @@ export function useOpenFinanceAutoSync() {
 		});
 		void client.invalidateQueries({ queryKey: openFinanceKeys.configuration(identity) });
 		if (!run.errors.length)
-			showToast(`MeuPluggy: ${run.imported} registros importados, ${run.pending} pendências.`, "positive");
+			showToast(
+				`MeuPluggy: ${run.imported} registros importados, ${run.pending} pendências.`,
+				"positive",
+			);
 	}, [client, identity, status.data]);
 }

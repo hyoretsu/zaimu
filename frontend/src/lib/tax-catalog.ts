@@ -4,7 +4,7 @@ import {
 	type TaxDefinition,
 	validateTaxBrackets,
 } from "@zaimu/finance/yield-tax";
-import { getTaxDefinitions } from "./api";
+import { getTaxDefinitions } from "./api/generated/api/clients/getTaxDefinitions";
 
 const key = "zaimu-tax-catalog-v1";
 export function cachedTaxCatalog(): TaxDefinition[] {
