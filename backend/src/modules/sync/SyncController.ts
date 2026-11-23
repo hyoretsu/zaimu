@@ -271,10 +271,15 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 					await sync("financialAccounts", body.financialAccounts, async entity => {
 						const id = value<string>(entity, "id");
 						const type =
-							value<"CASH" | "CHECKING" | "CREDIT_CARD" | "INVESTMENT" | "REWARDS" | "SAVINGS">(
-								entity,
-								"type",
-							) ?? "CHECKING";
+							value<
+								| "CASH"
+								| "CHECKING"
+								| "CREDIT_CARD"
+								| "CRYPTO"
+								| "INVESTMENT"
+								| "REWARDS"
+								| "SAVINGS"
+							>(entity, "type") ?? "CHECKING";
 						const existing = await queryFirst(
 							db.sql.public.FinancialAccount.select(
 								"id",
@@ -322,6 +327,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							historicalYieldSettings != null &&
 							(!Value.Check(HistoricalYieldSettingsDTO, historicalYieldSettings) ||
 								type === "CREDIT_CARD" ||
+								type === "CRYPTO" ||
 								historicalYieldSettings.throughDate >
 									businessNow().toLocaleDateString("sv-SE"))
 						)
@@ -521,7 +527,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 									]).build(),
 								);
 						}
-						if (type !== "CREDIT_CARD") {
+						if (type !== "CREDIT_CARD" && type !== "CRYPTO") {
 							const recalculationDates = [
 								optionalDate(entity, "createdAt"),
 								...(yieldRateHistories ?? []).map(history =>
@@ -558,7 +564,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 								.limit(1)
 								.build(),
 						);
-						if (!account || account.type === "CREDIT_CARD")
+						if (!account || account.type === "CREDIT_CARD" || account.type === "CRYPTO")
 							throw new Error("Conta de rendimento indisponível");
 						const fiatCodes = await fiatHoldingCodes(financialAccountId);
 						const assetCode =
