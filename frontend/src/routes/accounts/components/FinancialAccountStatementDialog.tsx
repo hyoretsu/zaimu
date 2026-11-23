@@ -324,6 +324,11 @@ export function FinancialAccountStatementDialog({
 									]
 								: [
 										{
+											icon: LuPlus,
+											label: "Nova transação",
+											onClick: () => setCreatingTransaction(true),
+										},
+										{
 											icon: LuSend,
 											label: "Transferir conta",
 											onClick: () => setTransferOpen(true),
@@ -369,11 +374,6 @@ export function FinancialAccountStatementDialog({
 														]
 													: []),
 											],
-										},
-										{
-											icon: LuPlus,
-											label: "Nova transação",
-											onClick: () => setCreatingTransaction(true),
 										},
 										...(onUpdate
 											? [
