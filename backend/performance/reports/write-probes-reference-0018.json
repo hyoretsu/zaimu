@@ -1,0 +1,16 @@
+{
+	"coverage": {
+		"note": "Nothing is marked passed: coverage.json only changes through coverage-write.ts from a complete non-diagnostic acceptance report.",
+		"plannedAfterOfficialRun": { "acceptanceScenarios": 41, "pendingWithReason": 208, "writeProbes": 17 },
+		"routesAfter": { "failed": 0, "passed": 0, "pending": 266, "total": 266, "withReason": 266 },
+		"routesBefore": { "failed": 0, "passed": 0, "pending": 245, "total": 245, "withReason": 0 }
+	},
+	"diagnosticRun": {
+		"hostLoadAverageDuringAttempt": "19 to 34 (1 min), shared 4-CPU host",
+		"reason": "Seeding the isolated stack failed in packages/sql migration 20261122T2323_text_tags: the postcheck of operation tags.textSharing tests pg_get_function_result(...) LIKE '%\"tag\" text%', but PostgreSQL 16 and 18 print the unquoted column name (tag text), so MIGRATION.POSTCHECK_FAILED aborts before any fixture exists. The file is outside backend/performance and was not modified.",
+		"status": "blocked",
+		"suggestedFix": "Match '%tag text%' (or normalize the function result) in migration.ts and ops.json, then run seed.ts (PERFORMANCE_FIXTURE_SIZE=10000 PERFORMANCE_FIXTURE_USERS=2) and write-sweep.ts --samples=5 --users=2"
+	},
+	"measured": false,
+	"violations": []
+}
