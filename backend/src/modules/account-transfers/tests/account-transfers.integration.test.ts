@@ -146,40 +146,55 @@ describe("account ownership transfers", () => {
 		});
 		await queryRaw(`UPDATE "Transaction" SET "amount"=1 WHERE "id"='split'`);
 	});
-	test("preserves native precision in holdings, review fingerprints and split transaction copies", async () => {
+	test("preserves native precision in crypto holdings, review fingerprints and split transaction copies", async () => {
 		await queryRaw(
 			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('ETH','CRYPTO','Ether',18) ON CONFLICT DO NOTHING`,
 		);
-		await account("precise-source");
-		await account("precise-destination");
+		await queryRaw(
+			`INSERT INTO "CryptoNetwork" ("id","name","normalizedName","status") VALUES ('net-eth','Ethereum','ethereum','APPROVED') ON CONFLICT DO NOTHING`,
+		);
+		for (const id of ["precise-source", "precise-destination"]) {
+			await queryRaw(
+				`INSERT INTO "FinancialAccount" ("id","userId","name","type","yieldCurrency") VALUES ($1,$2,$1,'CRYPTO','BRL')`,
+				[id, sender],
+			);
+			await queryRaw(
+				`INSERT INTO "CryptoAccountHolding" ("financialAccountId","assetCode","networkId") VALUES ($1,'ETH','net-eth')`,
+				[id],
+			);
+		}
 		const quantity = "0.123456789012345678";
 		const changedQuantity = "0.123456789012345679";
 		await queryRaw(
-			`INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ('precise-destination','ETH',$1::numeric)`,
-			[quantity],
+			`INSERT INTO "BalanceAdjustment" ("id","userId","financialAccountId","assetCode","networkId","date","balance") VALUES ('precise-adjustment',$1,'precise-destination','ETH','net-eth','2026-01-01',$2::numeric)`,
+			[sender, quantity],
 		);
 		await queryRaw(
-			`INSERT INTO "Transaction" ("id","userId","amount","destinationAmount","originalAmount","exchangeRate","bookingCurrency","currency","destinationCurrency","date","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('precise-transfer',$1,$2::numeric,$2::numeric,$2::numeric,1,'ETH','ETH','ETH','2026-01-02','TRANSFER','precise-source','precise-destination')`,
+			`INSERT INTO "Transaction" ("id","userId","amount","destinationAmount","originalAmount","exchangeRate","bookingCurrency","currency","destinationCurrency","date","type","originFinancialAccountId","originNetworkId","destinationFinancialAccountId","destinationNetworkId") VALUES ('precise-transfer',$1,$2::numeric,$2::numeric,$2::numeric,1,'ETH','ETH','ETH','2026-01-02','TRANSFER','precise-source','net-eth','precise-destination','net-eth')`,
 			[sender, quantity],
 		);
 		const snapshot = await loadTransferSnapshot(sender, recipient);
 		expect(
-			snapshot.accountAssets.find(
+			snapshot.cryptoHoldings.find(
 				row => row.financialAccountId === "precise-destination" && row.assetCode === "ETH",
-			)?.balance,
-		).toBe(quantity);
+			)?.networkId,
+		).toBe("net-eth");
+		expect(snapshot.BalanceAdjustment.find(row => row.id === "precise-adjustment")?.balance).toBe(
+			quantity,
+		);
 		expect(snapshot.Transaction.find(row => row.id === "precise-transfer")).toMatchObject({
 			amount: quantity,
 			destinationAmount: quantity,
 			exchangeRate: "1.000000000000000000",
 			originalAmount: quantity,
+			originNetworkId: "net-eth",
 			paymentAmount: null,
 		});
 		const invitation = await invite(["precise-destination"]);
 		const preview = await previewAccountTransfer(recipient, invitation.id);
 		// A one-atto edit must invalidate review even when both quantities round to the same Number.
 		await queryRaw(
-			`UPDATE "FinancialAccountAsset" SET "balance"=$1::numeric WHERE "financialAccountId"='precise-destination' AND "assetCode"='ETH'`,
+			`UPDATE "BalanceAdjustment" SET "balance"=$1::numeric WHERE "id"='precise-adjustment'`,
 			[changedQuantity],
 		);
 		await expect(
@@ -188,16 +203,31 @@ describe("account ownership transfers", () => {
 		await accept(invitation.id);
 		expect(
 			await queryRaw(
-				`SELECT "amount"::text,"destinationAmount"::text,"originalAmount"::text,"paymentAmount"::text FROM "Transaction" WHERE "destinationFinancialAccountId"='precise-destination'`,
+				`SELECT "amount"::text,"destinationAmount"::text,"originalAmount"::text,"paymentAmount"::text,"originNetworkId","destinationNetworkId" FROM "Transaction" WHERE "destinationFinancialAccountId"='precise-destination'`,
 			),
-		).toEqual([{ amount: quantity, destinationAmount: null, originalAmount: null, paymentAmount: null }]);
+		).toEqual([
+			{
+				amount: quantity,
+				destinationAmount: null,
+				destinationNetworkId: "net-eth",
+				originalAmount: null,
+				originNetworkId: null,
+				paymentAmount: null,
+			},
+		]);
 		expect(
 			(
 				await queryRaw(
-					`SELECT "balance"::text FROM "FinancialAccountAsset" WHERE "financialAccountId"='precise-destination' AND "assetCode"='ETH'`,
+					`SELECT "balance"::text FROM "BalanceAdjustment" WHERE "financialAccountId"='precise-destination' AND "assetCode"='ETH'`,
 				)
 			)[0]?.balance,
 		).toBe(changedQuantity);
+		expect(
+			await queryRaw(
+				`SELECT "networkId" FROM "CryptoAccountHolding" holding JOIN "FinancialAccount" account ON account."id"=holding."financialAccountId" WHERE account."id"='precise-destination' AND account."userId"=$1`,
+				[recipient],
+			),
+		).toEqual([{ networkId: "net-eth" }]);
 	});
 	test("moves card payments independently while preserving payment book and cash", async () => {
 		await account("payer");
@@ -270,23 +300,23 @@ describe("account ownership transfers", () => {
 			await queryRaw(`SELECT * FROM "DetachedRewardCredit" WHERE "financialAccountId"='reward'`),
 		).toHaveLength(1);
 	});
-	test("detaches booked native cashback and refunds, not the account yield currency", async () => {
+	test("detaches booked cashback and refunds in their own currency, not the account yield currency", async () => {
 		await queryRaw(
-			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('ETH','CRYPTO','Ether',18) ON CONFLICT DO NOTHING`,
+			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('USD','FIAT','US dollar',2) ON CONFLICT DO NOTHING`,
 		);
 		await account("native-reward", sender, "REWARDS");
 		await account("native-card-account", sender, "CREDIT_CARD");
 		await queryRaw(
-			`INSERT INTO "RewardsAccount" ("id","financialAccountId","kind","initialBalance","assetCode") VALUES ('native-reward-kind','native-reward','CASHBACK',0,'ETH')`,
+			`INSERT INTO "RewardsAccount" ("id","financialAccountId","kind","initialBalance","assetCode") VALUES ('native-reward-kind','native-reward','CASHBACK',0,'USD')`,
 		);
 		await queryRaw(
-			`INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ('native-reward','ETH',0)`,
+			`INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ('native-reward','USD',0)`,
 		);
 		await queryRaw(
 			`INSERT INTO "CreditCard" ("id","financialAccountId","creditLimit","statementDay","dueDay","cashbackAccountId") VALUES ('native-card','native-card-account',1000,20,27,'native-reward')`,
 		);
 		await queryRaw(
-			`INSERT INTO "CreditPurchaseRecord" ("id","userId","creditCardId","description","purchaseDate","totalAmount","cashbackAccountId","cashbackAmount","cashbackCurrency") VALUES ('native-purchase',$1,'native-card','Compra ETH','2026-01-01',100,'native-reward',0.000000000000000005,'ETH')`,
+			`INSERT INTO "CreditPurchaseRecord" ("id","userId","creditCardId","description","purchaseDate","totalAmount","cashbackAccountId","cashbackAmount","cashbackCurrency") VALUES ('native-purchase',$1,'native-card','Compra USD','2026-01-01',100,'native-reward',5,'USD')`,
 			[sender],
 		);
 		await queryRaw(
@@ -308,8 +338,8 @@ describe("account ownership transfers", () => {
 				`SELECT "assetCode",amount::text FROM "DetachedRewardCredit" WHERE "financialAccountId"='native-reward' ORDER BY date`,
 			),
 		).toEqual([
-			{ amount: "0.000000000000000005", assetCode: "ETH" },
-			{ amount: "-0.000000000000000001", assetCode: "ETH" },
+			{ amount: "5.000000000000000000", assetCode: "USD" },
+			{ amount: "-1.250000000000000000", assetCode: "USD" },
 		]);
 	});
 	test("preserves detached points without a monetary cashback snapshot", async () => {

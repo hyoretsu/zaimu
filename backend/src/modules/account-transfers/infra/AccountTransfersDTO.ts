@@ -7,7 +7,9 @@ export const TransferStatus = t.Union([
 	t.Literal("CANCELLED"),
 ]);
 export const TransferAccountReturn = t.Object({
-	assets: t.Array(t.Object({ assetCode: t.String(), balance: t.String() })),
+	assets: t.Array(
+		t.Object({ assetCode: t.String(), balance: t.String(), networkId: t.Nullable(t.String()) }),
+	),
 	destinationName: t.String(),
 	id: t.String(),
 	institutionName: t.Nullable(t.String()),

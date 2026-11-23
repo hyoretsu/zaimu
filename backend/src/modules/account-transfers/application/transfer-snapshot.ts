@@ -87,6 +87,12 @@ export async function loadTransferSnapshot(senderId: string, recipientId: string
 		 WHERE account."userId"=ANY($1::text[]) ORDER BY holding."financialAccountId",holding."assetCode"`,
 		[[senderId, recipientId]],
 	).then(rows => rows.map(row => row.data as TransferRow));
+	snapshot.cryptoHoldings = await queryRaw(
+		`SELECT to_jsonb(holding) AS data FROM "CryptoAccountHolding" holding
+		 JOIN "FinancialAccount" account ON account."id"=holding."financialAccountId"
+		 WHERE account."userId"=ANY($1::text[]) ORDER BY holding."financialAccountId",holding."assetCode",holding."networkId"`,
+		[[senderId, recipientId]],
+	).then(rows => rows.map(row => row.data as TransferRow));
 	snapshot.institutionPolicies = await queryRaw(
 		`SELECT to_jsonb(row) AS data FROM "FinancialInstitutionYieldPolicy" row ORDER BY "id" FOR SHARE`,
 	).then(rows => rows.map(row => row.data as TransferRow));
@@ -153,10 +159,12 @@ export async function describeTransfer(
 		names.set(key, used);
 	}
 	const asOf = await userFinancialDate(senderId);
-	const balances = await queryRaw<{ accountId: string; assetCode: string; balance: string }>(
-		monetaryBalancesSql,
-		[senderId, [asOf]],
-	);
+	const balances = await queryRaw<{
+		accountId: string;
+		assetCode: string;
+		networkId: string | null;
+		balance: string;
+	}>(monetaryBalancesSql, [senderId, [asOf]]);
 	const pointsAccountIds = accounts
 		.filter(account =>
 			snapshot.RewardsAccount.some(
@@ -190,7 +198,11 @@ export async function describeTransfer(
 			return {
 				assets: balances
 					.filter(row => row.accountId === account.id)
-					.map(row => ({ assetCode: row.assetCode, balance: row.balance })),
+					.map(row => ({
+						assetCode: row.assetCode,
+						balance: row.balance,
+						networkId: row.networkId ?? null,
+					})),
 				destinationName,
 				id: String(account.id),
 				institutionName: institutions.find(i => i.id === account.institutionId)?.name ?? null,

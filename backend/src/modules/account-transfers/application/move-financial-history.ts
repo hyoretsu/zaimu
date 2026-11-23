@@ -30,6 +30,7 @@ function asOneSided(row: TransferRow, side: "origin" | "destination", counterpar
 			destinationAmount: null,
 			destinationCurrency: null,
 			destinationFinancialAccountId: null,
+			destinationNetworkId: null,
 		};
 	const currency = row.destinationCurrency ?? row.bookingCurrency;
 	return {
@@ -44,6 +45,7 @@ function asOneSided(row: TransferRow, side: "origin" | "destination", counterpar
 		fees: [],
 		originalAmount: null,
 		originFinancialAccountId: null,
+		originNetworkId: null,
 	};
 }
 
@@ -183,8 +185,20 @@ export async function moveFinancialHistory(input: {
 				const id = transaction[field];
 				const isMoving =
 					field === "paymentCreditCardId" ? cardSet.has(String(id)) : selected.has(String(id));
-				if (isMoving) staying[field] = null;
-				else moving[field] = null;
+				// A network belongs to its side's crypto account: it leaves together with the account.
+				const networkField =
+					field === "originFinancialAccountId"
+						? "originNetworkId"
+						: field === "destinationFinancialAccountId"
+							? "destinationNetworkId"
+							: null;
+				if (isMoving) {
+					staying[field] = null;
+					if (networkField) staying[networkField] = null;
+				} else {
+					moving[field] = null;
+					if (networkField) moving[networkField] = null;
+				}
 			}
 			const isPlainTransfer =
 				!transaction.paymentCreditCardId &&
@@ -216,7 +230,7 @@ export async function moveFinancialHistory(input: {
 				staying.recurrenceOccurrenceDate = null;
 			}
 			await queryRaw(
-				`UPDATE "Transaction" SET "originFinancialAccountId"=$1,"destinationFinancialAccountId"=$2,"paymentCreditCardId"=$3,"recurrenceId"=$4,"recurrenceOccurrenceDate"=$5,"type"=$7::"TransactionType","counterpartFinancialAccountId"=$16,"amount"=$8,"bookingCurrency"=$9,"currency"=$10,"destinationAmount"=$11,"destinationCurrency"=$12,"originalAmount"=$13,"exchangeRate"=$14,"fees"=$15::json,"updatedAt"=now() WHERE "id"=$6`,
+				`UPDATE "Transaction" SET "originFinancialAccountId"=$1,"destinationFinancialAccountId"=$2,"paymentCreditCardId"=$3,"recurrenceId"=$4,"recurrenceOccurrenceDate"=$5,"type"=$7::"TransactionType","counterpartFinancialAccountId"=$16,"amount"=$8,"bookingCurrency"=$9,"currency"=$10,"destinationAmount"=$11,"destinationCurrency"=$12,"originalAmount"=$13,"exchangeRate"=$14,"fees"=$15::json,"originNetworkId"=$17,"destinationNetworkId"=$18,"updatedAt"=now() WHERE "id"=$6`,
 				[
 					staying.originFinancialAccountId,
 					staying.destinationFinancialAccountId,
@@ -234,6 +248,8 @@ export async function moveFinancialHistory(input: {
 					staying.exchangeRate,
 					JSON.stringify(staying.fees ?? []),
 					staying.counterpartFinancialAccountId ?? null,
+					staying.originNetworkId ?? null,
+					staying.destinationNetworkId ?? null,
 				],
 			);
 			await insertCopy("Transaction", moving);
