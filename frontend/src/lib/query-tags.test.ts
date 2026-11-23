@@ -76,3 +76,16 @@ test.each(["institution-profiles", "institution-policies"])("tags %s by explicit
 	unsubscribe();
 	client.clear();
 });
+
+test.each(["suggestion-networks", "network-review"])("tags %s with the network catalog", root => {
+	const client = new QueryClient();
+	const unsubscribe = configureQueryTags(client);
+	const key = ["identity", "user:network-admin", root];
+	client.setQueryData(key, []);
+	expect(client.getQueryCache().find({ queryKey: key })?.meta).toMatchObject({
+		apiTags: ["Networks"],
+		cacheIdentity: "user:network-admin",
+	});
+	unsubscribe();
+	client.clear();
+});

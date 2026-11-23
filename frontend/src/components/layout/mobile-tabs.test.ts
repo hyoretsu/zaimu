@@ -21,6 +21,7 @@ describe("mobile tab routes", () => {
 		["/admin/", "more", "/admin"],
 		["/admin/history/", "more", "/admin/history"],
 		["/admin/institutions/", "more", "/admin/institutions"],
+		["/admin/networks/", "more", "/admin/networks"],
 		["/admin/taxes", "more", "/admin/taxes"],
 		["/admin/users", "more", "/admin/users"],
 		["/debts", "more", "/debts"],

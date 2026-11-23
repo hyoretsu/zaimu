@@ -77,6 +77,7 @@ import {
 	getCreditCardsByIdStatementsByStatementId,
 	getCreditCardsPaymentSuggestions,
 	getCreditCardsStatementOwnerByStatementId,
+	getCryptoNetworks,
 	getDebts,
 	getDebtsInvitations,
 	getFinancialAccounts,
@@ -212,6 +213,7 @@ import type {
 	FinancialAccountYield,
 	FinancialAccountYieldHoliday,
 	FinancialInstitution,
+	GetCryptoNetworksResponse,
 	Loan,
 	LoanPayment,
 	LoanPaymentPage,
@@ -3770,6 +3772,23 @@ export const dataService = {
 			await (
 				await import("./upgrades/review-loan-payments")
 			).reviewLocalLoanPayments(id, paidDate, amortization);
+		},
+	},
+	networks: {
+		async getAll(): Promise<GetCryptoNetworksResponse> {
+			const owner = getCurrentCacheIdentity();
+			const cached = owner
+				? ((await localMeta.get("network-catalog", owner)) as GetCryptoNetworksResponse | undefined)
+				: undefined;
+			if (isGuestMode() || !navigator.onLine) return cached ?? [];
+			try {
+				const rows = await getCryptoNetworks({}).then(result => result.data);
+				if (owner) await localMeta.set("network-catalog", rows, owner);
+				return rows;
+			} catch (error) {
+				if (isConnectivityError(error)) return cached ?? [];
+				throw error;
+			}
 		},
 	},
 	recurrences: recurrenceService,

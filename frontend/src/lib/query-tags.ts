@@ -6,6 +6,7 @@ import {
 	getCreditCardImportsQueryKey,
 	getCreditCardsByIdStatementsQueryKey,
 	getCreditCardsQueryKey,
+	getCryptoNetworksQueryKey,
 	getDashboardQueryKey,
 	getDebtsQueryKey,
 	getFinancialAccountsQueryKey,
@@ -48,6 +49,7 @@ export const auxiliaryQueryTags = {
 	"admin-history-coverage": getFinancialHistoryAdminCoverageQueryKey({})[0],
 	"admin-institution-card-profiles": getFinancialInstitutionsQueryKey()[0],
 	"admin-institution-catalog": getFinancialInstitutionsQueryKey()[0],
+	"admin-network-catalog": getCryptoNetworksQueryKey()[0],
 	"admin-users": getAdminUsersQueryKey({ query: { email: "" } })[0],
 	"institution-notifications": getFinancialInstitutionsQueryKey()[0],
 	"institution-policies": getFinancialInstitutionsQueryKey()[0],
@@ -57,8 +59,10 @@ export const auxiliaryQueryTags = {
 	institutions: getFinancialInstitutionsQueryKey()[0],
 	"merge-history": getFinancialInstitutionsQueryKey()[0],
 	"merge-profiles": getFinancialInstitutionsQueryKey()[0],
+	"network-review": getCryptoNetworksQueryKey()[0],
 	"open-finance": getOpenFinanceQueryKey()[0],
 	"suggestion-institutions": getFinancialInstitutionsQueryKey()[0],
+	"suggestion-networks": getCryptoNetworksQueryKey()[0],
 	"tax-definitions": getTaxDefinitionsQueryKey()[0],
 } as const;
 export type ApiTag =

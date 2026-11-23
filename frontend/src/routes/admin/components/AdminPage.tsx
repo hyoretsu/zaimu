@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { LuChartNoAxesCombined, LuChevronRight, LuLandmark, LuReceiptText, LuUsers } from "react-icons/lu";
+import {
+	LuChartNoAxesCombined,
+	LuChevronRight,
+	LuLandmark,
+	LuNetwork,
+	LuReceiptText,
+	LuUsers,
+} from "react-icons/lu";
 import { AdminPageLayout } from "./AdminPageLayout";
 
 const sections = [
@@ -8,6 +15,12 @@ const sections = [
 		icon: LuLandmark,
 		title: "Instituições",
 		to: "/admin/institutions",
+	},
+	{
+		description: "Consulte as redes cripto globais e revise propostas de novas redes.",
+		icon: LuNetwork,
+		title: "Redes cripto",
+		to: "/admin/networks",
 	},
 	{
 		description: "Consulte a cobertura de juros e conversões cambiais.",
@@ -40,18 +53,18 @@ export function AdminPage() {
 			<nav aria-label="Seções administrativas" className="grid gap-4 sm:grid-cols-2">
 				{sections.map(section => (
 					<Link
-						className="group flex cursor-pointer items-center gap-4 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-primary/40 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+						className="group border-border bg-card hover:border-primary/40 hover:bg-accent/50 focus-visible:ring-ring flex cursor-pointer items-center gap-4 rounded-2xl border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
 						key={section.to}
 						to={section.to}
 					>
-						<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+						<span className="bg-primary/10 text-primary flex size-12 shrink-0 items-center justify-center rounded-2xl">
 							<section.icon className="size-6" />
 						</span>
 						<div className="min-w-0 flex-1">
-							<h2 className="font-semibold text-base">{section.title}</h2>
-							<p className="mt-1 text-muted-foreground text-sm">{section.description}</p>
+							<h2 className="text-base font-semibold">{section.title}</h2>
+							<p className="text-muted-foreground mt-1 text-sm">{section.description}</p>
 						</div>
-						<LuChevronRight className="size-5 shrink-0 text-muted-foreground group-hover:text-primary" />
+						<LuChevronRight className="text-muted-foreground group-hover:text-primary size-5 shrink-0" />
 					</Link>
 				))}
 			</nav>
