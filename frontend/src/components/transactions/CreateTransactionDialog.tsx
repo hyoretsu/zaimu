@@ -572,6 +572,11 @@ export function CreateTransactionDialog({
 										<DebtSplitEditor
 											amount={Number(draft.amount)}
 											currencyCode={draft.currency}
+											notice={
+												isForeign(transferOriginAccount)
+													? "Conta de outra pessoa: dívidas só podem ser registradas por quem é dono da conta."
+													: undefined
+											}
 											onChange={setDebtSplit}
 											showParticipantDescriptions={draft.type === "EXPENSE"}
 											value={debtSplit}

@@ -25,6 +25,7 @@ export function DebtSplitEditor({
 	currencyCode = "BRL",
 	disabled,
 	importId,
+	notice,
 	onChange,
 	showParticipantDescriptions = true,
 	value,
@@ -106,6 +107,7 @@ export function DebtSplitEditor({
 	};
 	return (
 		<div className="grid max-w-full min-w-0 gap-4 rounded-2xl border p-3 [&>*]:min-w-0">
+			{notice ? <p className="text-muted-foreground text-xs">{notice}</p> : null}
 			<CustomSelect
 				label="Forma de divisão"
 				onValueChange={mode => {
