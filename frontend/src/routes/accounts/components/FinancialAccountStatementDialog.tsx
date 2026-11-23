@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/Dialog";
 import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
+import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { FinancialAccount, FinancialInstitution, Transaction } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
@@ -38,6 +39,14 @@ import type { MoneyPosition } from "@/lib/consolidated-money";
 import { dataService } from "@/lib/dataService";
 import { type FinancialAccountYieldEntry, getFinancialAccountDisplayName } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import {
+	accountStatementFilterParameters,
+	AccountStatementFilters,
+	accountStatementFiltersSchema,
+	type AccountStatementFiltersValue,
+	hasAccountStatementFilters,
+	initialAccountStatementFilters,
+} from "./AccountStatementFilters";
 import { BalanceAdjustmentsDialog } from "./BalanceAdjustmentsDialog";
 import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { DetachedRewardHistory } from "./DetachedRewardHistory";
@@ -79,6 +88,22 @@ export function FinancialAccountStatementDialog({
 		)
 			onOpenChange(true);
 	}, [requestedRecovery, identity, account.id, onOpenChange]);
+	const [filters, setFilters] = useUrlViewState<AccountStatementFiltersValue>(
+		`account.${account.id}.statement.filters`,
+		initialAccountStatementFilters,
+		accountStatementFiltersSchema,
+		accountStatementFilterParameters,
+	);
+	const queryFilters = {
+		...(filters.search && { search: filters.search }),
+		...(filters.tag !== "all" && { tag: filters.tag }),
+		...(filters.type !== "all" && { type: filters.type }),
+	};
+	const filtered = hasAccountStatementFilters(filters);
+	const yieldsMatchFilters =
+		(filters.type === "all" || filters.type === "INCOME") &&
+		filters.tag === "all" &&
+		(!filters.search || "rendimento".includes(filters.search.trim().toLocaleLowerCase("pt-BR")));
 	const statement = useInfiniteQuery<
 		Awaited<ReturnType<typeof dataService.transactions.getDailyPage>>,
 		Error,
@@ -96,8 +121,9 @@ export function FinancialAccountStatementDialog({
 				cursor: pageParam,
 				financialAccountId: account.id,
 				limit: 50,
+				...queryFilters,
 			}),
-		queryKey: queryKeys.transactions.byAccount(identity!, account.id),
+		queryKey: [...queryKeys.transactions.byAccount(identity!, account.id), queryFilters],
 	});
 	const statementItems =
 		statement.data?.pages.flatMap(page => page.days.flatMap(day => day.transactions)) ?? [];
@@ -120,13 +146,13 @@ export function FinancialAccountStatementDialog({
 		readonly unknown[],
 		string | undefined
 	>({
-		enabled: identity !== null && open && !statement.isPending,
+		enabled: identity !== null && open && !statement.isPending && yieldsMatchFilters,
 		getNextPageParam: page => page.nextCursor ?? undefined,
 		initialPageParam: undefined as string | undefined,
 		queryFn: ({ pageParam }) => dataService.accountYields.getDisplayPage(account.id, pageParam),
 		queryKey: [...queryKeys.accountYields.list(identity!, account.id), "statement"],
 	});
-	const yieldEntries = yields.data?.pages.flatMap(page => page.items) ?? [];
+	const yieldEntries = yieldsMatchFilters ? (yields.data?.pages.flatMap(page => page.items) ?? []) : [];
 	const dailyEndingBalances = new Map<string, MoneyPosition[]>(
 		statement.data?.pages
 			.flatMap(page => page.days)
@@ -227,11 +253,16 @@ export function FinancialAccountStatementDialog({
 								points={account.rewardsAccount?.kind === "POINTS"}
 							/>
 						)}
+						<AccountStatementFilters
+							filters={filters}
+							onChange={setFilters}
+							transactions={statementItems}
+						/>
 						<TransactionsList
 							currencyCode={primaryCurrency(account) ?? "BRL"}
 							dailyEndingBalances={dailyEndingBalances}
 							hasMoreTransactions={statement.hasNextPage}
-							hasMoreYields={yields.hasNextPage}
+							hasMoreYields={yieldsMatchFilters && yields.hasNextPage}
 							isDeletingTransaction={transaction =>
 								!!pendingActions[`${identity}:transaction:${transaction.id}`]
 							}
@@ -241,7 +272,7 @@ export function FinancialAccountStatementDialog({
 							}
 							isFetchingMoreTransactions={statement.isFetchingNextPage}
 							isFetchingMoreYields={yields.isFetchingNextPage}
-							isPending={statement.isPending || yields.isPending}
+							isPending={statement.isPending || (yieldsMatchFilters && yields.isPending)}
 							onDeleteTransaction={removeTransaction}
 							onDeleteYield={removeYield}
 							onEditTransaction={editTransaction}
