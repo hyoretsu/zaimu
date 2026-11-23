@@ -254,11 +254,13 @@ export function CreditCardImportItemRow({
 				}
 				meta={
 					<ImportItemDateTime
+						currentInstallment={item.currentInstallment}
 						date={
 							requiresOriginal && !item.reconciledCreditPurchaseId
 								? undefined
 								: item.purchaseDate
 						}
+						installments={item.installments}
 						originalPurchase={
 							item.installmentAmount >= 0 &&
 							(!requiresOriginal || Boolean(item.reconciledCreditPurchaseId))
