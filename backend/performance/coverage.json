@@ -2,74 +2,92 @@
 	"journeys": [
 		{
 			"name": "web startup",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "desktop startup",
+			"reason": "Tauri shell not available on this host",
 			"result": "pending"
 		},
 		{
 			"name": "Android startup",
+			"reason": "native mobile platform not available on this host",
 			"result": "pending"
 		},
 		{
 			"name": "iOS startup",
+			"reason": "native mobile platform not available on this host",
 			"result": "pending"
 		},
 		{
 			"name": "offline",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "guest migration",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "identity switch",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "sync 100k",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "statement import 1000",
+			"reason": "journey measured only through acceptance scenarios (statementImport); not recorded as passed here",
 			"result": "pending"
 		},
 		{
 			"name": "invoice import 1000",
+			"reason": "journey measured only through acceptance scenarios (invoiceImport); not recorded as passed here",
 			"result": "pending"
 		},
 		{
 			"name": "outbox",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "invalidation",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "materialization",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "rates",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "yield recalculation",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "backlog/retry/DLQ",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "50 navigation cycles",
+			"reason": "browser/worker journey: needs the matrix or browser runner; no completed official result",
 			"result": "pending"
 		},
 		{
 			"name": "deep links/background",
+			"reason": "native shell behavior not available to the HTTP harness",
 			"result": "pending"
 		}
 	],
@@ -78,6 +96,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/account-transfers/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getAccountTransfers"
 		},
@@ -85,6 +104,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/account-transfers/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getAccountTransfersById"
 		},
@@ -92,6 +112,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/account-transfers/:id/accept",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postAccountTransfersByIdAccept"
 		},
@@ -99,6 +120,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/account-transfers/:id/cancel",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postAccountTransfersByIdCancel"
 		},
@@ -106,6 +128,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/account-transfers/:id/decline",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postAccountTransfersByIdDecline"
 		},
@@ -113,6 +136,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/account-transfers/",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postAccountTransfers"
 		},
@@ -120,6 +144,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/account-transfers/related-accounts",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getAccountTransfersRelatedAccounts"
 		},
@@ -127,6 +152,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/account-transfers/rewards/:accountId",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getAccountTransfersRewardsByAccountId"
 		},
@@ -134,6 +160,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/admin/access",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: getAdminAccess"
 		},
@@ -141,6 +168,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/admin/taxes",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: postAdminTaxes"
 		},
@@ -148,6 +176,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/admin/taxes/:id",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: patchAdminTaxesById"
 		},
@@ -155,6 +184,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/admin/taxes/:id",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: putAdminTaxesById"
 		},
@@ -162,6 +192,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/admin/users",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: getAdminUsers"
 		},
@@ -169,6 +200,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/admin/users/:id/promote",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: postAdminUsersByIdPromote"
 		},
@@ -176,6 +208,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/admin/yield-calendar/access",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: getAdminYieldCalendarAccess"
 		},
@@ -183,6 +216,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/admin/yield-calendar/countries/:code",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: deleteAdminYieldCalendarCountriesByCode"
 		},
@@ -190,6 +224,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/admin/yield-calendar/countries/:code",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: putAdminYieldCalendarCountriesByCode"
 		},
@@ -197,6 +232,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/admin/yield-calendar/countries/:code/coverage/:year",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: postAdminYieldCalendarCountriesByCodeCoverageByYear"
 		},
@@ -204,6 +240,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/admin/yield-calendar/countries/:code/coverage/:year/confirm",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: postAdminYieldCalendarCountriesByCodeCoverageByYearConfirm"
 		},
@@ -211,6 +248,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/admin/yield-calendar/countries/:code/holidays",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: postAdminYieldCalendarCountriesByCodeHolidays"
 		},
@@ -218,6 +256,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/admin/yield-calendar/currencies/:currency",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: putAdminYieldCalendarCurrenciesByCurrency"
 		},
@@ -225,6 +264,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/admin/yield-calendar/holidays/:id",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: deleteAdminYieldCalendarHolidaysById"
 		},
@@ -232,6 +272,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/admin/yield-calendar/holidays/:id",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: putAdminYieldCalendarHolidaysById"
 		},
@@ -239,6 +280,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/delete-user",
+			"reason": "identity lifecycle: creates or destroys identities or sends email (external service)",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -246,6 +288,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/api/auth/get-session",
+			"reason": "scenario authSession: official non-diagnostic run required",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -253,6 +296,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/request-password-reset",
+			"reason": "identity lifecycle: creates or destroys identities or sends email (external service)",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -260,6 +304,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/reset-password",
+			"reason": "identity lifecycle: creates or destroys identities or sends email (external service)",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -267,6 +312,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/revoke-session",
+			"reason": "would revoke the sessions of the fixture identities used by the run",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -274,6 +320,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/revoke-sessions",
+			"reason": "would revoke the sessions of the fixture identities used by the run",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -281,6 +328,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/sign-in/email",
+			"reason": "scenario authSession: official non-diagnostic run required",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -288,6 +336,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/sign-out",
+			"reason": "scenario authSession: official non-diagnostic run required",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -295,6 +344,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/api/auth/sign-up/email",
+			"reason": "identity lifecycle: creates or destroys identities or sends email (external service)",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -302,6 +352,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/api/auth/verify-email",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "Better Auth"
 		},
@@ -309,6 +360,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/balance-adjustments/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getBalanceAdjustments"
 		},
@@ -316,6 +368,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/balance-adjustments/:id",
+			"reason": "scenario balanceAdjustment: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteBalanceAdjustmentsById"
 		},
@@ -323,6 +376,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/balance-adjustments/:id",
+			"reason": "scenario balanceAdjustmentEdit: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchBalanceAdjustmentsById"
 		},
@@ -330,6 +384,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/balance-adjustments/",
+			"reason": "scenario balanceAdjustment: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postBalanceAdjustments"
 		},
@@ -337,55 +392,15 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/batch",
+			"reason": "composite request: belongs to the sync/outbox journey, not a single-route scenario",
 			"result": "pending",
 			"source": "OpenAPI: postBatch"
 		},
 		{
 			"budget": 1000,
 			"method": "GET",
-			"path": "/categories/",
-			"result": "pending",
-			"source": "OpenAPI: getCategories"
-		},
-		{
-			"budget": 1000,
-			"method": "DELETE",
-			"path": "/categories/:id",
-			"result": "pending",
-			"source": "OpenAPI: deleteCategoriesById"
-		},
-		{
-			"budget": 1000,
-			"method": "GET",
-			"path": "/categories/:id",
-			"result": "pending",
-			"source": "OpenAPI: getCategoriesById"
-		},
-		{
-			"budget": 1000,
-			"method": "PATCH",
-			"path": "/categories/:id",
-			"result": "pending",
-			"source": "OpenAPI: patchCategoriesById"
-		},
-		{
-			"budget": 1000,
-			"method": "POST",
-			"path": "/categories/",
-			"result": "pending",
-			"source": "OpenAPI: postCategories"
-		},
-		{
-			"budget": 1000,
-			"method": "GET",
-			"path": "/categories/lookup",
-			"result": "pending",
-			"source": "OpenAPI: getCategoriesLookup"
-		},
-		{
-			"budget": 1000,
-			"method": "GET",
 			"path": "/countries",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCountries"
 		},
@@ -393,6 +408,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/country-preferences",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCountryPreferences"
 		},
@@ -400,6 +416,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/country-preferences",
+			"reason": "scenario countryPreference: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchCountryPreferences"
 		},
@@ -407,6 +424,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-card-imports/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardImports"
 		},
@@ -414,6 +432,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/credit-card-imports/:id",
+			"reason": "scenario invoiceImport: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteCreditCardImportsById"
 		},
@@ -421,6 +440,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-card-imports/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardImportsById"
 		},
@@ -428,6 +448,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-card-imports/:id/approve",
+			"reason": "scenario invoiceImportApproval: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardImportsByIdApprove"
 		},
@@ -435,6 +456,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-card-imports/:id/items/:itemId",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardImportsByIdItemsByItemId"
 		},
@@ -442,6 +464,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-card-imports/:id/items/:itemId/approve-refund",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardImportsByIdItemsByItemIdApproveRefund"
 		},
@@ -449,6 +472,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-card-imports/:id/items/:itemId/approve",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardImportsByIdItemsByItemIdApprove"
 		},
@@ -456,6 +480,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-card-imports/:id/items/:itemId/reconcile",
+			"reason": "scenario invoiceImportReconciliation: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardImportsByIdItemsByItemIdReconcile"
 		},
@@ -463,6 +488,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-card-imports/:id/items/:itemId/refund-review",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardImportsByIdItemsByItemIdRefundReview"
 		},
@@ -470,6 +496,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-card-imports/:id/refund-sources",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardImportsByIdRefundSources"
 		},
@@ -477,6 +504,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-card-imports/:id/tax-sources",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardImportsByIdTaxSources"
 		},
@@ -484,6 +512,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-card-imports/",
+			"reason": "scenario invoiceImport: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardImports"
 		},
@@ -491,6 +520,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-card-imports/batch",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardImportsBatch"
 		},
@@ -498,6 +528,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-card-imports/batch/:batchId",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardImportsBatchByBatchId"
 		},
@@ -505,6 +536,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCards"
 		},
@@ -512,6 +544,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsById"
 		},
@@ -519,6 +552,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id/book",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsByIdBook"
 		},
@@ -526,6 +560,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id/history",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsByIdHistory"
 		},
@@ -533,6 +568,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/credit-cards/:id/payer",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: putCreditCardsByIdPayer"
 		},
@@ -540,6 +576,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/payment-suggestions/confirm",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdPaymentSuggestionsConfirm"
 		},
@@ -547,6 +584,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/payments",
+			"reason": "scenario cardPayment: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdPayments"
 		},
@@ -554,6 +592,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/purchases",
+			"reason": "scenario purchase: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdPurchases"
 		},
@@ -561,6 +600,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/credit-cards/:id/purchases/:purchaseId",
+			"reason": "scenario purchase: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteCreditCardsByIdPurchasesByPurchaseId"
 		},
@@ -568,6 +608,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id/purchases/:purchaseId",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsByIdPurchasesByPurchaseId"
 		},
@@ -575,6 +616,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-cards/:id/purchases/:purchaseId",
+			"reason": "scenario purchase: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardsByIdPurchasesByPurchaseId"
 		},
@@ -582,6 +624,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/purchases/:purchaseId/anticipate",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdPurchasesByPurchaseIdAnticipate"
 		},
@@ -589,6 +632,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/purchases/:purchaseId/refinance",
+			"reason": "scenario purchaseRefinance: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdPurchasesByPurchaseIdRefinance"
 		},
@@ -596,6 +640,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/purchases/:purchaseId/refunds",
+			"reason": "scenario purchaseRefund: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdPurchasesByPurchaseIdRefunds"
 		},
@@ -603,6 +648,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/credit-cards/:id/purchases/:purchaseId/refunds/:refundId",
+			"reason": "scenario purchaseRefund: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteCreditCardsByIdPurchasesByPurchaseIdRefundsByRefundId"
 		},
@@ -610,6 +656,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-cards/:id/purchases/:purchaseId/refunds/:refundId",
+			"reason": "scenario purchaseRefund: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardsByIdPurchasesByPurchaseIdRefundsByRefundId"
 		},
@@ -617,6 +664,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id/refund-reviews",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsByIdRefundReviews"
 		},
@@ -624,6 +672,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/credit-cards/:id/refund-reviews/:reviewId/approve",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postCreditCardsByIdRefundReviewsByReviewIdApprove"
 		},
@@ -631,6 +680,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-cards/:id/statement-cutoff",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardsByIdStatementCutoff"
 		},
@@ -638,6 +688,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id/statements",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsByIdStatements"
 		},
@@ -645,6 +696,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/:id/statements/:statementId",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsByIdStatementsByStatementId"
 		},
@@ -652,6 +704,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-cards/:id/statements/:statementId",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardsByIdStatementsByStatementId"
 		},
@@ -659,6 +712,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/credit-cards/:id/statements/:statementId/amount",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: patchCreditCardsByIdStatementsByStatementIdAmount"
 		},
@@ -666,6 +720,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/payment-suggestions",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsPaymentSuggestions"
 		},
@@ -673,13 +728,95 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/credit-cards/statement-owner/:statementId",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCreditCardsStatementOwnerByStatementId"
 		},
 		{
 			"budget": 1000,
 			"method": "GET",
+			"path": "/crypto-networks/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getCryptoNetworks"
+		},
+		{
+			"budget": 1000,
+			"method": "PATCH",
+			"path": "/crypto-networks/:id",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: patchCryptoNetworksById"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/crypto-networks/:id/merge-proposal",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postCryptoNetworksByIdMergeProposal"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/crypto-networks/:id/update-proposal",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postCryptoNetworksByIdUpdateProposal"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/crypto-networks/",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postCryptoNetworks"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
+			"path": "/crypto-networks/proposals",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getCryptoNetworksProposals"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
+			"path": "/crypto-networks/review/catalog",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getCryptoNetworksReviewCatalog"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
+			"path": "/crypto-networks/review/pending-count",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getCryptoNetworksReviewPendingCount"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
+			"path": "/crypto-networks/review/proposals",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getCryptoNetworksReviewProposals"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/crypto-networks/review/proposals/:id",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postCryptoNetworksReviewProposalsById"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
 			"path": "/currencies/asset-quote",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCurrenciesAssetQuote"
 		},
@@ -687,6 +824,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/currencies/catalog",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCurrenciesCatalog"
 		},
@@ -694,6 +832,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/currencies/convert-asset",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCurrenciesConvertAsset"
 		},
@@ -701,6 +840,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/currencies/rates",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCurrenciesRates"
 		},
@@ -708,6 +848,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/currency-preferences/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getCurrencyPreferences"
 		},
@@ -715,6 +856,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/currency-preferences/",
+			"reason": "scenario currencyPreference: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchCurrencyPreferences"
 		},
@@ -722,6 +864,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/dashboard/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDashboard"
 		},
@@ -729,6 +872,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/dashboard/comparison",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDashboardComparison"
 		},
@@ -736,6 +880,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/debts/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDebts"
 		},
@@ -743,6 +888,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/debts/",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postDebts"
 		},
@@ -750,6 +896,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/debts/events",
+			"reason": "scenario debtEvent: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postDebtsEvents"
 		},
@@ -757,6 +904,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/debts/events/:eventId",
+			"reason": "scenario debtEvent: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteDebtsEventsByEventId"
 		},
@@ -764,6 +912,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/debts/events/:eventId",
+			"reason": "scenario debtEventEdit: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchDebtsEventsByEventId"
 		},
@@ -771,6 +920,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/debts/invitations",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDebtsInvitations"
 		},
@@ -778,6 +928,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/debts/invitations/:id/accept",
+			"reason": "needs a second identity and a pending invitation (email/invite flow) in the fixture",
 			"result": "pending",
 			"source": "OpenAPI: postDebtsInvitationsByIdAccept"
 		},
@@ -785,6 +936,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/debts/invitations/:id/decline",
+			"reason": "needs a second identity and a pending invitation (email/invite flow) in the fixture",
 			"result": "pending",
 			"source": "OpenAPI: postDebtsInvitationsByIdDecline"
 		},
@@ -792,13 +944,31 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/debts/invitations/:id/preview",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDebtsInvitationsByIdPreview"
 		},
 		{
 			"budget": 1000,
+			"method": "GET",
+			"path": "/debts/owners/:ownerId/people",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getDebtsOwnersByOwnerIdPeople"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/debts/owners/:ownerId/people",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
+			"result": "pending",
+			"source": "OpenAPI: postDebtsOwnersByOwnerIdPeople"
+		},
+		{
+			"budget": 1000,
 			"method": "POST",
 			"path": "/debts/people",
+			"reason": "scenario debtPerson: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postDebtsPeople"
 		},
@@ -806,6 +976,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/debts/people/:id",
+			"reason": "scenario debtPerson: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteDebtsPeopleById"
 		},
@@ -813,6 +984,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/debts/people/:id",
+			"reason": "scenario debtPerson: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchDebtsPeopleById"
 		},
@@ -820,6 +992,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/debts/people/:id/events",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDebtsPeopleByIdEvents"
 		},
@@ -827,6 +1000,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/debts/people/:id/invite",
+			"reason": "needs a second identity and a pending invitation (email/invite flow) in the fixture",
 			"result": "pending",
 			"source": "OpenAPI: postDebtsPeopleByIdInvite"
 		},
@@ -834,6 +1008,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/debts/summary",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getDebtsSummary"
 		},
@@ -841,6 +1016,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-account-yield-holidays/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialAccountYieldHolidays"
 		},
@@ -848,6 +1024,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/financial-account-yield-holidays/:id",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: deleteFinancialAccountYieldHolidaysById"
 		},
@@ -855,6 +1032,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-account-yield-holidays/",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialAccountYieldHolidays"
 		},
@@ -862,6 +1040,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-account-yields/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialAccountYields"
 		},
@@ -869,6 +1048,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/financial-account-yields/:id",
+			"reason": "scenario accountYield: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteFinancialAccountYieldsById"
 		},
@@ -876,6 +1056,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/financial-account-yields/:id",
+			"reason": "scenario accountYield: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchFinancialAccountYieldsById"
 		},
@@ -883,6 +1064,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-account-yields/",
+			"reason": "scenario accountYield: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialAccountYields"
 		},
@@ -890,6 +1072,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-accounts/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialAccounts"
 		},
@@ -897,6 +1080,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/financial-accounts/:id",
+			"reason": "scenario account: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteFinancialAccountsById"
 		},
@@ -904,6 +1088,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-accounts/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialAccountsById"
 		},
@@ -911,6 +1096,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/financial-accounts/:id",
+			"reason": "scenario account: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchFinancialAccountsById"
 		},
@@ -918,6 +1104,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-accounts/:id/recalculate-yields",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialAccountsByIdRecalculateYields"
 		},
@@ -925,13 +1112,31 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-accounts/",
+			"reason": "scenario account: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialAccounts"
 		},
 		{
 			"budget": 1000,
 			"method": "GET",
+			"path": "/financial-accounts/default-card",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getFinancialAccountsDefaultCard"
+		},
+		{
+			"budget": 1000,
+			"method": "PUT",
+			"path": "/financial-accounts/default-card",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
+			"result": "pending",
+			"source": "OpenAPI: putFinancialAccountsDefaultCard"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
 			"path": "/financial-accounts/options",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialAccountsOptions"
 		},
@@ -939,6 +1144,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-accounts/primary",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialAccountsPrimary"
 		},
@@ -946,6 +1152,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/financial-accounts/primary",
+			"reason": "changes the user's primary account (base fixture state); no safe restore without extra reads",
 			"result": "pending",
 			"source": "OpenAPI: putFinancialAccountsPrimary"
 		},
@@ -953,6 +1160,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-history/admin/coverage",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialHistoryAdminCoverage"
 		},
@@ -960,6 +1168,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-history/admin/coverage/complete",
+			"reason": "administrative: needs an administrator identity and global catalog state, not a per-user fixture",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialHistoryAdminCoverageComplete"
 		},
@@ -967,6 +1176,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-history/collections",
+			"reason": "history collection: needs external rate sources not simulated for this route",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialHistoryCollections"
 		},
@@ -974,6 +1184,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-history/collections/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialHistoryCollectionsById"
 		},
@@ -981,6 +1192,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-history/collections/:id/estimate",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialHistoryCollectionsByIdEstimate"
 		},
@@ -988,6 +1200,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-history/collections/:id/retry",
+			"reason": "history collection: needs external rate sources not simulated for this route",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialHistoryCollectionsByIdRetry"
 		},
@@ -995,6 +1208,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-history/coverage",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialHistoryCoverage"
 		},
@@ -1002,6 +1216,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-history/currencies",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialHistoryCurrencies"
 		},
@@ -1009,6 +1224,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-history/rate",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialHistoryRate"
 		},
@@ -1016,6 +1232,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutions"
 		},
@@ -1023,6 +1240,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/financial-institutions/:id",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: deleteFinancialInstitutionsById"
 		},
@@ -1030,6 +1248,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/financial-institutions/:id",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: patchFinancialInstitutionsById"
 		},
@@ -1037,6 +1256,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/:id/card-rules-proposal",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsByIdCardRulesProposal"
 		},
@@ -1044,6 +1264,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/:id/merge-proposal",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsByIdMergeProposal"
 		},
@@ -1051,6 +1272,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/:id/policies",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsByIdPolicies"
 		},
@@ -1058,6 +1280,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/:id/policies",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsByIdPolicies"
 		},
@@ -1065,6 +1288,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/:id/profile-history",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsByIdProfileHistory"
 		},
@@ -1072,6 +1296,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/:id/profile-history",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsByIdProfileHistory"
 		},
@@ -1079,6 +1304,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/financial-institutions/:id/profile-periods",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: putFinancialInstitutionsByIdProfilePeriods"
 		},
@@ -1086,6 +1312,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/:id/profiles",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsByIdProfiles"
 		},
@@ -1093,6 +1320,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/:id/profiles",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsByIdProfiles"
 		},
@@ -1100,6 +1328,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/:id/update-proposal",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsByIdUpdateProposal"
 		},
@@ -1107,6 +1336,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutions"
 		},
@@ -1114,6 +1344,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/catalog",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsCatalog"
 		},
@@ -1121,6 +1352,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/notifications",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsNotifications"
 		},
@@ -1128,6 +1360,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/notifications/:id/read",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsNotificationsByIdRead"
 		},
@@ -1135,6 +1368,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/proposals",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsProposals"
 		},
@@ -1142,6 +1376,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/review/catalog",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsReviewCatalog"
 		},
@@ -1149,6 +1384,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/review/catalog",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsReviewCatalog"
 		},
@@ -1156,6 +1392,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/review/catalog/:id/proposal",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsReviewCatalogByIdProposal"
 		},
@@ -1163,6 +1400,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/review/legacy/:id",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsReviewLegacyById"
 		},
@@ -1170,6 +1408,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/review/merge-candidates",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsReviewMergeCandidates"
 		},
@@ -1177,6 +1416,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/review/pending-count",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsReviewPendingCount"
 		},
@@ -1184,6 +1424,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/financial-institutions/review/proposals",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getFinancialInstitutionsReviewProposals"
 		},
@@ -1191,6 +1432,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/financial-institutions/review/proposals/:id",
+			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
 			"result": "pending",
 			"source": "OpenAPI: postFinancialInstitutionsReviewProposalsById"
 		},
@@ -1198,6 +1440,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/health",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getHealth"
 		},
@@ -1205,6 +1448,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/invoice-payment-preferences",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getInvoicePaymentPreferences"
 		},
@@ -1212,6 +1456,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/invoice-payment-preferences",
+			"reason": "scenario invoicePaymentPreference: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchInvoicePaymentPreferences"
 		},
@@ -1219,6 +1464,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoans"
 		},
@@ -1226,6 +1472,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansById"
 		},
@@ -1233,13 +1480,23 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/advance",
+			"reason": "scenario loanAdvance: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdAdvance"
 		},
 		{
 			"budget": 1000,
+			"method": "POST",
+			"path": "/loans/:id/associate-transaction",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
+			"result": "pending",
+			"source": "OpenAPI: postLoansByIdAssociateTransaction"
+		},
+		{
+			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/:id/contract",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansByIdContract"
 		},
@@ -1247,6 +1504,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/loans/:id/contract",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
 			"result": "pending",
 			"source": "OpenAPI: patchLoansByIdContract"
 		},
@@ -1254,6 +1512,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/:id/early-payoff",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansByIdEarlyPayoff"
 		},
@@ -1261,6 +1520,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/execute",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdExecute"
 		},
@@ -1268,6 +1528,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/:id/history",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansByIdHistory"
 		},
@@ -1275,6 +1536,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/:id/next-payment",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansByIdNextPayment"
 		},
@@ -1282,6 +1544,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/:id/payments",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansByIdPayments"
 		},
@@ -1289,6 +1552,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/payments/:installmentNumber/pay",
+			"reason": "scenario loanPayment: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdPaymentsByInstallmentNumberPay"
 		},
@@ -1296,13 +1560,23 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/receipts",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdReceipts"
 		},
 		{
 			"budget": 1000,
+			"method": "PATCH",
+			"path": "/loans/:id/recurrence",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
+			"result": "pending",
+			"source": "OpenAPI: patchLoansByIdRecurrence"
+		},
+		{
+			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/restructure",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdRestructure"
 		},
@@ -1310,6 +1584,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/reverse",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdReverse"
 		},
@@ -1317,6 +1592,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/:id/simulate",
+			"reason": "scenario loanSimulate: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postLoansByIdSimulate"
 		},
@@ -1324,6 +1600,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/",
+			"reason": "scenario loan: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postLoans"
 		},
@@ -1331,6 +1608,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/contracts",
+			"reason": "loan contract/restructure/receipt/reverse: need a contract fixture per iteration and have no delete endpoint (cleanup via database only for plain loans)",
 			"result": "pending",
 			"source": "OpenAPI: postLoansContracts"
 		},
@@ -1338,6 +1616,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/planner/context",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansPlannerContext"
 		},
@@ -1345,6 +1624,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/loans/scenarios",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getLoansScenarios"
 		},
@@ -1352,6 +1632,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/loans/scenarios",
+			"reason": "scenario loanScenario: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postLoansScenarios"
 		},
@@ -1359,6 +1640,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/loans/scenarios/:id",
+			"reason": "scenario loanScenario: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteLoansScenariosById"
 		},
@@ -1366,6 +1648,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/monthly-budgets/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getMonthlyBudgets"
 		},
@@ -1373,6 +1656,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/monthly-budgets/:id",
+			"reason": "scenario monthlyBudget: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteMonthlyBudgetsById"
 		},
@@ -1380,6 +1664,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/monthly-budgets/:id",
+			"reason": "scenario monthlyBudget: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: putMonthlyBudgetsById"
 		},
@@ -1387,6 +1672,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/monthly-budgets/",
+			"reason": "scenario monthlyBudget: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postMonthlyBudgets"
 		},
@@ -1394,6 +1680,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/monthly-budgets/summary",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getMonthlyBudgetsSummary"
 		},
@@ -1401,6 +1688,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/notifications/devices",
+			"reason": "scenario notificationDevice: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postNotificationsDevices"
 		},
@@ -1408,6 +1696,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/notifications/devices/:id",
+			"reason": "scenario notificationDevice: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteNotificationsDevicesById"
 		},
@@ -1415,6 +1704,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/notifications/push-config",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getNotificationsPushConfig"
 		},
@@ -1422,6 +1712,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/open-finance/",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: deleteOpenFinance"
 		},
@@ -1429,6 +1720,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/open-finance/",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: getOpenFinance"
 		},
@@ -1436,6 +1728,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/open-finance/connections",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: postOpenFinanceConnections"
 		},
@@ -1443,6 +1736,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/open-finance/connections/:id",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: deleteOpenFinanceConnectionsById"
 		},
@@ -1450,6 +1744,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/open-finance/connections/:id/bindings",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: putOpenFinanceConnectionsByIdBindings"
 		},
@@ -1457,6 +1752,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/open-finance/connections/discover",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: postOpenFinanceConnectionsDiscover"
 		},
@@ -1464,6 +1760,7 @@
 			"budget": 1000,
 			"method": "PUT",
 			"path": "/open-finance/credentials",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: putOpenFinanceCredentials"
 		},
@@ -1471,6 +1768,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/open-finance/sync",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: getOpenFinanceSync"
 		},
@@ -1478,6 +1776,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/open-finance/sync",
+			"reason": "external provider: not simulated by the performance fetch guard",
 			"result": "pending",
 			"source": "OpenAPI: postOpenFinanceSync"
 		},
@@ -1485,6 +1784,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/recurring/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getRecurring"
 		},
@@ -1492,6 +1792,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/recurring/:id",
+			"reason": "scenario recurrence: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteRecurringById"
 		},
@@ -1499,6 +1800,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/recurring/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getRecurringById"
 		},
@@ -1506,6 +1808,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/recurring/:id",
+			"reason": "scenario recurrence: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchRecurringById"
 		},
@@ -1513,6 +1816,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/recurring/:id/advance",
+			"reason": "scenario recurrenceAdvance: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postRecurringByIdAdvance"
 		},
@@ -1520,6 +1824,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/recurring/:id/associate",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postRecurringByIdAssociate"
 		},
@@ -1527,6 +1832,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/recurring/:id/history",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getRecurringByIdHistory"
 		},
@@ -1534,6 +1840,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/recurring/:id/replay",
+			"reason": "scenario recurrenceReplay: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postRecurringByIdReplay"
 		},
@@ -1541,6 +1848,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/recurring/",
+			"reason": "scenario recurrence: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postRecurring"
 		},
@@ -1548,6 +1856,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/reference-rates/averages",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getReferenceRatesAverages"
 		},
@@ -1555,13 +1864,95 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/reference-rates/indicators",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getReferenceRatesIndicators"
 		},
 		{
 			"budget": 1000,
 			"method": "GET",
+			"path": "/shares/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getShares"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/shares/:id/accept",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postSharesByIdAccept"
+		},
+		{
+			"budget": 1000,
+			"method": "PUT",
+			"path": "/shares/:id/color",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: putSharesByIdColor"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/shares/:id/decline",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postSharesByIdDecline"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/shares/:id/revoke",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postSharesByIdRevoke"
+		},
+		{
+			"budget": 1000,
+			"method": "PUT",
+			"path": "/shares/:id/rules",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: putSharesByIdRules"
+		},
+		{
+			"budget": 1000,
+			"method": "DELETE",
+			"path": "/shares/:id/rules/:ruleId",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: deleteSharesByIdRulesByRuleId"
+		},
+		{
+			"budget": 1000,
+			"method": "POST",
+			"path": "/shares/",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: postShares"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
+			"path": "/shares/nicknames",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getSharesNicknames"
+		},
+		{
+			"budget": 1000,
+			"method": "PUT",
+			"path": "/shares/nicknames/:financialAccountId",
+			"reason": "no scenario implemented yet",
+			"result": "pending",
+			"source": "OpenAPI: putSharesNicknamesByFinancialAccountId"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
 			"path": "/stores/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getStores"
 		},
@@ -1569,6 +1960,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/stores/",
+			"reason": "no delete endpoint: cleanup would require direct database writes",
 			"result": "pending",
 			"source": "OpenAPI: postStores"
 		},
@@ -1576,13 +1968,23 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/sync/",
+			"reason": "scenario sync: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postSync"
 		},
 		{
 			"budget": 1000,
 			"method": "GET",
+			"path": "/tags/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
+			"result": "pending",
+			"source": "OpenAPI: getTags"
+		},
+		{
+			"budget": 1000,
+			"method": "GET",
 			"path": "/tax-definitions",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTaxDefinitions"
 		},
@@ -1590,6 +1992,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/time-format-preferences",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTimeFormatPreferences"
 		},
@@ -1597,6 +2000,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/time-format-preferences",
+			"reason": "scenario timeFormatPreference: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchTimeFormatPreferences"
 		},
@@ -1604,6 +2008,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/time-zone-preferences",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTimeZonePreferences"
 		},
@@ -1611,6 +2016,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/time-zone-preferences",
+			"reason": "scenario timeZonePreference: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchTimeZonePreferences"
 		},
@@ -1618,6 +2024,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transaction-imports/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactionImports"
 		},
@@ -1625,6 +2032,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/transaction-imports/:id",
+			"reason": "scenario statementImport: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteTransactionImportsById"
 		},
@@ -1632,6 +2040,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transaction-imports/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactionImportsById"
 		},
@@ -1639,6 +2048,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/:id/approve",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsByIdApprove"
 		},
@@ -1646,6 +2056,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/:id/days/:date/approve",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsByIdDaysByDateApprove"
 		},
@@ -1653,6 +2064,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/transaction-imports/:id/items/:itemId",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: patchTransactionImportsByIdItemsByItemId"
 		},
@@ -1660,6 +2072,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/:id/items/:itemId/approve",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsByIdItemsByItemIdApprove"
 		},
@@ -1667,6 +2080,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/:id/items/:itemId/reconcile",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsByIdItemsByItemIdReconcile"
 		},
@@ -1674,6 +2088,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/:id/items/:itemId/transfer-suggestions/:counterpartItemId/accept",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsByIdItemsByItemIdTransferSuggestionsByCounterpartItemIdAccept"
 		},
@@ -1681,6 +2096,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/:id/items/:itemId/transfer-suggestions/:counterpartItemId/reject",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsByIdItemsByItemIdTransferSuggestionsByCounterpartItemIdReject"
 		},
@@ -1688,6 +2104,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/",
+			"reason": "scenario statementImport: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImports"
 		},
@@ -1695,6 +2112,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transaction-imports/batch",
+			"reason": "import review/approval variants: need a parsed import per iteration; only parse/approve/reconcile journeys have scenarios",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionImportsBatch"
 		},
@@ -1702,6 +2120,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transaction-imports/batch/:batchId",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactionImportsBatchByBatchId"
 		},
@@ -1709,6 +2128,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transactions/",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactions"
 		},
@@ -1716,6 +2136,7 @@
 			"budget": 1000,
 			"method": "DELETE",
 			"path": "/transactions/:id",
+			"reason": "scenario transaction: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: deleteTransactionsById"
 		},
@@ -1723,6 +2144,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transactions/:id",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactionsById"
 		},
@@ -1730,6 +2152,7 @@
 			"budget": 1000,
 			"method": "PATCH",
 			"path": "/transactions/:id",
+			"reason": "scenario transaction: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: patchTransactionsById"
 		},
@@ -1737,6 +2160,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transactions/:id/history",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactionsByIdHistory"
 		},
@@ -1744,6 +2168,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transactions/:id/transfer-suggestions/:counterpartId/accept",
+			"reason": "no deterministic setup/cleanup scenario implemented yet for this variant",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionsByIdTransferSuggestionsByCounterpartIdAccept"
 		},
@@ -1751,6 +2176,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transactions/:id/transfer-suggestions/:counterpartId/reject",
+			"reason": "scenario transferSuggestion: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postTransactionsByIdTransferSuggestionsByCounterpartIdReject"
 		},
@@ -1758,6 +2184,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/transactions/",
+			"reason": "scenario transaction: official non-diagnostic run required",
 			"result": "pending",
 			"source": "OpenAPI: postTransactions"
 		},
@@ -1765,6 +2192,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/transactions/transfer-suggestions",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getTransactionsTransferSuggestions"
 		},
@@ -1772,6 +2200,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/upgrades/debt-origins",
+			"reason": "one-shot data upgrade: would rewrite base fixture rows",
 			"result": "pending",
 			"source": "OpenAPI: postUpgradesDebtOrigins"
 		},
@@ -1779,6 +2208,7 @@
 			"budget": 1000,
 			"method": "POST",
 			"path": "/upgrades/recurrence-ids",
+			"reason": "one-shot data upgrade: would rewrite base fixture rows",
 			"result": "pending",
 			"source": "OpenAPI: postUpgradesRecurrenceIds"
 		},
@@ -1786,6 +2216,7 @@
 			"budget": 1000,
 			"method": "GET",
 			"path": "/yield-calendar",
+			"reason": "read route: measured only diagnostically by sweep.ts; official read budgets cover a fixed subset, so no passed result is recorded",
 			"result": "pending",
 			"source": "OpenAPI: getYieldCalendar"
 		}
@@ -1793,20 +2224,15 @@
 	"screens": [
 		{
 			"path": "/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/index.tsx",
 			"usableP95Ms": 1000
 		},
 		{
-			"path": "/account-transfers/",
-			"requestBudget": null,
-			"result": "pending",
-			"source": "frontend/src/routes/account-transfers/index.tsx",
-			"usableP95Ms": 1000
-		},
-		{
 			"path": "/accounts",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/accounts.tsx",
@@ -1814,6 +2240,7 @@
 		},
 		{
 			"path": "/admin/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/admin/index.tsx",
@@ -1821,6 +2248,7 @@
 		},
 		{
 			"path": "/admin/history/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/admin/history/index.tsx",
@@ -1828,13 +2256,23 @@
 		},
 		{
 			"path": "/admin/institutions/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/admin/institutions/index.tsx",
 			"usableP95Ms": 1000
 		},
 		{
+			"path": "/admin/networks/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
+			"requestBudget": null,
+			"result": "pending",
+			"source": "frontend/src/routes/admin/networks/index.tsx",
+			"usableP95Ms": 1000
+		},
+		{
 			"path": "/admin/taxes/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/admin/taxes/index.tsx",
@@ -1842,6 +2280,7 @@
 		},
 		{
 			"path": "/admin/users/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/admin/users/index.tsx",
@@ -1849,6 +2288,7 @@
 		},
 		{
 			"path": "/auth",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/auth.tsx",
@@ -1856,6 +2296,7 @@
 		},
 		{
 			"path": "/auth/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/auth/index.tsx",
@@ -1863,6 +2304,7 @@
 		},
 		{
 			"path": "/auth/forgot-password",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/auth/forgot-password.tsx",
@@ -1870,6 +2312,7 @@
 		},
 		{
 			"path": "/auth/register",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/auth/register.tsx",
@@ -1877,6 +2320,7 @@
 		},
 		{
 			"path": "/auth/reset-password",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/auth/reset-password.tsx",
@@ -1884,6 +2328,7 @@
 		},
 		{
 			"path": "/auth/verify-email",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/auth/verify-email.tsx",
@@ -1891,6 +2336,7 @@
 		},
 		{
 			"path": "/budget/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/budget/index.tsx",
@@ -1898,6 +2344,7 @@
 		},
 		{
 			"path": "/credit-cards",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/credit-cards.tsx",
@@ -1905,6 +2352,7 @@
 		},
 		{
 			"path": "/debts",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/debts.tsx",
@@ -1912,6 +2360,7 @@
 		},
 		{
 			"path": "/delete-account",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/delete-account.tsx",
@@ -1919,6 +2368,7 @@
 		},
 		{
 			"path": "/loans",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/loans.tsx",
@@ -1926,6 +2376,7 @@
 		},
 		{
 			"path": "/more",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/more.tsx",
@@ -1933,6 +2384,7 @@
 		},
 		{
 			"path": "/privacy",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/privacy.tsx",
@@ -1940,6 +2392,7 @@
 		},
 		{
 			"path": "/recurring",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/recurring.tsx",
@@ -1947,6 +2400,7 @@
 		},
 		{
 			"path": "/salaries",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/salaries.tsx",
@@ -1954,6 +2408,7 @@
 		},
 		{
 			"path": "/settings",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/settings.tsx",
@@ -1961,6 +2416,7 @@
 		},
 		{
 			"path": "/settings/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/settings/index.tsx",
@@ -1968,13 +2424,23 @@
 		},
 		{
 			"path": "/settings/open-finance/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/settings/open-finance/index.tsx",
 			"usableP95Ms": 1000
 		},
 		{
+			"path": "/settings/sharing/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
+			"requestBudget": null,
+			"result": "pending",
+			"source": "frontend/src/routes/settings/sharing/index.tsx",
+			"usableP95Ms": 1000
+		},
+		{
 			"path": "/subscriptions",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/subscriptions.tsx",
@@ -1982,6 +2448,7 @@
 		},
 		{
 			"path": "/terms",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/terms.tsx",
@@ -1989,6 +2456,7 @@
 		},
 		{
 			"path": "/tools/",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/tools/index.tsx",
@@ -1996,6 +2464,7 @@
 		},
 		{
 			"path": "/tools/loan-comparison",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/tools/loan-comparison.tsx",
@@ -2003,11 +2472,12 @@
 		},
 		{
 			"path": "/transactions",
+			"reason": "screen: measured only by the browser performance specs (frontend/tests/performance); never by the HTTP harness",
 			"requestBudget": null,
 			"result": "pending",
 			"source": "frontend/src/routes/transactions.tsx",
 			"usableP95Ms": 1000
 		}
 	],
-	"sourceHash": "6d1042baaeb3ee02357f350ec6823a2863a0170fea1526403d61c830bd5969a3"
+	"sourceHash": "8b6555c89aa392aec73ffd802fdece8d4f1b234a90abde886808a79697b01e89"
 }

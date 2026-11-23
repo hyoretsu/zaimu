@@ -12,6 +12,8 @@ test("fingerprint changes for mounted source, route screens and budgets; exclude
 			"backend/performance/inventory-schema.ts",
 			"backend/performance/inventory-source.ts",
 			"backend/performance/inventory.ts",
+			"backend/performance/write-plan.ts",
+			"backend/performance/write-probes.ts",
 			"backend/scripts/export-openapi.ts",
 			"backend/src/server.ts",
 			"packages/finance/src/time-zone.ts",

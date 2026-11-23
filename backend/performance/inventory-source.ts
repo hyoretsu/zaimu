@@ -6,6 +6,8 @@ export async function inventorySourceHash(root = new URL("../../", import.meta.u
 		"backend/performance/inventory-schema.ts",
 		"backend/performance/inventory-source.ts",
 		"backend/performance/inventory.ts",
+		"backend/performance/write-plan.ts",
+		"backend/performance/write-probes.ts",
 		"backend/scripts/export-openapi.ts",
 	]);
 	for (const pattern of [

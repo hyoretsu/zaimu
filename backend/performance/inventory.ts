@@ -1,5 +1,6 @@
 import { inventoryRoutes } from "./inventory-schema";
 import { inventorySourceHash } from "./inventory-source";
+import { annotateReasons } from "./write-plan";
 
 // Export declarations only: no listener, endpoint execution or shared service access.
 const root = new URL("../../", import.meta.url).pathname;
@@ -39,11 +40,11 @@ const journeys = [
 ];
 if (sourceHash !== (await inventorySourceHash(root)))
 	throw new Error("Sources changed while inventory was being generated; retry.");
-const report = {
+const report = annotateReasons({
 	journeys: journeys.map(name => ({ name, result: "pending" })),
 	routes: routes.sort((a, b) => `${a.path}:${a.method}`.localeCompare(`${b.path}:${b.method}`)),
 	screens: screens.sort((a, b) => a.path.localeCompare(b.path)),
 	sourceHash,
-};
+});
 await Bun.write(new URL("./coverage.json", import.meta.url), `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify({ journeys: journeys.length, routes: routes.length, screens: screens.length }));

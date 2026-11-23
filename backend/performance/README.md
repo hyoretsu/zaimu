@@ -110,3 +110,16 @@ SWEEP_ONLY='^GET /loans' bun backend/performance/sweep.ts   # filtra por "MÉTOD
 Requer a API release da stack dedicada em execução e a fixture semeada (mesmas variáveis `PERFORMANCE_*` das seções acima). Mínimo de cinco amostras por modo. Pulados e listados com motivo no relatório (`skipped`): mutações, rotas administrativas, rede externa (Open Finance, cotações de ativos, e-mail) e rotas sem dado na fixture (por exemplo importações). O relatório traz `rankings` (maior p95 frio, mais consultas, maior payload, caminhos quentes com SQL > 0 ou p95 > 100 ms, erros) e `results` completo. Partes puras (classificação, resolução de caminhos, ranking) ficam em `sweep-core.ts` com testes em `sweep-core.test.ts`. A carga do host infla tempos: repita e compare medianas.
 
 Repetição e consolidação: execute o sweep várias vezes e consolide medianas por rota com `bun backend/performance/sweep-merge.ts <saída.json> <rodada1.json> <rodada2.json> ...` (p95 por rota é a mediana dos p95 das rodadas; consultas são o máximo observado). `SWEEP_TIMEOUT_MS` (padrão 30000) limita cada requisição; rotas que estouram são registradas como falha, e o valor real é maior. Resultado do primeiro varrimento (diagnóstico, host sob carga alta): `reports/route-sweep-0018.json`. Passada de telas: `PERFORMANCE_API_PORT=<porta> PERFORMANCE_DIAGNOSTIC=true bunx playwright test --config playwright.performance.config.ts navigation.spec.ts` em `frontend` (em diagnóstico espera até 120 s pelos esqueletos; `usableMs` é cumulativo na página, não por tela).
+
+## Sondas de escrita e contabilidade de cobertura
+
+`write-probes.ts` define sondas de escrita (orçamentos mensais, cenários de empréstimo, dispositivos, preferências, edição de eventos de dívida e ajustes de saldo, rendimentos, simulação de empréstimo e expansão por quantidade de parcelas/participantes). Cada sonda cria o que precisa, mede somente as ações nomeadas, nunca altera dados-base da fixture e remove tudo em `finally` (limpeza em ordem inversa, fora da latência; falha de limpeza reprova a sonda). Preferências leem o valor atual, gravam outro e restauram. `write-plan.ts` associa cada rota do inventário a um cenário de aceite, a uma sonda ou a uma pendência com motivo explícito; testes impedem rotas reivindicadas inexistentes e pendências sem motivo. Sondas também entram no `acceptance.ts` (`PERFORMANCE_SCENARIOS=monthlyBudget,...`).
+
+```bash
+PERFORMANCE_REPORT_PATH=/tmp/write-sweep.json bun backend/performance/write-sweep.ts [--samples=5] [--users=2]
+WRITE_SWEEP_ONLY='^(monthlyBudget|purchaseFanout)$' bun backend/performance/write-sweep.ts
+```
+
+Diagnóstico (mínimo de cinco amostras): latência por ação, consultas total/negócio, bytes e amplificação (`purchaseFanout` 1 vs 12 parcelas; `debtSplitFanout` 1 vs 8 participantes): consultas e linhas gravadas marginais por item (linhas via `pg_stat_user_tables`, apenas com um usuário; valores aproximados). Métrica ausente deixa a amplificação incompleta e sinalizada, nunca zero. Não grava `coverage.json`.
+
+`coverage.json` só muda por `bun backend/performance/coverage-write.ts <relatório>` a partir de relatório de aceite completo (não diagnóstico, impressão do inventário atual, todas as métricas por amostra). Execução diagnóstica nunca promove rota; só pode rebaixá-la. Toda rota, tela ou jornada não aprovada traz `reason`.

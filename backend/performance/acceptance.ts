@@ -16,6 +16,8 @@ import { mutationScenarios, runMutationScenario } from "./mutations";
 import { preflight } from "./preflight";
 import { captureRequest, completeMetrics, percentile, type RequestSample, selectScenarios } from "./runner";
 import { attachTelemetry, completeTelemetry, readTelemetry } from "./telemetry";
+import { writeProbes } from "./write-probes";
+import { runWriteProbe } from "./write-sweep-core";
 
 const base = new URL(process.env.PERFORMANCE_BASE_URL ?? PERFORMANCE_API_ORIGIN);
 const redisUrl = new URL(process.env.PERFORMANCE_ISOLATED_REDIS_URL ?? PERFORMANCE_REDIS_URL);
@@ -38,7 +40,7 @@ const iterations = diagnostic ? 5 : 25;
 const rounds = diagnostic ? 1 : 3;
 const loads = diagnostic ? [1] : [1, 5, 20];
 const selected = selectScenarios(
-	[...Object.keys(performanceBudgets), ...mutationScenarios],
+	[...Object.keys(performanceBudgets), ...mutationScenarios, ...writeProbes.map(probe => probe.name)],
 	process.env.PERFORMANCE_SCENARIOS,
 );
 assertInventoryCurrent(coverage, await inventorySourceHash());
@@ -203,6 +205,26 @@ try {
 				);
 			}
 	}
+	for (const probe of writeProbes.filter(probe => selected.includes(probe.name))) {
+		for (let round = 1; round <= rounds; round++)
+			for (const load of loads) {
+				const key = `${probe.name}:${round}:${load}:mutation`;
+				await journal.begin(key);
+				const result = await runWriteProbe(probe, { base, cookies, iterations, load });
+				results[key] = result;
+				await journal.complete(key, result);
+				failed ||= !result.passed;
+				console.info(
+					JSON.stringify({
+						load,
+						name: probe.name,
+						p95Ms: result.p95Ms,
+						passed: result.passed,
+						round,
+					}),
+				);
+			}
+	}
 } catch (error) {
 	failed = true;
 	results.runner = { error: error instanceof Error ? error.message : "runner-error", passed: false };
@@ -224,7 +246,7 @@ try {
 			}
 		}
 	}
-	const measuredCoverage = evaluateCoverage(coverage, results);
+	const measuredCoverage = evaluateCoverage(coverage, results, { strict: true });
 	const report = {
 		configuration: {
 			fixture,
