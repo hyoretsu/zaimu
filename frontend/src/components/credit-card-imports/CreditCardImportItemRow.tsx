@@ -270,8 +270,12 @@ export function CreditCardImportItemRow({
 					anticipated
 						? `Antecipação - ${withoutImportedAnticipation(cleanFinancedDescription(item.description))}`
 						: item.installmentAmount < 0
-							? withoutImportedAnticipation(item.description).replace(/^Reembolso\s*-\s*/iu, "")
-							: transaction.description
+							? withoutImportedAnticipation(item.description)
+									.replace(/^Reembolso\s*-\s*/iu, "")
+									.trim() ||
+								item.storeName ||
+								"Reembolso"
+							: transaction.description?.trim() || item.storeName || "Compra"
 				}
 			/>
 			{associating && importId && (
