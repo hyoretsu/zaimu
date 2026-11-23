@@ -5,6 +5,11 @@ import {
 } from "./financial-indicators";
 import type { PlannerInput, PlannerRuntime } from "./loan-planner";
 import {
+	type PackedPlannerMovements,
+	packPlannerMovements,
+	unpackPlannerMovements,
+} from "./loan-planner-movements";
+import {
 	getYieldSettings,
 	projectedNetYield,
 	type ReferenceRateType,
@@ -21,6 +26,18 @@ export interface LoanPlannerSnapshot {
 	conversionRates: Record<string, number | null>;
 	taxDefinitions: TaxDefinition[];
 	capturedAt: string;
+}
+/** Snapshot as sent over HTTP: the movements travel packed (see `packPlannerMovements`). */
+export interface PackedLoanPlannerSnapshot extends Omit<LoanPlannerSnapshot, "input"> {
+	input: Omit<PlannerInput, "movements"> & { packedMovements: PackedPlannerMovements };
+}
+export function packLoanPlannerSnapshot(snapshot: LoanPlannerSnapshot): PackedLoanPlannerSnapshot {
+	const { movements, ...input } = snapshot.input;
+	return { ...snapshot, input: { ...input, packedMovements: packPlannerMovements(movements) } };
+}
+export function unpackLoanPlannerSnapshot(snapshot: PackedLoanPlannerSnapshot): LoanPlannerSnapshot {
+	const { packedMovements, ...input } = snapshot.input;
+	return { ...snapshot, input: { ...input, movements: unpackPlannerMovements(packedMovements) } };
 }
 export function loanPlannerRuntime(snapshot: LoanPlannerSnapshot): PlannerRuntime {
 	setTaxDefinitions(snapshot.taxDefinitions);

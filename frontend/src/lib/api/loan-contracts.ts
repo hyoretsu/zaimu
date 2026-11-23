@@ -9,7 +9,10 @@ import type {
 	LoanSimulation,
 	LoanSimulationInput,
 } from "@zaimu/finance/loan-contract";
-import type { LoanPlannerSnapshot } from "@zaimu/finance/loan-planner-runtime";
+import {
+	type PackedLoanPlannerSnapshot,
+	unpackLoanPlannerSnapshot,
+} from "@zaimu/finance/loan-planner-runtime";
 import client from "./client-api";
 import type { FinancialInstitution } from "./domain";
 export interface LoanBooking {
@@ -40,10 +43,10 @@ export const loanContractsApi = {
 	associateTransaction: (id: string, input: { expectedRevision: number; transactionId: string }) =>
 		request<LoanContractBook>("POST", `/loans/${encodeURIComponent(id)}/associate-transaction`, input),
 	context: (currency: string) =>
-		request<LoanPlannerSnapshot>(
+		request<PackedLoanPlannerSnapshot>(
 			"GET",
 			`/loans/planner/context?currency=${encodeURIComponent(currency)}`,
-		),
+		).then(unpackLoanPlannerSnapshot),
 	create: (input: {
 		institutionId: string;
 		terms: LoanContractTerms;

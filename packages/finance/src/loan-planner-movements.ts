@@ -13,3 +13,40 @@ export function compactPlannerMovementIds<T extends ForecastMovement>(movements:
 	const ranks = new Map(ids.map((id, index) => [id, String(index + 1).padStart(width, "0")]));
 	return movements.map(movement => (movement.id ? { ...movement, id: ranks.get(movement.id)! } : movement));
 }
+
+/**
+ * Wire form of the planner movements. A horizon of recurring entries repeats the same few
+ * account/currency/type combinations thousands of times, so each distinct combination is sent
+ * once and every movement becomes a `[date, amount, shape, id?]` row.
+ */
+export interface PackedPlannerMovements {
+	rows: [string, number, number, string?][];
+	shapes: Omit<ForecastMovement, "amount" | "date" | "id">[];
+}
+
+export function packPlannerMovements(movements: ForecastMovement[]): PackedPlannerMovements {
+	const shapeIndexes = new Map<string, number>();
+	const shapes: PackedPlannerMovements["shapes"] = [];
+	const rows = movements.map(({ amount, date, id, ...shape }) => {
+		const key = JSON.stringify(shape);
+		let index = shapeIndexes.get(key);
+		if (index === undefined) {
+			index = shapes.length;
+			shapeIndexes.set(key, index);
+			shapes.push(shape);
+		}
+		return (
+			id === undefined ? [date, amount, index] : [date, amount, index, id]
+		) as PackedPlannerMovements["rows"][number];
+	});
+	return { rows, shapes };
+}
+
+export function unpackPlannerMovements(packed: PackedPlannerMovements): ForecastMovement[] {
+	return packed.rows.map(([date, amount, shape, id]) => ({
+		...packed.shapes[shape]!,
+		amount,
+		date,
+		...(id === undefined ? {} : { id }),
+	}));
+}

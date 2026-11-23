@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { dailyForecast, type ForecastMovement } from "./daily-forecast";
-import { compactPlannerMovementIds } from "./loan-planner-movements";
+import {
+	compactPlannerMovementIds,
+	packPlannerMovements,
+	unpackPlannerMovements,
+} from "./loan-planner-movements";
 
 const types = ["EXPENSE", "INCOME", "TRANSFER"] as const;
 const accountIds = ["cash", "savings", "invest", "usd"];
@@ -71,5 +75,42 @@ describe("planner movement id compaction", () => {
 		expect(byOriginal.toSorted((a, b) => a[0]!.localeCompare(b[0]!)).map(item => item[1])).toEqual(
 			byOriginal.map(item => item[1]).toSorted((a, b) => a.localeCompare(b)),
 		);
+	});
+});
+
+describe("planner movement packing", () => {
+	test("round-trips movements in order, with and without ids", () => {
+		const movements: ForecastMovement[] = [
+			{
+				amount: 10.5,
+				currency: "BRL",
+				date: "2026-12-01",
+				destinationAccountId: "a",
+				originAccountId: null,
+				recurring: true,
+				type: "INCOME",
+			},
+			{
+				amount: 3,
+				currency: "USD",
+				date: "2026-12-01",
+				id: "01",
+				originAccountId: "a",
+				type: "EXPENSE",
+			},
+			{
+				amount: 7,
+				currency: "BRL",
+				date: "2026-12-02",
+				destinationAccountId: "a",
+				originAccountId: null,
+				recurring: true,
+				type: "INCOME",
+			},
+			{ amount: 2, date: "2026-12-02", recurringAmount: 5, type: "EXPENSE" },
+		];
+		const packed = packPlannerMovements(movements);
+		expect(packed.shapes).toHaveLength(3);
+		expect(unpackPlannerMovements(JSON.parse(JSON.stringify(packed)))).toEqual(movements);
 	});
 });

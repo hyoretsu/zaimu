@@ -10,6 +10,7 @@ import {
 	reverseLoanReceipt,
 	simulateLoanOperation,
 } from "@zaimu/finance/loan-contract";
+import { packLoanPlannerSnapshot } from "@zaimu/finance/loan-planner-runtime";
 import { businessNow } from "@zaimu/finance/time-zone";
 import { Elysia, t } from "elysia";
 import { assertFiatHolding, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
@@ -102,8 +103,8 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v3" }),
-				() => loanPlannerContext(userId, query.currency, view),
+				viewCacheParameters(view, { currency: query.currency, kind: "loan-planner-context-v4" }),
+				async () => packLoanPlannerSnapshot(await loanPlannerContext(userId, query.currency, view)),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
