@@ -53,7 +53,6 @@ export function ImportCreditCardStatementDialog({
 		queryKey: [...queryKeys.creditCardStatements.list(identity!, creditCardId), "import-target"],
 	});
 	const [files, setFiles] = useState<File[]>([]);
-	const [fileErrors, setFileErrors] = useState<string[]>([]);
 	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [password, setPassword] = useState("");
 	const [pickedInstitutionId, setInstitutionId] = useState("");
@@ -88,7 +87,6 @@ export function ImportCreditCardStatementDialog({
 		setCreditCardId(defaultCardId ?? "");
 		setStatementId("new");
 		setFiles([]);
-		setFileErrors([]);
 		setPassword("");
 		setInstitutionId("");
 	}, [defaultCardId, open]);
@@ -117,7 +115,6 @@ export function ImportCreditCardStatementDialog({
 		onError: error => showToast(error.message, "negative"),
 		onSuccess: async result => {
 			const failures = result.results.filter(item => !item.success);
-			setFileErrors(failures.map(item => `${item.index + 1}. ${item.fileName}: ${item.error}`));
 			setFiles(current =>
 				current.filter((file, index) =>
 					failures.some(item => item.index === index && item.fileName === file.name),
@@ -240,14 +237,8 @@ export function ImportCreditCardStatementDialog({
 							label="Fatura em PDF"
 							onFilesChange={value => {
 								setFiles(value);
-								setFileErrors([]);
 							}}
 						/>
-						{fileErrors.map((error, index) => (
-							<p className="text-destructive text-sm" key={index} role="alert">
-								{error}
-							</p>
-						))}
 						<div className="grid gap-2">
 							<Label htmlFor="credit-card-import-password">Senha do PDF</Label>
 							<Input
