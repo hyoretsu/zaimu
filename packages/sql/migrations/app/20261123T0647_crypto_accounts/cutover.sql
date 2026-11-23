@@ -1,5 +1,14 @@
 -- One transactional cutover: crypto becomes its own account type with balances keyed by (account, asset, network).
 -- History is rewritten owner-neutrally, so the ownership guard is bypassed exactly like an account transfer does.
+-- A value added to an enum is unusable until its transaction commits, and `migrate` applies the whole pending
+-- graph in one transaction. Replace the type instead: a type created here can be used immediately.
+ALTER TYPE public."FinancialAccountType" RENAME TO "FinancialAccountType_before_crypto";
+CREATE TYPE public."FinancialAccountType" AS ENUM ('CHECKING','SAVINGS','INVESTMENT','CASH','CREDIT_CARD','REWARDS','CRYPTO');
+ALTER TABLE public."FinancialAccount" ALTER COLUMN "type" DROP DEFAULT;
+ALTER TABLE public."FinancialAccount" ALTER COLUMN "type" TYPE public."FinancialAccountType" USING "type"::text::public."FinancialAccountType";
+ALTER TABLE public."FinancialAccount" ALTER COLUMN "type" SET DEFAULT 'CHECKING';
+DROP TYPE public."FinancialAccountType_before_crypto";
+
 SELECT set_config('zaimu.account_transfer','on',true);
 
 -- 1. Shared networks and the native network of every known crypto asset.
