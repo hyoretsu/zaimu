@@ -640,3 +640,10 @@ Próxima etapa: validar fallback de cache e persistência incremental contra reg
 - Pré-carga de entrada (index.html, JS+CSS): 27 arquivos, 1.837 kB bruto / 434 kB gzip. O módulo IndexedDB do guest (`localStorage.ts`, 131 kB) entrava no bundle inicial pelo `__root` e pelo store de moeda. Passou a ser importado dinamicamente (`lib/local-meta.ts` como fachada lazy): 24 arquivos, 1.667 kB bruto / 382 kB gzip (-9% / -12%).
 - Imports dinâmicos ineficazes (DashboardPeriodChart/recharts, LoanPlannerDialog, AssociateRecurrenceDialog) agora geram chunks próprios; build sem avisos `INEFFECTIVE_DYNAMIC_IMPORT`.
 - Pendente: chunk `api` (651 kB, SDK gerado inteiro, pré-carregado), leituras integrais por proprietário no IndexedDB guest (paginação em memória por `localCursorPage`), virtualização de listas, profiling de commits React. Grafana responde `/api/health` mas não foi consultado (sem credenciais); métricas de frontend foram medidas pelo build local (`vite build`).
+
+### Workers, outbox e agendador (varredura de performance, 2026-11-23)
+
+- Grafana (Prometheus) alcançável sem credenciais. Em 24 h, `schedule.tick` somou ~922 s, dos quais `ensureReferenceRateBootstrapJobs` ~886 s (~0,6 s por tick por minuto): transação de escrita com advisory locks e varredura de cobertura de dez anos × 4 séries a cada minuto, disputando o pool com requests.
+- Antes: ~0,6-0,85 s por tick, sempre. Depois: janela estável é revalidada no máximo a cada 30 min e na virada de data; ticks intermediários não tocam o banco. Não medido localmente (sem banco de performance ativo); redução esperada ~30× no trabalho do agendador.
+- Outbox: confirmação de publicação passa de um UPDATE por evento para um UPDATE por lote (~125 mil claims/dia, ~230 mil INSERT/UPDATE no total).
+- Pendente: polling ocioso do outbox (500 ms, ~125 mil claims/dia), `RedisBudget`/`redis.send` (~490 s/dia) e `requestHistoryCollection` com dateKey/shiftDay (~800 mil chamadas/dia) em outras janelas de coleta.
