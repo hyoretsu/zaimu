@@ -96,3 +96,11 @@ export const DataShareReturn = t.Object({
 	status: DataShareStatus,
 });
 export type DataShareReturn = typeof DataShareReturn.static;
+
+export const AccountNicknameDTO = t.Object({ nickname: t.Nullable(t.String({ maxLength: 60 })) });
+export type AccountNicknameDTO = typeof AccountNicknameDTO.static;
+export const AccountNicknameReturn = t.Object({
+	financialAccountId: t.String(),
+	nickname: t.Nullable(t.String()),
+});
+export type AccountNicknameReturn = typeof AccountNicknameReturn.static;
