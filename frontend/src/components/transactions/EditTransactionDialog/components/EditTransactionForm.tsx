@@ -3,7 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
-import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import { ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -477,6 +477,7 @@ export function EditTransactionForm({
 													currency: transaction.bookingCurrency ?? "BRL",
 												})
 											}
+											ownerId={ownerKey(transaction) || undefined}
 											showParticipantDescriptions={draft.type === "EXPENSE"}
 											value={debtSplit}
 										/>

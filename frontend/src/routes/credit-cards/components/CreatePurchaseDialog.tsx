@@ -8,7 +8,7 @@ import {
 } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
-import { useOwnerLabel } from "@/components/sharing";
+import { ownerKey, useOwnerLabel } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
 import { Button } from "@/components/ui/Button";
@@ -306,6 +306,7 @@ export function CreatePurchaseDialog({
 											onChange={value =>
 												setDebtSplit({ ...value, currency: debtCurrency })
 											}
+											ownerId={ownerKey(purchaseCard) || undefined}
 											value={debtSplit}
 										/>
 									) : null}

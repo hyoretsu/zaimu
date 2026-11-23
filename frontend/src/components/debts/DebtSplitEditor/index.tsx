@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { LuPlus } from "react-icons/lu";
+import { useOwnerName } from "@/components/sharing/use-owner-name";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -24,15 +25,15 @@ export function DebtSplitEditor({
 	amount,
 	currencyCode = "BRL",
 	disabled,
-	importId,
-	notice,
+	ownerId,
 	onChange,
 	showParticipantDescriptions = true,
 	value,
 }: DebtSplitEditorProps) {
 	const currency = createCurrencyFormatter(currencyCode);
 	const customized = useRef(false);
-	const { people } = useDebtPeople(importId);
+	const { people } = useDebtPeople(ownerId);
+	const ownerName = useOwnerName(ownerId ?? "");
 	const names = new Map(people.map(person => [person.id, person.name]));
 	const sortedParticipants = value.participants
 		.map((participant, index) => ({ index, participant }))
@@ -107,7 +108,11 @@ export function DebtSplitEditor({
 	};
 	return (
 		<div className="grid max-w-full min-w-0 gap-4 rounded-2xl border p-3 [&>*]:min-w-0">
-			{notice ? <p className="text-muted-foreground text-xs">{notice}</p> : null}
+			{ownerId ? (
+				<p className="text-muted-foreground text-xs">
+					Conta de {ownerName}: a dívida fica registrada com o rateio e as pessoas dela.
+				</p>
+			) : null}
 			<CustomSelect
 				label="Forma de divisão"
 				onValueChange={mode => {
@@ -170,7 +175,6 @@ export function DebtSplitEditor({
 						.filter((_, participantIndex) => participantIndex !== index)
 						.map(item => item.debtPersonId)
 						.filter(Boolean)}
-					importId={importId}
 					index={index}
 					isRemainderRecipient={
 						value.mode !== "SHARES" && value.remainderDebtPersonId === participant.debtPersonId
@@ -217,6 +221,7 @@ export function DebtSplitEditor({
 						);
 					}}
 					onValueChange={next => updateParticipant(index, "value", next)}
+					ownerId={ownerId}
 					participant={participant}
 					personName={names.get(participant.debtPersonId)}
 					showDescription={showParticipantDescriptions}

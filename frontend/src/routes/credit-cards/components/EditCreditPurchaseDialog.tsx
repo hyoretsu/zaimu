@@ -9,6 +9,7 @@ import {
 } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
+import { ownerKey } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
 import { Button } from "@/components/ui/Button";
@@ -520,6 +521,7 @@ export function EditCreditPurchaseDialog({
 													currency: cardCurrency,
 												})
 											}
+											ownerId={ownerKey(selectedCard ?? currentCard) || undefined}
 											value={debtSplit}
 										/>
 									) : null}

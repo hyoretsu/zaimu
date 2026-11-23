@@ -1,30 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
-import { getCreditCardImportsByIdDebtPeople, postCreditCardImportsByIdDebtPeople } from "@/lib/api";
+import { getDebtsOwnersByOwnerIdPeople, postDebtsOwnersByOwnerIdPeople } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 
 /**
- * People a debt split may use. Inside a card statement import they belong to the card owner
- * (the import is stored under them), which may differ from the signed-in user on shared cards.
+ * People a debt split may use. A record on another person's account or card keeps its debt under
+ * that owner, so the split picks from the owner's people (`ownerId`); own records use the ledger.
  */
-export function useDebtPeople(importId?: string) {
+export function useDebtPeople(ownerId?: string) {
 	const identity = useCacheIdentity();
 	const query = useQuery({
 		enabled: identity !== null,
 		queryFn: async () =>
-			importId
-				? await getCreditCardImportsByIdDebtPeople({ path: { id: importId } }).then(
-						result => result.data,
-					)
+			ownerId
+				? await getDebtsOwnersByOwnerIdPeople({ path: { ownerId } }).then(result => result.data)
 				: await dataService.debts.getLedger().then(ledger => ledger.people),
-		queryKey: importId
-			? ([...queryKeys.debts.ledger(identity!), "import-people", importId] as const)
+		queryKey: ownerId
+			? ([...queryKeys.debts.ledger(identity!), "owner-people", ownerId] as const)
 			: queryKeys.debts.ledger(identity!),
 	});
 	return {
 		createPerson: (name: string) =>
-			importId
-				? postCreditCardImportsByIdDebtPeople({ body: { name }, path: { id: importId } }).then(
+			ownerId
+				? postDebtsOwnersByOwnerIdPeople({ body: { name }, path: { ownerId } }).then(
 						result => result.data,
 					)
 				: dataService.debts.createPerson(name),

@@ -14,21 +14,21 @@ import { useDebtPeople } from "./use-debt-people";
 export function DebtPersonPicker({
 	disabled,
 	excludedIds = [],
-	importId,
+	ownerId,
 	onValueChange,
 	required,
 	value,
 }: {
 	disabled?: boolean;
 	excludedIds?: string[];
-	importId?: string;
+	ownerId?: string;
 	onValueChange: (personId: string) => void;
 	required?: boolean;
 	value?: string;
 }) {
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useDebouncedInput("", () => undefined);
-	const { createPerson: createDebtPerson, isPending, people } = useDebtPeople(importId);
+	const { createPerson: createDebtPerson, isPending, people } = useDebtPeople(ownerId);
 	const selected = people.find(person => person.id === value);
 	const availablePeople = people.filter(person => person.id === value || !excludedIds.includes(person.id));
 	const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");

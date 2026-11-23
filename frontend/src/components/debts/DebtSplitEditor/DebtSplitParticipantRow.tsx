@@ -19,7 +19,7 @@ export function DebtSplitParticipantRow({
 	totalAmount,
 	disabled,
 	excludedPersonIds,
-	importId,
+	ownerId,
 	index,
 	onPersonChange,
 	onDescriptionChange,
@@ -37,7 +37,7 @@ export function DebtSplitParticipantRow({
 	totalAmount: number;
 	disabled?: boolean;
 	excludedPersonIds?: string[];
-	importId?: string;
+	ownerId?: string;
 	index: number;
 	mode: DebtSplitInput["mode"];
 	onPersonChange: (id: string) => void;
@@ -93,8 +93,8 @@ export function DebtSplitParticipantRow({
 					<DebtPersonPicker
 						disabled={disabled}
 						excludedIds={excludedPersonIds}
-						importId={importId}
 						onValueChange={onPersonChange}
+						ownerId={ownerId}
 						required
 						value={participant.debtPersonId}
 					/>

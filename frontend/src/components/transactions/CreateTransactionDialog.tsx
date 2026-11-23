@@ -159,6 +159,7 @@ export function CreateTransactionDialog({
 		account && rawDraft.type !== "TRANSFER" ? account.id : rawDraft.destinationFinancialAccountId;
 	const originAccount = findAccount(originAccountId);
 	const destinationAccount = findAccount(destinationAccountId);
+	const debtOwnerId = ownerKey(originAccount) || ownerKey(destinationAccount) || undefined;
 	// Assets, networks and fees follow the chosen accounts: derived on render, never stored.
 	const draft = useMemo(
 		() => normalizeSides(rawDraft, originAccount, destinationAccount, effectiveCurrency),
@@ -646,12 +647,8 @@ export function CreateTransactionDialog({
 										<DebtSplitEditor
 											amount={Number(draft.amount)}
 											currencyCode={draft.currency}
-											notice={
-												isForeign(transferOriginAccount)
-													? "Conta de outra pessoa: dívidas só podem ser registradas por quem é dono da conta."
-													: undefined
-											}
 											onChange={setDebtSplit}
+											ownerId={debtOwnerId}
 											showParticipantDescriptions={draft.type === "EXPENSE"}
 											value={debtSplit}
 										/>

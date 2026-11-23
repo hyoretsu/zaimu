@@ -33,7 +33,7 @@ export function EditImportedCreditPurchaseDialog({
 	currencyCode,
 	importId,
 	initialData,
-	ownerName,
+	ownerId,
 	item,
 	onOpenChange,
 	onSubmit,
@@ -42,7 +42,7 @@ export function EditImportedCreditPurchaseDialog({
 }: {
 	currencyCode: string;
 	importId: string;
-	ownerName?: string;
+	ownerId?: string;
 	initialData?: Parameters<typeof dataService.creditCardImports.updateItem>[2];
 	item: CreditCardImportItem | null;
 	onOpenChange: (open: boolean) => void;
@@ -180,13 +180,8 @@ export function EditImportedCreditPurchaseDialog({
 										<DebtSplitEditor
 											amount={grossAmount}
 											currencyCode={currencyCode}
-											importId={importId}
-											notice={
-												ownerName
-													? `Cartão de ${ownerName}: o rateio usa as pessoas dessa conta e a dívida fica registrada nela.`
-													: undefined
-											}
 											onChange={setDebtSplit}
+											ownerId={ownerId}
 											value={debtSplit}
 										/>
 									) : null}
