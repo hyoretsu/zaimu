@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuChevronDown, LuPlus, LuUserRound } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
@@ -7,34 +7,28 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import { dataService } from "@/lib/dataService";
 import { compareDebtPersonNames } from "@/lib/debt-split";
-import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
+import { useDebtPeople } from "./use-debt-people";
 
 export function DebtPersonPicker({
 	disabled,
 	excludedIds = [],
+	importId,
 	onValueChange,
 	required,
 	value,
 }: {
 	disabled?: boolean;
 	excludedIds?: string[];
+	importId?: string;
 	onValueChange: (personId: string) => void;
 	required?: boolean;
 	value?: string;
 }) {
-	const queryClient = useQueryClient();
-	const identity = useCacheIdentity();
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useDebouncedInput("", () => undefined);
-	const ledger = useQuery({
-		enabled: identity !== null,
-		queryFn: () => dataService.debts.getLedger(),
-		queryKey: queryKeys.debts.ledger(identity!),
-	});
-	const people = ledger.data?.people ?? [];
+	const { createPerson: createDebtPerson, isPending, people } = useDebtPeople(importId);
 	const selected = people.find(person => person.id === value);
 	const availablePeople = people.filter(person => person.id === value || !excludedIds.includes(person.id));
 	const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
@@ -44,7 +38,7 @@ export function DebtPersonPicker({
 	const exact = people.find(person => person.name.toLocaleLowerCase("pt-BR") === normalizedSearch);
 	const createPerson = useMutation({
 		meta: { cacheOperations: ["debt"] },
-		mutationFn: (name: string) => dataService.debts.createPerson(name),
+		mutationFn: (name: string) => createDebtPerson(name),
 		onError: error =>
 			showToast(error instanceof Error ? error.message : "Pessoa não criada.", "negative"),
 		onSuccess: async person => {
@@ -127,7 +121,7 @@ export function DebtPersonPicker({
 						</Button>
 					</div>
 					<ScrollArea className="h-48 pr-3">
-						{ledger.isPending ? (
+						{isPending ? (
 							<div className="grid gap-2">
 								{[1, 2, 3].map(item => (
 									<Skeleton className="h-10" key={item} />

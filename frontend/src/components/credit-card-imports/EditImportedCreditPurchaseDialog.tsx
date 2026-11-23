@@ -177,6 +177,7 @@ export function EditImportedCreditPurchaseDialog({
 										<DebtSplitEditor
 											amount={grossAmount}
 											currencyCode={currencyCode}
+											importId={importId}
 											onChange={setDebtSplit}
 											value={debtSplit}
 										/>
