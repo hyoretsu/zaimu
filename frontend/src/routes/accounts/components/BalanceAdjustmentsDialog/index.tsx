@@ -54,7 +54,6 @@ export function BalanceAdjustmentsDialog({
 		enabled: open && identity !== null,
 		queryFn: () => dataService.balanceAdjustments.getAll(),
 		queryKey: adjustmentsKey,
-		refetchInterval: open ? 5000 : false,
 	});
 	const accountsQuery = useQuery({
 		enabled: open && identity !== null,
