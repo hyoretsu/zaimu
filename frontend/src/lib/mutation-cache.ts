@@ -26,6 +26,7 @@ const auxiliaryOperations = {
 		"merge-history",
 		"institution-notifications",
 	],
+	network: ["suggestion-networks", "admin-network-catalog", "network-review", "institution-notifications"],
 	openFinance: ["open-finance"],
 	tax: ["tax-definitions"],
 } as const satisfies Record<string, readonly (keyof typeof auxiliaryQueryTags)[]>;

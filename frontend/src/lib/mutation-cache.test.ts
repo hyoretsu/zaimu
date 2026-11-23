@@ -199,3 +199,28 @@ it("refreshes institution profiles and policies without touching another session
 	expect(client.getQueryState(other)?.isInvalidated).toBe(false);
 	client.clear();
 });
+
+it("refreshes network catalogs and review queues after a network mutation", async () => {
+	const client = new QueryClient();
+	configureMutationInvalidation(client, { currency: () => "BRL", identity: () => "user:admin" });
+	const keys = [
+		["suggestion-networks", "admin"],
+		["network-review", "admin"],
+		["admin-users", "admin"],
+	] as const;
+	for (const key of keys) {
+		client.setQueryDefaults(key, { meta: { cacheIdentity: "user:admin" } });
+		client.setQueryData(key, []);
+	}
+	await client
+		.getMutationCache()
+		.build(client, {
+			meta: { awaitRefetch: true, cacheOperations: ["network"] },
+			mutationFn: async () => undefined,
+		})
+		.execute(undefined);
+	expect(client.getQueryState(keys[0])?.isInvalidated).toBe(true);
+	expect(client.getQueryState(keys[1])?.isInvalidated).toBe(true);
+	expect(client.getQueryState(keys[2])?.isInvalidated).toBe(false);
+	client.clear();
+});
