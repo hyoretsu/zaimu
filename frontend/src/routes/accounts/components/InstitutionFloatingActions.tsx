@@ -34,8 +34,8 @@ export function InstitutionFloatingActions({
 					actions={[
 						{ icon: LuPlus, label: "Adicionar conta", onClick: () => setCreating(true) },
 						{ icon: LuScale, label: "Ajustar saldo", onClick: () => setAdjusting(true) },
-						{ icon: LuFileUp, label: "Importar extrato", onClick: () => setImporting(true) },
 						{ icon: LuSend, label: "Transferir contas", onClick: () => setTransferring(true) },
+						{ icon: LuFileUp, label: "Importar extrato", onClick: () => setImporting(true) },
 					]}
 				/>
 			</ActionGroup>
