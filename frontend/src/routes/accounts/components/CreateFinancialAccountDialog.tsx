@@ -13,7 +13,7 @@ import { pickTaxModes, resolveTaxModes } from "@zaimu/finance/yield-tax";
 import { type SyntheticEvent, useState } from "react";
 import { LuEye, LuEyeOff, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
 import { currencyLabel, CurrencySelect } from "@/components/currency";
-import { CreateForField } from "@/components/sharing";
+import { AccountNicknameField, CreateForField, useAccountNicknameDraft } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -143,6 +143,7 @@ export function CreateFinancialAccountDialog({
 	const countryFiatCurrency = countryCode ? countryCurrency(countryCode, supportedCurrencies) : null;
 	const countryNames = new Intl.DisplayNames(document.documentElement.lang || "pt-BR", { type: "region" });
 	const [name, setName] = useDebouncedInput(account?.name ?? "", () => undefined);
+	const nickname = useAccountNicknameDraft(account);
 	const [type, setType] = useState<FinancialAccount["type"]>(
 		account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")),
 	);
@@ -238,6 +239,7 @@ export function CreateFinancialAccountDialog({
 		setInstitutionId(initialInstitution());
 		setInstitutionAlias(account?.institutionAlias ?? null);
 		setName(account?.name ?? "");
+		nickname.reset();
 		setType(account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")));
 		setCreditLimit(String(account?.creditCard?.creditLimit ?? ""));
 		setStatementDay(String(account?.creditCard?.statementDay ?? 10));
@@ -405,7 +407,11 @@ export function CreateFinancialAccountDialog({
 							return onUpdate(account.id, updateData);
 						})()
 					: onCreate(data as Draft);
-			runDialogSave(operation, () => handleOpenChange(false), "Salvando conta…");
+			runDialogSave(
+				Promise.all([operation, nickname.persist()]),
+				() => handleOpenChange(false),
+				"Salvando conta…",
+			);
 		} catch {
 			return;
 		}
@@ -565,6 +571,9 @@ export function CreateFinancialAccountDialog({
 							type="text"
 							value={name}
 						/>
+						{nickname.applicable && (
+							<AccountNicknameField onChange={nickname.setValue} value={nickname.value} />
+						)}
 						{type !== "CREDIT_CARD" && (
 							<AccountYieldFields
 								allowReference={!isGuestMode}
