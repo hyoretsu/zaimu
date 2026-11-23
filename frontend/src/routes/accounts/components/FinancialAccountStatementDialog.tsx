@@ -290,6 +290,7 @@ export function FinancialAccountStatementDialog({
 									!statement.isFetchingNextPage) ||
 								(yields.isFetching && !yields.isPending && !yields.isFetchingNextPage)
 							}
+							showOwner={false}
 							transactions={statementItems}
 							viewKey={`account.${account.id}.transactions`}
 							yieldEntries={yieldEntries}

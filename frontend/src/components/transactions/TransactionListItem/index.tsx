@@ -27,6 +27,7 @@ export function TransactionListItem({
 	onEdit,
 	perspectiveAccountId,
 	showAccountBadge = true,
+	showOwner = true,
 	title,
 	transaction,
 }: {
@@ -42,6 +43,7 @@ export function TransactionListItem({
 	onEdit?: () => void;
 	perspectiveAccountId?: string;
 	showAccountBadge?: boolean;
+	showOwner?: boolean;
 	title?: ReactNode;
 	transaction: Transaction;
 }) {
@@ -251,7 +253,7 @@ export function TransactionListItem({
 					<MoneyFees currency={transaction.currency ?? currencyCode} fees={transaction.fees} />
 				</div>
 			}
-			className={cn(className, ownerStripe(transaction))}
+			className={cn(className, showOwner && ownerStripe(transaction))}
 			icon={
 				icon ?? (
 					<div
@@ -291,7 +293,7 @@ export function TransactionListItem({
 					{(transaction.isSynced ?? Boolean(transaction.externalIds?.length)) ? (
 						<SyncedIndicator />
 					) : null}
-					{isForeign(transaction) && (
+					{showOwner && isForeign(transaction) && (
 						<OwnerBadge
 							access={transaction.access ?? "OWNER"}
 							ownerId={transaction.ownerId ?? ""}
