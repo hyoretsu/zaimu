@@ -56,6 +56,7 @@ import {
 } from "~/modules/recurring/application/recurrences";
 import type { RecurrenceBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { resolveTransactionNetworks } from "~/modules/transactions/application/transaction-networks";
 import { loadCurrencyHolidayRows } from "~/modules/yield-calendar/catalog";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
 import { rejectLegacyFinancialFields, strictJsonBody } from "~/shared/infra/elysia/strict-json-body";
@@ -222,6 +223,8 @@ const transactionColumns = [
 	"recurrenceOccurrenceDate",
 	"originFinancialAccountId",
 	"destinationFinancialAccountId",
+	"originNetworkId",
+	"destinationNetworkId",
 	"createdAt",
 	"updatedAt",
 ] as const;
@@ -1081,6 +1084,10 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							entity,
 							"destinationFinancialAccountId",
 						);
+						const originNetworkId =
+							value<string | null | undefined>(entity, "originNetworkId") ?? null;
+						const destinationNetworkId =
+							value<string | null | undefined>(entity, "destinationNetworkId") ?? null;
 						const recurrenceId = value<string | undefined>(entity, "recurrenceId");
 						const recurrenceOccurrenceDate = optionalDate(entity, "recurrenceOccurrenceDate");
 						if (originFinancialAccountId && !accountIds.has(originFinancialAccountId))
@@ -1158,6 +1165,13 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 									.build(),
 							);
 						const type = value<"EXPENSE" | "INCOME" | "TRANSFER">(entity, "type") ?? "EXPENSE";
+						const booking =
+							type === "INCOME" || !originFinancialAccountId
+								? {
+										accountId: destinationFinancialAccountId,
+										networkId: destinationNetworkId,
+									}
+								: { accountId: originFinancialAccountId, networkId: originNetworkId };
 						const money = await resolveAssetFinancialMoney({
 							amount:
 								value<string | undefined>(entity, "originalAmount") ??
@@ -1166,11 +1180,10 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							date: value<string>(entity, "date"),
 							fees: value<AssetFinancialFee[] | undefined>(entity, "fees"),
 							targetCurrency: await financialAccountCurrency(
-								(type === "INCOME"
-									? destinationFinancialAccountId
-									: originFinancialAccountId) ?? destinationFinancialAccountId,
+								booking.accountId ?? destinationFinancialAccountId,
 								value<string | undefined>(entity, "bookingCurrency") ??
 									value<string | undefined>(entity, "currency"),
+								{ networkId: booking.networkId, userId },
 							),
 						});
 						const paymentCard = paymentCreditCardId
@@ -1191,11 +1204,29 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 									? await financialAccountCurrency(
 											destinationFinancialAccountId,
 											value<string | undefined>(entity, "destinationCurrency"),
+											{
+												defaultAsset: money.bookingCurrency,
+												networkId: destinationNetworkId,
+												userId,
+											},
 										)
 									: null,
 							explicitSides: value<string | undefined>(entity, "conversionSource") === "POINTS",
 							paymentAmount: value<string | undefined>(entity, "paymentAmount"),
 							paymentCurrency: paymentCard?.currency,
+						});
+						const networks = await resolveTransactionNetworks({
+							bookingCurrency: money.bookingCurrency,
+							currency: money.currency,
+							destinationAccountId: destinationFinancialAccountId,
+							destinationCurrency: sides.destinationCurrency,
+							destinationNetworkId,
+							fees: money.fees,
+							fiatOnly: Boolean(paymentCreditCardId || recurrenceId),
+							originAccountId: originFinancialAccountId,
+							originNetworkId,
+							type,
+							userId,
 						});
 						const bookingAsset = await queryFirst(
 							db.sql.public.Asset.select("kind")
@@ -1218,11 +1249,13 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 										date: value<string>(entity, "date").slice(0, 10),
 										description: value<string | undefined>(entity, "description"),
 										destinationFinancialAccountId,
+										destinationNetworkId: networks.destinationNetworkId,
 										exchangeRate: money.exchangeRate,
 										fees: money.fees.map(fee => ({ ...fee })),
 										id,
 										originalAmount: String(money.originalAmount),
 										originFinancialAccountId,
+										originNetworkId: networks.originNetworkId,
 										paymentCreditCardId,
 										recurrenceId,
 										recurrenceOccurrenceDate:
