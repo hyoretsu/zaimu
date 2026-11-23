@@ -81,7 +81,7 @@ export function synchronizeBookRefinancing(book: CreditBook, previous?: CreditBo
 			p => oldPurchases.has(p.id) && oldPurchases.get(p.id)!.description !== p.description,
 		);
 		const changedTags = family.filter(
-			p => oldPurchases.has(p.id) && tagsKey(oldPurchases.get(p.id)!.tagIds) !== tagsKey(p.tagIds),
+			p => oldPurchases.has(p.id) && tagsKey(oldPurchases.get(p.id)!.tags) !== tagsKey(p.tags),
 		);
 		const names = new Set(
 			changedName.map(p =>
@@ -90,16 +90,16 @@ export function synchronizeBookRefinancing(book: CreditBook, previous?: CreditBo
 					: p.description,
 			),
 		);
-		const tags = new Set(changedTags.map(p => tagsKey(p.tagIds)));
-		if (names.size > 1 || tags.size > 1)
+		const tagKeys = new Set(changedTags.map(p => tagsKey(p.tags)));
+		if (names.size > 1 || tagKeys.size > 1)
 			throw new RangeError("Alterações conflitantes entre compra e reparcelamento");
 		const name = [...names][0] ?? original.description;
-		const tagIds = [...new Set(changedTags[0]?.tagIds ?? original.tagIds)];
+		const nextTags = [...new Set(changedTags[0]?.tags ?? original.tags)];
 		for (const purchase of family) {
 			const description = links.get(purchase.id)!.refinancedFromPurchaseId ? `${prefix}${name}` : name;
-			if (purchase.description !== description || tagsKey(purchase.tagIds) !== tagsKey(tagIds)) {
+			if (purchase.description !== description || tagsKey(purchase.tags) !== tagsKey(nextTags)) {
 				purchase.description = description;
-				purchase.tagIds = [...tagIds];
+				purchase.tags = [...nextTags];
 				purchase.updatedAt = new Date().toISOString();
 			}
 		}

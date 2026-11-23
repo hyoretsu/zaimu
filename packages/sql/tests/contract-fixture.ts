@@ -104,10 +104,5 @@ export async function installContractFixture(client: Client, input: unknown) {
 			);
 	// Data sharing scope functions ship with the migration; older contract snapshots predate them.
 	if (tables.DataShare)
-		await client.query(
-			readFileSync(
-				new URL("../migrations/app/20261118T2010_data_sharing/sharing.sql", import.meta.url),
-				"utf8",
-			),
-		);
+		await client.query(readFileSync(new URL("../scripts/data-sharing.sql", import.meta.url), "utf8"));
 }

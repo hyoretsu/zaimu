@@ -1,4 +1,5 @@
 import { t } from "elysia";
+import { TagText } from "~/modules/tags/infra/elysia/TagsDTO";
 
 export const DataShareStatus = t.Union([
 	t.Literal("PENDING"),
@@ -47,13 +48,13 @@ export const DataAccess = t.Union([t.Literal("OWNER"), t.Literal("EDIT"), t.Lite
 
 const id = t.String({ maxLength: 36, minLength: 1 });
 export const DataShareRuleDTO = t.Object({
-	categoryId: t.Optional(t.Nullable(id)),
 	entityId: t.Optional(t.Nullable(id)),
 	entityType: t.Optional(t.Nullable(DataShareEntityType)),
 	institutionId: t.Optional(t.Nullable(id)),
 	permission: DataSharePermission,
 	resourceType: t.Optional(t.Nullable(DataShareResourceType)),
 	scope: DataShareScope,
+	tag: t.Optional(t.Nullable(TagText)),
 });
 export type DataShareRuleDTO = typeof DataShareRuleDTO.static;
 export const DataShareRulesDTO = t.Object({
@@ -67,7 +68,6 @@ export const CreateDataShareDTO = t.Object({
 export type CreateDataShareDTO = typeof CreateDataShareDTO.static;
 
 export const DataShareRuleReturn = t.Object({
-	categoryId: t.Nullable(t.String()),
 	entityId: t.Nullable(t.String()),
 	entityType: t.Nullable(DataShareEntityType),
 	id: t.String(),
@@ -77,6 +77,7 @@ export const DataShareRuleReturn = t.Object({
 	permission: DataSharePermission,
 	resourceType: t.Nullable(DataShareResourceType),
 	scope: DataShareScope,
+	tag: t.Nullable(t.String()),
 });
 export type DataShareRuleReturn = typeof DataShareRuleReturn.static;
 export const DataShareReturn = t.Object({
@@ -95,3 +96,11 @@ export const DataShareReturn = t.Object({
 	status: DataShareStatus,
 });
 export type DataShareReturn = typeof DataShareReturn.static;
+
+export const AccountNicknameDTO = t.Object({ nickname: t.Nullable(t.String({ maxLength: 60 })) });
+export type AccountNicknameDTO = typeof AccountNicknameDTO.static;
+export const AccountNicknameReturn = t.Object({
+	financialAccountId: t.String(),
+	nickname: t.Nullable(t.String()),
+});
+export type AccountNicknameReturn = typeof AccountNicknameReturn.static;

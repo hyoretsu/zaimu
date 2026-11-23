@@ -861,7 +861,7 @@ describe("refinancing relationships", () => {
 			description: "Wlingua",
 			installments: 1,
 			purchaseDate: "2026-01-01",
-			tagIds: ["language"],
+			tags: ["language"],
 			totalAmount: 100,
 		});
 		refinanceBookPurchase(book, source.id, {
@@ -877,18 +877,18 @@ describe("refinancing relationships", () => {
 		const { book, source, replacement } = family();
 		let previous = structuredClone(book);
 		replacement.description = "Parcelamento - Curso";
-		replacement.tagIds = ["education"];
+		replacement.tags = ["education"];
 		synchronizeBookRefinancing(book, previous);
 		expect(source.description).toBe("Curso");
-		expect(source.tagIds).toEqual(["education"]);
+		expect(source.tags).toEqual(["education"]);
 		expect(source.time).toBe("09:10");
 		expect(replacement.time).toBe("12:30");
 		previous = structuredClone(book);
 		source.description = "Idiomas";
-		source.tagIds = [];
+		source.tags = [];
 		synchronizeBookRefinancing(book, previous);
 		expect(replacement.description).toBe("Parcelamento - Idiomas");
-		expect(replacement.tagIds).toEqual([]);
+		expect(replacement.tags).toEqual([]);
 		expect(creditBookEntries(book).find(row => row.purchaseId === replacement.id)).toMatchObject({
 			description: "Parcelamento - Idiomas",
 			refinancedFromPurchaseId: source.id,
@@ -963,10 +963,10 @@ describe("refinancing relationships", () => {
 	test("stale metadata normalizes without guessing links from descriptions", () => {
 		const { book, source, replacement } = family();
 		replacement.description = "FIN Wlingua";
-		replacement.tagIds = [];
+		replacement.tags = [];
 		synchronizeBookRefinancing(book);
 		expect(replacement.description).toBe("Parcelamento - Wlingua");
-		expect(replacement.tagIds).toEqual(source.tagIds);
+		expect(replacement.tags).toEqual(source.tags);
 		const unrelated = newBookPurchase(book, {
 			description: "Parcelamento - Wlingua",
 			installments: 1,

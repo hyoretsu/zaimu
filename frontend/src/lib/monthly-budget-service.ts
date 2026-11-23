@@ -9,7 +9,7 @@ import {
 	putMonthlyBudgetsById,
 } from "./api";
 import { assertOwnerOnline, withoutGuestOwner } from "./create-owner";
-import { hardDelete, localCategories, localMonthlyBudgets } from "./localStorage";
+import { hardDelete, localMonthlyBudgets } from "./localStorage";
 import { type MonthlyBudget, type MonthlyBudgetInput, validateMonthlyBudget } from "./monthly-budget";
 import { type CacheIdentity, getCurrentCacheIdentity } from "./query-cache";
 
@@ -25,8 +25,6 @@ function context() {
 
 async function validateLocal(input: MonthlyBudgetInput, owner: CacheIdentity, id?: string) {
 	const data = validateMonthlyBudget(input);
-	if (data.categoryId && !(await localCategories.getById(data.categoryId, owner)))
-		throw new Error("Tag não encontrada.");
 	const budgets = (await localMonthlyBudgets.getAll(owner)).map(row => row.data);
 	validateBudgetHierarchy(budgets, data, id);
 	if (hasBudgetConflict(budgets, data, id))

@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import { requireFixtureUrl } from "../../../scripts/testing/fixture";
-import contract from "../migrations/snapshots/880c7bbca1b940d92530341bb00eec339032c37ef383bae7839323d16e8dc1cf/contract.json";
+import contract from "../migrations/snapshots/05628f4cf0e1d154264744fd55aca062959536f842adf80028500cce0bd2ae57/contract.json";
 import { installContractFixture } from "./contract-fixture";
 
 const url = requireFixtureUrl("DATABASE_TEST_URL");
 const cutover = readFileSync(
-	new URL("../migrations/app/20261122T2246_crypto_accounts/cutover.sql", import.meta.url),
+	new URL("../migrations/app/20261123T0647_crypto_accounts/cutover.sql", import.meta.url),
 	"utf8",
 );
 

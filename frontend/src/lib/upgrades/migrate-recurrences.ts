@@ -19,10 +19,20 @@ import { getLocalDateKey } from "../date";
 import type { LocalData } from "../localStorage";
 import type { Recurrence, RecurrenceOccurrence } from "../recurrence";
 
+const legacyTagFields = (old: { tagIds?: string[]; tags?: unknown[] }) => ({
+	tagIds: old.tagIds,
+	tags: old.tags,
+});
+
 type Snapshot = Record<string, LocalData<unknown>[]>;
 const key = (owner: string, source: string, id: string) => `${owner}\u0000${source}\u0000${id}`;
 export function migrateLocalRecurrenceRows(snapshot: Snapshot, today = getLocalDateKey()): Snapshot {
-	const changes: Snapshot = { creditBooks: [], recurrenceOccurrences: [], recurrences: [], transactions: [] };
+	const changes: Snapshot = {
+		creditBooks: [],
+		recurrenceOccurrences: [],
+		recurrences: [],
+		transactions: [],
+	};
 	const current = snapshot.recurrences as LocalData<
 		Recurrence & { legacySource?: string; legacyId?: string }
 	>[];
@@ -53,7 +63,8 @@ export function migrateLocalRecurrenceRows(snapshot: Snapshot, today = getLocalD
 			const card =
 				paymentMethod === "CREDIT"
 					? (snapshot.creditCards as LocalData<CreditCard>[]).find(
-							card => card.ownerKey === row.ownerKey && card.data.financialAccountId === accountId,
+							card =>
+								card.ownerKey === row.ownerKey && card.data.financialAccountId === accountId,
 						)?.data
 					: undefined;
 			const movement =
@@ -61,7 +72,11 @@ export function migrateLocalRecurrenceRows(snapshot: Snapshot, today = getLocalD
 			const schedule = legacyRecurrenceSchedule(
 				old.frequency,
 				old.startDate,
-				"payDay" in old ? old.payDay : "billingDay" in old ? old.billingDay : (old.dayOfMonth ?? old.day),
+				"payDay" in old
+					? old.payDay
+					: "billingDay" in old
+						? old.billingDay
+						: (old.dayOfMonth ?? old.day),
 				old.dayOfWeek,
 			);
 			const data: Recurrence & { legacyId?: string; legacySource?: string } = {
@@ -86,8 +101,8 @@ export function migrateLocalRecurrenceRows(snapshot: Snapshot, today = getLocalD
 				name: "source" in old ? old.source : old.name,
 				originFinancialAccountId: movement === "EXPENSE" ? (accountId ?? null) : null,
 				storeName: "storeName" in old ? old.storeName : null,
-				tagIds: old.tagIds,
-				tags: old.tags,
+				// Legacy tag references (ids/objects) stay as-is until the text tags upgrade resolves them.
+				...(legacyTagFields(old) as unknown as Pick<Recurrence, "tags">),
 				updatedAt: old.updatedAt ?? new Date(row.modifiedAt).toISOString(),
 				userId: old.userId,
 			};
@@ -115,10 +130,15 @@ export function migrateLocalRecurrenceRows(snapshot: Snapshot, today = getLocalD
 		if (!oldId) continue;
 		const id =
 			mapped.get(key(row.ownerKey, source, oldId)) ??
-			(current.some(item => item.ownerKey === row.ownerKey && item.data.id === oldId) ? oldId : undefined);
+			(current.some(item => item.ownerKey === row.ownerKey && item.data.id === oldId)
+				? oldId
+				: undefined);
 		if (!id) continue; // Retain unresolved reference; sync validation blocks loss.
 		const date =
-			old.salaryOccurrenceDate ?? old.subscriptionOccurrenceDate ?? old.recurrenceOccurrenceDate ?? old.date;
+			old.salaryOccurrenceDate ??
+			old.subscriptionOccurrenceDate ??
+			old.recurrenceOccurrenceDate ??
+			old.date;
 		const data = {
 			...old,
 			recurrenceId: id,

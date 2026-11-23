@@ -115,7 +115,7 @@ export interface DashboardFlow {
 	destinationCurrency?: string;
 	description?: string | null;
 	yieldIncome?: boolean;
-	tagIds?: readonly string[];
+	tags?: readonly string[];
 	destinationAmount?: number | null;
 	currency?: string;
 	cardPayment?: boolean;
@@ -246,7 +246,7 @@ WHERE person."userId" = $1 AND person."hiddenAt" IS NULL
 GROUP BY person."id", person."name", COALESCE(event."currency", 'BRL')`;
 
 const schedulesSql = (view: ViewContext, s: ScopeParams) => `
-SELECT 'recurrence' AS kind, to_jsonb(schedule) || jsonb_build_object('tagIds', COALESCE((SELECT jsonb_agg(assignment."categoryId") FROM "TagAssignment" assignment WHERE assignment."entityId"=schedule."id" AND assignment."entityType"='RECURRENCE'), '[]'::jsonb), 'ownerId', schedule."userId", 'access', ${accessSql("schedule", "Recurrence", s)}) AS data
+SELECT 'recurrence' AS kind, to_jsonb(schedule) || jsonb_build_object('tags', COALESCE((SELECT jsonb_agg(assignment."tag" ORDER BY assignment."tag") FROM "TagAssignment" assignment WHERE assignment."entityId"=schedule."id" AND assignment."entityType"='RECURRENCE'), '[]'::jsonb), 'ownerId', schedule."userId", 'access', ${accessSql("schedule", "Recurrence", s)}) AS data
 FROM "Recurrence" schedule WHERE ${recurrenceScopeSql(view, "schedule", s)} AND "isActive"
 UNION ALL
 SELECT 'budget', to_jsonb(budget) || jsonb_build_object('ownerId', budget."userId", 'access', ${accessSql("budget", "MonthlyBudget", s)}) FROM "MonthlyBudget" budget WHERE ${budgetScopeSql(view, "budget", s)} AND budget."deletedAt" IS NULL
@@ -268,7 +268,7 @@ WHERE ${loanScopeSql(view, "loan", s)} AND payment."paidDate" IS NULL AND paymen
 
 const comparisonMovementsSql = (view: ViewContext, s: ScopeParams) => `
 SELECT 'flow' AS kind, jsonb_build_object(
-  'tagIds', COALESCE((SELECT jsonb_agg(assignment."categoryId") FROM "TagAssignment" assignment WHERE assignment."entityId"=transaction."id" AND assignment."entityType"='TRANSACTION'), '[]'::jsonb), 'currency', transaction."bookingCurrency", 'destinationCurrency', transaction."destinationCurrency", 'destinationAmount', transaction."destinationAmount"::text, 'cardPayment', (transaction."paymentCreditCardId" IS NOT NULL OR EXISTS(SELECT 1 FROM "DetachedFinancialRecord" detached WHERE detached."entityType"='Transaction' AND detached."entityId"=transaction."id" AND detached."kind"='CARD_PAYMENT')), 'id', transaction."id", 'description', transaction."description", 'amount', transaction."amount"::text, 'date', transaction."date", 'type', transaction."type"::text,
+  'tags', COALESCE((SELECT jsonb_agg(assignment."tag" ORDER BY assignment."tag") FROM "TagAssignment" assignment WHERE assignment."entityId"=transaction."id" AND assignment."entityType"='TRANSACTION'), '[]'::jsonb), 'currency', transaction."bookingCurrency", 'destinationCurrency', transaction."destinationCurrency", 'destinationAmount', transaction."destinationAmount"::text, 'cardPayment', (transaction."paymentCreditCardId" IS NOT NULL OR EXISTS(SELECT 1 FROM "DetachedFinancialRecord" detached WHERE detached."entityType"='Transaction' AND detached."entityId"=transaction."id" AND detached."kind"='CARD_PAYMENT')), 'id', transaction."id", 'description', transaction."description", 'amount', transaction."amount"::text, 'date', transaction."date", 'type', transaction."type"::text,
   'originAccountId', transaction."originFinancialAccountId", 'destinationAccountId', transaction."destinationFinancialAccountId", 'recurring', transaction."recurrenceId" IS NOT NULL
 ) AS data
 FROM "Transaction" transaction
@@ -461,8 +461,8 @@ export async function loadDashboardRows(
 		...({
 			access: row.access as DashboardAccess | undefined,
 			ownerId: row.ownerId as string | undefined,
-			tagIds: (row.tagIds ?? []) as string[],
-		} as { access?: DashboardAccess; ownerId?: string; tagIds?: string[] }),
+			tags: (row.tags ?? []) as string[],
+		} as { access?: DashboardAccess; ownerId?: string; tags?: string[] }),
 	}));
 	const currentStatements = replayDashboardStatements(userId, cards, overviewRows, dateKey(range.today));
 	const recurringPayments = new Map(

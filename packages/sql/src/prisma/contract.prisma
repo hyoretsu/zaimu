@@ -374,6 +374,19 @@ namespace public {
     @@map("DataShare")
   }
 
+  model SharedAccountNickname {
+    userId VarChar(36)
+    financialAccountId VarChar(36)
+    nickname VarChar(60)
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
+    financialAccount FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Cascade, index: false)
+    @@id([userId, financialAccountId])
+    @@index([financialAccountId])
+    @@map("SharedAccountNickname")
+  }
+
   model DataShareRule {
     id VarChar(36) @id
     shareId VarChar(36)
@@ -382,7 +395,7 @@ namespace public {
     institutionId VarChar(36)?
     entityType VarChar(24)?
     entityId VarChar(36)?
-    categoryId VarChar(36)?
+    tag VarChar(50)?
     permission VarChar(8) @default("VIEW")
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -464,6 +477,7 @@ namespace public {
     receivedAccountTransfers AccountTransfer[] @relation("TransferRecipient")
     ownedDataShares DataShare[] @relation("DataShareOwner")
     receivedDataShares DataShare[] @relation("DataShareRecipient")
+    accountNicknames SharedAccountNickname[]
     detachedFinancialRecords DetachedFinancialRecord[]
     pushDevices PushDevice[]
     notificationDeliveries NotificationDelivery[]
@@ -496,7 +510,7 @@ namespace public {
     emailVerified     Boolean            @default(false)
     image             VarChar(2048)?
     monthlyBudgets    MonthlyBudget[]
-    categories        Category[]
+    tagAssignments    TagAssignment[]
     stores            Store[]
     debtPeople        DebtPerson[]
     debtEvents        DebtEvent[]
@@ -623,32 +637,12 @@ namespace public {
     @@map("account")
   }
 
-  model Category {
-    id                VarChar(36)        @id(map: "Category_pkey") @default(sql`cuid2()`)
-    userId            VarChar(36)
-    name              VarChar(50)
-    color             VarChar(7)?
-    icon              VarChar(50)?
-    parentId          VarChar(36)?
-    createdAt         TimestampJsDate(3)       @default(now())
-    updatedAt         TimestampJsDate(3)       @default(now())
-    monthlyBudgets    MonthlyBudget[]
-    tagAssignments    TagAssignment[]
-    parent            Category?          @relation(name: "Category_parentId_fkey", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Category_parentId_fkey", index: false)
-    categories        Category[]         @relation(name: "Category_parentId_fkey")
-    user              User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Category_userId_fkey", index: false)
-
-    @@index([userId, name], map: "Category_userId_name_key", unique: true)
-
-    @@map("Category")
-  }
-
   model MonthlyBudget {
     id VarChar(36) @id(map: "MonthlyBudget_pkey") @default(sql`cuid2()`)
     userId VarChar(36)
     name VarChar(100)
     source VarChar(16)
-    categoryId VarChar(36)?
+    tag VarChar(50)?
     parentBudgetId VarChar(36)?
     amount Numeric(20, 6)
     currency VarChar(3)
@@ -658,9 +652,8 @@ namespace public {
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "MonthlyBudget_userId_fkey", index: false)
-    category Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "MonthlyBudget_categoryId_fkey", index: false)
     @@index([userId, startMonth], map: "MonthlyBudget_userId_startMonth_idx")
-    @@index([categoryId], map: "MonthlyBudget_categoryId_idx")
+    @@index([userId, tag], map: "MonthlyBudget_userId_tag_idx")
     parent MonthlyBudget? @relation("BudgetHierarchy", fields: [parentBudgetId], references: [id], onDelete: Restrict, onUpdate: Cascade, map: "MonthlyBudget_parentBudgetId_fkey", index: false)
     children MonthlyBudget[] @relation("BudgetHierarchy")
     @@index([parentBudgetId], map: "MonthlyBudget_parentBudgetId_idx")
@@ -682,14 +675,15 @@ namespace public {
 
   model TagAssignment {
     id         VarChar(36)  @id(map: "TagAssignment_pkey") @default(sql`cuid2()`)
-    categoryId VarChar(36)
+    userId     VarChar(36)
+    tag        VarChar(50)
     entityType VarChar(50)
     entityId   VarChar(36)
     createdAt  TimestampJsDate(3) @default(now())
     updatedAt  TimestampJsDate(3) @default(now())
-    category   Category     @relation(fields: [categoryId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "TagAssignment_categoryId_fkey", index: false)
+    user       User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "TagAssignment_userId_fkey", index: false)
 
-    @@index([categoryId, entityType, entityId], map: "TagAssignment_categoryId_entityType_entityId_key", unique: true)
+    @@index([userId, tag, entityType, entityId], map: "TagAssignment_userId_tag_entityType_entityId_key", unique: true)
     @@index([entityType, entityId], map: "TagAssignment_entityType_entityId_idx")
 
     @@map("TagAssignment")
@@ -755,6 +749,7 @@ namespace public {
   model FinancialAccount {
     assets FinancialAccountAsset[]
     cryptoHoldings CryptoAccountHolding[]
+    nicknames SharedAccountNickname[]
     transferredProfileContext Json?
     detachedRewardCredits DetachedRewardCredit[]
     historicalYieldSettings Json?
@@ -1319,7 +1314,7 @@ namespace public {
     charge         CreditStatementCharge? @relation("EntryCharge", fields: [chargeId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CreditEntryReference_chargeId_fkey", index: false)
     histories      CreditPurchaseHistory[]
     debtLinks      DebtPurchaseLink[]
-    debtSplit      DebtSplit?
+    debtSplits     DebtSplit[]
     importItems    CreditCardImportItem[] @relation("CreditCardImportItem_reconciledCreditPurchaseId_fkey")
 
     @@index([purchaseId], map: "CreditEntryReference_purchaseId_idx")
@@ -1467,7 +1462,7 @@ namespace public {
     transactionId      VarChar(36)?            @unique(map: "DebtSplit_transactionId_key")
     transactionImportItemId VarChar(36)?        @unique(map: "DebtSplit_transactionImportItemId_key")
     creditCardImportItemId VarChar(36)?         @unique(map: "DebtSplit_creditCardImportItemId_key")
-    creditPurchaseId   VarChar(36)?            @unique(map: "DebtSplit_creditPurchaseId_key")
+    creditPurchaseId   VarChar(36)?
     recurrenceId VarChar(36)?            @unique(map: "DebtSplit_recurrenceId_key")
     createdAt          TimestampJsDate(3)            @default(now())
     updatedAt          TimestampJsDate(3)            @default(now())
@@ -1481,6 +1476,7 @@ namespace public {
     participants       DebtSplitParticipant[]
 
     @@index([userId], map: "DebtSplit_userId_idx")
+    @@index([creditPurchaseId, userId], map: "DebtSplit_creditPurchaseId_userId_key", unique: true)
     @@index([remainderDebtPersonId], map: "DebtSplit_remainderDebtPersonId_idx")
     @@map("DebtSplit")
   }

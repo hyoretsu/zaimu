@@ -1,3 +1,4 @@
+import { requireEditableOwner } from "~/modules/auth/ownership";
 import { createUploadedCreditCardImport } from "~/modules/credit-card-imports/application/upload";
 import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
@@ -50,13 +51,13 @@ export async function enqueueImportBatch(
 	if (!files.length) throw new HttpException("Selecione pelo menos um arquivo", 400);
 	const batchId = crypto.randomUUID();
 	await withRawTransaction(async () => {
-		const [owner] = await queryRaw<{ id: string }>(
-			kind === "account"
-				? `SELECT "id" FROM "FinancialAccount" WHERE "id"=$1 AND "userId"=$2`
-				: `SELECT c."id" FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id"=c."financialAccountId" WHERE c."id"=$1 AND a."userId"=$2`,
-			[scopeId, userId],
-		);
-		if (!owner) throw new HttpException("Recurso não encontrado", 404);
+		if (kind === "account") {
+			const [owner] = await queryRaw<{ id: string }>(
+				`SELECT "id" FROM "FinancialAccount" WHERE "id"=$1 AND "userId"=$2`,
+				[scopeId, userId],
+			);
+			if (!owner) throw new HttpException("Recurso não encontrado", 404);
+		} else await requireEditableOwner("CreditCard", scopeId, userId, "Cartão não encontrado");
 		// All enqueues/claims for this scope use the same short transaction lock.
 		await queryRaw("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
 			`import-file:${kind}:${scopeId}`,
@@ -155,9 +156,13 @@ export async function handleImportFile(event: EventEnvelope<{ jobId: string }>) 
 		);
 	};
 	try {
+		const cardOwnerId =
+			job.kind === "credit-card"
+				? await requireEditableOwner("CreditCard", job.scopeId, job.userId, "Cartão não encontrado")
+				: job.userId;
 		const file = new File([Buffer.from(job.fileBytes, "base64")], job.fileName, { type: job.fileType });
 		await withWorkerCacheFence(
-			[job.userId],
+			[...new Set([job.userId, cardOwnerId])],
 			[
 				"imports:pending",
 				"imports:detail",
@@ -181,7 +186,7 @@ export async function handleImportFile(event: EventEnvelope<{ jobId: string }>) 
 					);
 				else
 					await createUploadedCreditCardImport(
-						job.userId,
+						cardOwnerId,
 						{
 							creditCardId: job.scopeId,
 							file,

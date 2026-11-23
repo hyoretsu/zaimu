@@ -14,6 +14,7 @@ export function rejectLegacyFinancialFields(body: unknown) {
 		if (
 			[
 				"categoryId",
+				"tagIds",
 				"categoryName",
 				"categoryColor",
 				"yieldRate",

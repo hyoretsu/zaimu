@@ -15,13 +15,13 @@ test("budget sync preserves concurrent edits, deletions and ownership", async ()
 	const owner = "user:budget-storage" as const;
 	const budget: MonthlyBudget = {
 		amount: 8500,
-		categoryId: null,
 		currency: "BRL",
 		endMonth: null,
 		id: "budget",
 		name: "Faturas",
 		source: "STATEMENTS",
 		startMonth: "2026-10",
+		tag: null,
 		userId: "budget-storage",
 	};
 	await localMonthlyBudgets.put(budget, budget.id, owner);

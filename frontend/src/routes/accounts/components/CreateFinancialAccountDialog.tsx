@@ -11,11 +11,12 @@ import { resolveInstitutionCardRules } from "@zaimu/finance/institution-card-rul
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { pickTaxModes, resolveTaxModes } from "@zaimu/finance/yield-tax";
 import { type SyntheticEvent, useState } from "react";
-import { LuPencil, LuPlus } from "react-icons/lu";
+import { LuEye, LuEyeOff, LuPencil, LuPlus, LuTrash2 } from "react-icons/lu";
 import { currencyLabel, CurrencySelect } from "@/components/currency";
-import { CreateForField } from "@/components/sharing";
+import { AccountNicknameField, CreateForField, useAccountNicknameDraft } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
+import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
 	Dialog,
@@ -73,6 +74,7 @@ export function CreateFinancialAccountDialog({
 	cardOnly = false,
 	defaultInstitutionId,
 	institutions: associatedInstitutions = [],
+	manage,
 	onCreate,
 	onOpenChange,
 	onUpdate,
@@ -87,6 +89,13 @@ export function CreateFinancialAccountDialog({
 	cardOnly?: boolean;
 	defaultInstitutionId?: string | null;
 	institutions?: FinancialInstitution[];
+	/** Ações raras da conta em edição (ocultar e excluir), exibidas no rodapé. */
+	manage?: {
+		deleteConfirmation: string;
+		hidden: boolean;
+		onDelete?: () => void;
+		onHide?: () => void;
+	};
 	rewardAccounts?: FinancialAccount[];
 	onCreate: (data: Draft) => Promise<unknown>;
 	onOpenChange?: (open: boolean) => void;
@@ -140,6 +149,7 @@ export function CreateFinancialAccountDialog({
 	const countryFiatCurrency = countryCode ? countryCurrency(countryCode, supportedCurrencies) : null;
 	const countryNames = new Intl.DisplayNames(document.documentElement.lang || "pt-BR", { type: "region" });
 	const [name, setName] = useDebouncedInput(account?.name ?? "", () => undefined);
+	const nickname = useAccountNicknameDraft(account);
 	const [type, setType] = useState<FinancialAccount["type"]>(
 		account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")),
 	);
@@ -239,6 +249,7 @@ export function CreateFinancialAccountDialog({
 		setInstitutionId(initialInstitution());
 		setInstitutionAlias(account?.institutionAlias ?? null);
 		setName(account?.name ?? "");
+		nickname.reset();
 		setType(account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")));
 		setCreditLimit(String(account?.creditCard?.creditLimit ?? ""));
 		setStatementDay(String(account?.creditCard?.statementDay ?? 10));
@@ -412,7 +423,11 @@ export function CreateFinancialAccountDialog({
 							return onUpdate(account.id, updateData);
 						})()
 					: onCreate(data as Draft);
-			runDialogSave(operation, () => handleOpenChange(false), "Salvando conta…");
+			runDialogSave(
+				Promise.all([operation, nickname.persist()]),
+				() => handleOpenChange(false),
+				"Salvando conta…",
+			);
 		} catch {
 			return;
 		}
@@ -574,6 +589,9 @@ export function CreateFinancialAccountDialog({
 							type="text"
 							value={name}
 						/>
+						{nickname.applicable && (
+							<AccountNicknameField onChange={nickname.setValue} value={nickname.value} />
+						)}
 						{earnsYield && (
 							<AccountYieldFields
 								allowReference={!isGuestMode}
@@ -738,6 +756,31 @@ export function CreateFinancialAccountDialog({
 						</p>
 					)}
 					<DialogFooter>
+						{account && manage && (manage.onHide || manage.onDelete) && (
+							<div className="flex gap-2 sm:mr-auto">
+								{manage.onDelete && (
+									<ConfirmActionButton
+										confirmation={manage.deleteConfirmation}
+										onConfirm={manage.onDelete}
+										type="button"
+										variant="destructive"
+									>
+										<LuTrash2 /> Excluir conta
+									</ConfirmActionButton>
+								)}
+								{manage.onHide && (
+									<Button
+										className="cursor-pointer"
+										onClick={manage.onHide}
+										type="button"
+										variant="outline"
+									>
+										{manage.hidden ? <LuEye /> : <LuEyeOff />}
+										{manage.hidden ? "Mostrar conta" : "Esconder conta"}
+									</Button>
+								)}
+							</div>
+						)}
 						<Button
 							className="cursor-pointer"
 							onClick={() => handleOpenChange(false)}

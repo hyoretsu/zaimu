@@ -394,42 +394,7 @@ export const FinancialAccountYieldReturn = t.Object({
 });
 export type FinancialAccountYieldReturn = typeof FinancialAccountYieldReturn.static;
 
-export const CategoryReturn = t.Object({
-	access: t.Optional(t.Union([t.Literal("OWNER"), t.Literal("EDIT"), t.Literal("VIEW")])),
-	color: t.Optional(t.Union([t.Null(), t.String()])),
-	icon: t.Optional(t.Union([t.Null(), t.String()])),
-	id: t.String(),
-	name: t.String(),
-	ownerId: t.Optional(t.String()),
-	parentId: t.Optional(t.Union([t.Null(), t.String()])),
-	userId: t.String(),
-});
-export type CategoryReturn = typeof CategoryReturn.static;
-
-// Catalog pages only feed pickers; parentId is never read by the client (userId stays: pages are typed as Category).
-export const CategoryPageItemReturn = t.Object({
-	color: t.Optional(t.Union([t.Null(), t.String()])),
-	icon: t.Optional(t.Union([t.Null(), t.String()])),
-	id: t.String(),
-	name: t.String(),
-	userId: t.String(),
-});
-export type CategoryPageItemReturn = typeof CategoryPageItemReturn.static;
-
-export const CategoryPageReturn = t.Object({
-	hasMore: t.Boolean(),
-	items: t.Array(CategoryPageItemReturn),
-	nextCursor: t.Union([t.Null(), t.String()]),
-});
-export type CategoryPageReturn = typeof CategoryPageReturn.static;
-
-export const TagReturn = t.Object({
-	color: t.Optional(t.Union([t.Null(), t.String()])),
-	icon: t.Optional(t.Union([t.Null(), t.String()])),
-	id: t.String(),
-	name: t.String(),
-});
-export type TagReturn = typeof TagReturn.static;
+export { TagPageReturn } from "~/modules/tags/infra/elysia/TagsDTO";
 
 export const CreditCardImportPurchaseDuplicateReturn = t.Object({
 	currentInstallment: t.Number(),
@@ -492,7 +457,7 @@ export const CreditCardImportPurchaseDuplicateReturn = t.Object({
 	installments: t.Number(),
 	purchaseDate: t.String(),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tags: t.Array(TagReturn),
+	tags: t.Array(t.String()),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	totalAmount: t.Number(),
 });
@@ -565,8 +530,7 @@ export const CreditCardImportItemReturn = t.Object({
 	reconciledCreditPurchaseId: t.Optional(t.Union([t.Null(), t.String()])),
 	refundReview: t.Optional(t.Nullable(RefundImportReviewDTO)),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Array(t.String()),
-	tags: t.Array(TagReturn),
+	tags: t.Array(t.String()),
 	taxes: t.Array(t.Object({ amount: t.Number(), name: t.String() })),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	totalAmount: t.Number(),
@@ -749,8 +713,7 @@ export const CreditPurchaseReturn = t.Object({
 	settledByPurchaseId: t.Optional(t.Union([t.Null(), t.String()])),
 	statementId: t.String(),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Optional(t.Array(t.String())),
-	tags: t.Optional(t.Array(TagReturn)),
+	tags: t.Optional(t.Array(t.String())),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	totalAmount: t.Number(),
 });
@@ -912,8 +875,7 @@ export const TransactionReturn = t.Object({
 	sourceName: t.Optional(t.Nullable(t.String())),
 	statementId: t.Optional(t.Union([t.Null(), t.String()])),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Optional(t.Array(t.String())),
-	tags: t.Optional(t.Array(TagReturn)),
+	tags: t.Optional(t.Array(t.String())),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	type: t.Union([t.Literal("REFUND"), t.Literal("INCOME"), t.Literal("EXPENSE"), t.Literal("TRANSFER")]),
 });
@@ -1330,7 +1292,7 @@ export const TransactionImportDuplicateReturn = t.Object({
 	originFinancialAccountId: t.Optional(t.Union([t.Null(), t.String()])),
 	source: t.Union([t.Literal("TRANSACTION"), t.Literal("IMPORT_ITEM")]),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tags: t.Array(TagReturn),
+	tags: t.Array(t.String()),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	type: t.Union([
 		t.Literal("REFUND"),
@@ -1406,8 +1368,7 @@ export const TransactionImportTransferSuggestionReturn = t.Object({
 	originFinancialAccountId: t.Optional(t.Union([t.Null(), t.String()])),
 	source: t.Union([t.Literal("IMPORT_ITEM"), t.Literal("TRANSACTION")]),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Array(t.String()),
-	tags: t.Array(TagReturn),
+	tags: t.Array(t.String()),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	type: t.Union([
 		t.Literal("REFUND"),
@@ -1494,8 +1455,7 @@ export const TransactionImportItemReturn = t.Object({
 	paymentCreditCardId: t.Optional(t.Union([t.Null(), t.String()])),
 	requiresPaymentCard: t.Optional(t.Boolean()),
 	storeName: t.Optional(t.Union([t.Null(), t.String()])),
-	tagIds: t.Array(t.String()),
-	tags: t.Array(TagReturn),
+	tags: t.Array(t.String()),
 	time: t.Optional(t.Union([t.Null(), t.String()])),
 	transferSuggestions: t.Array(TransactionImportTransferSuggestionReturn),
 	type: t.Union([

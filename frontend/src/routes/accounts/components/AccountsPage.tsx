@@ -147,27 +147,27 @@ export function AccountsPage() {
 			<PageHeader
 				actions={[
 					{
-						disabled: defaultsPending,
-						icon: LuSettings2,
-						label: "Contas padrão",
-						onClick: () => setIsDefaultsOpen(true),
+						icon: LuPlus,
+						label: "Nova conta",
+						onClick: () => setIsCreateAccountOpen(true),
+						variant: "default",
 					},
-					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
 					{
 						icon: LuScale,
 						label: "Ajustes de saldo",
 						onClick: () => setIsBalanceAdjustmentsOpen(true),
 					},
+					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
+					{
+						disabled: defaultsPending,
+						icon: LuSettings2,
+						label: "Contas padrão",
+						onClick: () => setIsDefaultsOpen(true),
+					},
 					{
 						icon: LuLightbulb,
 						label: "Sugerir à equipe",
 						onClick: () => setIsSuggestionOpen(true),
-					},
-					{
-						icon: LuPlus,
-						label: "Nova conta",
-						onClick: () => setIsCreateAccountOpen(true),
-						variant: "default",
 					},
 				]}
 				description="Organize contas bancárias, dinheiro, investimentos e recompensas."

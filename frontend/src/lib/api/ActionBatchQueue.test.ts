@@ -132,7 +132,7 @@ test("conflict scopes cover imports and records without blocking unrelated rows"
 	expect(queue.hasConflict("/transaction-imports/import/items/a")).toBe(true);
 	expect(queue.hasConflict("/transaction-imports/import/items/b")).toBe(false);
 	expect(queue.hasConflict("/transaction-imports/another/approve")).toBe(false);
-	expect(queue.hasConflict("/categories")).toBe(false);
+	expect(queue.hasConflict("/stores")).toBe(false);
 	await queue.drain();
 	await pending;
 	expect(queue.hasConflict("/transaction-imports/import/approve")).toBe(false);

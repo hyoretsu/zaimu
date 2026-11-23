@@ -149,7 +149,7 @@ export function EditStatementPaymentDialog({
 									setDraft(current => (current ? { ...current, paymentAmount } : current))
 								}
 								onStoreNameChange={() => undefined}
-								onTagIdsChange={() => undefined}
+								onTagsChange={() => undefined}
 								onTimeChange={time =>
 									setDraft(current => (current ? { ...current, time } : current))
 								}
@@ -163,7 +163,7 @@ export function EditStatementPaymentDialog({
 								showTags={false}
 								showType={false}
 								storeName=""
-								tagIds={[]}
+								tags={[]}
 								time={draft.time}
 								type="EXPENSE"
 							/>

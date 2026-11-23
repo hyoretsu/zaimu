@@ -32,7 +32,6 @@ export const SyncDebtEvent = t.Object(
 );
 export type SyncDebtEvent = typeof SyncDebtEvent.static;
 
-const SyncCategory = t.Object({ ...contracts.CategoryReturn.properties });
 const SyncCard = t.Object({
 	...t.Omit(contracts.CreditCardReturn, ["currentStatement", "limit"]).properties,
 });
@@ -62,7 +61,6 @@ export const SyncLoanScenario = t.Object({
 
 export const SyncBody = t.Object(
 	{
-		categories: t.Optional(t.Array(SyncCategory)),
 		creditBooks: t.Optional(t.Array(CreditBookDTO)),
 		creditCardStatements: t.Optional(t.Array(contracts.CreditCardStatementReturn)),
 		creditCards: t.Optional(t.Array(SyncCard)),
@@ -85,7 +83,6 @@ export type SyncBody = typeof SyncBody.static;
 
 export const SyncReturn = t.Object({
 	serverData: t.Object({
-		categories: t.Array(SyncCategory),
 		creditBooks: t.Array(CreditBookDTO),
 		creditCardStatements: t.Array(contracts.CreditCardStatementReturn),
 		creditCards: t.Array(SyncCard),

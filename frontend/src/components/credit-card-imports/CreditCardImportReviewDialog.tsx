@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { LuCircleAlert, LuFileCheck2, LuTrash2 } from "react-icons/lu";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import type { PendingImportRecurrence } from "@/components/recurrences/AssociateImportedRecurrenceDialog";
+import { isForeign } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import {
@@ -22,6 +23,7 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
+import { useIncomingShares } from "@/hooks/use-data-shares";
 import type { CreditCardImport, CreditCardImportItem } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
@@ -244,6 +246,10 @@ export function CreditCardImportReviewDialog({
 
 	const creditCard = creditCards.data?.find(card => card.id === creditCardImportData?.creditCardId);
 	const currencyCode = creditCard?.currency ?? "BRL";
+	const incomingShares = useIncomingShares();
+	const foreignOwnerName = isForeign(creditCard)
+		? (incomingShares.find(share => share.ownerId === creditCard.ownerId)?.ownerName ?? "outra pessoa")
+		: undefined;
 	const creditCardName = creditCard ? getCreditCardDisplayName(creditCard) : "Cartão de crédito";
 	const reviewBusy = reviewLoading || reviewLoadFailed || approve.isPending || discardPending;
 	const rowBusy = (id: string) =>
@@ -284,8 +290,8 @@ export function CreditCardImportReviewDialog({
 								title="Não foi possível carregar a importação"
 							/>
 						) : (
-							<div className="">
-								<div className="bg-card divide-y rounded-2xl border shadow-sm">
+							<div className="pr-3">
+								<div className="grid gap-3">
 									{items.map(item => (
 										<CreditCardImportItemRow
 											creditCardId={creditCardImportData!.creditCardId}
@@ -313,7 +319,7 @@ export function CreditCardImportReviewDialog({
 										/>
 									))}
 									{creditCardImport.hasNextPage && (
-										<ActionGroup className="p-3">
+										<ActionGroup>
 											<Button
 												className="cursor-pointer disabled:cursor-not-allowed"
 												disabled={creditCardImport.isFetchingNextPage}
@@ -442,6 +448,7 @@ export function CreditCardImportReviewDialog({
 					});
 				}}
 				open={editingItem !== null}
+				ownerName={foreignOwnerName}
 				pending={false}
 			/>
 			{reviewingRefund && creditCardImportData ? (

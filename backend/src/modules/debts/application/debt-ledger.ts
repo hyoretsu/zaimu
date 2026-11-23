@@ -498,6 +498,8 @@ export async function syncPurchaseDebtEvent(input: {
 	debtPersonId?: null | string;
 	description?: string;
 	matchEventId?: string;
+	/** Owner of the purchase when it differs from `userId`, the user whose debt is synchronized. */
+	purchaseOwnerId?: string;
 	totalAmount: number;
 	userId: string;
 }) {
@@ -506,7 +508,7 @@ export async function syncPurchaseDebtEvent(input: {
 			.where((fields, functions) =>
 				functions.and(
 					functions.eq(fields.id, input.creditPurchaseId),
-					functions.eq(fields.userId, input.userId),
+					functions.eq(fields.userId, input.purchaseOwnerId ?? input.userId),
 				),
 			)
 			.limit(1)
@@ -542,7 +544,12 @@ export async function syncPurchaseDebtEvent(input: {
 				isCreator: fields.DebtPurchaseLink.isCreator,
 				linkId: fields.DebtPurchaseLink.id,
 			}))
-			.where((fields, functions) => functions.eq(fields.creditPurchaseId, input.creditPurchaseId))
+			.where((fields, functions) =>
+				functions.and(
+					functions.eq(fields.creditPurchaseId, input.creditPurchaseId),
+					functions.eq(fields.userId, input.userId),
+				),
+			)
 			.build(),
 	);
 	const duplicateCreatorEventIds = getDuplicateCreatorDebtEventIds(links);
@@ -578,7 +585,8 @@ export async function syncPurchaseDebtEvent(input: {
 		return;
 	}
 	const nextSplit =
-		requestedSplit ?? (await getDebtSplitInput({ creditPurchaseId: input.creditPurchaseId }));
+		requestedSplit ??
+		(await getDebtSplitInput({ creditPurchaseId: input.creditPurchaseId }, input.userId));
 	if (!nextSplit) {
 		if (input.matchEventId && links.length === 0)
 			await linkPurchaseToDebt({

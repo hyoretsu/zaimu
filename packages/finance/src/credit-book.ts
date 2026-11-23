@@ -120,6 +120,8 @@ export interface BookStatement {
 }
 
 export interface CreditBook {
+	/** Whose debt rules the book reads and writes; the card owner when absent. */
+	debtUserId?: string;
 	deletedPurchaseIds?: string[];
 	deletedChargeIds?: string[];
 	card: {
@@ -896,7 +898,7 @@ export function newBookPurchase(
 		recurrenceOccurrenceDate: null,
 		refinancingFeeAmount: null,
 		storeName: null,
-		tagIds: [],
+		tags: [],
 		time: null,
 		...metadata,
 		bookingCurrency: book.card.currency ?? "BRL",
@@ -1028,9 +1030,9 @@ export function creditBookEntries(book: CreditBook, includeForecasts = true) {
 					refunds,
 					settledByPurchaseId: concrete?.settledByPurchaseId ?? null,
 					statementId: item.statementId,
-					tagIds: purchasesById.get(
+					tags: purchasesById.get(
 						refinancingLinks.get(purchase.id)?.refinancingOriginalPurchaseId ?? purchase.id,
-					)!.tagIds,
+					)!.tags,
 					totalAmount: purchase.totalAmountCents / currencyScale(book.card.currency),
 				},
 			];
@@ -1118,7 +1120,7 @@ export function creditBookEntries(book: CreditBook, includeForecasts = true) {
 		settledByPurchaseId: charge.settledByPurchaseId,
 		statementId: charge.statementId,
 		storeName: null,
-		tagIds: [],
+		tags: [],
 		time: charge.time,
 		totalAmount: charge.amountCents / currencyScale(book.card.currency),
 	}));
@@ -1470,7 +1472,7 @@ export function refinanceBookPurchase(
 		purchaseDate: input.purchaseDate,
 		refinancingFeeAmount: Math.max(0, totalCents - settledCents) / currencyScale(book.card.currency),
 		storeName: source.storeName,
-		tagIds: source.tagIds,
+		tags: source.tags,
 		time: input.time ?? null,
 		totalAmount,
 	});

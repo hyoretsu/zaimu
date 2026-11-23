@@ -2,6 +2,7 @@ import { LuFastForward, LuPencil, LuRefreshCw, LuTrash2, LuUndo2 } from "react-i
 import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import { MoneyFees, OriginalMoneyDetails } from "@/components/currency";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
+import { SyncedIndicator } from "@/components/transactions/SyncedIndicator";
 import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -206,16 +207,11 @@ export function CreditPurchaseRow({
 				</>
 			}
 			badges={
-				purchase.storeName ||
-				debtPersonName ||
-				tags?.length ||
-				purchase.recurrenceId ||
-				purchase.isSynced ? (
+				purchase.storeName || debtPersonName || tags?.length || purchase.recurrenceId ? (
 					<TransactionBadges
 						accounts={[]}
 						debtPersonName={debtPersonName}
 						isRecurring={Boolean(purchase.recurrenceId)}
-						isSynced={purchase.isSynced}
 						storeName={purchase.storeName}
 						tags={tags}
 					/>
@@ -254,7 +250,14 @@ export function CreditPurchaseRow({
 						: ""}
 				</>
 			}
-			title={isRefinancing ? `Parcelamento - ${purchaseName}` : purchaseName}
+			title={
+				<span className="inline-flex max-w-full items-center gap-1.5 align-bottom">
+					<span className="truncate">
+						{isRefinancing ? `Parcelamento - ${purchaseName}` : purchaseName}
+					</span>
+					{purchase.isSynced ? <SyncedIndicator /> : null}
+				</span>
+			}
 		/>
 	);
 }

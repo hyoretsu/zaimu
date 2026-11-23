@@ -53,3 +53,35 @@ export function localCatalogPage<Item extends { id: string; name: string; userId
 				: null,
 	};
 }
+
+/** Distinct tag texts page; the cursor carries the last text and is bound to the filters. */
+export function localTagPage(texts: Iterable<string>, owner: string, options: CatalogPageOptions = {}) {
+	const search = options.search?.trim() ?? "";
+	const limit = options.limit ?? 50;
+	if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Limite inválido");
+	const filter = JSON.stringify({ domain: "tags", owner, search });
+	let cursor: { name: string } | undefined;
+	if (options.cursor) {
+		try {
+			const parsed = JSON.parse(decodeURIComponent(atob(options.cursor)));
+			if (parsed.filter !== filter || typeof parsed.name !== "string") throw new Error();
+			cursor = parsed;
+		} catch {
+			throw new Error("Cursor inválido para estes filtros");
+		}
+	}
+	const needle = normalize(search);
+	const sorted = [...new Set(texts)]
+		.filter(name => normalize(name).includes(needle))
+		.filter(name => !cursor || compare(name, cursor.name) > 0)
+		.toSorted(compare);
+	const items = sorted.slice(0, limit).map(name => ({ name }));
+	const hasMore = sorted.length > limit;
+	const last = items.at(-1);
+	return {
+		hasMore,
+		items,
+		nextCursor:
+			hasMore && last ? btoa(encodeURIComponent(JSON.stringify({ filter, name: last.name }))) : null,
+	};
+}

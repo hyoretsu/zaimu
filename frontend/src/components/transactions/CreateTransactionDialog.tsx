@@ -3,14 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
-import {
-	isForeign,
-	ownerKey,
-	rowsOwnedBy,
-	sameOwnerRows,
-	useOwnerLabel,
-	writableRows,
-} from "@/components/sharing";
+import { isForeign, ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -23,6 +16,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { primaryCurrency } from "@/lib/account-assets";
@@ -73,7 +67,7 @@ const initialDraft = (account?: FinancialAccount) => ({
 	paymentAmount: "",
 	paymentCreditCardId: "",
 	storeName: "",
-	tagIds: [] as string[],
+	tags: [] as string[],
 	time: getCurrentLocalTime(),
 	type: (account && account.type !== "CHECKING" ? "TRANSFER" : "EXPENSE") as Transaction["type"] | "YIELD",
 });
@@ -134,6 +128,7 @@ export function CreateTransactionDialog({
 		});
 	}, [account?.id, open]);
 	const ownerLabel = useOwnerLabel();
+	const incomingShares = useIncomingShares();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
 		queryFn: () => dataService.accounts.getAll(),
@@ -177,28 +172,6 @@ export function CreateTransactionDialog({
 		queryFn: () => dataService.creditCards.getAll(),
 		queryKey: queryKeys.creditCards.list(identity!),
 	});
-	const defaultCardInitialized = useRef(false);
-	useEffect(() => {
-		if (!open) {
-			defaultCardInitialized.current = false;
-			return;
-		}
-		if (!accountsQuery.data || !payableStatementsQuery.data || defaultCardInitialized.current) return;
-		defaultCardInitialized.current = true;
-		// The default card is the actor's own preference; shared owners' defaults never apply here.
-		const defaultAccountId = rowsOwnedBy(accountsQuery.data, "").find(
-			candidate => candidate.isDefaultCard && candidate.type === "CREDIT_CARD" && !candidate.isHidden,
-		)?.id;
-		const defaultCard = payableStatementsQuery.data.find(
-			card => defaultAccountId && card.financialAccountId === defaultAccountId,
-		);
-		if (!account && defaultCard)
-			setDraft(current =>
-				current.type === "EXPENSE" && !current.paymentCreditCardId
-					? { ...current, paymentCreditCardId: defaultCard.id }
-					: current,
-			);
-	}, [open, accountsQuery.data, payableStatementsQuery.data, account]);
 	const writableAccounts = writableRows(accountsQuery.data ?? []);
 	const balanceDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
@@ -232,10 +205,13 @@ export function CreateTransactionDialog({
 		transferOriginAccount &&
 		transferDestination &&
 		ownerKey(transferOriginAccount) !== ownerKey(transferDestination)
-			? ownerLabel(
-					"",
-					isForeign(transferDestination) ? transferDestination : transferOriginAccount,
-				).replace(/^ — /, "")
+			? (incomingShares.find(
+					share =>
+						share.ownerId ===
+						ownerKey(
+							isForeign(transferDestination) ? transferDestination : transferOriginAccount,
+						),
+				)?.ownerName ?? "Outra pessoa")
 			: undefined;
 	const primaryAccounts =
 		draft.type === "INCOME"
@@ -340,7 +316,7 @@ export function CreateTransactionDialog({
 					description: description.trim() || undefined,
 					fees: [] as FinancialFee[],
 					isHidden: draft.isHidden,
-					tagIds: draft.tagIds,
+					tags: draft.tags,
 					time: draft.time || null,
 				};
 				const incomeCurrency = draft.destinationCurrency || draft.currency;
@@ -418,7 +394,7 @@ export function CreateTransactionDialog({
 						: undefined,
 				paymentCreditCardId: draft.paymentCreditCardId || undefined,
 				storeName: draft.type === "EXPENSE" ? draft.storeName.trim() || undefined : undefined,
-				tagIds: draft.tagIds,
+				tags: draft.tags,
 				time: draft.time || null,
 				type: draft.type,
 			});
@@ -578,7 +554,7 @@ export function CreateTransactionDialog({
 								onStoreNameChange={storeName =>
 									setDraft(current => ({ ...current, storeName }))
 								}
-								onTagIdsChange={tagIds => setDraft(current => ({ ...current, tagIds }))}
+								onTagsChange={tags => setDraft(current => ({ ...current, tags }))}
 								onTimeChange={time => setDraft(current => ({ ...current, time }))}
 								onTypeChange={type => {
 									if (type === "TRANSFER") setIsDebt(false);
@@ -596,7 +572,7 @@ export function CreateTransactionDialog({
 								showStore={draft.type === "EXPENSE"}
 								showTags={draft.type !== "TRANSFER" && draft.type !== "YIELD"}
 								storeName={draft.storeName}
-								tagIds={draft.tagIds}
+								tags={draft.tags}
 								time={draft.time}
 								type={draft.type}
 							/>
@@ -670,6 +646,11 @@ export function CreateTransactionDialog({
 										<DebtSplitEditor
 											amount={Number(draft.amount)}
 											currencyCode={draft.currency}
+											notice={
+												isForeign(transferOriginAccount)
+													? "Conta de outra pessoa: dívidas só podem ser registradas por quem é dono da conta."
+													: undefined
+											}
 											onChange={setDebtSplit}
 											showParticipantDescriptions={draft.type === "EXPENSE"}
 											value={debtSplit}

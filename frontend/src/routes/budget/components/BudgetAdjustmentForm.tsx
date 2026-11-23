@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
 import type { MonthlyBudget, MonthlyBudgetInput } from "@/lib/monthly-budget-service";
-import { BudgetAmountField } from "./BudgetAmountField";
 import { budgetMoney } from "./budget-display";
+import { BudgetAmountField } from "./BudgetAmountField";
 
 export function BudgetAdjustmentForm({
 	item,
@@ -32,13 +32,13 @@ export function BudgetAdjustmentForm({
 					await onSave(
 						{
 							amount: raw,
-							categoryId: item.categoryId,
 							currency: item.currency,
 							endMonth: month,
 							name: item.name,
 							parentBudgetId: item.parentBudgetId ?? null,
 							source: item.source,
 							startMonth: month,
+							tag: item.tag,
 						},
 						adjustment?.id,
 					);
@@ -53,7 +53,8 @@ export function BudgetAdjustmentForm({
 					<div>
 						<h3 className="font-semibold">{item.name}</h3>
 						<p className="text-muted-foreground text-sm">
-							Padrão: {budgetMoney(item.amount, item.currency)}. Ajuste vale somente para {month}.
+							Padrão: {budgetMoney(item.amount, item.currency)}. Ajuste vale somente para{" "}
+							{month}.
 						</p>
 					</div>
 					<BudgetAmountField

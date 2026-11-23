@@ -19,12 +19,6 @@ import { assertCashbackSettings } from "~/modules/accounts/domain/assert-cashbac
 import { assertRewardsAccountDetails } from "~/modules/accounts/domain/assert-rewards-account-details";
 import { HistoricalYieldSettingsDTO } from "~/modules/accounts/domain/historical-yield-settings-schema";
 import { requireUserId } from "~/modules/auth";
-import {
-	getTagsByEntity,
-	normalizeTagIds,
-	replaceEntityTags,
-	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
 import { readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { syncCreditBook } from "~/modules/creditCards/application/sync-credit-book";
@@ -56,6 +50,12 @@ import {
 } from "~/modules/recurring/application/recurrences";
 import type { RecurrenceBody } from "~/modules/recurring/infra/elysia/RecurrenceDTO";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import {
+	getTagsByEntity,
+	normalizeTags,
+	replaceEntityTags,
+	tagEntityType,
+} from "~/modules/tags/application/tag-assignments";
 import { resolveTransactionNetworks } from "~/modules/transactions/application/transaction-networks";
 import { loadCurrencyHolidayRows } from "~/modules/yield-calendar/catalog";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
@@ -111,8 +111,7 @@ const syncRevision = (entity: InputEntity) =>
 	value<string | undefined>(entity, "updatedAt") ??
 	value<string | undefined>(entity, "createdAt") ??
 	String(Date.now());
-const entityTagIds = (entity: InputEntity) =>
-	normalizeTagIds(value<string[] | undefined>(entity, "tagIds") ?? []);
+const entityTags = (entity: InputEntity) => normalizeTags(value<string[] | undefined>(entity, "tags") ?? []);
 
 const accountColumns = [
 	"yieldCurrency",
@@ -134,16 +133,6 @@ const accountColumns = [
 	"yieldTaxRate",
 	"yieldTaxMode",
 	"yieldTaxModes",
-	"createdAt",
-	"updatedAt",
-] as const;
-const categoryColumns = [
-	"id",
-	"userId",
-	"name",
-	"color",
-	"icon",
-	"parentId",
 	"createdAt",
 	"updatedAt",
 ] as const;
@@ -242,7 +231,6 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 				withRawTransaction(async () => {
 					const syncResults: Record<string, SyncGroup> = {};
 					const accountIds = new Set<string>();
-					const categoryIds = new Set<string>();
 					const recurringIds = new Set<string>();
 					const cardIds = new Set<string>();
 					const statementIds = new Set<string>();
@@ -634,35 +622,6 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							throw new Error("Feriados são gerenciados exclusivamente por administradores");
 						},
 					);
-
-					await sync("categories", body.categories, async entity => {
-						const id = value<string>(entity, "id");
-						const existing = await queryFirst(
-							db.sql.public.Category.select("id", "userId")
-								.where((f, fn) => fn.eq(f.id, id))
-								.limit(1)
-								.build(),
-						);
-						if (existing && existing.userId !== userId)
-							throw new Error(`Categoria ${id} pertence a outro usuário`);
-						const values = {
-							color: value<string | undefined>(entity, "color"),
-							icon: value<string | undefined>(entity, "icon"),
-							name: value<string>(entity, "name"),
-							updatedAt: new Date(),
-						};
-						if (existing)
-							await executeStatement(
-								db.sql.public.Category.update(values)
-									.where((f, fn) => fn.and(fn.eq(f.id, id), fn.eq(f.userId, userId)))
-									.build(),
-							);
-						else
-							await executeStatement(
-								db.sql.public.Category.insert([{ ...values, id, userId }]).build(),
-							);
-						categoryIds.add(id);
-					});
 
 					const budgetDepth = (entity: InputEntity) => {
 						const seen = new Set<string>();
@@ -1243,7 +1202,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 						if ((entity.debtSplit || entity.debtPersonId) && bookingAsset?.kind !== "FIAT")
 							throw new Error("Rateio de dívida exige moeda fiat");
 						const transactionId = existing?.id ?? id;
-						const tagIds = entityTagIds(entity).filter(tagId => categoryIds.has(tagId));
+						const tags = entityTags(entity);
 						if (!existing) {
 							await executeStatement(
 								db.sql.public.Transaction.insert([
@@ -1278,7 +1237,8 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 						await replaceEntityTags({
 							entityIds: [transactionId],
 							entityType: tagEntityType.transaction,
-							tagIds,
+							tags,
+							userId,
 						});
 						const debtPersonId = value<string | undefined>(entity, "debtPersonId");
 						if (debtPersonId && !debtPersonIds.has(debtPersonId))
@@ -1474,7 +1434,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 						purchases: book.purchases.map(p => ({
 							...p,
 							installmentAmountsCents: [...p.installmentAmountsCents],
-							tagIds: [...p.tagIds],
+							tags: [...p.tags],
 						})),
 					}));
 					const transactionQueryBuilder = db.sql.public.Transaction.select(
@@ -1605,11 +1565,6 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 
 					return serializeSyncReturn({
 						serverData: {
-							categories: await queryRows(
-								db.sql.public.Category.select(...categoryColumns)
-									.where((f, fn) => fn.eq(f.userId, userId))
-									.build(),
-							),
 							creditBooks,
 							creditCardStatements: creditCardStatements.map(statement => ({
 								...statement,
@@ -1707,7 +1662,6 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							transactions: transactions.map(transaction => ({
 								...transaction,
 								debtSplit: transactionSplits.get(transaction.id) ?? null,
-								tagIds: (transactionTags.get(transaction.id) ?? []).map(tag => tag.id),
 								tags: transactionTags.get(transaction.id) ?? [],
 							})),
 						},

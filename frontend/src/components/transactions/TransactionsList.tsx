@@ -61,6 +61,7 @@ interface TransactionsListProps {
 	hasMoreYields?: boolean;
 	isFetchingMoreYields?: boolean;
 	onLoadMoreYields?: () => unknown;
+	showOwner?: boolean;
 }
 export function TransactionsList({
 	perspectiveAccountId,
@@ -88,6 +89,7 @@ export function TransactionsList({
 	hasMoreYields = false,
 	isFetchingMoreYields = false,
 	onLoadMoreYields,
+	showOwner = true,
 }: TransactionsListProps) {
 	const [expandedTransactionGroups, setExpandedTransactionGroups] = useState<Set<string>>(() => new Set());
 	const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -154,6 +156,7 @@ export function TransactionsList({
 				onDelete={() => onDeleteTransaction(transaction)}
 				onEdit={() => onEditTransaction(transaction)}
 				perspectiveAccountId={perspectiveAccountId}
+				showOwner={showOwner}
 				transaction={transaction}
 			/>
 		);

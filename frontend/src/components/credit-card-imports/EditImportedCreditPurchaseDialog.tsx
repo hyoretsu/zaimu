@@ -33,6 +33,7 @@ export function EditImportedCreditPurchaseDialog({
 	currencyCode,
 	importId,
 	initialData,
+	ownerName,
 	item,
 	onOpenChange,
 	onSubmit,
@@ -41,6 +42,7 @@ export function EditImportedCreditPurchaseDialog({
 }: {
 	currencyCode: string;
 	importId: string;
+	ownerName?: string;
 	initialData?: Parameters<typeof dataService.creditCardImports.updateItem>[2];
 	item: CreditCardImportItem | null;
 	onOpenChange: (open: boolean) => void;
@@ -58,7 +60,7 @@ export function EditImportedCreditPurchaseDialog({
 	const [isDebt, setIsDebt] = useState(false);
 	const [purchaseDate, setPurchaseDate] = useState("");
 	const [storeName, setStoreName] = useState("");
-	const [tagIds, setTagIds] = useState<string[]>([]);
+	const [tags, setTags] = useState<string[]>([]);
 	const [totalAmount, setTotalAmount] = useState("");
 	const [time, setTime] = useState("");
 	const [statementDate, setStatementDate] = useState("");
@@ -82,7 +84,7 @@ export function EditImportedCreditPurchaseDialog({
 		setIsStatementCharge(initialData?.isStatementCharge ?? item.isStatementCharge ?? false);
 		setPurchaseDate(initialData?.purchaseDate ?? item.purchaseDate);
 		setStoreName(initialData?.storeName ?? item.storeName ?? "");
-		setTagIds(initialData?.tagIds ?? item.tagIds);
+		setTags(initialData?.tags ?? item.tags);
 		// The reviewed total already contains the taxes; the form edits the amount without them.
 		setTotalAmount(
 			String(
@@ -103,6 +105,7 @@ export function EditImportedCreditPurchaseDialog({
 	const grossAmount = roundMoney(Number(totalAmount) + taxesTotal, currencyCode);
 	const isValid =
 		(!item.metadataMissing?.includes("calendar") || Boolean(statementDate && dueDate)) &&
+		Boolean(description.trim()) &&
 		Number.isFinite(Number(totalAmount)) &&
 		Number(totalAmount) > 0 &&
 		taxes.every(tax => tax.name.trim() && Number.isFinite(tax.amount) && tax.amount > 0) &&
@@ -177,6 +180,12 @@ export function EditImportedCreditPurchaseDialog({
 										<DebtSplitEditor
 											amount={grossAmount}
 											currencyCode={currencyCode}
+											importId={importId}
+											notice={
+												ownerName
+													? `Cartão de ${ownerName}: o rateio usa as pessoas dessa conta e a dívida fica registrada nela.`
+													: undefined
+											}
 											onChange={setDebtSplit}
 											value={debtSplit}
 										/>
@@ -195,6 +204,7 @@ export function EditImportedCreditPurchaseDialog({
 									name="imported-purchase-description"
 									onChange={event => setDescription(event.currentTarget.value)}
 									placeholder="Ex: Mercado Livre"
+									required
 									type="text"
 									value={description}
 								/>
@@ -267,7 +277,7 @@ export function EditImportedCreditPurchaseDialog({
 								</>
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
-							tags={<TagPicker onValueChange={setTagIds} value={tagIds} />}
+							tags={<TagPicker onValueChange={setTags} value={tags} />}
 							taxes={
 								item.installments === 1 &&
 								item.installmentAmount > 0 &&
@@ -321,13 +331,15 @@ export function EditImportedCreditPurchaseDialog({
 									'input[name="imported-purchase-raw-total"]',
 								)?.value ?? totalAmount,
 							);
+							if (!Number.isFinite(submittedBase) || submittedBase <= 0) {
+								showToast("Informe o valor total da compra.", "negative");
+								return;
+							}
 							if (
 								!taxPurchaseItemId &&
-								(!Number.isFinite(submittedBase) ||
-									submittedBase <= 0 ||
-									submittedTaxes.some(
-										tax => !tax.name || !Number.isFinite(tax.amount) || tax.amount <= 0,
-									))
+								submittedTaxes.some(
+									tax => !tax.name || !Number.isFinite(tax.amount) || tax.amount <= 0,
+								)
 							) {
 								showToast("Informe taxas válidas com nome e valor positivo.", "negative");
 								return;
@@ -348,7 +360,7 @@ export function EditImportedCreditPurchaseDialog({
 								isStatementCharge,
 								purchaseDate,
 								storeName: storeName.trim() || null,
-								tagIds,
+								tags,
 								time: time || null,
 								totalAmount: submittedTotal,
 								...(item.metadataMissing?.includes("calendar")

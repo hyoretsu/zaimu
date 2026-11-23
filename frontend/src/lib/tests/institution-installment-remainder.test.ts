@@ -96,7 +96,7 @@ test("visitor institution policy reaches new purchases, reloads and explicit rec
 	book = await dataService.creditCards.getBook(card.id);
 	const concentrated = [1824, ...Array<number>(11).fill(1819)];
 	expect(book.purchases[1].installmentAmountsCents).toEqual(concentrated);
-	await dataService.creditCards.updatePurchase(card.id, original.id, { ...input, tagIds: [] });
+	await dataService.creditCards.updatePurchase(card.id, original.id, { ...input, tags: [] });
 	book = await dataService.creditCards.getBook(card.id);
 	expect(book.purchases[0].installmentAmountsCents).toEqual(concentrated);
 	expect(

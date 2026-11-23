@@ -548,15 +548,8 @@ describe("account ownership transfers", () => {
 			`INSERT INTO "LoanPayment" ("id","loanId","financialAccountId","installmentNumber","principalPaid","interestPaid","totalPaid","dueDate","paidDate","accountAmount") VALUES ('obligation-payment','obligation-loan','obligation-account',1,25,5,30,'2026-01-05','2026-01-05',35)`,
 		);
 		await queryRaw(
-			`INSERT INTO "Category" ("id","userId","name") VALUES ('used-parent',$1,'Hierarquia usada'),('unused-category',$1,'Categoria privada')`,
+			`INSERT INTO "TagAssignment" ("id","userId","tag","entityType","entityId") VALUES ('used-tag',$1,'Tag usada','TRANSACTION','obligation-transaction')`,
 			[sender],
-		);
-		await queryRaw(
-			`INSERT INTO "Category" ("id","userId","name","parentId") VALUES ('used-category',$1,'Tag usada','used-parent')`,
-			[sender],
-		);
-		await queryRaw(
-			`INSERT INTO "TagAssignment" ("id","categoryId","entityType","entityId") VALUES ('used-tag','used-category','TRANSACTION','obligation-transaction')`,
 		);
 		await queryRaw(
 			`INSERT INTO "TransactionImport" ("id","userId","financialAccountId","provider","fileName") VALUES ('obligation-import',$1,'obligation-account','GENERIC','extrato.csv')`,
@@ -595,18 +588,12 @@ describe("account ownership transfers", () => {
 			(await queryRaw(`SELECT "userId" FROM "TransactionImport" WHERE "id"='obligation-import'`))[0]
 				?.userId,
 		).toBe(recipient);
-		const [tag] = await queryRaw(
-			`SELECT category."userId",parent."userId" AS "parentOwner" FROM "TagAssignment" tag JOIN "Category" category ON category."id"=tag."categoryId" JOIN "Category" parent ON parent."id"=category."parentId" WHERE tag."id"='used-tag'`,
-		);
-		expect(tag).toMatchObject({ parentOwner: recipient, userId: recipient });
-		expect(
-			await queryRaw(`SELECT "id" FROM "Category" WHERE "name"='Categoria privada' AND "userId"=$1`, [
-				recipient,
-			]),
-		).toHaveLength(0);
+		const [tag] = await queryRaw(`SELECT "userId","tag" FROM "TagAssignment" WHERE "id"='used-tag'`);
+		expect(tag).toMatchObject({ tag: "Tag usada", userId: recipient });
 		await expect(
 			queryRaw(
-				`INSERT INTO "TagAssignment" ("id","categoryId","entityType","entityId") VALUES ('stale-tag','used-category','TRANSACTION','obligation-transaction')`,
+				`INSERT INTO "TagAssignment" ("id","userId","tag","entityType","entityId") VALUES ('stale-tag',$1,'Tag usada','TRANSACTION','obligation-transaction')`,
+				[sender],
 			),
 		).rejects.toThrow();
 		await expect(

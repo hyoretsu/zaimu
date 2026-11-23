@@ -76,15 +76,9 @@ export const movementScopeSql = (
 	return `(${alias}."userId"=${params.actor} OR (${alias}."userId"=ANY(${params.owners}::varchar[]) AND (${[
 		...links,
 		`${alias}."recurrenceId" IN (${sharedIds("zaimu_shared_recurrences", "recurrenceId", params)})`,
-		`EXISTS (SELECT 1 FROM "TagAssignment" assignment WHERE assignment."entityType"='${kind}' AND assignment."entityId"=${alias}."id" AND assignment."categoryId" IN (SELECT tags."categoryId" FROM public.zaimu_shared_tags(${params.actor}) tags WHERE tags."ownerId"=ANY(${params.owners}::varchar[])))`,
+		`EXISTS (SELECT 1 FROM "TagAssignment" assignment WHERE assignment."entityType"='${kind}' AND assignment."entityId"=${alias}."id" AND (assignment."userId",assignment."tag") IN (SELECT tags."ownerId",tags."tag" FROM public.zaimu_shared_tags(${params.actor}) tags WHERE tags."ownerId"=ANY(${params.owners}::varchar[])))`,
 	].join(" OR ")})))`;
 };
-
-/** Categories (tags) the view can display: own tags plus shared owners' tags. */
-export const tagScopeSql = (view: ViewContext, alias: string, params: ScopeParams) =>
-	view.includeShared
-		? `(${alias}."userId"=${params.actor} OR ${alias}."id" IN (SELECT tags."categoryId" FROM public.zaimu_shared_tags(${params.actor}) tags WHERE tags."ownerId"=ANY(${params.owners}::varchar[])))`
-		: own(alias, params);
 
 /**
  * `'OWNER' | 'EDIT' | 'VIEW'` for a selected row. `entity` is the physical table name passed to

@@ -1,8 +1,8 @@
-import { LuCloudDownload, LuPencil, LuTrash2, LuTrendingUp } from "react-icons/lu";
+import { LuPencil, LuTrash2, LuTrendingUp } from "react-icons/lu";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { formatLocalTime } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
+import { SyncedIndicator } from "./SyncedIndicator";
 import { ItemActions } from "./TransactionListItem/ItemActions";
 
 export function FinancialAccountYieldStatementItem({
@@ -78,20 +78,7 @@ export function FinancialAccountYieldStatementItem({
 			title={
 				<div className="flex min-w-0 items-center gap-1.5">
 					<p className="min-w-0 truncate leading-6 font-semibold">Rendimento</p>
-					{isSynced ? (
-						<Tooltip>
-							<TooltipTrigger asChild>
-								<span
-									aria-label="Sincronizado"
-									className="shrink-0 text-emerald-600"
-									role="img"
-								>
-									<LuCloudDownload aria-hidden="true" className="size-4" />
-								</span>
-							</TooltipTrigger>
-							<TooltipContent>Sincronizado</TooltipContent>
-						</Tooltip>
-					) : null}
+					{isSynced ? <SyncedIndicator /> : null}
 				</div>
 			}
 		/>

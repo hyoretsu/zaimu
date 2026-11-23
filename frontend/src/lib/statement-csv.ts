@@ -95,7 +95,7 @@ export function buildStatementCsv(
 			transaction.installments
 				? `${transaction.currentInstallment ?? 1}/${transaction.installments}`
 				: "",
-			textCell((transaction.tags ?? []).map(tag => tag.name).join("; ")),
+			textCell((transaction.tags ?? []).join("; ")),
 			textCell(feesCell(transaction.fees, networks)),
 		].map(escapeCell);
 	});

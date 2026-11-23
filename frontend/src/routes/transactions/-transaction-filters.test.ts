@@ -23,20 +23,20 @@ describe("transaction filters", () => {
 			toTransactionQueryFilters({
 				...initialTransactionFilters,
 				accountId: "account-id",
-				categoryId: "category-id",
 				dateRange: { endDate: "2026-09-30", startDate: "2026-09-01" },
 				search: "café",
 				source: "CREDIT_CARD",
+				tag: "tag-text",
 				type: "EXPENSE",
 				visibility: "hidden",
 			}),
 		).toEqual({
-			categoryId: "category-id",
 			endDate: "2026-09-30",
 			financialAccountId: "account-id",
 			search: "café",
 			source: "CREDIT_CARD",
 			startDate: "2026-09-01",
+			tag: "tag-text",
 			type: "EXPENSE",
 			visibility: "hidden",
 		});

@@ -8,6 +8,7 @@ import {
 } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
+import { useOwnerLabel } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +27,6 @@ import {
 import { FormField } from "@/components/ui/FormField";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { TimeField } from "@/components/ui/TimeField";
-import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
@@ -56,7 +56,7 @@ interface PurchaseDraft {
 	statementDate?: string | null;
 	targetAmount?: number | null;
 	time?: string | null;
-	tagIds?: string[];
+	tags?: string[];
 	totalAmount: number;
 }
 
@@ -103,17 +103,12 @@ export function CreatePurchaseDialog({
 		if (!open) return;
 		setTime(getCurrentLocalTime());
 	}, [open]);
-	const [tagIds, setTagIds] = useState<string[]>([]);
+	const [tags, setTags] = useState<string[]>([]);
 	const [storeName, setStoreName] = useState("");
 	const [cardId, setCardId] = useState(initialCardId ?? "");
-	const incomingShares = useIncomingShares();
 	const writableCards = cards.filter(card => card.access !== "VIEW");
-	const cardLabel = (card: CreditCard) => {
-		const name = getCreditCardDisplayName(card);
-		if (!card.ownerId || card.access === "OWNER") return name;
-		const owner = incomingShares.find(share => share.ownerId === card.ownerId)?.ownerName;
-		return `${name} — ${owner ?? "Outra pessoa"}`;
-	};
+	const ownerLabel = useOwnerLabel();
+	const cardLabel = (card: CreditCard) => ownerLabel(getCreditCardDisplayName(card), card);
 	const purchaseCard = cards.find(card => card.id === cardId);
 	const statementOptions = usePurchaseStatementChoices(purchaseCard, date);
 	const cardCurrency = purchaseCard?.currency ?? effectiveCurrency;
@@ -177,7 +172,7 @@ export function CreatePurchaseDialog({
 		setDate(getLocalDateKey());
 		setStatementDate(null);
 		setTime(getCurrentLocalTime());
-		setTagIds([]);
+		setTags([]);
 		setStoreName("");
 		setCardId(initialCardId ?? "");
 	};
@@ -208,7 +203,7 @@ export function CreatePurchaseDialog({
 					? resolvePurchaseStatement(statementOptions, statementDate)
 					: null,
 			storeName: storeName.trim() || undefined,
-			tagIds,
+			tags,
 			targetAmount: isForeignCurrency && hasValidTargetAmount ? parsedTargetAmount : undefined,
 			time: time || null,
 			totalAmount: total,
@@ -406,7 +401,7 @@ export function CreatePurchaseDialog({
 									</div>
 								) : null
 							}
-							tags={<TagPicker onValueChange={setTagIds} value={tagIds} />}
+							tags={<TagPicker onValueChange={setTags} value={tags} />}
 							targetAmount={
 								<PurchaseTargetAmountField
 									date={date}

@@ -1,7 +1,7 @@
-import { replaceEntityTags, tagEntityType } from "~/modules/categories/application/tag-assignments";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { deleteCreatorDebtEventForTransaction } from "~/modules/debts/application";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { replaceEntityTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { db, executeStatement, queryRows, withTransaction } from "~/shared/infra/sql";
 
 type TransactionLink = "recurrenceId";
@@ -35,7 +35,12 @@ export async function deleteLinkedTransactions(
 	await Promise.all(
 		transactionIds.map(transactionId => deleteCreatorDebtEventForTransaction(transactionId, userId)),
 	);
-	await replaceEntityTags({ entityIds: transactionIds, entityType: tagEntityType.transaction, tagIds: [] });
+	await replaceEntityTags({
+		entityIds: transactionIds,
+		entityType: tagEntityType.transaction,
+		tags: [],
+		userId,
+	});
 	await executeStatement(
 		db.sql.public.Transaction.delete()
 			.where((fields, functions) => functions.in(fields.id, transactionIds))

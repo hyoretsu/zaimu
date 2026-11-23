@@ -112,7 +112,7 @@ export function TransactionsPage() {
 	const yieldsMatchFilters =
 		(filters.type === "all" || filters.type === "INCOME") &&
 		filters.source !== "CREDIT_CARD" &&
-		filters.categoryId === "all" &&
+		filters.tag === "all" &&
 		(!filters.search || "rendimento".includes(filters.search.trim().toLocaleLowerCase("pt-BR")));
 	const transactionDays = transactionsQuery.data?.pages.flatMap(page => page.days) ?? [];
 	const transactionQueryFilters = toTransactionQueryFilters(filters);
@@ -156,7 +156,7 @@ export function TransactionsPage() {
 
 	const yieldEntries = (yieldsQuery.data?.pages.flatMap(page => page.items) ?? []).filter(entry => {
 		if (filters.type !== "all" && filters.type !== "INCOME") return false;
-		if (filters.source === "CREDIT_CARD" || filters.categoryId !== "all") return false;
+		if (filters.source === "CREDIT_CARD" || filters.tag !== "all") return false;
 		if (filters.accountId !== "all" && filters.accountId !== entry.financialAccountId) return false;
 		if (filters.visibility !== "all" && filters.visibility !== (entry.isHidden ? "hidden" : "visible"))
 			return false;
@@ -336,13 +336,13 @@ export function TransactionsPage() {
 		<PageContainer className="space-y-6">
 			<PageHeader
 				actions={[
-					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
 					{
 						icon: HiPlus,
 						label: "Adicionar",
 						onClick: () => setIsModalOpen(true),
 						variant: "default",
 					},
+					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
 				]}
 				description="Acompanhe entradas, saídas, transferências e rendimentos."
 				title="Transações"

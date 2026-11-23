@@ -47,7 +47,6 @@ function toTransaction(
 		source: "CREDIT_CARD",
 		sourceName: creditCardName,
 		storeName: item.storeName,
-		tagIds: item.tagIds,
 		tags: item.tags,
 		time: item.time,
 		type: item.installmentAmount < 0 ? "REFUND" : "EXPENSE",
@@ -271,8 +270,12 @@ export function CreditCardImportItemRow({
 					anticipated
 						? `Antecipação - ${withoutImportedAnticipation(cleanFinancedDescription(item.description))}`
 						: item.installmentAmount < 0
-							? withoutImportedAnticipation(item.description).replace(/^Reembolso\s*-\s*/iu, "")
-							: transaction.description
+							? withoutImportedAnticipation(item.description)
+									.replace(/^Reembolso\s*-\s*/iu, "")
+									.trim() ||
+								item.storeName ||
+								"Reembolso"
+							: transaction.description?.trim() || item.storeName || "Compra"
 				}
 			/>
 			{associating && importId && (

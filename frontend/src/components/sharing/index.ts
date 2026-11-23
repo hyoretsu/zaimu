@@ -1,3 +1,4 @@
+export { AccountNicknameField, useAccountNicknameDraft } from "./AccountNicknameField";
 export {
 	type CreatableAccountType,
 	type CreatableKind,

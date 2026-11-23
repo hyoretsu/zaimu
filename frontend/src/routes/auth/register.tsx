@@ -40,7 +40,7 @@ function RegisterPage() {
 					leading={<LuUserRound className="size-4" />}
 					name="name"
 					onChange={event => setName(event.currentTarget.value)}
-					placeholder="Ex: Marina Souza"
+					placeholder="Ex: Seu nome completo"
 					required
 					type="text"
 					value={name}
@@ -52,7 +52,7 @@ function RegisterPage() {
 					leading={<LuMail className="size-4" />}
 					name="email"
 					onChange={event => setEmail(event.currentTarget.value)}
-					placeholder="marina@exemplo.com"
+					placeholder="voce@exemplo.com"
 					required
 					type="email"
 					value={email}
@@ -78,9 +78,9 @@ function RegisterPage() {
 					{isLoading ? "Criando…" : "Criar conta"} <LuArrowRight />
 				</Button>
 			</form>
-			<p className="mt-6 text-center text-muted-foreground text-sm">
+			<p className="text-muted-foreground mt-6 text-center text-sm">
 				Já tem conta?{" "}
-				<Link className="font-semibold text-primary hover:underline" to="/auth">
+				<Link className="text-primary font-semibold hover:underline" to="/auth">
 					Entrar
 				</Link>
 			</p>

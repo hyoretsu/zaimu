@@ -311,22 +311,8 @@ suite("Prisma 8 SQL query builder", () => {
 		);
 		expect(forbidden.status).toBe(404);
 
-		const categoryResponse = await jsonRequest(
-			"/categories/",
-			"POST",
-			{ color: "#123456", name: `Categoria ${crypto.randomUUID()}` },
-			owner.cookie,
-		);
-		expect(categoryResponse.status).toBe(200);
-		const category = (await categoryResponse.json()) as { id: string };
-		const secondCategoryResponse = await jsonRequest(
-			"/categories/",
-			"POST",
-			{ name: `Categoria ${crypto.randomUUID()}` },
-			owner.cookie,
-		);
-		expect(secondCategoryResponse.status).toBe(200);
-		const secondCategory = (await secondCategoryResponse.json()) as { id: string };
+		const category = { id: `Tag ${crypto.randomUUID()}` };
+		const secondCategory = { id: `Tag ${crypto.randomUUID()}` };
 
 		const recurringResponse = await jsonRequest(
 			"/recurring/",
@@ -340,7 +326,7 @@ suite("Prisma 8 SQL query builder", () => {
 				originFinancialAccountId: cashAccount.id,
 				startDate: "2026-08-01",
 				storeName: "Academia do bairro",
-				tagIds: [category.id, secondCategory.id],
+				tags: [category.id, secondCategory.id],
 				unit: "MONTH",
 			},
 			owner.cookie,
@@ -349,9 +335,9 @@ suite("Prisma 8 SQL query builder", () => {
 		const recurring = (await recurringResponse.json()) as {
 			id: string;
 			storeName: string;
-			tagIds: string[];
+			tags: string[];
 		};
-		expect(recurring.tagIds).toEqual(expect.arrayContaining([category.id, secondCategory.id]));
+		expect(recurring.tags).toEqual(expect.arrayContaining([category.id, secondCategory.id]));
 		expect(recurring.storeName).toBe("Academia do bairro");
 
 		const recurrenceList = await jsonRequest("/recurring", "GET", undefined, owner.cookie);
@@ -401,9 +387,9 @@ suite("Prisma 8 SQL query builder", () => {
 		const recurringTransaction = (await recurringTransactionResponse.json()) as {
 			id: string;
 			storeName: string;
-			tagIds: string[];
+			tags: string[];
 		};
-		expect(recurringTransaction.tagIds).toEqual(expect.arrayContaining([category.id, secondCategory.id]));
+		expect(recurringTransaction.tags).toEqual(expect.arrayContaining([category.id, secondCategory.id]));
 		expect(recurringTransaction.storeName).toBe("Academia do bairro");
 		const hideTransactionResponse = await jsonRequest(
 			`/transactions/${recurringTransaction.id}`,
@@ -448,7 +434,7 @@ suite("Prisma 8 SQL query builder", () => {
 		const updatedRecurringResponse = await jsonRequest(
 			`/recurring/${recurring.id}`,
 			"PATCH",
-			{ tagIds: [secondCategory.id] },
+			{ tags: [secondCategory.id] },
 			owner.cookie,
 		);
 		expect(updatedRecurringResponse.status).toBe(200);
@@ -460,7 +446,7 @@ suite("Prisma 8 SQL query builder", () => {
 		);
 		expect(updatedRecurringTransactionResponse.status).toBe(200);
 		expect(
-			((await updatedRecurringTransactionResponse.json()) as { tagIds: string[] }).tagIds.toSorted(),
+			((await updatedRecurringTransactionResponse.json()) as { tags: string[] }).tags.toSorted(),
 		).toEqual([category.id, secondCategory.id].toSorted());
 		const editedRecurrence = await jsonRequest(
 			`/recurring/${recurring.id}`,
@@ -468,8 +454,8 @@ suite("Prisma 8 SQL query builder", () => {
 			undefined,
 			owner.cookie,
 		);
-		expect((await editedRecurrence.json()) as { tagIds: string[] }).toMatchObject({
-			tagIds: [secondCategory.id],
+		expect((await editedRecurrence.json()) as { tags: string[] }).toMatchObject({
+			tags: [secondCategory.id],
 		});
 
 		const historyEdit = await jsonRequest(
@@ -529,14 +515,14 @@ suite("Prisma 8 SQL query builder", () => {
 				movement: "INCOME",
 				name: "Salário com tags",
 				startDate: "2026-08-01",
-				tagIds: [category.id],
+				tags: [category.id],
 				unit: "MONTH",
 			},
 			owner.cookie,
 		);
 		expect(salaryResponse.status).toBe(200);
-		const salary = (await salaryResponse.json()) as { id: string; tagIds: string[] };
-		expect(salary.tagIds).toEqual([category.id]);
+		const salary = (await salaryResponse.json()) as { id: string; tags: string[] };
+		expect(salary.tags).toEqual([category.id]);
 		const salaryToCashResponse = await jsonRequest(
 			"/recurring/",
 			"POST",
@@ -586,9 +572,9 @@ suite("Prisma 8 SQL query builder", () => {
 		expect(salaryTransactionResponse.status).toBe(200);
 		const salaryTransaction = (await salaryTransactionResponse.json()) as {
 			id: string;
-			tagIds: string[];
+			tags: string[];
 		};
-		expect(salaryTransaction.tagIds).toEqual([category.id]);
+		expect(salaryTransaction.tags).toEqual([category.id]);
 		const repeatedSalaryTransactionResponse = await jsonRequest(
 			"/transactions/",
 			"POST",
@@ -619,7 +605,7 @@ suite("Prisma 8 SQL query builder", () => {
 				name: "Assinatura com tags",
 				startDate: "2026-08-01",
 				storeName: "Streaming Brasil",
-				tagIds: [secondCategory.id],
+				tags: [secondCategory.id],
 				unit: "MONTH",
 			},
 			owner.cookie,
@@ -628,9 +614,9 @@ suite("Prisma 8 SQL query builder", () => {
 		const subscription = (await subscriptionResponse.json()) as {
 			id: string;
 			storeName: string;
-			tagIds: string[];
+			tags: string[];
 		};
-		expect(subscription.tagIds).toEqual([secondCategory.id]);
+		expect(subscription.tags).toEqual([secondCategory.id]);
 		expect(subscription.storeName).toBe("Streaming Brasil");
 		const initialSubscriptionPurchaseResponse = await jsonRequest(
 			`/credit-cards/${creditCardAccount.creditCard.id}/purchases`,
@@ -722,7 +708,7 @@ suite("Prisma 8 SQL query builder", () => {
 				amount: 45,
 				dayOfMonth: 15,
 				name: "Assinatura atualizada",
-				tagIds: [category.id],
+				tags: [category.id],
 			},
 			owner.cookie,
 		);
@@ -799,7 +785,7 @@ suite("Prisma 8 SQL query builder", () => {
 				currency: "BRL",
 				date: "2026-08-23",
 				destinationFinancialAccountId: account.id,
-				tagIds: [category.id],
+				tags: [category.id],
 				time: "08:15",
 				type: "INCOME",
 			},
@@ -968,7 +954,7 @@ suite("Prisma 8 SQL query builder", () => {
 			owner.cookie,
 		);
 		const purchases = (await purchaseResponse.json()) as Array<{
-			tagIds: string[];
+			tags: string[];
 			id: string;
 			installmentAmount: number;
 			statementId: string;
@@ -979,7 +965,7 @@ suite("Prisma 8 SQL query builder", () => {
 		expect(purchaseResponse.status).toBe(200);
 		expect(purchases).toHaveLength(2);
 		expect(new Set(purchases.map(purchase => purchase.statementId)).size).toBe(2);
-		expect(purchases[0]?.tagIds).toEqual([]);
+		expect(purchases[0]?.tags).toEqual([]);
 		expect(purchases[0]?.installmentAmount).toBe(49.95);
 		expect(purchases[0]?.storeName).toBe("Livraria Central");
 		expect(purchases[0]?.time).toStartWith("14:30");
@@ -1224,7 +1210,7 @@ suite("Prisma 8 SQL query builder", () => {
 				},
 				numericField: "amount",
 				path: "/recurring",
-				update: { amount: 48, dayOfMonth: 7, endDate: null, tagIds: [] },
+				update: { amount: 48, dayOfMonth: 7, endDate: null, tags: [] },
 			},
 			{
 				create: {
@@ -2204,7 +2190,7 @@ suite("Prisma 8 SQL query builder", () => {
 				description: "Recovered purchase",
 				installments: 1,
 				purchaseDate: "2026-08-01",
-				tagIds: [],
+				tags: [],
 				totalAmount: 10,
 			},
 		};

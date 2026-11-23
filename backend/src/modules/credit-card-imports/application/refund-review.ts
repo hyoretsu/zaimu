@@ -5,12 +5,12 @@ import {
 	importedAnticipation,
 	withoutImportedAnticipation,
 } from "@zaimu/finance/imported-anticipation";
-import { assertTagOwnership } from "~/modules/categories/application/tag-assignments";
 import {
 	mutateCreditBook,
 	newBookPurchase,
 	readCreditBook,
 } from "~/modules/creditCards/application/normalized-credit-book";
+import { normalizeTags } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
 import { db, executeStatement, queryRaw, queryRows, withRawTransaction } from "~/shared/infra/sql";
 import { approveImportedRefund } from "../domain/existing-imported-refund";
@@ -113,7 +113,7 @@ function applyReview(
 				installments: source.installments,
 				purchaseDate: new Date(source.purchaseDate).toISOString().slice(0, 10),
 				storeName: source.storeName,
-				tagIds: [],
+				tags: [],
 				totalAmount: Number(source.totalAmount),
 			}
 		: data.purchase;
@@ -121,7 +121,7 @@ function applyReview(
 		? newBookPurchase(book, {
 				...purchase,
 				storeName: purchase.storeName ?? null,
-				tagIds: purchase.tagIds ?? [],
+				tags: normalizeTags(purchase.tags),
 			})
 		: book.purchases.find(p => p.id === data.purchaseId);
 	if (!p) throw new HttpException("Compra original não encontrada", 409);
@@ -167,7 +167,6 @@ export async function saveRefundReview(
 		const source = data.purchaseId?.startsWith("pending:")
 			? await pendingSource(importId, data.purchaseId.slice(8))
 			: undefined;
-		if (data.purchase) await assertTagOwnership(data.purchase.tagIds ?? [], userId);
 		try {
 			applyReview(
 				structuredClone(await readCreditBook(userId, imported.creditCardId)),
@@ -225,7 +224,6 @@ export async function approveReviewedRefund(
 			if (!root) throw new HttpException("Compra original não encontrada", 409);
 			purchaseId = root.id;
 		}
-		if (data.purchase) await assertTagOwnership(data.purchase.tagIds ?? [], userId);
 		await mutateCreditBook(userId, imported.creditCardId, book =>
 			applyReview(book, item, { ...data, purchaseId }),
 		);

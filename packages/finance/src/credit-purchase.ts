@@ -25,7 +25,7 @@ export function assertDateKey(value: string) {
 export interface PurchaseMetadata {
 	description: string;
 	storeName: string | null;
-	tagIds: readonly string[];
+	tags: readonly string[];
 }
 
 /** Canonical purchase. Neither an invoice entry nor a payment. */
@@ -189,7 +189,7 @@ export function purchaseMetadata(purchase: CreditPurchase): PurchaseMetadata {
 	return {
 		description: purchase.description,
 		storeName: purchase.storeName,
-		tagIds: [...purchase.tagIds],
+		tags: [...purchase.tags],
 	};
 }
 

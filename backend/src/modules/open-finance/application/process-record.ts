@@ -1,12 +1,12 @@
 import { moneyCents, synchronizeImportedStatementDates } from "@zaimu/finance/credit-book";
 import { assertFiatHolding } from "~/modules/accounts/application/account-assets";
-import { getTagsByEntity } from "~/modules/categories/application/tag-assignments";
 import { materializeImportedPurchase } from "~/modules/credit-card-imports/application/materialize-imported-purchase";
 import { mutateCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { creditCardCurrency } from "~/modules/currencies/application/financial-money";
 import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { getTagsByEntity } from "~/modules/tags/application/tag-assignments";
 import {
 	createCreditCardBatch,
 	createTransactionBatch,
@@ -212,7 +212,7 @@ async function applyRemote(
 						reconciledTransactionId: localId,
 						storeName: old?.storeName ?? null,
 					},
-					(tags.get(localId) ?? []).map(t => t.id),
+					tags.get(localId) ?? [],
 					binding.financialAccountId!,
 				),
 			);
@@ -286,7 +286,7 @@ async function applyRemote(
 		purchaseDate: dateObject(remote.date),
 		statementDate: dateObject(remote.statementDate!),
 		storeName: (previous?.entity as { storeName?: string } | undefined)?.storeName ?? null,
-		tagIds: (tags.get(localId ?? "") ?? []).map((t: { id: string }) => t.id),
+		tags: tags.get(localId ?? "") ?? [],
 		totalAmount: remote.totalAmount!,
 	});
 	return { id, kind: remote.operation === "CHARGE" ? ("CHARGE" as const) : ("PURCHASE" as const) };

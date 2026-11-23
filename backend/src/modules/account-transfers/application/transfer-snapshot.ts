@@ -47,7 +47,6 @@ export const transferTables = [
 	"LoanPayment",
 	"UserFinancialInstitution",
 	"UserInstitutionProfileChange",
-	"Category",
 	"TagAssignment",
 	"OpenFinanceBinding",
 	"OpenFinanceRecord",

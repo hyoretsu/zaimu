@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { Client } from "pg";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
-import { listCategoryRows } from "~/modules/categories/infra/elysia/CategoriesController";
 import { scopeValues } from "~/modules/sharing/application/shared-scope";
+import { listTagRows } from "~/modules/tags/infra/elysia/TagsController";
 import { closeDatabase, queryRaw } from "~/shared/infra/sql";
 import { installContractFixture } from "../../../../../packages/sql/tests/contract-fixture";
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
@@ -30,9 +30,7 @@ beforeAll(async () => {
 		).json(),
 	);
 	await client.query(await sql("../../../../../packages/sql/scripts/account-transfer-guards.sql"));
-	await client.query(
-		await sql("../../../../../packages/sql/migrations/app/20261118T2010_data_sharing/sharing.sql"),
-	);
+	await client.query(await sql("../../../../../packages/sql/scripts/data-sharing.sql"));
 	await client.query("CREATE EXTENSION IF NOT EXISTS unaccent");
 	await client.query(
 		`CREATE OR REPLACE FUNCTION public.normalize_search(value TEXT) RETURNS TEXT LANGUAGE SQL IMMUTABLE PARALLEL SAFE
@@ -49,10 +47,6 @@ beforeAll(async () => {
 		[owner, viewer],
 	);
 	await queryRaw(
-		`INSERT INTO "Category" ("id","name","userId") VALUES ('reads-tag-own','Minha tag',$2),('reads-tag-shared','Tag compartilhada',$1),('reads-tag-private','Tag privada',$1)`,
-		[owner, viewer],
-	);
-	await queryRaw(
 		`INSERT INTO "DataShare" ("id","ownerId","recipientId","status") VALUES ('reads-share',$1,$2,'ACCEPTED')`,
 		[owner, viewer],
 	);
@@ -60,8 +54,20 @@ beforeAll(async () => {
 		`INSERT INTO "DataShareRule" ("id","shareId","scope","entityType","entityId","permission") VALUES ('reads-rule-account','reads-share','ENTITY','FINANCIAL_ACCOUNT','reads-shared','VIEW')`,
 	);
 	await queryRaw(
-		`INSERT INTO "DataShareRule" ("id","shareId","scope","categoryId","permission") VALUES ('reads-rule-tag','reads-share','TAG','reads-tag-shared','EDIT')`,
+		`INSERT INTO "DataShareRule" ("id","shareId","scope","tag","permission") VALUES ('reads-rule-tag','reads-share','TAG','Tag compartilhada','EDIT')`,
 	);
+	// Assignments point at entities this fixture does not create, so skip the entity guards.
+	const tagClient = new Client({ connectionString: url });
+	await tagClient.connect();
+	try {
+		await tagClient.query("SET session_replication_role = replica");
+		await tagClient.query(
+			`INSERT INTO "TagAssignment" ("id","userId","tag","entityType","entityId") VALUES ('reads-tag-own',$2,'Minha tag','TRANSACTION','reads-tx-own'),('reads-tag-shared',$1,'Tag compartilhada','TRANSACTION','reads-tx-shared'),('reads-tag-private',$1,'Tag privada','TRANSACTION','reads-tx-private')`,
+			[owner, viewer],
+		);
+	} finally {
+		await tagClient.end();
+	}
 });
 afterAll(() => closeDatabase());
 
@@ -76,8 +82,8 @@ test("own view is unchanged and reports ownership", async () => {
 	expect(rows.map(row => [row.account.id, row.account.ownerId, row.account.access])).toEqual([
 		["reads-own", viewer, "OWNER"],
 	]);
-	const tags = await listCategoryRows(viewer, "", undefined, 50);
-	expect(tags.map(row => [row.id, row.ownerId, row.access])).toEqual([["reads-tag-own", viewer, "OWNER"]]);
+	const tags = await listTagRows(own, "", undefined, 50);
+	expect(tags.map(row => row.name)).toEqual(["Minha tag"]);
 });
 
 test("shared view adds only shared accounts and tags with owner and access", async () => {
@@ -97,13 +103,10 @@ test("shared view adds only shared accounts and tags with owner and access", asy
 		["reads-own", viewer, "OWNER"],
 		["reads-shared", owner, "VIEW"],
 	]);
-	const tags = await listCategoryRows(viewer, "", undefined, 50, shared);
-	expect(tags.map(row => [row.id, row.ownerId, row.access])).toEqual([
-		["reads-tag-own", viewer, "OWNER"],
-		["reads-tag-shared", owner, "VIEW"],
-	]);
-	expect((await listCategoryRows(viewer, "compart", undefined, 50, shared)).map(row => row.id)).toEqual([
-		"reads-tag-shared",
+	const tags = await listTagRows(shared, "", undefined, 50);
+	expect(tags.map(row => row.name)).toEqual(["Minha tag", "Tag compartilhada"]);
+	expect((await listTagRows(shared, "compart", undefined, 50)).map(row => row.name)).toEqual([
+		"Tag compartilhada",
 	]);
 });
 
@@ -112,7 +115,5 @@ test("revoked shares fall out of every shared read", async () => {
 	expect((await listFinancialAccountOptions(viewer, undefined, shared)).map(row => row.id)).toEqual([
 		"reads-own",
 	]);
-	expect((await listCategoryRows(viewer, "", undefined, 50, shared)).map(row => row.id)).toEqual([
-		"reads-tag-own",
-	]);
+	expect((await listTagRows(shared, "", undefined, 50)).map(row => row.name)).toEqual(["Minha tag"]);
 });

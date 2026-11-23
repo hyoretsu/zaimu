@@ -23,23 +23,23 @@ test("general plan uses active recurring income and ignores monthly adjustments"
 		budgets: [
 			{
 				amount: 1000,
-				categoryId: null,
 				currency: "BRL",
 				endMonth: null,
 				id: "plan",
 				name: "Reserva",
 				source: "CUSTOM",
 				startMonth: "2026-01",
+				tag: null,
 			},
 			{
 				amount: 500,
-				categoryId: null,
 				currency: "BRL",
 				endMonth: "2026-10",
 				id: "extra",
 				name: "Extra",
 				source: "CUSTOM",
 				startMonth: "2026-10",
+				tag: null,
 			},
 		],
 		currency: "BRL",
@@ -58,17 +58,24 @@ test("general plan uses active recurring income and ignores monthly adjustments"
 
 test("general plan includes child amounts only through the parent envelope", async () => {
 	const base = {
-		categoryId: null,
 		currency: "BRL",
 		endMonth: null,
 		name: "Faturas",
 		source: "STATEMENTS" as const,
 		startMonth: "2026-01",
+		tag: null,
 	};
 	const result = await generalBudgetAvailability({
 		budgets: [
 			{ ...base, amount: 3000, id: "parent" },
-			{ ...base, amount: 500, id: "child", name: "Mercado", parentBudgetId: "parent", source: "CUSTOM" },
+			{
+				...base,
+				amount: 500,
+				id: "child",
+				name: "Mercado",
+				parentBudgetId: "parent",
+				source: "CUSTOM",
+			},
 		],
 		currency: "BRL",
 		rate: async () => 1,

@@ -92,7 +92,7 @@ export function RefundImportReviewDialog({
 	const [totalAmount, setTotalAmount] = useState(
 		String(initialData?.purchase?.totalAmount ?? Math.abs(item.totalAmount)),
 	);
-	const [tagIds, setTagIds] = useState<string[]>(initialData?.purchase?.tagIds ?? []);
+	const [tags, setTags] = useState<string[]>(initialData?.purchase?.tags ?? []);
 	const [policy, setPolicy] = useState<"KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS" | undefined>(
 		initialData?.policy,
 	);
@@ -236,7 +236,7 @@ export function RefundImportReviewDialog({
 							installments: count,
 							purchaseDate,
 							storeName: storeName.trim() || undefined,
-							tagIds,
+							tags,
 							totalAmount: reconstructedTotal,
 						},
 					}),
@@ -351,7 +351,7 @@ export function RefundImportReviewDialog({
 										required
 										value={purchaseDate}
 									/>
-									<TagPicker onValueChange={setTagIds} value={tagIds} />
+									<TagPicker onValueChange={setTags} value={tags} />
 									<FormField
 										autoComplete="off"
 										id="refund-original-installments"

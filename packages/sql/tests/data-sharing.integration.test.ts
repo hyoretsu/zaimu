@@ -16,16 +16,14 @@ async function fixture(run: (client: Client) => Promise<void>) {
 			await Bun.file(new URL("../out/prisma/contract.json", import.meta.url)).json(),
 		);
 		await client.query(await read("../scripts/account-transfer-guards.sql"));
-		await client.query(await read("../migrations/app/20261118T2010_data_sharing/sharing.sql"));
+		await client.query(await read("../scripts/data-sharing.sql"));
 		await client.query(`
 INSERT INTO "user" ("id","email","name") VALUES ('owner','owner@example.test','Owner'),('viewer','viewer@example.test','Viewer'),('stranger','stranger@example.test','Stranger');
 INSERT INTO "FinancialInstitution" ("id","name","normalizedName") VALUES ('bank','Bank','bank');
 INSERT INTO "FinancialAccount" ("id","userId","name","type","institutionId") VALUES
  ('checking','owner','Checking','CHECKING','bank'),('savings','owner','Savings','SAVINGS',NULL),('mine','viewer','Mine','CHECKING',NULL);
-INSERT INTO "Category" ("id","userId","name") VALUES ('food','owner','Food'),('restaurants','owner','Restaurants');
-UPDATE "Category" SET "parentId"='food' WHERE "id"='restaurants';
 INSERT INTO "Transaction" ("id","userId","amount","date","type","originFinancialAccountId") VALUES ('lunch','owner',10,'2026-01-01','EXPENSE','checking');
-INSERT INTO "TagAssignment" ("id","categoryId","entityType","entityId") VALUES ('lunch-tag','restaurants','TRANSACTION','lunch');
+INSERT INTO "TagAssignment" ("id","userId","tag","entityType","entityId") VALUES ('lunch-tag','owner','food','TRANSACTION','lunch');
 INSERT INTO "DataShare" ("id","ownerId","recipientId","status") VALUES ('share','owner','viewer','ACCEPTED');
 `);
 		await run(client);
@@ -84,9 +82,9 @@ describe("data sharing scope and write barrier", () => {
 			expect(await accounts(client)).toEqual([]);
 		}));
 
-	test("shares transactions through tags including descendants", () =>
+	test("shares transactions through the exact tag text", () =>
 		fixture(async client => {
-			await rule(client, "tag", { categoryId: "food", permission: "VIEW", scope: "TAG" });
+			await rule(client, "tag", { permission: "VIEW", scope: "TAG", tag: "food" });
 			const access = await client.query(
 				`SELECT zaimu_shared_access('viewer','Transaction',to_jsonb(t)) AS access FROM "Transaction" t WHERE t."id"='lunch'`,
 			);

@@ -2,6 +2,7 @@ import { validateBudgetHierarchy } from "@zaimu/finance/monthly-budget";
 import type { ViewContext } from "~/modules/auth/view-context";
 import { assertSupportedCurrency } from "~/modules/currencies/application/currency-defaults";
 import { accessSql, budgetScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
+import { normalizeTagText } from "~/modules/tags/application/tag-text";
 import { HttpException } from "~/shared/errors";
 import { db, numeric, param, queryFirst, queryRaw, queryRows, withRawTransaction } from "~/shared/infra/sql";
 import type {
@@ -18,12 +19,13 @@ type BudgetRow = Omit<MonthlyBudgetReturn, "amount" | "createdAt" | "updatedAt" 
 	updatedAt: Date;
 	deletedAt: Date | null;
 };
+const budgetTag = (body: { tag?: string | null }) => (body.tag ? normalizeTagText(body.tag) || null : null);
 const columns = [
 	"id",
 	"userId",
 	"name",
 	"source",
-	"categoryId",
+	"tag",
 	"parentBudgetId",
 	"amount",
 	"currency",
@@ -83,7 +85,7 @@ export async function validateMonthlyBudget(body: MonthlyBudgetBody, userId: str
 						fn.eq(f.deletedAt, null),
 						fn.eq(f.source, body.source),
 						fn.eq(f.currency, body.currency),
-						fn.eq(f.categoryId, body.categoryId ?? null),
+						fn.eq(f.tag, budgetTag(body)),
 						...(id ? [fn.ne(f.id, id)] : []),
 						// RESERVE and UNCATEGORIZED budgets only collide when the name matches; other sources ignore it.
 						...(body.source === "RESERVE" || body.source === "UNCATEGORIZED"
@@ -106,8 +108,8 @@ export async function validateMonthlyBudget(body: MonthlyBudgetBody, userId: str
 			{
 				...body,
 				amount: body.amount ?? 0,
-				categoryId: body.categoryId ?? null,
 				endMonth: body.endMonth ?? null,
+				tag: budgetTag(body),
 			},
 			id,
 		);
@@ -115,15 +117,6 @@ export async function validateMonthlyBudget(body: MonthlyBudgetBody, userId: str
 		throw new HttpException(error instanceof Error ? error.message : "Hierarquia inválida", 400);
 	}
 	await assertSupportedCurrency(body.currency);
-	if (body.categoryId) {
-		const categoryId = body.categoryId;
-		const category = await queryFirst(
-			db.sql.public.Category.select("id")
-				.where((f, fn) => fn.and(fn.eq(f.id, categoryId), fn.eq(f.userId, userId)))
-				.build(),
-		);
-		if (!category) throw new HttpException("Tag não encontrada", 404);
-	}
 }
 export async function saveMonthlyBudget(userId: string, body: MonthlyBudgetBody, id?: string) {
 	return withRawTransaction(() => saveMonthlyBudgetInTransaction(userId, body, id));
@@ -132,13 +125,13 @@ async function saveMonthlyBudgetInTransaction(userId: string, body: MonthlyBudge
 	await validateMonthlyBudget(body, userId, id);
 	const values = {
 		amount: numeric<20, 6>(body.amount ?? 0),
-		categoryId: body.categoryId ?? null,
 		currency: body.currency,
 		endMonth: body.endMonth ?? null,
 		name: body.name.trim(),
 		parentBudgetId: body.parentBudgetId ?? null,
 		source: body.source,
 		startMonth: body.startMonth,
+		tag: budgetTag(body),
 	};
 	const [row] = id
 		? await queryRows(
@@ -152,13 +145,13 @@ async function saveMonthlyBudgetInTransaction(userId: string, body: MonthlyBudge
 						amount: fn.raw`${param(values.amount, { codecId: "pg/numeric@1" })}`.returns(
 							"pg/numeric@1",
 						),
-						categoryId: varchar(values.categoryId),
 						currency: varchar(values.currency),
 						endMonth: varchar(values.endMonth),
 						name: varchar(values.name),
 						parentBudgetId: varchar(values.parentBudgetId),
 						source: varchar(values.source),
 						startMonth: varchar(values.startMonth),
+						tag: varchar(values.tag),
 						updatedAt: fn.raw`clock_timestamp()`.returns("pg/timestamp-date@1"),
 					};
 				})
@@ -206,7 +199,7 @@ export async function syncMonthlyBudget(userId: string, entity: typeof SyncMonth
 		if (existing) await deleteMonthlyBudget(userId, entity.id);
 		else
 			await queryRaw(
-				'INSERT INTO "MonthlyBudget" ("id","userId","name","source","categoryId","amount","currency","startMonth","endMonth","deletedAt") VALUES ($1,$2,$3,$4,NULL,$5,$6,$7,$8,clock_timestamp())',
+				'INSERT INTO "MonthlyBudget" ("id","userId","name","source","tag","amount","currency","startMonth","endMonth","deletedAt") VALUES ($1,$2,$3,$4,NULL,$5,$6,$7,$8,clock_timestamp())',
 				[
 					entity.id,
 					userId,
@@ -226,13 +219,13 @@ export async function syncMonthlyBudget(userId: string, entity: typeof SyncMonth
 	}
 	await validateMonthlyBudget(entity, userId);
 	await queryRaw(
-		'INSERT INTO "MonthlyBudget" ("id","userId","name","source","categoryId","amount","currency","startMonth","endMonth","parentBudgetId") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT ("id") DO NOTHING',
+		'INSERT INTO "MonthlyBudget" ("id","userId","name","source","tag","amount","currency","startMonth","endMonth","parentBudgetId") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT ("id") DO NOTHING',
 		[
 			entity.id,
 			userId,
 			entity.name.trim(),
 			entity.source,
-			entity.categoryId,
+			budgetTag(entity),
 			entity.amount,
 			entity.currency,
 			entity.startMonth,

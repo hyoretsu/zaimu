@@ -13,7 +13,7 @@ const root: LegacyCreditPurchase = {
 	purchaseDate: "2024-08-10",
 	statementId: "august",
 	storeName: "Loja",
-	tagIds: ["tag"],
+	tags: ["tag"],
 	totalAmount: 30.01,
 };
 const statements = [{ id: "august", statementDate: "2024-08-15" }];
@@ -25,7 +25,7 @@ test("preserves IDs, imported cents and canonical metadata while leaving future 
 			id: "purchase",
 			installmentAmountsCents: [900, 1051, 1050],
 			storeName: "Loja",
-			tagIds: ["tag"],
+			tags: ["tag"],
 			totalAmountCents: 3001,
 		}),
 	]);

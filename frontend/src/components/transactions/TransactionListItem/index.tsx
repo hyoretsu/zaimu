@@ -10,6 +10,7 @@ import { formatDebtSplitBadge } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { getTransactionTitle } from "@/lib/transaction-title";
 import { cn } from "@/lib/utils";
+import { SyncedIndicator } from "../SyncedIndicator";
 import { TransactionNetworks } from "../TransactionNetworks";
 import { InstallmentPurchaseDetails } from "./InstallmentPurchaseDetails";
 import { type ItemAction, ItemActions } from "./ItemActions";
@@ -28,6 +29,7 @@ export function TransactionListItem({
 	onEdit,
 	perspectiveAccountId,
 	showAccountBadge = true,
+	showOwner = true,
 	title,
 	transaction,
 }: {
@@ -43,6 +45,7 @@ export function TransactionListItem({
 	onEdit?: () => void;
 	perspectiveAccountId?: string;
 	showAccountBadge?: boolean;
+	showOwner?: boolean;
 	title?: ReactNode;
 	transaction: Transaction;
 }) {
@@ -78,21 +81,26 @@ export function TransactionListItem({
 	const originName = transaction.originName || transaction.sourceName;
 	const destinationName =
 		transaction.destinationName || (transaction.type === "INCOME" ? transaction.sourceName : undefined);
-	// A detached transfer lost the link to the account that moved to someone else; say so instead of a generic name.
-	const otherPersonAccount = transaction.detachedKind ? "Conta de outra pessoa" : "Conta sem vínculo";
-	// The other side of a transfer that crossed to another person: their account when shared, else the person.
+	// The other side of a transfer that crossed to another person is shown as that person, with their account
+	// name after a dash when the viewer can see it.
+	const counterpartPersonName = transaction.counterpartOwnerName || "Outra pessoa";
 	const counterpart: TransactionBadgeAccount | undefined = transaction.counterpartFinancialAccountId
-		? transaction.counterpartAccountName
-			? { id: transaction.counterpartFinancialAccountId, name: transaction.counterpartAccountName }
-			: {
-					id: transaction.counterpartFinancialAccountId,
-					name: transaction.counterpartOwnerName || "Outra pessoa",
-					person: {
-						image: transaction.counterpartOwnerImage ?? undefined,
-						name: transaction.counterpartOwnerName || "Outra pessoa",
-					},
-				}
+		? {
+				id: transaction.counterpartFinancialAccountId,
+				name: transaction.counterpartAccountName
+					? `${counterpartPersonName} — ${transaction.counterpartAccountName}`
+					: counterpartPersonName,
+				person: {
+					image: transaction.counterpartOwnerImage ?? undefined,
+					name: counterpartPersonName,
+				},
+			}
 		: undefined;
+	const otherPerson = (id: string): TransactionBadgeAccount => ({
+		id,
+		name: "Outra pessoa",
+		person: { name: "Outra pessoa" },
+	});
 	const ownSide: TransactionBadgeAccount = {
 		id: transaction.originFinancialAccountId || transaction.destinationFinancialAccountId || "account",
 		name:
@@ -114,26 +122,22 @@ export function TransactionListItem({
 				: [counterpart, ownSide]
 			: transaction.type === "TRANSFER"
 				? [
-						{
-							id: transaction.originFinancialAccountId || "origin",
-							name:
-								originName ||
-								(transaction.originFinancialAccountId
-									? "Conta de origem"
-									: otherPersonAccount),
-							rewardsKind: transaction.originAccountRewardsKind ?? undefined,
-							type: transaction.originAccountType ?? undefined,
-						},
-						{
-							id: transaction.destinationFinancialAccountId || "destination",
-							name:
-								destinationName ||
-								(transaction.destinationFinancialAccountId
-									? "Conta de destino"
-									: otherPersonAccount),
-							rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
-							type: transaction.destinationAccountType ?? undefined,
-						},
+						transaction.originFinancialAccountId
+							? {
+									id: transaction.originFinancialAccountId,
+									name: originName || "Conta de origem",
+									rewardsKind: transaction.originAccountRewardsKind ?? undefined,
+									type: transaction.originAccountType ?? undefined,
+								}
+							: otherPerson("origin"),
+						transaction.destinationFinancialAccountId
+							? {
+									id: transaction.destinationFinancialAccountId,
+									name: destinationName || "Conta de destino",
+									rewardsKind: transaction.destinationAccountRewardsKind ?? undefined,
+									type: transaction.destinationAccountType ?? undefined,
+								}
+							: otherPerson("destination"),
 					]
 				: [
 						{
@@ -155,11 +159,8 @@ export function TransactionListItem({
 										: transaction.originAccountType) ?? undefined),
 						},
 					];
-	const detachedLabel = transaction.detachedKind
-		? transaction.detachedKind === "CARD_PAYMENT"
-			? "Pagamento de fatura separado"
-			: "Histórico separado"
-		: undefined;
+	const detachedLabel =
+		transaction.detachedKind === "CARD_PAYMENT" ? "Pagamento de fatura separado" : undefined;
 	const tags = transaction.tags;
 	const creditCardPayment =
 		transaction.source !== "CREDIT_CARD" && transaction.paymentCreditCardId
@@ -257,7 +258,7 @@ export function TransactionListItem({
 					/>
 				</div>
 			}
-			className={cn(className, ownerStripe(transaction))}
+			className={cn(className, showOwner && ownerStripe(transaction))}
 			icon={
 				icon ?? (
 					<div
@@ -282,7 +283,6 @@ export function TransactionListItem({
 						)}
 						detachedLabel={detachedLabel}
 						isRecurring={Boolean(transaction.recurrenceId)}
-						isSynced={transaction.isSynced ?? Boolean(transaction.externalIds?.length)}
 						storeName={transaction.storeName}
 						tags={tags}
 					/>
@@ -291,11 +291,14 @@ export function TransactionListItem({
 			title={
 				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
 					{title ?? (
-						<p className="min-w-0 flex-1 basis-32 truncate leading-6 font-semibold">
+						<p className="min-w-0 truncate leading-6 font-semibold">
 							{getTransactionTitle(transaction)}
 						</p>
 					)}
-					{isForeign(transaction) && (
+					{(transaction.isSynced ?? Boolean(transaction.externalIds?.length)) ? (
+						<SyncedIndicator />
+					) : null}
+					{showOwner && isForeign(transaction) && (
 						<OwnerBadge
 							access={transaction.access ?? "OWNER"}
 							ownerId={transaction.ownerId ?? ""}

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuChevronDown, LuPlus, LuUserRound } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
@@ -7,34 +7,28 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import { dataService } from "@/lib/dataService";
 import { compareDebtPersonNames } from "@/lib/debt-split";
-import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
+import { useDebtPeople } from "./use-debt-people";
 
 export function DebtPersonPicker({
 	disabled,
 	excludedIds = [],
+	importId,
 	onValueChange,
 	required,
 	value,
 }: {
 	disabled?: boolean;
 	excludedIds?: string[];
+	importId?: string;
 	onValueChange: (personId: string) => void;
 	required?: boolean;
 	value?: string;
 }) {
-	const queryClient = useQueryClient();
-	const identity = useCacheIdentity();
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useDebouncedInput("", () => undefined);
-	const ledger = useQuery({
-		enabled: identity !== null,
-		queryFn: () => dataService.debts.getLedger(),
-		queryKey: queryKeys.debts.ledger(identity!),
-	});
-	const people = ledger.data?.people ?? [];
+	const { createPerson: createDebtPerson, isPending, people } = useDebtPeople(importId);
 	const selected = people.find(person => person.id === value);
 	const availablePeople = people.filter(person => person.id === value || !excludedIds.includes(person.id));
 	const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
@@ -44,8 +38,9 @@ export function DebtPersonPicker({
 	const exact = people.find(person => person.name.toLocaleLowerCase("pt-BR") === normalizedSearch);
 	const createPerson = useMutation({
 		meta: { cacheOperations: ["debt"] },
-		mutationFn: (name: string) => dataService.debts.createPerson(name),
-		onError: error => showToast(error instanceof Error ? error.message : "Pessoa não criada.", "negative"),
+		mutationFn: (name: string) => createDebtPerson(name),
+		onError: error =>
+			showToast(error instanceof Error ? error.message : "Pessoa não criada.", "negative"),
 		onSuccess: async person => {
 			onValueChange(person.id);
 			setSearch("");
@@ -69,26 +64,30 @@ export function DebtPersonPicker({
 	};
 
 	return (
-		<div className="grid min-w-0 max-w-full gap-2">
-			<p className="font-medium text-sm">
+		<div className="grid max-w-full min-w-0 gap-2">
+			<p className="text-sm font-medium">
 				Pessoa {required ? <span className="text-destructive">*</span> : null}
 			</p>
 			<Popover onOpenChange={setOpen} open={open}>
 				<PopoverTrigger asChild>
 					<Button
 						aria-label="Selecionar pessoa da dívida"
-						className="h-auto min-h-10 w-full min-w-0 max-w-full cursor-pointer justify-between rounded-2xl px-3 py-2 font-normal"
+						className="h-auto min-h-10 w-full max-w-full min-w-0 cursor-pointer justify-between rounded-2xl px-3 py-2 font-normal"
 						disabled={disabled}
 						type="button"
 						variant="outline"
 					>
 						<span className="flex min-w-0 flex-1 items-center gap-2">
 							<LuUserRound className="shrink-0" />
-							<span className={selected ? "min-w-0 truncate" : "min-w-0 truncate text-muted-foreground"}>
+							<span
+								className={
+									selected ? "min-w-0 truncate" : "text-muted-foreground min-w-0 truncate"
+								}
+							>
 								{selected?.name ?? "Selecione uma pessoa"}
 							</span>
 						</span>
-						<LuChevronDown className="shrink-0 text-muted-foreground" />
+						<LuChevronDown className="text-muted-foreground shrink-0" />
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent
@@ -106,7 +105,7 @@ export function DebtPersonPicker({
 								event.preventDefault();
 								createOrSelect();
 							}}
-							placeholder="Ex: Ana Souza"
+							placeholder="Ex: Nome da pessoa"
 							type="text"
 							value={search}
 						/>
@@ -122,7 +121,7 @@ export function DebtPersonPicker({
 						</Button>
 					</div>
 					<ScrollArea className="h-48 pr-3">
-						{ledger.isPending ? (
+						{isPending ? (
 							<div className="grid gap-2">
 								{[1, 2, 3].map(item => (
 									<Skeleton className="h-10" key={item} />

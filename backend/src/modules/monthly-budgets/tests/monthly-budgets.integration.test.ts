@@ -24,21 +24,18 @@ beforeAll(async () => {
 	await queryRaw(
 		`INSERT INTO "user" (id,email,name) VALUES ('mb-owner','mb-owner@test.invalid','Owner'),('mb-other','mb-other@test.invalid','Other'),('mb-owner-2','mb-owner-2@test.invalid','Owner 2')`,
 	);
-	await queryRaw(
-		`INSERT INTO "Category" (id,"userId",name) VALUES ('mb-cat-a','mb-owner','A'),('mb-cat-b','mb-owner','B'),('mb-cat-foreign','mb-other','F'),('mb-cat-2','mb-owner-2','C')`,
-	);
 });
 afterAll(() => closeDatabase());
 
 const body = (over: Partial<MonthlyBudgetBody>): MonthlyBudgetBody => ({
 	amount: 10,
-	categoryId: null,
 	currency: "BRL",
 	endMonth: null,
 	name: "Plan",
 	parentBudgetId: null,
 	source: "STATEMENTS",
 	startMonth: "2026-01",
+	tag: null,
 	...over,
 });
 const statusOf = async (promise: Promise<unknown>) => {
@@ -70,31 +67,14 @@ test("overlap honours source, currency, category nulls, month ranges and single-
 	expect(
 		await statusOf(saveMonthlyBudget(owner, body({ endMonth: "2026-04", startMonth: "2026-04" }))),
 	).toBe(409);
-	// categories: null and distinct categories are independent
-	await saveMonthlyBudget(
-		owner,
-		body({ categoryId: "mb-cat-a", name: "t", source: "TAG", startMonth: "2026-03" }),
-	);
-	await saveMonthlyBudget(
-		owner,
-		body({ categoryId: "mb-cat-b", name: "t", source: "TAG", startMonth: "2026-03" }),
-	);
+	// tags: null and distinct tags are independent
+	await saveMonthlyBudget(owner, body({ name: "t", source: "TAG", startMonth: "2026-03", tag: "A" }));
+	await saveMonthlyBudget(owner, body({ name: "t", source: "TAG", startMonth: "2026-03", tag: "B" }));
 	expect(
 		await statusOf(
-			saveMonthlyBudget(
-				owner,
-				body({ categoryId: "mb-cat-a", name: "u", source: "TAG", startMonth: "2026-05" }),
-			),
+			saveMonthlyBudget(owner, body({ name: "u", source: "TAG", startMonth: "2026-05", tag: "A" })),
 		),
 	).toBe(409);
-	expect(
-		await statusOf(
-			saveMonthlyBudget(
-				owner,
-				body({ categoryId: "mb-cat-foreign", name: "u", source: "TAG", startMonth: "2027-01" }),
-			),
-		),
-	).toBe(404);
 	// another user's identical budget does not collide
 	await saveMonthlyBudget("mb-other", body({ endMonth: "2026-06", startMonth: "2026-03" }));
 });
@@ -129,16 +109,10 @@ test("RESERVE and UNCATEGORIZED collide only on same name; TAG and STATEMENTS ig
 	expect(await statusOf(saveMonthlyBudget(owner, body({ name: "Stm 2", startMonth: "2031-01" })))).toBe(
 		409,
 	);
-	await saveMonthlyBudget(
-		owner,
-		body({ categoryId: "mb-cat-2", name: "Tag 1", source: "TAG", startMonth: "2031-01" }),
-	);
+	await saveMonthlyBudget(owner, body({ name: "Tag 1", source: "TAG", startMonth: "2031-01", tag: "C" }));
 	expect(
 		await statusOf(
-			saveMonthlyBudget(
-				owner,
-				body({ categoryId: "mb-cat-2", name: "Tag 2", source: "TAG", startMonth: "2031-01" }),
-			),
+			saveMonthlyBudget(owner, body({ name: "Tag 2", source: "TAG", startMonth: "2031-01", tag: "C" })),
 		),
 	).toBe(409);
 });
@@ -193,11 +167,11 @@ test("sync enforces ownership, version conflicts, tombstones and idempotent crea
 	const entity = {
 		...body({ name: "Synced", source: "CUSTOM", startMonth: "2050-01" }),
 		amount: 5,
-		categoryId: null,
 		createdAt: new Date().toISOString(),
 		deletedAt: null,
 		endMonth: null,
 		id: "mb-sync-1",
+		tag: null,
 		updatedAt: new Date().toISOString(),
 		userId: owner,
 	} as unknown as Entity;

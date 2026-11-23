@@ -20,7 +20,7 @@ export const OpenAPI = new Elysia().use(
 				{ name: "Loans" },
 				{ name: "Debts" },
 				{ name: "Recurring Payments" },
-				{ name: "Categories" },
+				{ name: "Tags" },
 				{ name: "Dashboard" },
 			],
 		},

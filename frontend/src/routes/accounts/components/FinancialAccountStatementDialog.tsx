@@ -1,16 +1,14 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
+	LuDatabase,
 	LuDownload,
-	LuEye,
-	LuEyeOff,
 	LuFileUp,
 	LuPencil,
 	LuPlus,
 	LuRefreshCw,
 	LuScale,
 	LuSend,
-	LuTrash2,
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
@@ -31,6 +29,7 @@ import {
 } from "@/components/ui/Dialog";
 import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
+import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { FinancialAccount, FinancialInstitution, Transaction } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
@@ -39,6 +38,14 @@ import { dataService } from "@/lib/dataService";
 import { type FinancialAccountYieldEntry, getFinancialAccountDisplayName } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { AccountAssetBreakdown } from "./AccountAssetBreakdown";
+import {
+	accountStatementFilterParameters,
+	AccountStatementFilters,
+	accountStatementFiltersSchema,
+	type AccountStatementFiltersValue,
+	hasAccountStatementFilters,
+	initialAccountStatementFilters,
+} from "./AccountStatementFilters";
 import { BalanceAdjustmentsDialog } from "./BalanceAdjustmentsDialog";
 import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { DetachedRewardHistory } from "./DetachedRewardHistory";
@@ -80,6 +87,22 @@ export function FinancialAccountStatementDialog({
 		)
 			onOpenChange(true);
 	}, [requestedRecovery, identity, account.id, onOpenChange]);
+	const [filters, setFilters] = useUrlViewState<AccountStatementFiltersValue>(
+		`account.${account.id}.statement.filters`,
+		initialAccountStatementFilters,
+		accountStatementFiltersSchema,
+		accountStatementFilterParameters,
+	);
+	const queryFilters = {
+		...(filters.search && { search: filters.search }),
+		...(filters.tag !== "all" && { tag: filters.tag }),
+		...(filters.type !== "all" && { type: filters.type }),
+	};
+	const filtered = hasAccountStatementFilters(filters);
+	const yieldsMatchFilters =
+		(filters.type === "all" || filters.type === "INCOME") &&
+		filters.tag === "all" &&
+		(!filters.search || "rendimento".includes(filters.search.trim().toLocaleLowerCase("pt-BR")));
 	const statement = useInfiniteQuery<
 		Awaited<ReturnType<typeof dataService.transactions.getDailyPage>>,
 		Error,
@@ -97,8 +120,9 @@ export function FinancialAccountStatementDialog({
 				cursor: pageParam,
 				financialAccountId: account.id,
 				limit: 50,
+				...queryFilters,
 			}),
-		queryKey: queryKeys.transactions.byAccount(identity!, account.id),
+		queryKey: [...queryKeys.transactions.byAccount(identity!, account.id), queryFilters],
 	});
 	const statementItems =
 		statement.data?.pages.flatMap(page => page.days.flatMap(day => day.transactions)) ?? [];
@@ -121,13 +145,13 @@ export function FinancialAccountStatementDialog({
 		readonly unknown[],
 		string | undefined
 	>({
-		enabled: identity !== null && open && !statement.isPending,
+		enabled: identity !== null && open && !statement.isPending && yieldsMatchFilters,
 		getNextPageParam: page => page.nextCursor ?? undefined,
 		initialPageParam: undefined as string | undefined,
 		queryFn: ({ pageParam }) => dataService.accountYields.getDisplayPage(account.id, pageParam),
 		queryKey: [...queryKeys.accountYields.list(identity!, account.id), "statement"],
 	});
-	const yieldEntries = yields.data?.pages.flatMap(page => page.items) ?? [];
+	const yieldEntries = yieldsMatchFilters ? (yields.data?.pages.flatMap(page => page.items) ?? []) : [];
 	const dailyEndingBalances = new Map<string, MoneyPosition[]>(
 		statement.data?.pages
 			.flatMap(page => page.days)
@@ -231,11 +255,16 @@ export function FinancialAccountStatementDialog({
 								points={account.rewardsAccount?.kind === "POINTS"}
 							/>
 						)}
+						<AccountStatementFilters
+							filters={filters}
+							onChange={setFilters}
+							transactions={statementItems}
+						/>
 						<TransactionsList
 							currencyCode={primaryCurrency(account) ?? "BRL"}
 							dailyEndingBalances={dailyEndingBalances}
 							hasMoreTransactions={statement.hasNextPage}
-							hasMoreYields={yields.hasNextPage}
+							hasMoreYields={yieldsMatchFilters && yields.hasNextPage}
 							isDeletingTransaction={transaction =>
 								!!pendingActions[`${identity}:transaction:${transaction.id}`]
 							}
@@ -245,7 +274,7 @@ export function FinancialAccountStatementDialog({
 							}
 							isFetchingMoreTransactions={statement.isFetchingNextPage}
 							isFetchingMoreYields={yields.isFetchingNextPage}
-							isPending={statement.isPending || yields.isPending}
+							isPending={statement.isPending || (yieldsMatchFilters && yields.isPending)}
 							onDeleteTransaction={removeTransaction}
 							onDeleteYield={removeYield}
 							onEditTransaction={editTransaction}
@@ -263,6 +292,7 @@ export function FinancialAccountStatementDialog({
 									!statement.isFetchingNextPage) ||
 								(yields.isFetching && !yields.isPending && !yields.isFetchingNextPage)
 							}
+							showOwner={false}
 							transactions={statementItems}
 							viewKey={`account.${account.id}.transactions`}
 							yieldEntries={yieldEntries}
@@ -298,6 +328,11 @@ export function FinancialAccountStatementDialog({
 									]
 								: [
 										{
+											icon: LuPlus,
+											label: "Nova transação",
+											onClick: () => setCreatingTransaction(true),
+										},
+										{
 											icon: LuSend,
 											label: "Transferir conta",
 											onClick: () => setTransferOpen(true),
@@ -313,35 +348,36 @@ export function FinancialAccountStatementDialog({
 													},
 												]
 											: []),
-										...(account.type !== "REWARDS" && account.type !== "CRYPTO"
-											? [
-													{
-														disabled: !supportsTransactionImport(account),
-														icon: LuFileUp,
-														label: "Importar extrato",
-														onClick: () => setImportOpen(true),
-													},
-												]
-											: []),
-										...(account.type !== "CREDIT_CARD" && account.type !== "CRYPTO"
-											? [
-													{
-														disabled: recalculateYield.isPending,
-														icon: LuRefreshCw,
-														label: "Recalcular rendimentos",
-														onClick: () => recalculateYield.mutate(),
-													},
-												]
-											: []),
 										{
-											icon: LuDownload,
-											label: "Exportar CSV",
-											onClick: () => setExportOpen(true),
-										},
-										{
-											icon: LuPlus,
-											label: "Nova transação",
-											onClick: () => setCreatingTransaction(true),
+											icon: LuDatabase,
+											label: "Dados",
+											submenu: [
+												...(account.type !== "REWARDS"
+													? [
+															{
+																disabled: !supportsTransactionImport(account),
+																icon: LuFileUp,
+																label: "Importar extrato",
+																onClick: () => setImportOpen(true),
+															},
+														]
+													: []),
+												{
+													icon: LuDownload,
+													label: "Exportar CSV",
+													onClick: () => setExportOpen(true),
+												},
+												...(account.type !== "CREDIT_CARD"
+													? [
+															{
+																disabled: recalculateYield.isPending,
+																icon: LuRefreshCw,
+																label: "Recalcular rendimentos",
+																onClick: () => recalculateYield.mutate(),
+															},
+														]
+													: []),
+											],
 										},
 										...(onUpdate
 											? [
@@ -349,30 +385,6 @@ export function FinancialAccountStatementDialog({
 														icon: LuPencil,
 														label: "Editar conta",
 														onClick: () => setEditingAccount(true),
-													},
-												]
-											: []),
-										...(onHide
-											? [
-													{
-														icon: account.isHidden ? LuEye : LuEyeOff,
-														label: account.isHidden
-															? "Mostrar conta"
-															: "Esconder conta",
-														onClick: onHide,
-													},
-												]
-											: []),
-										...(onDelete
-											? [
-													{
-														confirmation: `Excluir ${displayName} permanentemente?`,
-														icon: LuTrash2,
-														label: "Excluir conta",
-														onClick: () => {
-															onOpenChange(false);
-															void onDelete();
-														},
 													},
 												]
 											: []),
@@ -412,6 +424,23 @@ export function FinancialAccountStatementDialog({
 						account={account}
 						contextual
 						institutions={institutions}
+						manage={{
+							deleteConfirmation: `Excluir ${displayName} permanentemente?`,
+							hidden: account.isHidden ?? false,
+							onDelete: onDelete
+								? () => {
+										setEditingAccount(false);
+										onOpenChange(false);
+										void onDelete();
+									}
+								: undefined,
+							onHide: onHide
+								? () => {
+										setEditingAccount(false);
+										onHide();
+									}
+								: undefined,
+						}}
 						onCreate={async () => undefined}
 						onOpenChange={setEditingAccount}
 						onUpdate={onUpdate}

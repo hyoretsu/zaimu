@@ -1,10 +1,4 @@
-import {
-	type InfiniteData,
-	useInfiniteQuery,
-	useMutation,
-	useQuery,
-	useQueryClient,
-} from "@tanstack/react-query";
+import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuChevronDown, LuPlus } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
@@ -15,11 +9,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import type { CategoryPage } from "@/lib/api";
+import type { TagPage } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { showToast } from "@/stores";
 import { SelectedTags } from "./components";
+import { addTagText, maxTagLength, maxTagsPerRecord, normalizeTagText } from "./tag-text";
 
 export function TagPicker({
 	disabled,
@@ -27,70 +21,50 @@ export function TagPicker({
 	value,
 }: {
 	disabled?: boolean;
-	onValueChange: (tagIds: string[]) => void;
+	onValueChange: (tags: string[]) => void;
 	value: string[];
 }) {
-	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useState("");
 	const [searchInput, setSearchInput] = useDebouncedInput(search, setSearch);
-	const selectedIds = [...new Set(value)].sort();
-	const selectedQuery = useQuery({
-		enabled: identity !== null && selectedIds.length > 0,
-		queryFn: () => dataService.categories.getByIds(selectedIds),
-		queryKey: [...queryKeys.categories.all(identity!), "selected", selectedIds],
-	});
 	const tagsQuery = useInfiniteQuery<
-		CategoryPage,
+		TagPage,
 		Error,
-		InfiniteData<CategoryPage>,
+		InfiniteData<TagPage>,
 		readonly unknown[],
 		string | undefined
 	>({
 		enabled: open && identity !== null,
 		getNextPageParam: page => (page.hasMore ? (page.nextCursor ?? undefined) : undefined),
 		initialPageParam: undefined as string | undefined,
-		queryFn: ({ pageParam }) => dataService.categories.getPage({ cursor: pageParam, limit: 50, search }),
-		queryKey: [...queryKeys.categories.list(identity!), { search }],
+		queryFn: ({ pageParam }) => dataService.tags.getPage({ cursor: pageParam, limit: 50, search }),
+		queryKey: [...queryKeys.tags.list(identity!), { search }],
 	});
-	const createTag = useMutation({
-		meta: { cacheOperations: ["category"] },
-		mutationFn: (name: string) => dataService.categories.create({ name }),
-		onError: error => {
-			showToast(error instanceof Error ? error.message : "Não foi possível criar a tag.", "negative");
-		},
-		onSuccess: async tag => {
-			onValueChange([...new Set([...value, tag.id])]);
-			setSearchInput("");
-			setSearch("");
+	const selectedKeys = new Set(value.map(tag => tag.toLocaleLowerCase("pt-BR")));
+	const suggestions = [
+		...new Set((tagsQuery.data?.pages.flatMap(page => page.items) ?? []).map(tag => tag.name)),
+	].filter(name => !selectedKeys.has(name.toLocaleLowerCase("pt-BR")));
+	const normalizedSearch = searchInput.toLocaleLowerCase("pt-BR").trim();
+	const visibleSelected = value.filter(tag => tag.toLocaleLowerCase("pt-BR").includes(normalizedSearch));
+	const rows = [...visibleSelected, ...suggestions];
 
-			showToast(`Tag “${tag.name}” criada.`, "positive");
-		},
-	});
-	const normalizedSearch = searchInput.trim().toLocaleLowerCase("pt-BR");
-	const tags = tagsQuery.data?.pages.flatMap(page => page.items) ?? [];
-	const exactMatch = tags.find(tag => tag.name.toLocaleLowerCase("pt-BR") === normalizedSearch);
-
-	const toggleTag = (tagId: string) => {
-		onValueChange(value.includes(tagId) ? value.filter(id => id !== tagId) : [...value, tagId]);
+	const toggleTag = (tag: string) => {
+		onValueChange(
+			value.includes(tag) ? value.filter(current => current !== tag) : addTagText(value, tag),
+		);
 	};
 
-	const createOrSelectTag = () => {
-		const name = searchInput.trim();
-		if (!name || searchInput !== search || tagsQuery.isFetching) return;
-		if (exactMatch) {
-			if (!value.includes(exactMatch.id)) onValueChange([...value, exactMatch.id]);
-			setSearchInput("");
-			setSearch("");
-			return;
-		}
-		createTag.mutate(name);
+	const addTyped = () => {
+		if (!normalizeTagText(searchInput)) return;
+		onValueChange(addTagText(value, searchInput));
+		setSearchInput("");
+		setSearch("");
 	};
 
 	return (
 		<div className="grid min-w-0 content-start gap-2">
-			<p className="font-medium text-sm leading-none">Tags</p>
+			<p className="text-sm leading-none font-medium">Tags</p>
 			<Popover onOpenChange={setOpen} open={open}>
 				<PopoverTrigger asChild>
 					<Button
@@ -101,14 +75,9 @@ export function TagPicker({
 						variant="outline"
 					>
 						<span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-left">
-							<SelectedTags
-								failed={selectedQuery.isError}
-								ids={selectedIds}
-								pending={selectedQuery.isPending}
-								tags={selectedQuery.data ?? []}
-							/>
+							<SelectedTags tags={value} />
 						</span>
-						<LuChevronDown className="shrink-0 text-muted-foreground" />
+						<LuChevronDown className="text-muted-foreground shrink-0" />
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent
@@ -119,24 +88,23 @@ export function TagPicker({
 					<div className="flex gap-2">
 						<Input
 							autoComplete="off"
+							maxLength={maxTagLength}
 							name="tag-search"
 							onChange={event => setSearchInput(event.currentTarget.value)}
 							onKeyDown={event => {
 								if (event.key !== "Enter") return;
 								event.preventDefault();
-								createOrSelectTag();
+								addTyped();
 							}}
 							placeholder="Ex: Alimentação"
 							type="text"
 							value={searchInput}
 						/>
 						<Button
-							aria-label={exactMatch ? "Selecionar tag" : "Criar tag"}
+							aria-label="Adicionar tag"
 							className="cursor-pointer"
-							disabled={
-								!searchInput.trim() || createTag.isPending || searchInput !== search || tagsQuery.isFetching
-							}
-							onClick={createOrSelectTag}
+							disabled={!normalizeTagText(searchInput) || value.length >= maxTagsPerRecord}
+							onClick={addTyped}
 							size="icon"
 							type="button"
 						>
@@ -163,25 +131,20 @@ export function TagPicker({
 										Tentar novamente
 									</Button>
 								</div>
-							) : tags.length ? (
+							) : rows.length ? (
 								<div className="grid gap-1">
-									{tags.map(tag => (
+									{rows.map(tag => (
 										<CheckboxField
 											checkboxProps={{
-												checked: value.includes(tag.id),
-												id: `tag-${tag.id}`,
-												onCheckedChange: () => toggleTag(tag.id),
+												checked: value.includes(tag),
+												id: `tag-${tag}`,
+												onCheckedChange: () => toggleTag(tag),
 											}}
 											className="w-full py-2"
-											key={tag.id}
+											key={tag}
 										>
 											<span className="flex min-w-0 items-center gap-3">
-												<span
-													aria-hidden="true"
-													className="size-2.5 shrink-0 rounded-full"
-													style={{ backgroundColor: tag.color || "var(--primary)" }}
-												/>
-												<span className="truncate">{tag.name}</span>
+												<span className="truncate">{tag}</span>
 											</span>
 										</CheckboxField>
 									))}
@@ -198,24 +161,14 @@ export function TagPicker({
 									)}
 								</div>
 							) : (
-								<p className="px-2 py-6 text-center text-muted-foreground text-sm">
-									Nenhuma tag encontrada. Use + para criar.
+								<p className="text-muted-foreground px-2 py-6 text-center text-sm">
+									Nenhuma tag encontrada. Digite e use + para criar.
 								</p>
 							)}
 						</div>
 					</ScrollArea>
 				</PopoverContent>
 			</Popover>
-			{selectedIds.length > 0 && selectedQuery.isError && (
-				<Button
-					className="cursor-pointer"
-					onClick={() => selectedQuery.refetch()}
-					type="button"
-					variant="outline"
-				>
-					Tentar carregar tags selecionadas novamente
-				</Button>
-			)}
 		</div>
 	);
 }

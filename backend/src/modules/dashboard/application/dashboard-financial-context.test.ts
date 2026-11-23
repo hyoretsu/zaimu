@@ -192,13 +192,13 @@ test("monthly budget counts paid amounts and adds only uncommitted invoice balan
 	data.monthlyBudgets = [
 		{
 			amount: 85,
-			categoryId: null,
 			currency: "BRL",
 			endMonth: null,
 			id: "invoice-plan",
 			name: "Faturas",
 			source: "STATEMENTS",
 			startMonth: "2026-10",
+			tag: null,
 		},
 	];
 	data.flows = [
@@ -261,13 +261,13 @@ test("active invoice budget reserves overdue outstanding without losing known sp
 	data.monthlyBudgets = [
 		{
 			amount: 85,
-			categoryId: null,
 			currency: "BRL",
 			endMonth: null,
 			id: "invoice",
 			name: "Faturas",
 			source: "STATEMENTS",
 			startMonth: "2026-10",
+			tag: null,
 		},
 	];
 	data.projectedStatements = [
@@ -302,13 +302,13 @@ test("title budget recognizes actual and projected transfers without duplicate r
 	data.monthlyBudgets = [
 		{
 			amount: 100,
-			categoryId: null,
 			currency: "BRL",
 			endMonth: null,
 			id: "ian",
 			name: "Cartão de Ian",
 			source: "CUSTOM",
 			startMonth: "2026-10",
+			tag: null,
 		},
 	];
 	data.flows = [

@@ -1,5 +1,6 @@
 import { t } from "elysia";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
+import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
 
 export const ImportedPurchaseTaxDTO = t.Object({
 	amount: t.Number({ exclusiveMinimum: 0 }),
@@ -15,7 +16,7 @@ export const CreditCardImportItemUpdateDTO = t.Object({
 	purchaseDate: t.Optional(t.String()),
 	statementDate: t.Optional(t.String({ format: "date" })),
 	storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
-	tagIds: t.Optional(t.Array(t.String({ maxLength: 36, minLength: 1 }), { maxItems: 20 })),
+	tags: t.Optional(TagList),
 	taxes: t.Optional(t.Array(ImportedPurchaseTaxDTO, { maxItems: 20 })),
 	taxPurchaseItemId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 	time: t.Optional(t.Nullable(t.String({ pattern: "^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?$" }))),
@@ -31,7 +32,7 @@ export const CreditCardImportItemReconcileDTO = t.Object({
 				description: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 				purchaseDate: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 				storeName: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
-				tagIds: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
+				tags: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 				time: t.Union([t.Literal("duplicate"), t.Literal("imported")]),
 			}),
 		),
@@ -46,7 +47,7 @@ export const RefundImportReviewDTO = t.Object({
 			installments: t.Integer({ maximum: 48, minimum: 1 }),
 			purchaseDate: t.String({ format: "date" }),
 			storeName: t.Optional(t.String({ maxLength: 200 })),
-			tagIds: t.Optional(t.Array(t.String({ maxLength: 36, minLength: 1 }), { maxItems: 20 })),
+			tags: t.Optional(TagList),
 			totalAmount: t.Number({ exclusiveMinimum: 0 }),
 		}),
 	),

@@ -7,7 +7,7 @@ export interface PendingImportRecurrence {
 	name: string;
 	recurrenceId: string;
 	/** What approving the item will copy from the recurrence, so the row can preview it. */
-	preview: Pick<Transaction, "debtSplit" | "storeName" | "tagIds" | "tags">;
+	preview: Pick<Transaction, "debtSplit" | "storeName" | "tags">;
 }
 
 /** Row data as it will look after approval: name, store, tags and debt split come from the recurrence. */

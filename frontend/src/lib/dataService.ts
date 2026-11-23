@@ -57,7 +57,6 @@ import { listedRecurrenceStatements } from "@zaimu/finance/recurrence-projection
 import { transactionPageDates } from "@zaimu/finance/transaction-page-dates";
 import {
 	deleteBalanceAdjustmentsById,
-	deleteCategoriesById,
 	deleteCreditCardImportsById,
 	deleteCreditCardsByIdPurchasesByPurchaseId,
 	deleteDebtsEventsByEventId,
@@ -91,7 +90,6 @@ import {
 	getTransactionsById,
 	getTransactionsTransferSuggestions,
 	patchBalanceAdjustmentsById,
-	patchCategoriesById,
 	patchCreditCardImportsByIdItemsByItemId,
 	patchCreditCardImportsByIdItemsByItemIdRefundReview,
 	patchCreditCardsByIdPurchasesByPurchaseId,
@@ -106,7 +104,6 @@ import {
 	patchTransactionImportsByIdItemsByItemId,
 	patchTransactionsById,
 	postBalanceAdjustments,
-	postCategories,
 	postCreditCardImports,
 	postCreditCardImportsByIdApprove,
 	postCreditCardImportsByIdItemsByItemIdApprove,
@@ -162,8 +159,6 @@ import {
 } from "./account-assets";
 import {
 	deleteRecurringById,
-	getCategories,
-	getCategoriesLookup,
 	getCreditCardImportsBatchByBatchId,
 	getCreditCardImportsById,
 	getCreditCardsByIdStatements,
@@ -178,6 +173,7 @@ import {
 	getRecurringById,
 	getRecurringByIdHistory,
 	getStores,
+	getTags,
 	getTransactionImportsBatchByBatchId,
 	getTransactionImportsById,
 	getTransactions,
@@ -189,8 +185,6 @@ import {
 	postTransactionImportsBatch,
 } from "./api";
 import type {
-	Category,
-	CategoryPage,
 	CreditCard,
 	CreditCardImport,
 	CreditCardImportCreateResult,
@@ -220,6 +214,7 @@ import type {
 	LoanPaymentPage,
 	Store,
 	StorePage,
+	TagPage,
 	Transaction,
 	TransactionImport,
 	TransactionImportCreateResult,
@@ -227,11 +222,12 @@ import type {
 	TransactionImportSummary,
 } from "./api";
 import { ConnectivityError } from "./api/client-api";
+import { dataShares } from "./api/data-shares";
 import { type ImportProgress, resumeImportBatch, waitForImportBatch } from "./api/import-job-progress";
 import { loanContractsApi } from "./api/loan-contracts";
 import type { BalanceAdjustment, BalanceAdjustmentInput } from "./balance-adjustment";
 import { guestCashbackSnapshot } from "./cashback-snapshot";
-import { type CatalogPageOptions, localCatalogPage } from "./catalog-pagination";
+import { type CatalogPageOptions, localCatalogPage, localTagPage } from "./catalog-pagination";
 import { assertOwnerOnline, withoutGuestOwner } from "./create-owner";
 import { calculateCreditCardLimit, getCurrentCreditCardStatement } from "./credit-card";
 import { activeCurrency } from "./currency-context";
@@ -275,7 +271,6 @@ import {
 	getByRecurrenceId,
 	initLocalDb,
 	localAccounts,
-	localCategories,
 	localCreditBooks,
 	localCreditCards,
 	localCreditCardStatements,
@@ -303,6 +298,7 @@ import {
 import { getCurrentCacheIdentity } from "./query-cache";
 import { projectGuestRecurrenceCreditBook } from "./recurrence-credit-projection";
 import { createRecurrenceService } from "./recurrence-service";
+import { normalizeTag, validateTags } from "./tags";
 import { getTransactionSearchText, normalizeTransactionSearch } from "./transaction-search";
 import { sortTransactionsByMostRecent } from "./transaction-sort";
 import { prepareUploadFile } from "./upload-file";
@@ -324,6 +320,20 @@ function getEvenlyDistributedInstallmentAmounts(totalAmount: number, installment
 		{ length: installments },
 		(_, index) => (amountInCents + (index < remainderInCents ? 1 : 0)) / 100,
 	);
+}
+
+/** Distinct tag texts used by the local (own) records; tags have no table of their own. */
+async function localTagTexts(): Promise<string[]> {
+	const [transactions, books, recurrences] = await Promise.all([
+		localTransactions.getAll(),
+		localCreditBooks.getAll(),
+		localRecurrences.getAll(),
+	]);
+	return [
+		...transactions.flatMap(row => row.data.tags ?? []),
+		...books.flatMap(row => row.data.purchases.flatMap(purchase => purchase.tags)),
+		...recurrences.flatMap(row => row.data.tags ?? []),
+	];
 }
 
 async function hydrateLocalDebtSplit(
@@ -465,6 +475,23 @@ const recurrenceService = createRecurrenceService({
 		postRecurringByIdReplay,
 	},
 });
+
+/** Tags other people's accounts and cards with the user's private nickname, which labels show instead of the name. */
+async function withAccountNicknames<T extends { access?: string; ownerId?: string }>(
+	rows: T[],
+	accountIdOf: (row: T) => string,
+): Promise<(T & { nickname?: string })[]> {
+	if (!rows.some(row => row.ownerId && row.access && row.access !== "OWNER")) return rows;
+	const nicknames = new Map(
+		(await dataShares.nicknames().catch(() => [])).flatMap(item =>
+			item.nickname ? [[item.financialAccountId, item.nickname] as const] : [],
+		),
+	);
+	return rows.map(row => {
+		const nickname = nicknames.get(accountIdOf(row));
+		return nickname && row.ownerId && row.access !== "OWNER" ? { ...row, nickname } : row;
+	});
+}
 
 export const dataService = {
 	accounts: {
@@ -673,7 +700,7 @@ export const dataService = {
 					owner,
 				),
 			);
-			return accounts;
+			return withAccountNicknames(accounts, account => account.id);
 		},
 
 		async getById(id: string): Promise<FinancialAccount | null> {
@@ -683,9 +710,10 @@ export const dataService = {
 			const owner = getCurrentCacheIdentity();
 			if (!owner) throw new Error("Identidade local indisponível.");
 			try {
-				return await getFinancialAccountsById({ path: { id } }).then(result =>
+				const account = await getFinancialAccountsById({ path: { id } }).then(result =>
 					normalizeAccountAssets(result.data),
 				);
+				return (await withAccountNicknames([account], item => item.id))[0]!;
 			} catch (error) {
 				if (!isConnectivityError(error) || getCurrentCacheIdentity() !== owner) throw error;
 				// Fallback to local cache
@@ -1339,80 +1367,6 @@ export const dataService = {
 		},
 	},
 
-	// ============== CATEGORIES ==============
-	categories: {
-		async create(data: Omit<Category, "id" | "userId">): Promise<Category> {
-			const userId = getUserId();
-			if (isGuestMode()) {
-				const existing = (await localCategories.getAll()).find(
-					row => row.data.name.toLocaleLowerCase("pt-BR") === data.name.toLocaleLowerCase("pt-BR"),
-				);
-				if (existing) return existing.data;
-				const newCategory: Category = {
-					...data,
-					id: crypto.randomUUID(),
-					userId,
-				};
-				await localCategories.put(newCategory, newCategory.id);
-				return newCategory;
-			}
-			const category = await postCategories({
-				body: {
-					...data,
-					color: data.color ?? undefined,
-					icon: data.icon ?? undefined,
-					parentId: data.parentId ?? undefined,
-				},
-			}).then(result => result.data);
-			cacheRemoteData(localCategories.put(category, category.id));
-			return category;
-		},
-
-		async delete(id: string): Promise<void> {
-			if (isGuestMode()) {
-				await localCategories.delete(id);
-				return;
-			}
-			await deleteCategoriesById({ path: { id } }).then(result => result.data);
-			cacheRemoteData(localCategories.delete(id));
-		},
-		async getByIds(ids: string[]): Promise<Category[]> {
-			const selected = [...new Set(ids)].sort();
-			if (!selected.length) return [];
-			if (isGuestMode())
-				return (await localCategories.getAll())
-					.map(row => row.data)
-					.filter(row => selected.includes(row.id));
-			return getCategoriesLookup({ query: { ids: selected.join(",") } }).then(result => result.data);
-		},
-		async getPage(options: CatalogPageOptions = {}): Promise<CategoryPage> {
-			if (isGuestMode())
-				return localCatalogPage(
-					(await localCategories.getAll()).map(row => row.data),
-					getUserId(),
-					"categories",
-					options,
-				);
-
-			return getCategories({ query: options }).then(result => result.data);
-		},
-
-		async update(id: string, data: Partial<Category>): Promise<Category> {
-			if (isGuestMode()) {
-				const existing = await localCategories.getById(id);
-				if (!existing) throw new Error("Category not found");
-				const updated: Category = { ...existing.data, ...data };
-				await localCategories.put(updated, id);
-				return updated;
-			}
-			const category = await patchCategoriesById({ body: data, path: { id } }).then(
-				result => result.data,
-			);
-			cacheRemoteData(localCategories.put(category, category.id));
-			return category;
-		},
-	},
-
 	creditCardImports: {
 		async approve(id: string, includeUnmatched = true): Promise<{ created: number }> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
@@ -1443,7 +1397,7 @@ export const dataService = {
 					purchaseDate: string;
 					totalAmount: number;
 					installments: number;
-					tagIds?: string[];
+					tags?: string[];
 				};
 				policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 				refundDate?: string;
@@ -1531,7 +1485,7 @@ export const dataService = {
 				creditPurchaseId: string;
 				sources?: Partial<
 					Record<
-						"debtSplit" | "description" | "purchaseDate" | "storeName" | "tagIds" | "time",
+						"debtSplit" | "description" | "purchaseDate" | "storeName" | "tags" | "time",
 						"duplicate" | "imported"
 					>
 				>;
@@ -1582,7 +1536,7 @@ export const dataService = {
 						| "isStatementCharge"
 						| "purchaseDate"
 						| "storeName"
-						| "tagIds"
+						| "tags"
 						| "time"
 						| "totalAmount"
 					>
@@ -1626,7 +1580,7 @@ export const dataService = {
 				statementDate?: string | null;
 				targetAmount?: number | null;
 				time?: string | null;
-				tagIds?: string[];
+				tags?: string[];
 				totalAmount: number;
 			},
 		): Promise<CreditPurchase[]> {
@@ -1722,7 +1676,7 @@ export const dataService = {
 					description: data.description ?? "",
 					installments: data.installments ?? 1,
 					storeName: data.storeName ?? null,
-					tagIds: data.tagIds ?? [],
+					tags: validateTags(data.tags),
 					time: data.time ?? getCurrentLocalTime(),
 				});
 				if (statementDate) setBookPurchaseStatement(book, p.id, statementDate);
@@ -1763,7 +1717,7 @@ export const dataService = {
 					purchaseDate: string;
 					totalAmount: number;
 					installments: number;
-					tagIds?: string[];
+					tags?: string[];
 				};
 				policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 			},
@@ -1787,7 +1741,7 @@ export const dataService = {
 							? newBookPurchase(book, {
 									...data.purchase,
 									storeName: data.purchase.storeName ?? null,
-									tagIds: data.purchase.tagIds ?? [],
+									tags: validateTags(data.purchase.tags),
 								})
 							: null;
 					if (!purchase) throw new Error("Vincule ou revise a compra original");
@@ -1928,7 +1882,7 @@ export const dataService = {
 					owner,
 				),
 			);
-			return cards;
+			return withAccountNicknames(cards, card => card.financialAccountId);
 		},
 		async getBook(cardId: string): Promise<CreditBookView> {
 			return isGuestMode()
@@ -2049,7 +2003,6 @@ export const dataService = {
 			const statement = statements.find(s => s.id === statementId);
 			if (!statement) throw new Error("Fatura não encontrada");
 			const refundPlacement = refundPaymentPlacement(statements);
-			const categories = new Map((await localCategories.getAll()).map(row => [row.data.id, row.data]));
 			const purchases = await Promise.all(
 				creditBookEntries(book)
 					.filter(
@@ -2073,11 +2026,7 @@ export const dataService = {
 										book.card.currency,
 									)
 								: null,
-							tagIds: p.tagIds ?? [],
-							tags: (p.tagIds ?? []).flatMap(id => {
-								const tag = categories.get(id);
-								return tag ? [tag] : [];
-							}),
+							tags: p.tags ?? [],
 						};
 					}),
 			);
@@ -2366,7 +2315,7 @@ export const dataService = {
 						statementDate?: string | null;
 						targetAmount?: number | null;
 						time?: string | null;
-						tagIds: string[];
+						tags: string[];
 						totalAmount: number;
 				  },
 		): Promise<CreditPurchase> {
@@ -2531,7 +2480,7 @@ export const dataService = {
 					if (data.statementDate !== undefined)
 						setBookPurchaseStatement(book, p.id, data.statementDate);
 					if (data.time !== undefined) p.time = data.time;
-					if (data.tagIds !== undefined) p.tagIds = data.tagIds;
+					if (data.tags !== undefined) p.tags = validateTags(data.tags);
 					if (data.debtSplit !== undefined) p.debtSplitRule = data.debtSplit;
 					if (data.feeAmount !== undefined) {
 						p.feeAmount = data.feeAmount || null;
@@ -3900,7 +3849,6 @@ export const dataService = {
 				// Get all local data
 				const [
 					accounts,
-					categories,
 					creditCards,
 					creditCardStatements,
 					creditBooks,
@@ -3913,7 +3861,6 @@ export const dataService = {
 					yields,
 				] = await Promise.all([
 					localAccounts.getAll(owner),
-					localCategories.getAll(owner),
 					localCreditCards.getAll(owner),
 					localCreditCardStatements.getAll(owner),
 					localCreditBooks.getAll(owner),
@@ -3948,7 +3895,6 @@ export const dataService = {
 				// Send to server
 				const response = await postSync({
 					body: {
-						categories: categories.map(c => c.data),
 						creditBooks: creditBooks.map(row => ({
 							...row.data,
 							purchases: row.data.purchases.map(purchase => ({
@@ -3957,7 +3903,7 @@ export const dataService = {
 								// Kubb v5 types the request without the nulls the server may return for unplanned installments.
 								installmentStatementDates: purchase.installmentStatementDates as
 									{ dueDate: string; statementDate: string }[] | undefined,
-								tagIds: [...purchase.tagIds],
+								tags: [...purchase.tags],
 							})),
 						})),
 						creditCardStatements: creditCardStatements.map(statement => statement.data),
@@ -4005,12 +3951,7 @@ export const dataService = {
 							currency: row.data.currency ?? activeCurrency(),
 							debtSplit: row.data.debtSplit ? debtSplitToInput(row.data.debtSplit) : null,
 							needsConfiguration: row.data.needsConfiguration ?? false,
-							tagIds: row.data.tagIds ?? [],
-							tags: (row.data.tags ?? []).map(tag => ({
-								...tag,
-								color: tag.color ?? null,
-								icon: tag.icon ?? null,
-							})),
+							tags: row.data.tags ?? [],
 						})),
 						transactions: transactions.map(t => t.data),
 					},
@@ -4047,14 +3988,6 @@ export const dataService = {
 					localMeta.set(
 						"financial-account-yields",
 						response.serverData.financialAccountYields,
-						owner,
-					),
-					localCategories.replaceSnapshot(
-						response.serverData.categories.map(c => ({
-							data: c,
-							localId: c.id,
-							syncedAt: Date.now(),
-						})),
 						owner,
 					),
 					localCreditCards.replaceSnapshot(
@@ -4140,6 +4073,15 @@ export const dataService = {
 					success: false,
 				};
 			}
+		},
+	},
+
+	// ============== TAGS ==============
+	tags: {
+		async getPage(options: CatalogPageOptions = {}): Promise<TagPage> {
+			if (isGuestMode()) return localTagPage(await localTagTexts(), getUserId(), options);
+
+			return getTags({ query: options }).then(result => result.data);
 		},
 	},
 
@@ -4270,7 +4212,7 @@ export const dataService = {
 						| "isSelected"
 						| "originFinancialAccountId"
 						| "storeName"
-						| "tagIds"
+						| "tags"
 						| "time"
 						| "type"
 					>,
@@ -4364,7 +4306,7 @@ export const dataService = {
 					).find(item => item.data.recurrenceOccurrenceDate === recurrenceOccurrenceDate);
 					if (existing) return existing.data;
 				}
-				const hasExplicitTags = data.tagIds !== undefined;
+				const hasExplicitTags = data.tags !== undefined;
 				const linkedRecurrence = data.recurrenceId
 					? (await localRecurrences.getById(data.recurrenceId))?.data
 					: undefined;
@@ -4377,14 +4319,14 @@ export const dataService = {
 					: linkedRecurrence && "debtSplit" in linkedRecurrence
 						? linkedRecurrence.debtSplit
 						: undefined;
-				const tagIds = hasExplicitTags ? (data.tagIds ?? []) : (linkedRecurrence?.tagIds ?? []);
+				const tags = validateTags(hasExplicitTags ? data.tags : linkedRecurrence?.tags);
 				const newTransaction: Transaction = {
 					...localData,
 					createdAt: new Date().toISOString(),
 					debtSplit,
 					id: crypto.randomUUID(),
 					recurrenceOccurrenceDate,
-					tagIds,
+					tags,
 					time: data.time === undefined ? getCurrentLocalTime() : data.time,
 				};
 				await localTransactions.put(newTransaction, newTransaction.id);
@@ -4426,7 +4368,6 @@ export const dataService = {
 		},
 		async getAll(
 			params?: {
-				categoryId?: string;
 				endDate?: string;
 				financialAccountId?: string;
 				limit?: number;
@@ -4434,6 +4375,7 @@ export const dataService = {
 				search?: string;
 				source?: NonNullable<Transaction["source"]>;
 				startDate?: string;
+				tag?: string;
 				type?: Transaction["type"];
 				visibility?: "hidden" | "visible";
 			},
@@ -4443,24 +4385,16 @@ export const dataService = {
 			},
 		): Promise<Transaction[]> {
 			if (isGuestMode()) {
-				const [
-					local,
-					storedPurchases,
-					storedStatements,
-					storedCards,
-					storedCategories,
-					storedAccounts,
-				] = await Promise.all([
-					preloaded?.transactions ?? localTransactions.getAll(),
-					localCreditBooks.getAll(),
-					localCreditCardStatements.getAll(),
-					localCreditCards.getAll(),
-					localCategories.getAll(),
-					preloaded?.accounts ?? localAccounts.getAll(),
-				]);
+				const [local, storedPurchases, storedStatements, storedCards, storedAccounts] =
+					await Promise.all([
+						preloaded?.transactions ?? localTransactions.getAll(),
+						localCreditBooks.getAll(),
+						localCreditCardStatements.getAll(),
+						localCreditCards.getAll(),
+						preloaded?.accounts ?? localAccounts.getAll(),
+					]);
 				const statements = new Map(storedStatements.map(item => [item.data.id, item.data]));
 				const cards = new Map(storedCards.map(item => [item.data.id, item.data]));
-				const categories = new Map(storedCategories.map(item => [item.data.id, item.data]));
 				const accounts = new Map(storedAccounts.map(item => [item.data.id, item.data]));
 				const flattened = storedPurchases.flatMap(item =>
 					creditBookConsumption(item.data).map(toPurchasePresentation),
@@ -4478,10 +4412,7 @@ export const dataService = {
 						const statement = statements.get(p.statementId);
 						const card = cards.get(p.creditCardId ?? statement?.creditCardId ?? "");
 						if (!card) return [];
-						const tags = (p.tagIds ?? []).flatMap(id => {
-							const tag = categories.get(id);
-							return tag ? [tag] : [];
-						});
+						const tags = p.tags ?? [];
 						return [
 							{
 								...p,
@@ -4556,8 +4487,9 @@ export const dataService = {
 				if (params?.type) {
 					transactions = transactions.filter(t => t.type === params.type);
 				}
-				if (params?.categoryId) {
-					transactions = transactions.filter(t => (t.tagIds ?? []).includes(params.categoryId!));
+				if (params?.tag) {
+					const tag = normalizeTag(params.tag);
+					transactions = transactions.filter(t => (t.tags ?? []).includes(tag));
 				}
 				if (params?.financialAccountId) {
 					transactions = transactions.filter(
@@ -4592,7 +4524,6 @@ export const dataService = {
 			throw new Error("Leitura integral disponível somente no modo convidado; use getDailyPage");
 		},
 		async getDailyPage(params: {
-			categoryId?: string;
 			cursor?: string;
 			endDate?: string;
 			financialAccountId?: string;
@@ -4600,6 +4531,7 @@ export const dataService = {
 			search?: string;
 			source?: NonNullable<Transaction["source"]>;
 			startDate?: string;
+			tag?: string;
 			type?: Transaction["type"];
 			visibility?: "hidden" | "visible";
 		}): Promise<{

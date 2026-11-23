@@ -1,4 +1,4 @@
-import type { DebtSplit, FinancialAccount, Tag } from "@/lib/api";
+import type { DebtSplit, FinancialAccount } from "@/lib/api";
 import type { Recurrence } from "@/lib/recurrence";
 
 export type RecurringSource = "recurring";
@@ -32,6 +32,6 @@ export interface RecurringListItemData {
 	storeName?: string | null;
 	source?: string;
 	startDate: string;
-	tags?: Tag[];
+	tags?: string[];
 	title: string;
 }

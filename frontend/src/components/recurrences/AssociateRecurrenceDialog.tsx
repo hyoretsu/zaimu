@@ -73,7 +73,6 @@ export default function AssociateRecurrenceDialog({
 					preview: {
 						debtSplit: selected.debtSplit,
 						storeName: selected.storeName,
-						tagIds: selected.tagIds,
 						tags: selected.tags,
 					},
 					recurrenceId: selected.id,

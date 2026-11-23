@@ -186,11 +186,6 @@ export function LoanContractDialog({
 												},
 											]
 										: []),
-									{
-										icon: LuPencil,
-										label: "Editar contrato",
-										onClick: () => setEdit(true),
-									},
 									...(rows.length > 0
 										? [
 												{
@@ -205,6 +200,11 @@ export function LoanContractDialog({
 												},
 											]
 										: []),
+									{
+										icon: LuPencil,
+										label: "Editar contrato",
+										onClick: () => setEdit(true),
+									},
 								]}
 							/>
 						</ActionGroup>

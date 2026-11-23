@@ -5,14 +5,14 @@ import { hasMatchingInstallmentSum } from "@zaimu/finance/credit-refund";
 import { importedAnticipation, withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
 import { format } from "date-fns";
 import { t } from "elysia";
+import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
+import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
+import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
 import {
 	getTagsByEntity,
 	replaceEntityTags,
 	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
-import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
-import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
-import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
+} from "~/modules/tags/application/tag-assignments";
 import { createCreditCardBatch } from "~/modules/transaction-imports/application/import-batches";
 import { HttpException } from "~/shared/errors";
 import { db, executeStatement, queryRaw, queryRows, withRawTransaction } from "~/shared/infra/sql";
@@ -307,7 +307,8 @@ export async function createUploadedCreditCardImport(
 				await replaceEntityTags({
 					entityIds: [item.id],
 					entityType: importItemTagEntityType,
-					tagIds: (existingTags.get(original.id) ?? []).map(tag => tag.id),
+					tags: existingTags.get(original.id) ?? [],
+					userId,
 				});
 				await replaceDebtSplit({
 					amount: Number(

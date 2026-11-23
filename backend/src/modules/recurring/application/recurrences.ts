@@ -18,12 +18,6 @@ import {
 	assertNotCryptoAccount,
 } from "~/modules/auth";
 import type { ViewContext } from "~/modules/auth/view-context";
-import {
-	assertTagOwnership,
-	getTagsByEntity,
-	replaceEntityTags,
-	tagEntityType,
-} from "~/modules/categories/application/tag-assignments";
 import { rewardSnapshot } from "~/modules/creditCards/application/cashback-snapshot";
 import { mutateCreditBook, newBookPurchase } from "~/modules/creditCards/application/normalized-credit-book";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
@@ -41,6 +35,12 @@ import { payLinkedLoans } from "~/modules/loans/application/loan-recurrence";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { accessSql, recurrenceScopeSql, scopeValues } from "~/modules/sharing/application/shared-scope";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
+import {
+	getTagsByEntity,
+	normalizeTags,
+	replaceEntityTags,
+	tagEntityType,
+} from "~/modules/tags/application/tag-assignments";
 import { deleteLinkedTransactions } from "~/modules/transactions/application/delete-linked-transactions";
 import { financialDate, userFinancialDate } from "~/shared/application/financial-date";
 import { HttpException } from "~/shared/errors";
@@ -76,7 +76,6 @@ export async function presentRecurrence(recurrence: StoredRecurrence) {
 		currency: recurrence.currency ?? "BRL",
 		debtSplit: await getDebtSplitReturn({ recurrenceId: recurrence.id }, recurrence.amount),
 		needsConfiguration: recurrenceNeedsConfiguration(recurrence),
-		tagIds: tags.map(tag => tag.id),
 		tags,
 	};
 }
@@ -105,7 +104,6 @@ const summarizeRecurrences = async (rows: Record<string, unknown>[]) => {
 			...recurrence,
 			currency: recurrence.currency ?? "BRL",
 			needsConfiguration: recurrenceNeedsConfiguration(recurrence),
-			tagIds: tags.map(tag => tag.id),
 			tags,
 		};
 	});
@@ -197,7 +195,7 @@ export async function validateRecurrence(userId: string, input: RecurrenceBody, 
 		(input.movement === "CARD_PAYMENT" && input.destinationFinancialAccountId)
 	)
 		throw new HttpException("Contas incompatíveis com movimentação.", 400);
-	if (input.tagIds) await assertTagOwnership(input.tagIds, userId);
+	if (input.tags) normalizeTags(input.tags);
 	if (input.storeName) await resolveStore(userId, input.storeName);
 }
 const writable = [
@@ -296,11 +294,12 @@ export async function saveRecurrence(
 				`INSERT INTO "Recurrence" ("id","userId",${writable.map(field => `"${field}"`).join(",")},"materializedThrough") VALUES (${Array.from({ length: values.length + 3 }, (_, index) => `$${index + 1}`).join(",")})`,
 				[recurrenceId, userId, ...values, shiftRecurrenceDate(today, -1)],
 			);
-		if (input.tagIds !== undefined)
+		if (input.tags !== undefined)
 			await replaceEntityTags({
 				entityIds: [recurrenceId],
 				entityType: "RECURRENCE",
-				tagIds: input.tagIds,
+				tags: input.tags,
+				userId,
 			});
 		if (
 			input.debtSplit !== undefined ||
@@ -343,7 +342,6 @@ export async function materializeRecurrence(
 		if (advance && !nextDate) throw new HttpException("Não há ocorrência futura para adiantar.", 400);
 		const dates = nextDate ? [nextDate] : recurrenceDates(recurrence, from, replay?.through ?? through);
 		const tags = (await getTagsByEntity("RECURRENCE", [id])).get(id) ?? [];
-		const tagIds = tags.map(tag => tag.id);
 		const debtSplit = await getDebtSplitInput({ recurrenceId: id });
 		let created = 0;
 		for (const date of dates) {
@@ -391,7 +389,7 @@ export async function materializeRecurrence(
 								recurrenceId: id,
 								recurrenceOccurrenceDate: date,
 								storeName: recurrence.storeName ?? null,
-								tagIds,
+								tags,
 								time: advance?.time ?? null,
 								totalAmount: money.amount,
 							},
@@ -474,7 +472,8 @@ export async function materializeRecurrence(
 				await replaceEntityTags({
 					entityIds: [transaction!.id],
 					entityType: tagEntityType.transaction,
-					tagIds,
+					tags,
+					userId,
 				});
 				if (debtSplit && type !== "TRANSFER" && recurrence.movement !== "CARD_PAYMENT")
 					await linkTransactionToDebt({
@@ -559,7 +558,7 @@ export async function deleteRecurrence(userId: string, id: string, deleteTransac
 					recalculateStatementPayments(executor, [recurrence.creditCardId!]),
 				);
 		}
-		await replaceEntityTags({ entityIds: [id], entityType: "RECURRENCE", tagIds: [] });
+		await replaceEntityTags({ entityIds: [id], entityType: "RECURRENCE", tags: [], userId });
 		await query('DELETE FROM "DebtSplit" WHERE "recurrenceId"=$1', [id]);
 		await query('DELETE FROM "RecurrenceHistory" WHERE "recurrenceId"=$1', [id]);
 		await query('DELETE FROM "RecurrenceOccurrence" WHERE "recurrenceId"=$1', [id]);

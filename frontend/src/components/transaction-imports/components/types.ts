@@ -9,7 +9,7 @@ export type DuplicateField =
 	| "isHidden"
 	| "originFinancialAccountId"
 	| "storeName"
-	| "tagIds"
+	| "tags"
 	| "time"
 	| "type";
 

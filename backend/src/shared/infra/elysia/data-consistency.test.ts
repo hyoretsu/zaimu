@@ -18,7 +18,6 @@ describe("writeNamespaces", () => {
 
 	test("covers every scheduled and shared financial domain", () => {
 		for (const path of [
-			"/categories",
 			"/debts/events",
 			"/financial-account-yield-holidays",
 			"/financial-account-yields",

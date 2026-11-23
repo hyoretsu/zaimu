@@ -43,7 +43,7 @@ beforeAll(async () => {
 			await client.query(`CREATE EXTENSION IF NOT EXISTS ${extension} WITH SCHEMA public`);
 		for (const script of [
 			"../../../../../packages/sql/scripts/account-transfer-guards.sql",
-			"../../../../../packages/sql/migrations/app/20261118T2010_data_sharing/sharing.sql",
+			"../../../../../packages/sql/scripts/data-sharing.sql",
 		])
 			await client.query(await Bun.file(new URL(script, import.meta.url)).text());
 		await client.query(

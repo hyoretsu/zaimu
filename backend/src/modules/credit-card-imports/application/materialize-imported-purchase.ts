@@ -46,7 +46,7 @@ interface ImportedPurchaseInput {
 	purchaseDate: Date;
 	statementDate: Date;
 	storeName: null | string;
-	tagIds: string[];
+	tags: string[];
 	time: null | string;
 	totalAmount: number;
 }
@@ -422,7 +422,7 @@ async function materializePurchaseInBook(
 					installmentImportedNumbers: [...known.keys()],
 					purchaseDate: input.purchaseDate.toISOString().slice(0, 10),
 					storeName: input.storeName,
-					tagIds: original ? [...original.tagIds] : input.tagIds,
+					tags: original ? [...original.tags] : input.tags,
 					time: input.time,
 					totalAmountCents: totalCents,
 					updatedAt: new Date().toISOString(),

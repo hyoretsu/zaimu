@@ -19,7 +19,6 @@ const item: CreditCardImportItem = {
 	installments: 1,
 	isSelected: true,
 	purchaseDate: "2026-09-04",
-	tagIds: [],
 	tags: [],
 	taxes: [],
 	totalAmount: -249,

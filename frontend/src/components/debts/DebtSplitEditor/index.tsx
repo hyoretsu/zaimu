@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { LuPlus } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
@@ -7,7 +6,6 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { NumericField } from "@/components/ui/NumericField";
 import type { DebtSplitInput } from "@/lib/api";
-import { dataService } from "@/lib/dataService";
 import {
 	addDebtSplitParticipant,
 	calculateDebtSplit,
@@ -18,7 +16,7 @@ import {
 	selectDebtSplitRemainder,
 } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { useDebtPeople } from "../use-debt-people";
 import { DebtSplitParticipantRow } from "./DebtSplitParticipantRow";
 import type { DebtSplitEditorProps } from "./types";
 
@@ -26,19 +24,16 @@ export function DebtSplitEditor({
 	amount,
 	currencyCode = "BRL",
 	disabled,
+	importId,
+	notice,
 	onChange,
 	showParticipantDescriptions = true,
 	value,
 }: DebtSplitEditorProps) {
 	const currency = createCurrencyFormatter(currencyCode);
 	const customized = useRef(false);
-	const identity = useCacheIdentity();
-	const ledger = useQuery({
-		enabled: identity !== null,
-		queryFn: () => dataService.debts.getLedger(),
-		queryKey: queryKeys.debts.ledger(identity!),
-	});
-	const names = new Map(ledger.data?.people.map(person => [person.id, person.name]));
+	const { people } = useDebtPeople(importId);
+	const names = new Map(people.map(person => [person.id, person.name]));
 	const sortedParticipants = value.participants
 		.map((participant, index) => ({ index, participant }))
 		.toSorted((left, right) => {
@@ -112,6 +107,7 @@ export function DebtSplitEditor({
 	};
 	return (
 		<div className="grid max-w-full min-w-0 gap-4 rounded-2xl border p-3 [&>*]:min-w-0">
+			{notice ? <p className="text-muted-foreground text-xs">{notice}</p> : null}
 			<CustomSelect
 				label="Forma de divisão"
 				onValueChange={mode => {
@@ -174,6 +170,7 @@ export function DebtSplitEditor({
 						.filter((_, participantIndex) => participantIndex !== index)
 						.map(item => item.debtPersonId)
 						.filter(Boolean)}
+					importId={importId}
 					index={index}
 					isRemainderRecipient={
 						value.mode !== "SHARES" && value.remainderDebtPersonId === participant.debtPersonId

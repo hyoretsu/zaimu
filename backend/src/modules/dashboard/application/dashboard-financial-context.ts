@@ -48,7 +48,7 @@ export function dashboardFinancialContext(
 		Omit<ForecastMovement, "date"> & {
 			date: Date;
 			description?: string;
-			tagIds?: readonly string[];
+			tags?: readonly string[];
 			yieldIncome?: boolean;
 		}
 	> = [];
@@ -67,7 +67,7 @@ export function dashboardFinancialContext(
 					destinationAccountId: recurrence.destinationFinancialAccountId,
 					originAccountId: recurrence.originFinancialAccountId,
 					recurring: true,
-					tagIds: recurrence.tagIds,
+					tags: recurrence.tags,
 					...(recurrence.movement === "CARD_PAYMENT"
 						? {
 								recurringAmount:

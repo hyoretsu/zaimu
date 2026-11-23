@@ -1,5 +1,6 @@
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
+import { listAccountNicknames, setAccountNickname } from "../application/account-nicknames";
 import {
 	createDataShare,
 	listDataShares,
@@ -9,7 +10,14 @@ import {
 	revokeDataShare,
 	setDataShareColor,
 } from "../application/data-shares";
-import { CreateDataShareDTO, DataShareColorDTO, DataShareReturn, DataShareRulesDTO } from "./DataSharesDTO";
+import {
+	AccountNicknameDTO,
+	AccountNicknameReturn,
+	CreateDataShareDTO,
+	DataShareColorDTO,
+	DataShareReturn,
+	DataShareRulesDTO,
+} from "./DataSharesDTO";
 
 const params = t.Object({ id: t.String({ maxLength: 36 }) });
 
@@ -18,6 +26,21 @@ export const DataSharesController = new Elysia({ prefix: "/shares" })
 		detail: { operationId: "getShares", tags: ["Data sharing"] },
 		response: t.Array(DataShareReturn),
 	})
+	.get("/nicknames", async ({ request }) => listAccountNicknames(await requireUserId(request)), {
+		detail: { operationId: "getSharesNicknames", tags: ["Data sharing"] },
+		response: t.Array(AccountNicknameReturn),
+	})
+	.put(
+		"/nicknames/:financialAccountId",
+		async ({ request, params, body }) =>
+			setAccountNickname(await requireUserId(request), params.financialAccountId, body.nickname),
+		{
+			body: AccountNicknameDTO,
+			detail: { operationId: "putSharesNicknamesByFinancialAccountId", tags: ["Data sharing"] },
+			params: t.Object({ financialAccountId: t.String({ maxLength: 36 }) }),
+			response: AccountNicknameReturn,
+		},
+	)
 	.post("/", async ({ request, body }) => createDataShare(await requireUserId(request), body), {
 		body: CreateDataShareDTO,
 		detail: { operationId: "postShares", tags: ["Data sharing"] },

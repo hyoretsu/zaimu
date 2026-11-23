@@ -11,6 +11,7 @@ import type { RawQuery } from "./normalized-statement-replay";
 
 /** Refund amount, including canceled installments, reverses the original participant shares. */
 export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, purchase: BookPurchase) {
+	const debtUserId = book.debtUserId ?? book.card.userId;
 	let participants: { debtPersonId: string; amount: number }[] = purchase.debtSplitRule
 		? calculateDebtSplit(
 				purchase.totalAmountCents / currencyScale(book.card.currency),
@@ -21,7 +22,7 @@ export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, pu
 	if (!purchase.debtSplitRule) {
 		const linked = await query<{ debtPersonId: string; amount: number }>(
 			`SELECT person."id" AS "debtPersonId",sum(CASE WHEN e."createdByUserId"=$2 THEN e."effect" ELSE -e."effect" END) AS "amount" FROM "DebtPurchaseLink" l JOIN "DebtEvent" e ON e."id"=l."eventId" JOIN "DebtPerson" person ON person."userId"=$2 AND (person."id"=e."debtPersonId" OR (e."connectionId" IS NOT NULL AND person."connectionId"=e."connectionId")) WHERE l."creditPurchaseId"=$1 AND l."userId"=$2 GROUP BY person."id"`,
-			[purchase.id, book.card.userId],
+			[purchase.id, debtUserId],
 		);
 		participants = linked
 			.filter(p => Number(p.amount) > 0)
@@ -42,7 +43,7 @@ export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, pu
 		if (!refund.deletedAt) refunded += refund.amountCents;
 		const links = await query<{ eventId: string; debtPersonId: string; amount: number }>(
 			`SELECT l."eventId", e."debtPersonId", e."amount" FROM "DebtPurchaseLink" l JOIN "DebtEvent" e ON e."id" = l."eventId" WHERE l."creditPurchaseId" = $1 AND l."userId" = $2 AND l."isCreator"`,
-			[refund.id, book.card.userId],
+			[refund.id, debtUserId],
 		);
 		for (const link of links) {
 			const index = participants.findIndex(p => p.debtPersonId === link.debtPersonId);
@@ -64,7 +65,7 @@ export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, pu
 			if (!amount || links.some(link => link.debtPersonId === participant.debtPersonId)) continue;
 			const event = await createDebtEvent({
 				amount,
-				createdByUserId: book.card.userId,
+				createdByUserId: debtUserId,
 				currency: book.card.currency ?? "BRL",
 				date: refund.creditDate,
 				debtPersonId: participant.debtPersonId,
@@ -74,7 +75,7 @@ export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, pu
 			});
 			await query(
 				`INSERT INTO "DebtPurchaseLink" ("eventId","creditPurchaseId","userId","isCreator") VALUES ($1,$2,$3,true)`,
-				[event.id, refund.id, book.card.userId],
+				[event.id, refund.id, debtUserId],
 			);
 		}
 	}

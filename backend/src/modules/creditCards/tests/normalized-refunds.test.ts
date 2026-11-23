@@ -814,7 +814,7 @@ describe("normalized refund transactions", () => {
 			purchaseDate: new Date("2025-10-31"),
 			statementDate: new Date("2026-09-30"),
 			storeName: null,
-			tagIds: [],
+			tags: [],
 			time: null,
 			totalAmount: 1003.8,
 		};
@@ -875,7 +875,7 @@ describe("normalized refund transactions", () => {
 			purchaseDate: new Date("2026-01-27"),
 			statementDate: new Date("2026-02-12"),
 			storeName: null,
-			tagIds: [],
+			tags: [],
 			time: null,
 			totalAmount: 93.77,
 		};

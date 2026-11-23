@@ -28,21 +28,6 @@ export const performanceBudgets: Record<string, PerformanceBudget> = {
 		hotQueryCount: 0,
 		path: "/financial-account-yields/?financialAccountId=perf-account-main&limit=100",
 	},
-	categories: { coldP95Ms: 1000, coldQueryCount: 1, hotP95Ms: 100, hotQueryCount: 0, path: "/categories/" },
-	categoryDetail: {
-		coldP95Ms: 1000,
-		coldQueryCount: 1,
-		hotP95Ms: 100,
-		hotQueryCount: 0,
-		path: "/categories/perf-category-1",
-	},
-	categoryLookup: {
-		coldP95Ms: 1000,
-		coldQueryCount: 1,
-		hotP95Ms: 100,
-		hotQueryCount: 0,
-		path: "/categories/lookup?ids=perf-category-1,perf-category-2",
-	},
 	creditCardImports: {
 		coldP95Ms: 1000,
 		coldQueryCount: 3,
@@ -89,6 +74,7 @@ export const performanceBudgets: Record<string, PerformanceBudget> = {
 	},
 	loans: { coldP95Ms: 1000, coldQueryCount: 1, hotP95Ms: 100, hotQueryCount: 0, path: "/loans/" },
 	stores: { coldP95Ms: 1000, coldQueryCount: 1, hotP95Ms: 100, hotQueryCount: 0, path: "/stores/" },
+	tags: { coldP95Ms: 1000, coldQueryCount: 1, hotP95Ms: 100, hotQueryCount: 1, path: "/tags/" },
 	transactionImports: {
 		coldP95Ms: 1000,
 		coldQueryCount: 3,

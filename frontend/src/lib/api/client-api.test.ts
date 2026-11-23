@@ -267,10 +267,10 @@ it("keeps unrelated forms immediate while list actions wait for their debounce",
 		});
 	});
 	const pending = client({ method: "DELETE", url: "/transactions/a" });
-	await client({ data: { name: "New" }, method: "POST", url: "/categories" });
-	expect(order).toEqual(["/categories"]);
+	await client({ data: { name: "New" }, method: "POST", url: "/stores" });
+	expect(order).toEqual(["/stores"]);
 	await pending;
-	expect(order).toEqual(["/categories", "/batch"]);
+	expect(order).toEqual(["/stores", "/batch"]);
 });
 
 it("keeps different currency/header contexts in separate envelopes", async () => {

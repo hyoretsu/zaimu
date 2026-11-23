@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
-import { LuList, LuPencil, LuPlus, LuTrash2, LuUsersRound } from "react-icons/lu";
+import { useMemo, useState } from "react";
+import { LuList, LuPencil, LuPlus, LuSearch, LuTrash2, LuUsersRound } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -15,6 +15,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
+import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
@@ -22,9 +23,18 @@ import { useUrlViewState } from "@/hooks/use-url-view-state";
 import type { DebtEvent, DebtPerson } from "@/lib/api";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService, type DebtEventPage } from "@/lib/dataService";
+import { formatLocalDate, formatLocalTime } from "@/lib/date";
+import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { viewNullableId } from "@/lib/view-state";
-import { compareDebtEventsByDateTimeThenLabel, getDebtEventEffectLabels } from "./debt-event";
+import {
+	compareDebtEventsByDateTimeThenLabel,
+	getDebtEventCreatorLabel,
+	getDebtEventEffectLabels,
+	getDebtEventInstallmentLabel,
+	getDebtEventKindLabel,
+	getDebtEventLabel,
+} from "./debt-event";
 import { DebtEventItem } from "./DebtEventItem";
 
 export function DebtPersonCard({
@@ -70,6 +80,26 @@ export function DebtPersonCard({
 		[person.balance, person.balances],
 	);
 	const sortedEvents = useMemo(() => events.toSorted(compareDebtEventsByDateTimeThenLabel), [events]);
+	const [search, setSearch] = useState("");
+	const visibleEvents = useMemo(() => {
+		const terms = search.toLocaleLowerCase("pt-BR").split(/\s+/).filter(Boolean);
+		if (!terms.length) return sortedEvents;
+		return sortedEvents.filter(event => {
+			const haystack = [
+				getDebtEventLabel(event),
+				getDebtEventKindLabel(event),
+				getDebtEventCreatorLabel(event),
+				getDebtEventInstallmentLabel(event) ?? "",
+				event.date ? formatLocalDate(event.date) : "",
+				event.dueDate ? formatLocalDate(event.dueDate) : "",
+				formatLocalTime(event.time) ?? "",
+				createCurrencyFormatter(event.currency ?? "BRL").format(Math.abs(event.effect)),
+			]
+				.join(" ")
+				.toLocaleLowerCase("pt-BR");
+			return terms.every(term => haystack.includes(term));
+		});
+	}, [search, sortedEvents]);
 	const effectLabels = useMemo(
 		() => getDebtEventEffectLabels(sortedEvents, balances),
 		[sortedEvents, balances],
@@ -180,6 +210,21 @@ export function DebtPersonCard({
 						<span className="text-muted-foreground">Total devido</span>
 						{balanceSummary}
 					</div>
+					<div className="relative shrink-0">
+						<LuSearch
+							aria-hidden="true"
+							className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+						/>
+						<Input
+							aria-label="Pesquisar lançamentos"
+							className="h-10 pl-9"
+							name="debt-event-search"
+							onChange={event => setSearch(event.currentTarget.value)}
+							placeholder="Descrição, valor, data, tipo..."
+							type="text"
+							value={search}
+						/>
+					</div>
 					<DialogBody>
 						<div className="grid gap-2 pb-16">
 							{eventsQuery.isPending ? (
@@ -196,7 +241,7 @@ export function DebtPersonCard({
 									</Button>
 								</div>
 							) : (
-								sortedEvents.map(event => (
+								visibleEvents.map(event => (
 									<DebtEventItem
 										effectLabel={effectLabels.get(event.id)}
 										event={event}
@@ -208,9 +253,11 @@ export function DebtPersonCard({
 									/>
 								))
 							)}
-							{!eventsQuery.isPending && !events.length ? (
+							{!eventsQuery.isPending && !visibleEvents.length ? (
 								<p className="text-muted-foreground py-8 text-center">
-									Nenhum lançamento cadastrado.
+									{events.length
+										? "Nenhum lançamento encontrado."
+										: "Nenhum lançamento cadastrado."}
 								</p>
 							) : null}
 							{eventsQuery.isError && eventsQuery.data ? (

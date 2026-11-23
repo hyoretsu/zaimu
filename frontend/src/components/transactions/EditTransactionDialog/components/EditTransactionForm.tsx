@@ -67,7 +67,7 @@ function createDraft(transaction: Transaction) {
 		paymentAmount: transaction.paymentAmount == null ? "" : String(transaction.paymentAmount),
 		paymentCreditCardId: transaction.paymentCreditCardId ?? "",
 		storeName: transaction.storeName ?? "",
-		tagIds: transaction.tagIds ?? transaction.tags?.map(tag => tag.id) ?? [],
+		tags: transaction.tags ?? [],
 		time: formatLocalTime(transaction.time) ?? "",
 		type: transaction.type,
 	};
@@ -181,7 +181,7 @@ export function EditTransactionForm({
 						: undefined,
 				paymentCreditCardId: draft.paymentCreditCardId || null,
 				...(storeName !== undefined && { storeName }),
-				tagIds: draft.tagIds,
+				tags: draft.tags,
 				time: draft.time || null,
 				type: draft.type,
 			});
@@ -391,8 +391,8 @@ export function EditTransactionForm({
 								onStoreNameChange={storeName =>
 									setDraft(current => (current ? { ...current, storeName } : current))
 								}
-								onTagIdsChange={tagIds =>
-									setDraft(current => (current ? { ...current, tagIds } : current))
+								onTagsChange={tags =>
+									setDraft(current => (current ? { ...current, tags } : current))
 								}
 								onTimeChange={time =>
 									setDraft(current => (current ? { ...current, time } : current))
@@ -420,7 +420,7 @@ export function EditTransactionForm({
 								}
 								showStore={draft.type === "EXPENSE"}
 								storeName={draft.storeName}
-								tagIds={draft.tagIds}
+								tags={draft.tags}
 								time={draft.time}
 								type={draft.type}
 							/>

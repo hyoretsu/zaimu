@@ -12,7 +12,7 @@ export interface RuleDraft {
 	key: string;
 	permission: DataSharePermission;
 	scope: DataShareScope;
-	/** Resource types, institution ids, `ENTITY_TYPE:id` pairs or tag ids, depending on the scope. */
+	/** Resource types, institution ids, `ENTITY_TYPE:id` pairs or tag texts, depending on the scope. */
 	targets: string[];
 }
 
@@ -41,7 +41,7 @@ export function draftsFromRules(rules: readonly DataShareRule[]): RuleDraft[] {
 				: rule.scope === "INSTITUTION"
 					? rule.institutionId
 					: rule.scope === "TAG"
-						? rule.categoryId
+						? rule.tag
 						: rule.scope === "ENTITY" && rule.entityType && rule.entityId
 							? entityTarget(rule.entityType, rule.entityId)
 							: null;
@@ -61,7 +61,7 @@ export function rulesFromDrafts(drafts: readonly RuleDraft[]): DataShareRuleInpu
 			if (scope === "RESOURCE_TYPE")
 				return { permission, resourceType: target as DataShareResourceType, scope };
 			if (scope === "INSTITUTION") return { institutionId: target, permission, scope };
-			if (scope === "TAG") return { categoryId: target, permission, scope };
+			if (scope === "TAG") return { permission, scope, tag: target };
 			const [entityType, ...rest] = target.split(":");
 			return {
 				entityId: rest.join(":"),

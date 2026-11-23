@@ -33,7 +33,7 @@ const baseFields: DuplicateFieldOption[] = [
 	{ key: "description", label: "Descrição" },
 	{ key: "type", label: "Tipo" },
 	{ key: "storeName", label: "Loja" },
-	{ key: "tagIds", label: "Tags" },
+	{ key: "tags", label: "Tags" },
 ];
 const transferAccountFields: DuplicateFieldOption[] = [
 	{ key: "originFinancialAccountId", label: "Conta de origem" },
@@ -114,7 +114,7 @@ export function DuplicateResolutionDialog({
 		) ?? "BRL";
 	const value = (source: Source, field: Field) => {
 		const record = source === "imported" ? item : duplicate;
-		// Candidates carry only the compared fields (no tagIds/isHidden): tags are read from `record.tags` below.
+		// Candidates carry only the compared fields (no isHidden): tags are read from `record.tags` below.
 		const selected = (record as Record<string, unknown>)[field];
 		if (field === "amount") return createCurrencyFormatter(currencyOf(record)).format(Number(selected));
 		if (field === "date") return formatDate(selected);
@@ -126,9 +126,9 @@ export function DuplicateResolutionDialog({
 			return formatLocalTime(selected ? String(selected) : undefined) ?? "Não informado";
 		if (field === "originFinancialAccountId" || field === "destinationFinancialAccountId")
 			return selected ? (accountNames.get(String(selected)) ?? "Conta removida") : "Não informado";
-		if (field === "tagIds") {
+		if (field === "tags") {
 			const tags = record.tags ?? [];
-			return tags.length ? tags.map(tag => tag.name).join(", ") : "Sem tags";
+			return tags.length ? tags.join(", ") : "Sem tags";
 		}
 		if (field === "isHidden") return selected ? "Oculta" : "Visível";
 		if (field === "type")

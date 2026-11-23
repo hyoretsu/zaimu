@@ -14,11 +14,11 @@ const isOwn = (row: object, userId: string | undefined) => {
 };
 
 /** The API caps pages at 100 rows, so follow the cursor until every tag is loaded. */
-async function getAllCategories() {
-	const items: Awaited<ReturnType<typeof dataService.categories.getPage>>["items"] = [];
+async function getAllTags() {
+	const items: Awaited<ReturnType<typeof dataService.tags.getPage>>["items"] = [];
 	let cursor: string | undefined;
 	do {
-		const page = await dataService.categories.getPage({ cursor, limit: 100 });
+		const page = await dataService.tags.getPage({ cursor, limit: 100 });
 		items.push(...page.items);
 		cursor = page.hasMore ? (page.nextCursor ?? undefined) : undefined;
 	} while (cursor);
@@ -43,7 +43,7 @@ export function useShareTargets(enabled: boolean) {
 	const loans = useQuery({ enabled, queryFn: () => dataService.loans.getAll(), queryKey: key("loans") });
 	const tags = useQuery({
 		enabled,
-		queryFn: getAllCategories,
+		queryFn: getAllTags,
 		queryKey: key("tags"),
 	});
 	const options = {
@@ -62,9 +62,7 @@ export function useShareTargets(enabled: boolean) {
 			label: institution.name,
 			value: institution.id,
 		})) satisfies Option[],
-		tags: (tags.data?.items ?? [])
-			.filter(tag => isOwn(tag, userId))
-			.map(tag => ({ label: tag.name, value: tag.id })) satisfies Option[],
+		tags: (tags.data?.items ?? []).map(tag => ({ label: tag.name, value: tag.name })) satisfies Option[],
 	};
 	return {
 		isError: institutions.isError || accounts.isError || loans.isError || tags.isError,

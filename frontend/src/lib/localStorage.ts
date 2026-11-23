@@ -18,7 +18,6 @@ import { recurrencePeriodStart } from "@zaimu/finance/recurrence";
 import { financialDateKey, resolveTimeZone } from "@zaimu/finance/time-zone";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import type {
-	Category,
 	CreditCard,
 	CreditCardStatement,
 	CreditPurchase,
@@ -38,6 +37,7 @@ import { requestResult, transactionDone } from "./idb";
 import { loanAccountMovements } from "./loan-account-movements";
 import type { MonthlyBudget } from "./monthly-budget";
 import type { Recurrence, RecurrenceOccurrence } from "./recurrence";
+import { validateTags } from "./tags";
 import { cachedYieldCalendar } from "./yield-calendar";
 
 const DB_NAME = "zaimu-local";
@@ -47,7 +47,6 @@ const NETWORK_SCHEMA_VERSION = 19;
 
 const LOCAL_STORES = {
 	accounts: "accounts",
-	categories: "categories",
 	creditBooks: "creditBooks",
 	creditCardStatements: "creditCardStatements",
 	creditCards: "creditCards",
@@ -208,6 +207,10 @@ async function openLocalDb(): Promise<IDBDatabase> {
 			: import("./upgrades/local-upgrade").then(({ upgradeLocalDatabase }) =>
 					upgradeLocalDatabase(database),
 				);
+	// Tags became plain text after the financial upgrade; this step has its own completion marker.
+	migrationPromise = migrationPromise.then(() =>
+		import("./upgrades/migrate-text-tags").then(({ upgradeTextTags }) => upgradeTextTags(database)),
+	);
 	try {
 		await migrationPromise;
 	} catch (error) {
@@ -844,7 +847,6 @@ export async function reconcileLocalAdjustments(ownerKey?: StorageOwner) {
 }
 
 export const localAccounts = createLocalStore<FinancialAccount>("accounts");
-export const localCategories = createLocalStore<Category>("categories");
 export const localMonthlyBudgets = createLocalStore<MonthlyBudget>("monthlyBudgets");
 
 /** Accept only revisions sent by this sync; keep edits made while the request was in flight. */
@@ -979,7 +981,7 @@ export function toPurchasePresentation(entry: ReturnType<typeof creditBookEntrie
 			("refinancingFeeAmount" in entry ? entry.refinancingFeeAmount : null) ?? undefined,
 		refundOfPurchaseId: entry.refundOfPurchaseId ?? undefined,
 		storeName: entry.storeName ?? undefined,
-		tagIds: [...entry.tagIds],
+		tags: [...entry.tags],
 		time: entry.time ?? null,
 	};
 }
@@ -1005,7 +1007,6 @@ export async function mutateLocalCreditBook<T>(
 			"scoped-creditRefundReviews",
 			"scoped-meta",
 			"scoped-debtPeople",
-			"scoped-categories",
 			"scoped-recurrences",
 			"scoped-recurrenceOccurrences",
 		],
@@ -1092,9 +1093,7 @@ export async function mutateLocalCreditBook<T>(
 		for (const p of book.purchases) {
 			if (p.userId !== book.card.userId || p.creditCardId !== cardId)
 				throw new Error("Titularidade da compra inválida");
-			for (const id of new Set(p.tagIds))
-				if (!(await requestResult(tx.objectStore("scoped-categories").get(scopedId(owner, id)))))
-					throw new Error("Tag indisponível");
+			validateTags(p.tags);
 			for (const [store, id] of [
 				["scoped-accounts", p.cashbackAccountId],
 				["scoped-recurrences", p.recurrenceId],

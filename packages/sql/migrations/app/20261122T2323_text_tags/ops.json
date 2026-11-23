@@ -1,0 +1,939 @@
+[
+  {
+    "id": "column.public.DataShareRule.tag",
+    "label": "Add column \"tag\" to \"DataShareRule\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "tag",
+        "table": "DataShareRule"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"tag\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DataShareRule",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"tag\" on \"DataShareRule\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"tag\"",
+        "sql": "ALTER TABLE \"public\".\"DataShareRule\" ADD COLUMN \"tag\" character varying(50)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"tag\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DataShareRule",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"tag\" on \"DataShareRule\""
+        }
+      },
+      {
+        "description": "verify column \"tag\" has type \"character varying(50)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "DataShareRule",
+          "tag",
+          "character varying(50)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.MonthlyBudget.tag",
+    "label": "Add column \"tag\" to \"MonthlyBudget\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "tag",
+        "table": "MonthlyBudget"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"tag\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyBudget",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"tag\" on \"MonthlyBudget\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"tag\"",
+        "sql": "ALTER TABLE \"public\".\"MonthlyBudget\" ADD COLUMN \"tag\" character varying(50)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"tag\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyBudget",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"tag\" on \"MonthlyBudget\""
+        }
+      },
+      {
+        "description": "verify column \"tag\" has type \"character varying(50)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyBudget",
+          "tag",
+          "character varying(50)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.TagAssignment.tag",
+    "label": "Add column \"tag\" to \"TagAssignment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "tag",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"tag\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"tag\" on \"TagAssignment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"tag\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\" ADD COLUMN \"tag\" character varying(50)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"tag\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"tag\" on \"TagAssignment\""
+        }
+      },
+      {
+        "description": "verify column \"tag\" has type \"character varying(50)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "tag",
+          "character varying(50)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.TagAssignment.userId",
+    "label": "Add column \"userId\" to \"TagAssignment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "userId",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"userId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"userId\" on \"TagAssignment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"userId\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\" ADD COLUMN \"userId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"userId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"userId\" on \"TagAssignment\""
+        }
+      },
+      {
+        "description": "verify column \"userId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "userId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tags.copyNames",
+    "label": "Copy each tag name onto the rows that referenced the tag",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Copy each tag name onto the rows that referenced the tag",
+        "sql": "-- The ownership guard sees the new userId column as an owner change; this backfill only copies the former owner.\nSELECT set_config('zaimu.account_transfer','on',true);\nUPDATE public.\"TagAssignment\" assignment SET \"tag\"=category.\"name\", \"userId\"=category.\"userId\" FROM public.\"Category\" category WHERE category.\"id\"=assignment.\"categoryId\";\nUPDATE public.\"MonthlyBudget\" budget SET \"tag\"=category.\"name\" FROM public.\"Category\" category WHERE category.\"id\"=budget.\"categoryId\";\nUPDATE public.\"DataShareRule\" rule SET \"tag\"=category.\"name\" FROM public.\"Category\" category WHERE category.\"id\"=rule.\"categoryId\";\n-- Subtags no longer exist: a rule that shared a tag keeps sharing the names of its former descendants.\nINSERT INTO public.\"DataShareRule\" (\"id\",\"shareId\",\"scope\",\"tag\",\"permission\")\nSELECT public.cuid2(), rule.\"shareId\", 'TAG', descendant.\"name\", rule.\"permission\"\nFROM public.\"DataShareRule\" rule\nJOIN LATERAL (\n WITH RECURSIVE tree AS (\n  SELECT child.\"id\", child.\"name\" FROM public.\"Category\" child WHERE child.\"parentId\"=rule.\"categoryId\"\n  UNION\n  SELECT next.\"id\", next.\"name\" FROM public.\"Category\" next JOIN tree ON next.\"parentId\"=tree.\"id\"\n ) SELECT DISTINCT \"name\" FROM tree\n) descendant ON true\nWHERE rule.\"scope\"='TAG' AND rule.\"categoryId\" IS NOT NULL\n AND NOT EXISTS (SELECT 1 FROM public.\"DataShareRule\" same WHERE same.\"shareId\"=rule.\"shareId\" AND same.\"scope\"='TAG' AND same.\"tag\"=descendant.\"name\");\nSELECT set_config('zaimu.account_transfer','off',true);"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Copy each tag name onto the rows that referenced the tag",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM public.\"TagAssignment\" WHERE \"tag\" IS NULL OR \"userId\" IS NULL) AS result"
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.MonthlyBudget.MonthlyBudget_categoryId_fkey",
+    "label": "Drop constraint \"MonthlyBudget_categoryId_fkey\" on \"MonthlyBudget\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "MonthlyBudget_categoryId_fkey",
+        "table": "MonthlyBudget"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"MonthlyBudget_categoryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "MonthlyBudget_categoryId_fkey",
+          "public",
+          "\"public\".\"MonthlyBudget\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"MonthlyBudget_categoryId_fkey\" on \"MonthlyBudget\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"MonthlyBudget_categoryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"MonthlyBudget\" DROP CONSTRAINT \"MonthlyBudget_categoryId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"MonthlyBudget_categoryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "MonthlyBudget_categoryId_fkey",
+          "public",
+          "\"public\".\"MonthlyBudget\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"MonthlyBudget_categoryId_fkey\" on \"MonthlyBudget\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropConstraint.TagAssignment.TagAssignment_categoryId_fkey",
+    "label": "Drop constraint \"TagAssignment_categoryId_fkey\" on \"TagAssignment\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TagAssignment_categoryId_fkey",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"TagAssignment_categoryId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TagAssignment_categoryId_fkey",
+          "public",
+          "\"public\".\"TagAssignment\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"TagAssignment_categoryId_fkey\" on \"TagAssignment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"TagAssignment_categoryId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\" DROP CONSTRAINT \"TagAssignment_categoryId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"TagAssignment_categoryId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TagAssignment_categoryId_fkey",
+          "public",
+          "\"public\".\"TagAssignment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"TagAssignment_categoryId_fkey\" on \"TagAssignment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.DataShareRule.categoryId",
+    "label": "Drop column \"categoryId\" from \"DataShareRule\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categoryId",
+        "table": "DataShareRule"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categoryId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DataShareRule",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categoryId\" on \"DataShareRule\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"categoryId\"",
+        "sql": "ALTER TABLE \"public\".\"DataShareRule\" DROP COLUMN \"categoryId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categoryId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DataShareRule",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"categoryId\" on \"DataShareRule\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.MonthlyBudget.MonthlyBudget_categoryId_idx",
+    "label": "Drop index \"MonthlyBudget_categoryId_idx\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "MonthlyBudget_categoryId_idx",
+        "table": "MonthlyBudget"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"MonthlyBudget_categoryId_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyBudget_categoryId_idx\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"MonthlyBudget_categoryId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"MonthlyBudget_categoryId_idx\"",
+        "sql": "DROP INDEX \"public\".\"MonthlyBudget_categoryId_idx\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"MonthlyBudget_categoryId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyBudget_categoryId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"MonthlyBudget_categoryId_idx\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.MonthlyBudget.categoryId",
+    "label": "Drop column \"categoryId\" from \"MonthlyBudget\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categoryId",
+        "table": "MonthlyBudget"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categoryId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyBudget",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categoryId\" on \"MonthlyBudget\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"categoryId\"",
+        "sql": "ALTER TABLE \"public\".\"MonthlyBudget\" DROP COLUMN \"categoryId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categoryId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "MonthlyBudget",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"categoryId\" on \"MonthlyBudget\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropTable.Category",
+    "label": "Drop table \"Category\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Category"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Category\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Category\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"Category\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop table \"Category\"",
+        "sql": "DROP TABLE \"public\".\"Category\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Category\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Category\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"Category\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.TagAssignment.TagAssignment_categoryId_entityType_entityId_key",
+    "label": "Drop index \"TagAssignment_categoryId_entityType_entityId_key\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TagAssignment_categoryId_entityType_entityId_key",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TagAssignment_categoryId_entityType_entityId_key\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TagAssignment_categoryId_entityType_entityId_key\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"TagAssignment_categoryId_entityType_entityId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"TagAssignment_categoryId_entityType_entityId_key\"",
+        "sql": "DROP INDEX \"public\".\"TagAssignment_categoryId_entityType_entityId_key\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TagAssignment_categoryId_entityType_entityId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TagAssignment_categoryId_entityType_entityId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TagAssignment_categoryId_entityType_entityId_key\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.TagAssignment.categoryId",
+    "label": "Drop column \"categoryId\" from \"TagAssignment\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categoryId",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categoryId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categoryId\" on \"TagAssignment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"categoryId\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\" DROP COLUMN \"categoryId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categoryId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "categoryId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"categoryId\" on \"TagAssignment\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.TagAssignment.tag",
+    "label": "Set NOT NULL on \"TagAssignment\".\"tag\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "tag",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"tag\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "tag"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"tag\" on \"TagAssignment\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"tag\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"TagAssignment\" WHERE \"tag\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "TagAssignment",
+            "column": "tag",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"tag\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\" ALTER COLUMN \"tag\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"tag\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "tag",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.TagAssignment.userId",
+    "label": "Set NOT NULL on \"TagAssignment\".\"userId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "userId",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"userId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "userId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"userId\" on \"TagAssignment\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"userId\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"TagAssignment\" WHERE \"userId\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "TagAssignment",
+            "column": "userId",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"userId\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\" ALTER COLUMN \"userId\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"userId\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "TagAssignment",
+          "userId",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.MonthlyBudget.MonthlyBudget_userId_tag_idx",
+    "label": "Create index \"MonthlyBudget_userId_tag_idx\" on \"MonthlyBudget\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "MonthlyBudget_userId_tag_idx",
+        "table": "MonthlyBudget"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"MonthlyBudget_userId_tag_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyBudget_userId_tag_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"MonthlyBudget_userId_tag_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"MonthlyBudget_userId_tag_idx\"",
+        "sql": "CREATE INDEX \"MonthlyBudget_userId_tag_idx\" ON \"public\".\"MonthlyBudget\" (\"userId\", \"tag\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"MonthlyBudget_userId_tag_idx\" exists on \"MonthlyBudget\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"MonthlyBudget_userId_tag_idx\"",
+          "i",
+          "I",
+          "\"public\".\"MonthlyBudget\"",
+          "btree",
+          "[\"userId\",\"tag\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.TagAssignment.TagAssignment_userId_tag_entityType_entityId_key",
+    "label": "Create index \"TagAssignment_userId_tag_entityType_entityId_key\" on \"TagAssignment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "TagAssignment_userId_tag_entityType_entityId_key",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"TagAssignment_userId_tag_entityType_entityId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"TagAssignment_userId_tag_entityType_entityId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"TagAssignment_userId_tag_entityType_entityId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"TagAssignment_userId_tag_entityType_entityId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"TagAssignment_userId_tag_entityType_entityId_key\" ON \"public\".\"TagAssignment\" (\"userId\", \"tag\", \"entityType\", \"entityId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"TagAssignment_userId_tag_entityType_entityId_key\" exists on \"TagAssignment\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"TagAssignment_userId_tag_entityType_entityId_key\"",
+          "i",
+          "I",
+          "\"public\".\"TagAssignment\"",
+          "btree",
+          "[\"userId\",\"tag\",\"entityType\",\"entityId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.TagAssignment.TagAssignment_userId_fkey",
+    "label": "Add foreign key \"TagAssignment_userId_fkey\" on \"TagAssignment\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "TagAssignment_userId_fkey",
+        "table": "TagAssignment"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"TagAssignment_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "TagAssignment_userId_fkey",
+          "public",
+          "\"public\".\"TagAssignment\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"TagAssignment_userId_fkey\" on \"TagAssignment\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"TagAssignment_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"TagAssignment\"\nADD CONSTRAINT \"TagAssignment_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"TagAssignment_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "TagAssignment_userId_fkey",
+          "public",
+          "\"public\".\"TagAssignment\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tags.textSharing",
+    "label": "Match shared tags, budgets and assignments by tag text",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Replace the tag constraints and sharing functions",
+        "sql": "-- Tags are plain text: sharing rules, budgets and assignments match an owner's tag by its exact text.\nALTER TABLE public.\"DataShareRule\" DROP CONSTRAINT IF EXISTS \"DataShareRule_scope_check\", ADD CONSTRAINT \"DataShareRule_scope_check\" CHECK (\n (\"scope\"='ALL' AND \"resourceType\" IS NULL AND \"institutionId\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL AND \"tag\" IS NULL)\n OR (\"scope\"='RESOURCE_TYPE' AND \"resourceType\" IN ('CHECKING_ACCOUNTS','SAVINGS','INVESTMENTS','CREDIT_CARDS','REWARDS','LOANS','BUDGETS','RECURRING') AND \"institutionId\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL AND \"tag\" IS NULL)\n OR (\"scope\"='INSTITUTION' AND \"institutionId\" IS NOT NULL AND \"resourceType\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL AND \"tag\" IS NULL)\n OR (\"scope\"='ENTITY' AND \"entityType\" IN ('FINANCIAL_ACCOUNT','LOAN','BUDGET','RECURRENCE') AND \"entityId\" IS NOT NULL AND \"resourceType\" IS NULL AND \"institutionId\" IS NULL AND \"tag\" IS NULL)\n OR (\"scope\"='TAG' AND \"tag\" IS NOT NULL AND \"resourceType\" IS NULL AND \"institutionId\" IS NULL AND \"entityType\" IS NULL AND \"entityId\" IS NULL)\n);\nALTER TABLE public.\"MonthlyBudget\" DROP CONSTRAINT IF EXISTS \"MonthlyBudget_values_check\", ADD CONSTRAINT \"MonthlyBudget_values_check\" CHECK ((((((source)::text = 'UNCATEGORIZED'::text) AND (amount >= (0)::numeric)) OR (((source)::text <> 'UNCATEGORIZED'::text) AND (amount > (0)::numeric))) AND ((currency)::text ~ '^[A-Z]{3}$'::text) AND ((source)::text = ANY ((ARRAY['TAG'::character varying, 'STATEMENTS'::character varying, 'CUSTOM'::character varying, 'RESERVE'::character varying, 'UNCATEGORIZED'::character varying])::text[])) AND (((source)::text = 'TAG'::text) = (\"tag\" IS NOT NULL)) AND ((\"startMonth\")::text ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text) AND ((\"endMonth\" IS NULL) OR (((\"endMonth\")::text ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'::text) AND ((\"endMonth\")::text >= (\"startMonth\")::text)))));\n\nDROP FUNCTION IF EXISTS public.zaimu_shared_tags(text);\nDROP FUNCTION IF EXISTS public.zaimu_share_grants(text);\nCREATE OR REPLACE FUNCTION public.zaimu_share_grants(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"scope\" text, \"resourceType\" text, \"institutionId\" text, \"entityType\" text, \"entityId\" text, \"tag\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n SELECT share.\"ownerId\", rule.\"scope\", rule.\"resourceType\", rule.\"institutionId\", rule.\"entityType\", rule.\"entityId\", rule.\"tag\", rule.\"permission\"='EDIT'\n FROM public.\"DataShare\" share JOIN public.\"DataShareRule\" rule ON rule.\"shareId\"=share.\"id\"\n WHERE share.\"recipientId\"=viewer AND share.\"status\"='ACCEPTED'\n$function$;\n\n-- Tags shared directly (TAG rules) or through an ALL rule: (owner, tag text) pairs.\nCREATE OR REPLACE FUNCTION public.zaimu_shared_tags(viewer text)\nRETURNS TABLE(\"ownerId\" text, \"tag\" text, \"canEdit\" boolean)\nLANGUAGE sql STABLE AS $function$\n WITH grants AS (SELECT * FROM public.zaimu_share_grants(viewer))\n SELECT shared.\"ownerId\", shared.\"tag\", bool_or(shared.\"canEdit\") FROM (\n  SELECT grants.\"ownerId\"::text AS \"ownerId\", grants.\"tag\"::text AS \"tag\", grants.\"canEdit\" FROM grants WHERE grants.\"scope\"='TAG'\n  UNION ALL\n  SELECT DISTINCT assignment.\"userId\"::text, assignment.\"tag\"::text, grants.\"canEdit\"\n  FROM grants JOIN public.\"TagAssignment\" assignment ON assignment.\"userId\"=grants.\"ownerId\" WHERE grants.\"scope\"='ALL'\n ) shared GROUP BY 1, 2\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_budget_grant(viewer text, budget jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT bool_or(matched.\"canEdit\") FROM (\n  SELECT grants.\"canEdit\" FROM public.zaimu_share_grants(viewer) grants\n  WHERE grants.\"ownerId\"=budget->>'userId' AND (\n   grants.\"scope\"='ALL'\n   OR (grants.\"scope\"='RESOURCE_TYPE' AND grants.\"resourceType\"='BUDGETS')\n   OR (grants.\"scope\"='ENTITY' AND grants.\"entityType\"='BUDGET' AND grants.\"entityId\" IN (budget->>'id', budget->>'parentBudgetId')))\n  UNION ALL\n  SELECT tags.\"canEdit\" FROM public.zaimu_shared_tags(viewer) tags WHERE tags.\"ownerId\"=budget->>'userId' AND tags.\"tag\"=budget->>'tag'\n ) matched\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_recurrence_grant(viewer text, recurrence jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT bool_or(matched.\"canEdit\") FROM (\n  SELECT grants.\"canEdit\" FROM public.zaimu_share_grants(viewer) grants\n  WHERE grants.\"ownerId\"=recurrence->>'userId' AND (\n   grants.\"scope\"='ALL'\n   OR (grants.\"scope\"='RESOURCE_TYPE' AND grants.\"resourceType\"='RECURRING')\n   OR (grants.\"scope\"='ENTITY' AND grants.\"entityType\"='RECURRENCE' AND grants.\"entityId\"=recurrence->>'id'))\n  UNION ALL\n  SELECT public.zaimu_account_grant(viewer, to_jsonb(account)) FROM public.\"FinancialAccount\" account\n  WHERE account.\"id\" IN (recurrence->>'originFinancialAccountId', recurrence->>'destinationFinancialAccountId')\n   OR account.\"id\"=(SELECT card.\"financialAccountId\" FROM public.\"CreditCard\" card WHERE card.\"id\"=recurrence->>'creditCardId')\n  UNION ALL\n  SELECT tags.\"canEdit\" FROM public.\"TagAssignment\" assignment JOIN public.zaimu_shared_tags(viewer) tags ON tags.\"ownerId\"=assignment.\"userId\" AND tags.\"tag\"=assignment.\"tag\"\n  WHERE assignment.\"entityType\" IN ('RECURRING_PAYMENT','RECURRENCE','SUBSCRIPTION','SALARY') AND assignment.\"entityId\"=recurrence->>'id'\n ) matched\n$function$;\n\nCREATE OR REPLACE FUNCTION public.zaimu_shared_access(viewer text, entity text, record jsonb)\nRETURNS boolean LANGUAGE plpgsql STABLE AS $function$\nDECLARE parent_table text; parent_id text; parent_record jsonb; owner_id text; result boolean; candidate boolean;\nBEGIN\n IF record IS NULL OR viewer IS NULL THEN RETURN NULL; END IF;\n owner_id:=public.zaimu_record_owner(entity,record);\n IF owner_id IS NULL OR owner_id=viewer THEN RETURN NULL; END IF;\n IF NOT EXISTS(SELECT 1 FROM public.\"DataShare\" share WHERE share.\"ownerId\"=owner_id AND share.\"recipientId\"=viewer AND share.\"status\"='ACCEPTED') THEN RETURN NULL; END IF;\n IF entity='FinancialAccount' THEN\n  SELECT accounts.\"canEdit\" INTO result FROM public.zaimu_shared_accounts(viewer) accounts WHERE accounts.\"accountId\"=record->>'id';\n  RETURN COALESCE(result, public.zaimu_account_grant(viewer, record));\n ELSIF entity='Loan' THEN RETURN public.zaimu_loan_grant(viewer, record);\n ELSIF entity='MonthlyBudget' THEN RETURN public.zaimu_budget_grant(viewer, record);\n ELSIF entity='Recurrence' THEN RETURN public.zaimu_recurrence_grant(viewer, record);\n  ELSIF entity='TagAssignment' THEN\n  parent_table:=CASE record->>'entityType' WHEN 'TRANSACTION' THEN 'Transaction' WHEN 'CREDIT_PURCHASE' THEN 'CreditPurchaseRecord' WHEN 'RECURRING_PAYMENT' THEN 'Recurrence' WHEN 'RECURRENCE' THEN 'Recurrence' WHEN 'SUBSCRIPTION' THEN 'Recurrence' WHEN 'SALARY' THEN 'Recurrence' END;\n  IF parent_table IS NULL THEN RETURN NULL; END IF;\n  EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING record->>'entityId';\n  RETURN public.zaimu_shared_access(viewer,parent_table,parent_record);\n ELSIF entity IN ('Transaction','CreditPurchaseRecord') THEN\n  FOR parent_table, parent_id IN SELECT * FROM (VALUES\n   ('FinancialAccount', record->>'originFinancialAccountId'),\n   ('FinancialAccount', record->>'destinationFinancialAccountId'),\n   ('CreditCard', COALESCE(record->>'paymentCreditCardId', record->>'creditCardId')),\n   ('Recurrence', record->>'recurrenceId')) refs(t, id) WHERE id IS NOT NULL LOOP\n   EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING parent_id;\n   candidate:=public.zaimu_shared_access(viewer,parent_table,parent_record);\n   IF candidate IS NOT NULL THEN result:=COALESCE(result,false) OR candidate; END IF;\n  END LOOP;\n  SELECT bool_or(tags.\"canEdit\") INTO candidate FROM public.\"TagAssignment\" assignment JOIN public.zaimu_shared_tags(viewer) tags ON tags.\"ownerId\"=assignment.\"userId\" AND tags.\"tag\"=assignment.\"tag\"\n  WHERE assignment.\"entityType\"=CASE WHEN entity='Transaction' THEN 'TRANSACTION' ELSE 'CREDIT_PURCHASE' END AND assignment.\"entityId\"=record->>'id';\n  IF candidate IS NOT NULL THEN result:=COALESCE(result,false) OR candidate; END IF;\n  RETURN result;\n END IF;\n IF record->>'loanId' IS NOT NULL THEN parent_table:='Loan'; parent_id:=record->>'loanId';\n ELSIF entity='CreditEntryReference' THEN\n  IF record->>'purchaseId' IS NOT NULL THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';\n  ELSIF record->>'installmentId' IS NOT NULL THEN parent_table:='CreditInstallmentRecord'; parent_id:=record->>'installmentId';\n  ELSIF record->>'refundId' IS NOT NULL THEN parent_table:='CreditRefundRecord'; parent_id:=record->>'refundId';\n  ELSIF record->>'chargeId' IS NOT NULL THEN parent_table:='CreditStatementCharge'; parent_id:=record->>'chargeId';\n  END IF;\n ELSIF entity='RecurrenceOccurrence' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';\n ELSIF record ? 'financialAccountId' THEN parent_table:='FinancialAccount'; parent_id:=record->>'financialAccountId';\n ELSIF record ? 'creditCardId' THEN parent_table:='CreditCard'; parent_id:=record->>'creditCardId';\n ELSIF record ? 'purchaseId' THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';\n ELSIF record ? 'creditPurchaseId' THEN parent_table:='CreditEntryReference'; parent_id:=record->>'creditPurchaseId';\n ELSIF record ? 'transactionId' THEN parent_table:='Transaction'; parent_id:=record->>'transactionId';\n ELSIF record ? 'recurrenceId' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';\n ELSIF record ? 'statementId' THEN parent_table:='CreditCardStatement'; parent_id:=record->>'statementId';\n END IF;\n IF parent_id IS NULL THEN RETURN NULL; END IF;\n EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING parent_id;\n IF parent_record IS NULL AND parent_table='CreditEntryReference' THEN\n  SELECT to_jsonb(purchase) INTO parent_record FROM public.\"CreditPurchaseRecord\" purchase WHERE purchase.\"id\"=parent_id;\n  parent_table:='CreditPurchaseRecord';\n END IF;\n RETURN public.zaimu_shared_access(viewer,parent_table,parent_record);\nEND $function$;\n\n-- Editors may create, change and remove owned rows only inside an EDIT rule, before and after the change.\nCREATE OR REPLACE FUNCTION public.zaimu_shared_write_allowed(viewer text, entity text, record jsonb, old_record jsonb)\nRETURNS boolean LANGUAGE sql STABLE AS $function$\n SELECT COALESCE(public.zaimu_shared_access(viewer, entity, record), false)\n  AND (old_record IS NULL OR COALESCE(public.zaimu_shared_access(viewer, entity, old_record), false))\n$function$;\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Tag sharing function returns tag text",
+        "sql": "SELECT COALESCE(pg_get_function_result(to_regprocedure('public.zaimu_shared_tags(text)')) LIKE '%\"tag\" text%', false) AS result"
+      }
+    ]
+  }
+]

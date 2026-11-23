@@ -1,6 +1,5 @@
 import {
 	LuArrowRight,
-	LuCloudDownload,
 	LuCreditCard,
 	LuLandmark,
 	LuReceiptText,
@@ -11,7 +10,7 @@ import {
 	LuUsersRound,
 } from "react-icons/lu";
 import { AppBadge } from "@/components/ui/AppBadge";
-import type { FinancialAccount, Tag } from "@/lib/api";
+import type { FinancialAccount } from "@/lib/api";
 import { getTransactionAccountTypeLabel } from "@/lib/financial-account";
 import { CreditCardPaymentInvoiceLabel } from "./CreditCardPaymentInvoiceLabel";
 
@@ -29,7 +28,6 @@ export function TransactionBadges({
 	creditCardPayment,
 	debtPersonName,
 	detachedLabel,
-	isSynced = false,
 	isRecurring = false,
 	storeName,
 	tags,
@@ -38,10 +36,9 @@ export function TransactionBadges({
 	creditCardPayment?: { cardName: string; cardId: string; statementDate?: string };
 	debtPersonName?: string;
 	detachedLabel?: string;
-	isSynced?: boolean;
 	isRecurring?: boolean;
 	storeName?: string | null;
-	tags?: Tag[];
+	tags?: string[];
 }) {
 	return (
 		<ul
@@ -88,14 +85,6 @@ export function TransactionBadges({
 					<AppBadge variant="outline">
 						<LuUnlink aria-hidden="true" className="text-amber-600" />
 						<span>{detachedLabel}</span>
-					</AppBadge>
-				</li>
-			) : null}
-			{isSynced ? (
-				<li>
-					<AppBadge variant="outline">
-						<LuCloudDownload aria-hidden="true" className="text-emerald-600" />
-						<span>Sincronizada</span>
 					</AppBadge>
 				</li>
 			) : null}
@@ -155,14 +144,9 @@ export function TransactionBadges({
 				</li>
 			) : null}
 			{tags?.map(tag => (
-				<li className="min-w-0" key={tag.id}>
+				<li className="min-w-0" key={tag}>
 					<AppBadge variant="outline">
-						<span
-							aria-hidden="true"
-							className="size-2 shrink-0 rounded-full"
-							style={{ backgroundColor: tag.color || "var(--primary)" }}
-						/>
-						<span className="truncate">{tag.name}</span>
+						<span className="truncate">{tag}</span>
 					</AppBadge>
 				</li>
 			))}

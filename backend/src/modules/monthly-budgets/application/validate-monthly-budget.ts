@@ -6,6 +6,6 @@ export function validateMonthlyBudgetFields(body: MonthlyBudgetBody) {
 		throw new HttpException("Informe um valor planejado maior que zero", 400);
 	if (body.endMonth && body.endMonth < body.startMonth)
 		throw new HttpException("Mês final anterior ao inicial", 400);
-	if ((body.source === "TAG") !== Boolean(body.categoryId))
+	if ((body.source === "TAG") !== Boolean(body.tag))
 		throw new HttpException("Selecione uma tag somente para planejamento por tag", 400);
 }

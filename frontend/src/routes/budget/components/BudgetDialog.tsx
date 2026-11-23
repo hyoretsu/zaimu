@@ -24,7 +24,6 @@ import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import type { Category } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import type { MonthlyBudget, MonthlyBudgetInput } from "@/lib/monthly-budget-service";
 import { useCacheIdentity } from "@/lib/query-cache";
@@ -60,41 +59,41 @@ export function BudgetDialog({
 		item
 			? {
 					amount: item.amount,
-					categoryId: item.categoryId,
 					currency: item.currency,
 					endMonth: item.endMonth,
 					name: item.name,
 					parentBudgetId: item.parentBudgetId ?? null,
 					source: item.source,
 					startMonth: item.startMonth,
+					tag: item.tag,
 				}
 			: {
 					amount: 0,
-					categoryId: null,
 					currency,
 					endMonth: null,
 					name: "",
 					parentBudgetId: null,
 					source: "UNCATEGORIZED",
 					startMonth: month,
+					tag: null,
 				},
 	);
 	const [name, setName] = useDebouncedInput(draft.name, value =>
 		setDraft(current => ({ ...current, name: value })),
 	);
-	const categories = useQuery({
+	const tags = useQuery({
 		enabled: identity !== null && draft.source === "TAG",
 		queryFn: async () => {
-			const items: Category[] = [];
+			const items: string[] = [];
 			let cursor: string | undefined;
 			do {
-				const page = await dataService.categories.getPage({ cursor, limit: 100 });
-				items.push(...page.items);
-				cursor = page.nextCursor ?? undefined;
+				const page = await dataService.tags.getPage({ cursor, limit: 100 });
+				items.push(...page.items.map(tag => tag.name));
+				cursor = page.hasMore ? (page.nextCursor ?? undefined) : undefined;
 			} while (cursor);
 			return items;
 		},
-		queryKey: ["budget-category-options", identity],
+		queryKey: ["budget-tag-options", identity],
 	});
 	const isUnavailable = (candidate: BudgetInput) =>
 		candidate.source !== "CUSTOM" &&
@@ -149,7 +148,7 @@ export function BudgetDialog({
 							!unavailable &&
 							(amount > 0 || (draft.source === "UNCATEGORIZED" && amount === 0)) &&
 							draft.startMonth &&
-							(draft.source !== "TAG" || draft.categoryId)
+							(draft.source !== "TAG" || draft.tag)
 						)
 							onSave({
 								...draft,
@@ -169,8 +168,8 @@ export function BudgetDialog({
 										setOwnerId(value);
 										setDraft(current => ({
 											...current,
-											categoryId: null,
 											parentBudgetId: null,
+											tag: null,
 										}));
 									}}
 									value={ownerId}
@@ -198,15 +197,15 @@ export function BudgetDialog({
 										onValueChange={value =>
 											setDraft(current => ({
 												...current,
-												categoryId: null,
 												source: value as MonthlyBudget["source"],
+												tag: null,
 											}))
 										}
 										options={[
 											...(!isUnavailable({
 												...draft,
-												categoryId: null,
 												source: "STATEMENTS",
+												tag: null,
 											})
 												? [{ label: "Faturas", value: "STATEMENTS" }]
 												: []),
@@ -235,33 +234,27 @@ export function BudgetDialog({
 									{draft.source === "TAG" && (
 										<CustomSelect
 											disabled={pending}
-											error={
-												categories.isError
-													? "Falha ao carregar etiquetas."
-													: undefined
-											}
-											isLoading={categories.isPending}
+											error={tags.isError ? "Falha ao carregar etiquetas." : undefined}
+											isLoading={tags.isPending}
 											label="Etiqueta"
-											onRetry={() => void categories.refetch()}
-											onValueChange={categoryId =>
-												setDraft(current => ({ ...current, categoryId }))
-											}
-											options={(creating
-												? rowsOwnedBy(categories.data ?? [], ownerId)
-												: (categories.data ?? [])
-											)
+											onRetry={() => void tags.refetch()}
+											onValueChange={tag => setDraft(current => ({ ...current, tag }))}
+											options={[
+												...new Set([
+													...(tags.data ?? []),
+													...(draft.tag ? [draft.tag] : []),
+												]),
+											]
 												.filter(
-													category =>
-														!isUnavailable({ ...draft, categoryId: category.id }),
+													tag =>
+														!isUnavailable({ ...draft, tag }) ||
+														tag === draft.tag,
 												)
-												.map(category => ({
-													label: category.name,
-													value: category.id,
-												}))}
+												.map(tag => ({ label: tag, value: tag }))}
 											placeholder="Ex: Contas"
 											required
 											searchable
-											value={unavailable ? "" : (draft.categoryId ?? "")}
+											value={unavailable ? "" : (draft.tag ?? "")}
 										/>
 									)}
 								</>
@@ -364,7 +357,7 @@ export function BudgetDialog({
 								pending ||
 								unavailable ||
 								!draft.startMonth ||
-								(draft.source === "TAG" && !draft.categoryId)
+								(draft.source === "TAG" && !draft.tag)
 							}
 							type="submit"
 						>

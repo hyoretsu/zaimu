@@ -58,7 +58,7 @@ export function filterImportItems(
 				item.time,
 				item.originFinancialAccountId && accountNames.get(item.originFinancialAccountId),
 				item.destinationFinancialAccountId && accountNames.get(item.destinationFinancialAccountId),
-				...(item.tags ?? []).map(tag => tag.name),
+				...(item.tags ?? []),
 			]
 				.filter(Boolean)
 				.join(" "),

@@ -70,6 +70,11 @@ export function CardAdjustmentForm({
 		availableStatements.find(statement => getLocalMonthKey(statement.dueDate) === currentMonth) ??
 		availableStatements.findLast(statement => getLocalMonthKey(statement.dueDate) < currentMonth) ??
 		availableStatements[0];
+	const initialIndex = initialStatement ? availableStatements.indexOf(initialStatement) : 0;
+	const orderedStatements = [
+		...availableStatements.slice(initialIndex),
+		...availableStatements.slice(0, initialIndex),
+	];
 	const save = () => {
 		const draft = { card, cardId, statementDate: chosenDate };
 		runBackgroundModalAction({
@@ -120,10 +125,9 @@ export function CardAdjustmentForm({
 						) : null}
 						{cardId && statements.isSuccess ? (
 							<CustomSelect
-								initialScrollValue={initialStatement?.statementDate.slice(0, 10)}
 								label="Desconsiderar até a fatura"
 								onValueChange={setStatementDate}
-								options={availableStatements.map(statement => ({
+								options={orderedStatements.map(statement => ({
 									label: statementLabel(statement, statements.data ?? []),
 									value: statement.statementDate.slice(0, 10),
 								}))}

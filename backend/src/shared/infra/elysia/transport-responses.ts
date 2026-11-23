@@ -11,9 +11,6 @@ export const transportResponses = {
 	"delete /balance-adjustments/{}": t.Object({
 		success: t.Literal(true),
 	}),
-	"delete /categories/{}": t.Object({
-		success: t.Boolean(),
-	}),
 	"delete /credit-card-imports/{}": t.Object({
 		success: t.Boolean(),
 	}),
@@ -49,18 +46,6 @@ export const transportResponses = {
 			name: t.Optional(t.Union([t.Null(), t.String()])),
 		}),
 	),
-	"get /categories": contracts.CategoryPageReturn,
-	"get /categories/{}": t.Object({
-		color: t.Union([t.Null(), t.String()]),
-		createdAt: t.String(),
-		icon: t.Union([t.Null(), t.String()]),
-		id: t.String(),
-		name: t.String(),
-		parentId: t.Union([t.Null(), t.String()]),
-		updatedAt: t.String(),
-		userId: t.String(),
-	}),
-	"get /categories/lookup": t.Array(contracts.CategoryPageItemReturn),
 	"get /credit-card-imports": t.Array(contracts.CreditCardImportSummaryReturn),
 	"get /credit-card-imports/{}": contracts.CreditCardImportReturn,
 	"get /credit-card-imports/{}/refund-sources": t.Array(
@@ -236,7 +221,7 @@ export const transportResponses = {
 				recurrenceOccurrenceDate: t.Union([t.Null(), t.String()]),
 				refinancingFeeAmount: t.Union([t.Null(), t.Number()]),
 				storeName: t.Union([t.Null(), t.String()]),
-				tagIds: t.Array(t.String()),
+				tags: t.Array(t.String()),
 				time: t.Union([t.Null(), t.String()]),
 				totalAmountCents: t.Number(),
 				updatedAt: t.String(),
@@ -404,6 +389,7 @@ export const transportResponses = {
 	"get /open-finance": contracts.OpenFinanceConfigurationReturn,
 	"get /open-finance/sync": contracts.OpenFinanceSyncStatusReturn,
 	"get /stores": contracts.StorePageReturn,
+	"get /tags": contracts.TagPageReturn,
 	"get /transaction-imports": t.Array(contracts.TransactionImportSummaryReturn),
 	"get /transaction-imports/{}": contracts.TransactionImportReturn,
 	"get /transactions": t.Object({
@@ -448,7 +434,6 @@ export const transportResponses = {
 		}),
 	),
 	"patch /balance-adjustments/{}": t.Object({ id: t.String() }),
-	"patch /categories/{}": contracts.CategoryReturn,
 	"patch /credit-card-imports/{}/items/{}": contracts.CreditCardImportReturn,
 	"patch /credit-cards/{}/purchases/{}": contracts.CreditPurchaseReturn,
 	"patch /credit-cards/{}/purchases/{}/refunds/{}": contracts.CreditPurchaseReturn,
@@ -473,7 +458,6 @@ export const transportResponses = {
 		id: t.String(),
 		name: t.Optional(t.Union([t.Null(), t.String()])),
 	}),
-	"post /categories": contracts.CategoryReturn,
 	"post /credit-card-imports": contracts.CreditCardImportCreateResultReturn,
 	"post /credit-card-imports/{}/approve": t.Object({
 		created: t.Number(),

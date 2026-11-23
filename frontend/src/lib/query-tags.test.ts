@@ -12,11 +12,7 @@ const { queryKeys } = await import("./query-cache");
 test("associates generated tags without changing identity, filters or pagination", () => {
 	const client = new QueryClient();
 	const unsubscribe = configureQueryTags(client);
-	const key = [
-		...queryKeys.transactions.all("user:tags"),
-		"list",
-		{ categoryId: "category", cursor: "page-2" },
-	];
+	const key = [...queryKeys.transactions.all("user:tags"), "list", { cursor: "page-2", tag: "tag" }];
 	client.setQueryData(key, ["existing"]);
 	const query = client.getQueryCache().find({ exact: true, queryKey: key });
 	expect(query?.queryKey).toEqual(key);

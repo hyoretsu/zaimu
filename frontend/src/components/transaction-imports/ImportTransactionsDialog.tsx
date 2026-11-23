@@ -44,7 +44,6 @@ export function ImportTransactionsDialog({
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [files, setFiles] = useState<File[]>([]);
-	const [fileErrors, setFileErrors] = useState<string[]>([]);
 	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [financialAccountId, setFinancialAccountId] = useState(defaultFinancialAccountId ?? "");
 	const [institutionId, setInstitutionId] = useState(defaultInstitutionId ?? "");
@@ -61,13 +60,11 @@ export function ImportTransactionsDialog({
 	useEffect(() => {
 		if (!open) return;
 		setFiles([]);
-		setFileErrors([]);
 		setFinancialAccountId(defaultFinancialAccountId ?? "");
 		setInstitutionId(defaultInstitutionId ?? "");
 	}, [defaultFinancialAccountId, defaultInstitutionId, open]);
 	useDialogCloseReset(open, () => {
 		setFiles([]);
-		setFileErrors([]);
 		setFinancialAccountId("");
 		setInstitutionId("");
 	});
@@ -119,7 +116,6 @@ export function ImportTransactionsDialog({
 		},
 		onSuccess: async (result, variables) => {
 			const failures = result.results.filter(item => !item.success);
-			setFileErrors(failures.map(item => `${item.index + 1}. ${item.fileName}: ${item.error}`));
 			setFiles(
 				variables.files.filter((file, index) =>
 					failures.some(item => item.index === index && item.fileName === file.name),
@@ -239,14 +235,8 @@ export function ImportTransactionsDialog({
 							files={files}
 							onFilesChange={value => {
 								setFiles(value);
-								setFileErrors([]);
 							}}
 						/>
-						{fileErrors.map((error, index) => (
-							<p className="text-destructive text-sm" key={index} role="alert">
-								{error}
-							</p>
-						))}
 					</DialogBody>
 					<DialogFooter>
 						<Button

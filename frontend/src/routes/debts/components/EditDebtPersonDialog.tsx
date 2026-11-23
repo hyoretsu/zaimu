@@ -44,7 +44,8 @@ export function EditDebtPersonDialog({
 				<DialogHeader>
 					<DialogTitle>Editar pessoa</DialogTitle>
 					<DialogDescription>
-						Altere o nome ou associe outra conta Zaimu. Limpe o e-mail para desvincular a conta atual.
+						Altere o nome ou associe outra conta Zaimu. Limpe o e-mail para desvincular a conta
+						atual.
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -62,7 +63,11 @@ export function EditDebtPersonDialog({
 							failureMessage: "Não foi possível salvar pessoa.",
 							loadingMessage: "Salvando pessoa...",
 							onSuccess: onSaved,
-							recovery: { entityId: person.id, kind: "debt-person", payload: { draft, person } },
+							recovery: {
+								entityId: person.id,
+								kind: "debt-person",
+								payload: { draft, person },
+							},
 							run: () => onSubmit(draft),
 							successMessage: "Pessoa atualizada.",
 						});
@@ -78,7 +83,7 @@ export function EditDebtPersonDialog({
 								id="debt-person-name"
 								name="debt-person-name"
 								onChange={event => setName(event.currentTarget.value)}
-								placeholder="Ex: Breno Lima"
+								placeholder="Ex: Nome da pessoa"
 								required
 								value={name}
 							/>
