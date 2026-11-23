@@ -1,7 +1,7 @@
 import { HttpException } from "~/shared/errors";
 import { queryRaw } from "~/shared/infra/sql";
 
-export interface VisibleNetwork {
+export interface VisibleNetwork extends Record<string, unknown> {
 	id: string;
 	name: string;
 	normalizedName: string;
