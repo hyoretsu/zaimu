@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
 	LuBanknote,
+	LuBitcoin,
 	LuCreditCard,
 	LuEllipsis,
 	LuEye,
@@ -48,6 +49,7 @@ const accountType = {
 	CASH: { icon: LuBanknote },
 	CHECKING: { icon: LuLandmark },
 	CREDIT_CARD: { icon: LuCreditCard },
+	CRYPTO: { icon: LuBitcoin },
 	INVESTMENT: { icon: LuWallet },
 	REWARDS: { icon: LuSparkles },
 	SAVINGS: { icon: LuPiggyBank },
@@ -96,7 +98,11 @@ export function FinancialAccountCard({
 		!readOnly &&
 		account.type !== "CREDIT_CARD" &&
 		(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK");
-	const canImport = !readOnly && account.type !== "CREDIT_CARD" && account.type !== "REWARDS";
+	const canImport =
+		!readOnly &&
+		account.type !== "CREDIT_CARD" &&
+		account.type !== "CRYPTO" &&
+		account.type !== "REWARDS";
 	const importSupported = supportsTransactionImport(account);
 	const accountHasCustomTitle = Boolean(account.name?.trim() && listName !== typeLabel);
 	return (
@@ -208,7 +214,7 @@ export function FinancialAccountCard({
 										<LuFileUp /> Importar extrato
 									</Button>
 								)}
-								{account.type !== "CREDIT_CARD" && (
+								{account.type !== "CREDIT_CARD" && account.type !== "CRYPTO" && (
 									<RecalculateAccountYieldButton account={account} />
 								)}
 								<Button

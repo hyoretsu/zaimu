@@ -1,7 +1,8 @@
 import type { DataShare, DataShareResourceType, DataShareRule } from "@/lib/api/data-shares";
 
 export type CreatableKind = "BUDGET" | "FINANCIAL_ACCOUNT" | "LOAN" | "RECURRENCE";
-export type CreatableAccountType = "CASH" | "CHECKING" | "CREDIT_CARD" | "INVESTMENT" | "REWARDS" | "SAVINGS";
+export type CreatableAccountType =
+	"CASH" | "CHECKING" | "CREDIT_CARD" | "CRYPTO" | "INVESTMENT" | "REWARDS" | "SAVINGS";
 
 /**
  * What is already known about the record being created. `undefined` means "not chosen yet" and is treated
@@ -12,10 +13,12 @@ export interface CreateForDetail {
 	institutionId?: null | string;
 }
 
-const accountResourceTypes: Record<CreatableAccountType, DataShareResourceType> = {
+/** Crypto accounts have no resource-type share: only whole-account, institution and entity rules cover them. */
+const accountResourceTypes: Record<CreatableAccountType, DataShareResourceType | null> = {
 	CASH: "CHECKING_ACCOUNTS",
 	CHECKING: "CHECKING_ACCOUNTS",
 	CREDIT_CARD: "CREDIT_CARDS",
+	CRYPTO: null,
 	INVESTMENT: "INVESTMENTS",
 	REWARDS: "REWARDS",
 	SAVINGS: "SAVINGS",
@@ -31,7 +34,9 @@ type Rule = Pick<DataShareRule, "institutionId" | "permission" | "resourceType" 
 function coversResourceType(rule: Rule, kind: CreatableKind, detail: CreateForDetail) {
 	if (kind !== "FINANCIAL_ACCOUNT") return rule.resourceType === kindResourceTypes[kind];
 	if (detail.accountType) return rule.resourceType === accountResourceTypes[detail.accountType];
-	return Object.values(accountResourceTypes).includes(rule.resourceType!);
+	return (Object.values(accountResourceTypes) as (DataShareResourceType | null)[]).includes(
+		rule.resourceType ?? null,
+	);
 }
 
 function coversInstitution(rule: Rule, kind: CreatableKind, detail: CreateForDetail) {

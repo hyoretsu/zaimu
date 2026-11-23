@@ -92,7 +92,10 @@ export function EditStatementPaymentDialog({
 	if (!transaction || !draft) return null;
 	const balanceAccounts =
 		accountsQuery.data
-			?.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
+			?.filter(
+				account =>
+					account.type !== "CREDIT_CARD" && account.type !== "REWARDS" && account.type !== "CRYPTO",
+			)
 			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
 	const accountOptions = balanceAccounts.map(account => ({
 		label: getFinancialAccountOptionLabel(account),

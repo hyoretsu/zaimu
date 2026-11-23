@@ -25,6 +25,7 @@ export function supportsTransactionImport(account: FinancialAccount) {
 	return (
 		account.type !== "CREDIT_CARD" &&
 		account.type !== "REWARDS" &&
+		account.type !== "CRYPTO" &&
 		!!getTransactionImportProvider(account.institution)
 	);
 }

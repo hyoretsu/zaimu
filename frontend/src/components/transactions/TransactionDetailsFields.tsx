@@ -1,5 +1,6 @@
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
+import { NetworkPicker } from "@/components/network-suggestions";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
 import { AssetAmountField } from "@/components/ui/AssetAmountField";
@@ -12,7 +13,25 @@ import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
 import { TimeField } from "@/components/ui/TimeField";
 import type { FinancialFee, Transaction } from "@/lib/api";
+import type { AssetKind } from "./crypto-sides";
 import { TransactionConversionPreview } from "./TransactionConversionPreview";
+
+interface NetworkSide {
+	label: string;
+	onChange: (networkId: string) => void;
+	value: string;
+}
+
+/** Everything the chosen accounts impose on assets, networks and fees; absent while no account decides it. */
+export interface TransactionCryptoSides {
+	assetKind?: AssetKind;
+	destinationAssetKind?: AssetKind;
+	destinationNetwork?: NetworkSide;
+	/** `null` hides the fees (a crypto income has no origin to debit). */
+	feeAssetKind?: AssetKind | null;
+	feeDefaultNetworkId?: string;
+	originNetwork?: NetworkSide;
+}
 
 type TransactionFormType = Transaction["type"] | "YIELD";
 
@@ -35,6 +54,7 @@ export function TransactionDetailsFields({
 	counterpartCurrency,
 	counterpartIsPoints = false,
 	counterpartValue = "",
+	cryptoSides,
 	onCounterpartChange,
 	onDestinationCurrencyChange,
 	onDestinationAmountChange,
@@ -75,6 +95,7 @@ export function TransactionDetailsFields({
 	counterpartCurrency?: string;
 	counterpartIsPoints?: boolean;
 	counterpartValue?: string;
+	cryptoSides?: TransactionCryptoSides;
 	onDestinationCurrencyChange?: (value: string) => void;
 	onDestinationAmountChange?: (value: string) => void;
 	destinationAmount?: string;
@@ -153,6 +174,7 @@ export function TransactionDetailsFields({
 					{onCurrencyChange ? (
 						<CurrencySelect
 							allowCrypto={type !== "YIELD"}
+							assetKind={cryptoSides?.assetKind}
 							label="Ativo da transação"
 							onValueChange={onCurrencyChange}
 							value={currencyCode}
@@ -160,6 +182,7 @@ export function TransactionDetailsFields({
 					) : null}
 					<CurrencySelect
 						allowCrypto
+						assetKind={cryptoSides?.destinationAssetKind}
 						label="Ativo de destino"
 						onValueChange={onDestinationCurrencyChange}
 						value={counterpartCurrency ?? currencyCode}
@@ -170,6 +193,7 @@ export function TransactionDetailsFields({
 				{onCurrencyChange && !showDestinationCurrency ? (
 					<CurrencySelect
 						allowCrypto={type !== "YIELD"}
+						assetKind={cryptoSides?.assetKind}
 						label="Ativo da transação"
 						onValueChange={onCurrencyChange}
 						value={currencyCode}
@@ -195,6 +219,20 @@ export function TransactionDetailsFields({
 					/>
 				)}
 			</FormFieldRow>
+			{cryptoSides?.originNetwork ? (
+				<NetworkPicker
+					label={cryptoSides.originNetwork.label}
+					onChange={networkId => cryptoSides.originNetwork?.onChange(networkId ?? "")}
+					value={cryptoSides.originNetwork.value || null}
+				/>
+			) : null}
+			{cryptoSides?.destinationNetwork ? (
+				<NetworkPicker
+					label={cryptoSides.destinationNetwork.label}
+					onChange={networkId => cryptoSides.destinationNetwork?.onChange(networkId ?? "")}
+					value={cryptoSides.destinationNetwork.value || null}
+				/>
+			) : null}
 			{!counterpart && onDestinationAmountChange && counterpartCurrency !== currencyCode && (
 				<div className="space-y-2">
 					<AssetAmountField
@@ -303,10 +341,12 @@ export function TransactionDetailsFields({
 					<span className="text-foreground-muted font-medium">Ocultar na lista do dia</span>
 				</CheckboxField>
 			) : null}
-			{onFeesChange ? (
+			{onFeesChange && cryptoSides?.feeAssetKind !== null ? (
 				<FinancialFeeFields
+					assetKind={cryptoSides?.feeAssetKind}
 					baseAmount={amount || "0"}
 					currencyCode={currencyCode}
+					defaultNetworkId={cryptoSides?.feeDefaultNetworkId}
 					fees={fees}
 					onChange={onFeesChange}
 					selectableAsset

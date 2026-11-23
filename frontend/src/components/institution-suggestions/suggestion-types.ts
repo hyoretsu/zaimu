@@ -1,7 +1,7 @@
 import type { IconType } from "react-icons";
-import { LuLandmark, LuLink } from "react-icons/lu";
+import { LuLandmark, LuLink, LuNetwork } from "react-icons/lu";
 
-export type SuggestionType = "INSTITUTION" | "MERGE";
+export type SuggestionType = "INSTITUTION" | "MERGE" | "NETWORK";
 
 export interface SuggestionTypeInfo {
 	description: string;
@@ -20,5 +20,10 @@ export const SUGGESTION_TYPES: Record<SuggestionType, SuggestionTypeInfo> = {
 		description: "Associe uma instituição criada por você a uma já aprovada no catálogo.",
 		icon: LuLink,
 		label: "Mesclar duplicata",
+	},
+	NETWORK: {
+		description: "Indique uma rede cripto que ainda não existe no catálogo, como Sui ou Aptos.",
+		icon: LuNetwork,
+		label: "Rede",
 	},
 };

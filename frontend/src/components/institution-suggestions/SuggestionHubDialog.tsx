@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { LuArrowLeft } from "react-icons/lu";
 import { INSTITUTION_FORM_RECOVERY_KIND, type InstitutionFormDraft } from "@/components/institution-form";
+import { NetworkSuggestionForm } from "@/components/network-suggestions/NetworkSuggestionForm";
 import { Button } from "@/components/ui/Button";
 import {
 	Dialog,
@@ -62,7 +63,7 @@ export function SuggestionHubDialog({
 					<InstitutionSuggestionFlow onBack={back} onClose={close} recovered={recovered} />
 				) : (
 					<DialogBody>
-						{selected === "MERGE" ? (
+						{selected === "MERGE" || selected === "NETWORK" ? (
 							<div className="grid gap-4">
 								<Button
 									className="w-fit justify-self-start"
@@ -74,7 +75,11 @@ export function SuggestionHubDialog({
 									<LuArrowLeft />
 									Voltar
 								</Button>
-								<MergeSuggestionForm onClose={close} />
+								{selected === "MERGE" ? (
+									<MergeSuggestionForm onClose={close} />
+								) : (
+									<NetworkSuggestionForm onCancel={back} onSuggested={close} />
+								)}
 							</div>
 						) : (
 							<ul className="grid gap-2">

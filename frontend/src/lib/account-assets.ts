@@ -4,6 +4,34 @@ import { isCryptoAsset } from "@zaimu/finance/money";
 export interface AccountAsset {
 	assetCode: string;
 	balance: string;
+	/** Network of a crypto holding (CRYPTO accounts); null for fiat. */
+	networkId?: string | null;
+}
+
+/** Identity of a holding: the same asset on two networks is two positions. */
+export function assetKey(assetCode: string, networkId?: string | null) {
+	return networkId ? `${assetCode}@${networkId}` : assetCode;
+}
+
+/** Minimal catalog row needed to name a network. */
+export interface NetworkName {
+	id: string;
+	name: string;
+}
+
+export function networkName(networks: readonly NetworkName[] | null | undefined, networkId?: string | null) {
+	if (!networkId) return null;
+	return networks?.find(network => network.id === networkId)?.name ?? null;
+}
+
+/** "USDC · Ethereum" for crypto on a known network; the bare asset code otherwise. */
+export function assetLabel(
+	assetCode: string,
+	networkId: string | null | undefined,
+	networks: readonly NetworkName[] | null | undefined,
+) {
+	const name = networkName(networks, networkId);
+	return name ? `${assetCode} · ${name}` : assetCode;
 }
 
 /** Old single-currency guest records are read without rewriting their institutional metadata. */
@@ -29,24 +57,53 @@ export function normalizeAccountAssets<
 		assets:
 			account.type === "CREDIT_CARD" || points
 				? []
-				: (account.assets ??
-					(yieldCurrency ? [{ assetCode: yieldCurrency, balance: String(balance ?? 0) }] : [])),
+				: (account.assets?.map(asset => ({ ...asset, networkId: asset.networkId ?? null })) ??
+					(yieldCurrency && !isCryptoAsset(yieldCurrency)
+						? [{ assetCode: yieldCurrency, balance: String(balance ?? 0), networkId: null }]
+						: [])),
 	};
 }
 
 export function groupAccountAssets(accounts: { assets: AccountAsset[] }[]) {
-	const totals = new Map<string, bigint>();
+	const totals = new Map<string, { assetCode: string; networkId: string | null; units: bigint }>();
 	for (const account of accounts)
-		for (const asset of account.assets)
-			totals.set(
-				asset.assetCode,
-				(totals.get(asset.assetCode) ?? 0n) + decimalToUnits(asset.balance, asset.assetCode),
-			);
-	return [...totals].map(([currency, units]) => ({ amount: unitsToDecimal(units, currency), currency }));
+		for (const asset of account.assets) {
+			const networkId = asset.networkId ?? null;
+			const key = assetKey(asset.assetCode, networkId);
+			const current = totals.get(key);
+			totals.set(key, {
+				assetCode: asset.assetCode,
+				networkId,
+				units: (current?.units ?? 0n) + decimalToUnits(asset.balance, asset.assetCode),
+			});
+		}
+	return [...totals.values()].map(({ assetCode, networkId, units }) => ({
+		amount: unitsToDecimal(units, assetCode),
+		currency: assetCode,
+		networkId,
+	}));
 }
 
-export function assetBalance(assets: AccountAsset[], assetCode: string) {
-	return assets.find(asset => asset.assetCode === assetCode)?.balance ?? "0";
+/** Collapses networks: one position per asset code, for consumers that value an asset regardless of its network. */
+export function assetsByCode(assets: readonly AccountAsset[]): AccountAsset[] {
+	return groupAccountAssets([{ assets: [...assets] }]).reduce<AccountAsset[]>((merged, position) => {
+		const current = merged.find(item => item.assetCode === position.currency);
+		if (!current)
+			return [...merged, { assetCode: position.currency, balance: position.amount, networkId: null }];
+		current.balance = unitsToDecimal(
+			decimalToUnits(current.balance, position.currency) +
+				decimalToUnits(position.amount, position.currency),
+			position.currency,
+		);
+		return merged;
+	}, []);
+}
+
+export function assetBalance(assets: AccountAsset[], assetCode: string, networkId: string | null = null) {
+	return (
+		assets.find(asset => asset.assetCode === assetCode && (asset.networkId ?? null) === networkId)
+			?.balance ?? "0"
+	);
 }
 
 /** Default/display currency of an account: card currency, rewards asset, the chosen default, then the first fiat holding. */
@@ -92,21 +149,36 @@ interface AssetMovement {
 	currency?: string | null;
 	destinationAmount?: number | string | null;
 	destinationCurrency?: string | null;
-	fees?: { amount: number | string; assetCode?: string; type: string }[];
+	fees?: { amount: number | string; assetCode?: string; networkId?: string | null; type: string }[];
 	originFinancialAccountId?: string | null;
 	destinationFinancialAccountId?: string | null;
+	originNetworkId?: string | null;
+	destinationNetworkId?: string | null;
 }
 
 /** Replay native holdings with scaled integers; cross-asset sides never share an amount. */
 export function replayAccountAssets(
 	accountId: string,
 	transactions: AssetMovement[],
-	adjustments: { assetCode?: string; currency?: string; balance: string | number; date: string }[],
+	adjustments: {
+		assetCode?: string;
+		currency?: string;
+		balance: string | number;
+		date: string;
+		networkId?: string | null;
+	}[],
 	fallbackCurrency: string | null,
 	today: string,
 ): AccountAsset[] {
-	const balances = new Map<string, bigint>();
-	const events: { date: string; id: string; assetCode: string; amount: string; checkpoint: boolean }[] = [];
+	const balances = new Map<string, { assetCode: string; networkId: string | null; units: bigint }>();
+	const events: {
+		date: string;
+		id: string;
+		assetCode: string;
+		networkId: string | null;
+		amount: string;
+		checkpoint: boolean;
+	}[] = [];
 	const textAmount = (value: string | number, code: string) => {
 		if (isCryptoAsset(code) && typeof value !== "string")
 			throw new Error("Quantidade crypto exige decimal exato");
@@ -135,6 +207,7 @@ export function replayAccountAssets(
 				checkpoint: false,
 				date,
 				id: movement.id ?? "",
+				networkId: movement.originNetworkId ?? null,
 			});
 		if (movement.originFinancialAccountId === accountId) {
 			for (const fee of movement.fees ?? []) {
@@ -159,6 +232,8 @@ export function replayAccountAssets(
 					checkpoint: false,
 					date,
 					id: movement.id ?? "",
+					networkId:
+						fee.networkId ?? (code === originCode ? (movement.originNetworkId ?? null) : null),
 				});
 			}
 		}
@@ -172,6 +247,7 @@ export function replayAccountAssets(
 				checkpoint: false,
 				date,
 				id: movement.id ?? "",
+				networkId: movement.destinationNetworkId ?? null,
 			});
 		}
 	}
@@ -184,6 +260,7 @@ export function replayAccountAssets(
 			checkpoint: true,
 			date: adjustment.date.slice(0, 10),
 			id: "",
+			networkId: adjustment.networkId ?? null,
 		});
 	}
 	for (const event of events.sort(
@@ -194,13 +271,16 @@ export function replayAccountAssets(
 	)) {
 		if (event.date > today) continue;
 		const amount = decimalToUnits(event.amount, event.assetCode);
-		balances.set(
-			event.assetCode,
-			event.checkpoint ? amount : (balances.get(event.assetCode) ?? 0n) + amount,
-		);
+		const key = assetKey(event.assetCode, event.networkId);
+		balances.set(key, {
+			assetCode: event.assetCode,
+			networkId: event.networkId,
+			units: event.checkpoint ? amount : (balances.get(key)?.units ?? 0n) + amount,
+		});
 	}
-	return [...balances].map(([assetCode, balance]) => ({
+	return [...balances.values()].map(({ assetCode, networkId, units }) => ({
 		assetCode,
-		balance: unitsToDecimal(balance, assetCode),
+		balance: unitsToDecimal(units, assetCode),
+		networkId,
 	}));
 }

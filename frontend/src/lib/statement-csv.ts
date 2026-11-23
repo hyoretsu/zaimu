@@ -1,3 +1,5 @@
+import type { NetworkName } from "./account-assets";
+import { networkName } from "./account-assets";
 import type { Transaction } from "./api";
 
 const header = [
@@ -16,6 +18,8 @@ const header = [
 	"Moeda do destino",
 	"Origem",
 	"Destino",
+	"Rede de origem",
+	"Rede de destino",
 	"Cartão",
 	"Parcela",
 	"Tags",
@@ -38,12 +42,12 @@ function valueCell(value: string | number | null | undefined) {
 	return value === null || value === undefined ? "" : String(value);
 }
 
-function feesCell(fees: Transaction["fees"]) {
+function feesCell(fees: Transaction["fees"], networks?: readonly NetworkName[]) {
 	return (fees ?? [])
-		.map(
-			fee =>
-				`${fee.name}: ${fee.amount}${fee.type === "PERCENTAGE" ? "%" : fee.assetCode ? ` ${fee.assetCode}` : ""}`,
-		)
+		.map(fee => {
+			const network = networkName(networks, fee.networkId);
+			return `${fee.name}: ${fee.amount}${fee.type === "PERCENTAGE" ? "%" : fee.assetCode ? ` ${fee.assetCode}${network ? ` (${network})` : ""}` : ""}`;
+		})
 		.join("; ");
 }
 
@@ -62,7 +66,11 @@ function signedAmount(transaction: Transaction, perspectiveAccountId: string) {
 	return outgoing ? `-${amount.replace(/^-/, "")}` : amount;
 }
 
-export function buildStatementCsv(transactions: Transaction[], perspectiveAccountId: string) {
+export function buildStatementCsv(
+	transactions: Transaction[],
+	perspectiveAccountId: string,
+	networks?: readonly NetworkName[],
+) {
 	const rows = transactions.map(transaction => {
 		const converted = transaction.originalAmount !== null && transaction.originalAmount !== undefined;
 		return [
@@ -81,12 +89,14 @@ export function buildStatementCsv(transactions: Transaction[], perspectiveAccoun
 			valueCell(transaction.destinationCurrency),
 			textCell(transaction.originName || transaction.sourceName),
 			textCell(transaction.destinationName),
+			textCell(networkName(networks, transaction.originNetworkId)),
+			textCell(networkName(networks, transaction.destinationNetworkId)),
 			textCell(transaction.creditCardName),
 			transaction.installments
 				? `${transaction.currentInstallment ?? 1}/${transaction.installments}`
 				: "",
 			textCell((transaction.tags ?? []).map(tag => tag.name).join("; ")),
-			textCell(feesCell(transaction.fees)),
+			textCell(feesCell(transaction.fees, networks)),
 		].map(escapeCell);
 	});
 	return `\uFEFF${[header, ...rows].map(row => row.join(",")).join("\r\n")}\r\n`;

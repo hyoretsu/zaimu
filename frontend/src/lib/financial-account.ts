@@ -20,7 +20,9 @@ type AccountTransaction = Pick<
 	| "amount"
 	| "destinationAmount"
 	| "destinationFinancialAccountId"
+	| "destinationNetworkId"
 	| "originFinancialAccountId"
+	| "originNetworkId"
 	| "bookingCurrency"
 	| "currency"
 	| "destinationCurrency"
@@ -313,6 +315,7 @@ export function calculateFinancialAccountBalances(
 										...[...positions].map(([assetCode, balance]) => ({
 											assetCode,
 											balance: String(balance),
+											networkId: null,
 										})),
 									];
 								})(),
@@ -659,6 +662,7 @@ const financialAccountTypeLabels = {
 	CASHBACK: "Cashback",
 	CHECKING: "Conta corrente",
 	CREDIT_CARD: "Cartão de crédito",
+	CRYPTO: "Cripto",
 	INVESTMENT: "Investimentos",
 	REWARDS: "Pontos / cashback",
 	SAVINGS: "Poupança",
@@ -669,6 +673,7 @@ const financialAccountOptionPrefixes = {
 	CASHBACK: "Cashback",
 	CHECKING: "Conta",
 	CREDIT_CARD: "Cartão",
+	CRYPTO: "Cripto",
 	INVESTMENT: "Investimentos",
 	REWARDS: "Pontos/cashback",
 	SAVINGS: "Poupança",

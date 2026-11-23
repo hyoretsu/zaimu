@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LuDollarSign, LuLandmark, LuPencil, LuTrash2 } from "react-icons/lu";
 import { MoneyFees } from "@/components/currency";
+import { NetworkName } from "@/components/network-suggestions";
 import { AssociateRecurrenceButton } from "@/components/recurrences";
 import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
@@ -9,6 +10,7 @@ import { formatDebtSplitBadge } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { getTransactionTitle } from "@/lib/transaction-title";
 import { cn } from "@/lib/utils";
+import { TransactionNetworks } from "../TransactionNetworks";
 import { InstallmentPurchaseDetails } from "./InstallmentPurchaseDetails";
 import { type ItemAction, ItemActions } from "./ItemActions";
 import { type TransactionBadgeAccount, TransactionBadges } from "./TransactionBadges";
@@ -247,7 +249,12 @@ export function TransactionListItem({
 								{formatCurrency(Number(transaction.amount))}
 							</p>
 						))}
-					<MoneyFees currency={transaction.currency ?? currencyCode} fees={transaction.fees} />
+					<TransactionNetworks transaction={transaction} />
+					<MoneyFees
+						currency={transaction.currency ?? currencyCode}
+						fees={transaction.fees}
+						renderNetwork={networkId => <NetworkName networkId={networkId} />}
+					/>
 				</div>
 			}
 			className={cn(className, ownerStripe(transaction))}

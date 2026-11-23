@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+	assetBalance,
+	assetKey,
+	assetLabel,
+	assetsByCode,
 	fiatAccountBalance,
 	groupAccountAssets,
+	networkName,
 	normalizeAccountAssets,
 	primaryCurrency,
 	replayAccountAssets,
@@ -78,9 +83,9 @@ describe("guest native holdings", () => {
 			"2026-01-02",
 		);
 		expect(assets).toEqual([
-			{ assetCode: "BTC", balance: "-1.00000000" },
-			{ assetCode: "ETH", balance: "-0.000000000000000001" },
-			{ assetCode: "USDC", balance: "90000.123456" },
+			{ assetCode: "BTC", balance: "-1.00000000", networkId: null },
+			{ assetCode: "ETH", balance: "-0.000000000000000001", networkId: null },
+			{ assetCode: "USDC", balance: "90000.123456", networkId: null },
 		]);
 	});
 	test("retains an eighteen-place crypto unit beside fiat", () => {
@@ -100,8 +105,8 @@ describe("guest native holdings", () => {
 			"2026-01-02",
 		);
 		expect(assets).toEqual([
-			{ assetCode: "ETH", balance: "0.000000000000000001" },
-			{ assetCode: "BRL", balance: "12.00" },
+			{ assetCode: "ETH", balance: "0.000000000000000001", networkId: null },
+			{ assetCode: "BRL", balance: "12.00", networkId: null },
 		]);
 	});
 	test("checkpoints apply per asset after same-day movements", () => {
@@ -120,7 +125,7 @@ describe("guest native holdings", () => {
 			"BRL",
 			"2026-01-02",
 		);
-		expect(assets).toEqual([{ assetCode: "ETH", balance: "2.000000000000000001" }]);
+		expect(assets).toEqual([{ assetCode: "ETH", balance: "2.000000000000000001", networkId: null }]);
 	});
 	test("reads old IDB records without dropping institution benefits", () => {
 		const institution = { benefits: [{ kind: "CASHBACK" }], name: "Bank" };
@@ -130,7 +135,7 @@ describe("guest native holdings", () => {
 			institution,
 			type: "CHECKING",
 		});
-		expect(account.assets).toEqual([{ assetCode: "BRL", balance: "12.5" }]);
+		expect(account.assets).toEqual([{ assetCode: "BRL", balance: "12.5", networkId: null }]);
 		expect(account.institution).toEqual(institution);
 		expect("currency" in account).toBe(false);
 		expect("balance" in account).toBe(false);
@@ -162,7 +167,7 @@ test("explicit null denomination preserves crypto-only holdings without a synthe
 		yieldCurrency: null,
 	});
 	expect(account.yieldCurrency).toBeNull();
-	expect(account.assets).toEqual([{ assetCode: "ETH", balance: "0.000000000000000001" }]);
+	expect(account.assets).toEqual([{ assetCode: "ETH", balance: "0.000000000000000001", networkId: null }]);
 	expect(normalizeAccountAssets({ type: "CHECKING", yieldCurrency: null }).assets).toEqual([]);
 });
 
@@ -183,9 +188,9 @@ test("daily totals retain all native assets across wallets without quote convers
 			},
 		]),
 	).toEqual([
-		{ amount: "12.30", currency: "BRL" },
-		{ amount: "0.000000000000000002", currency: "ETH" },
-		{ amount: "0.00000001", currency: "BTC" },
+		{ amount: "12.30", currency: "BRL", networkId: null },
+		{ amount: "0.000000000000000002", currency: "ETH", networkId: null },
+		{ amount: "0.00000001", currency: "BTC", networkId: null },
 	]);
 });
 
@@ -230,4 +235,78 @@ test("fiat balance reads the primary fiat position", () => {
 			yieldCurrency: "BRL",
 		}),
 	).toBe(10.5);
+});
+
+describe("holdings keyed by network", () => {
+	test("keys, labels and balances separate the same asset on two networks", () => {
+		const networks = [
+			{ id: "eth", name: "Ethereum" },
+			{ id: "sol", name: "Solana" },
+		];
+		expect(assetKey("USDC", "eth")).not.toBe(assetKey("USDC", "sol"));
+		expect(assetKey("BRL", null)).toBe("BRL");
+		expect(assetLabel("USDC", "eth", networks)).toBe("USDC · Ethereum");
+		expect(assetLabel("BRL", null, networks)).toBe("BRL");
+		expect(networkName(networks, "missing")).toBeNull();
+		const assets = [
+			{ assetCode: "USDC", balance: "5", networkId: "eth" },
+			{ assetCode: "USDC", balance: "7", networkId: "sol" },
+		];
+		expect(assetBalance(assets, "USDC", "sol")).toBe("7");
+		expect(assetBalance(assets, "USDC")).toBe("0");
+		expect(groupAccountAssets([{ assets }, { assets: [assets[0]!] }])).toEqual([
+			{ amount: "10.000000", currency: "USDC", networkId: "eth" },
+			{ amount: "7.000000", currency: "USDC", networkId: "sol" },
+		]);
+		expect(assetsByCode(assets)).toEqual([{ assetCode: "USDC", balance: "12.000000", networkId: null }]);
+	});
+	test("replay moves a holding between networks of one account and charges the fee on its network", () => {
+		const holdings = replayAccountAssets(
+			"wallet",
+			[
+				{
+					amount: "10",
+					bookingCurrency: "USDC",
+					date: "2026-02-01",
+					destinationFinancialAccountId: "wallet",
+					destinationNetworkId: "sol",
+					fees: [{ amount: "0.5", assetCode: "USDC", networkId: "eth", type: "FIXED" }],
+					id: "move",
+					originFinancialAccountId: "wallet",
+					originNetworkId: "eth",
+				},
+			],
+			[{ assetCode: "USDC", balance: "100", date: "2026-01-01", networkId: "eth" }],
+			null,
+			"2026-03-01",
+		);
+		expect(holdings).toContainEqual({ assetCode: "USDC", balance: "89.500000", networkId: "eth" });
+		expect(holdings).toContainEqual({ assetCode: "USDC", balance: "10.000000", networkId: "sol" });
+	});
+	test("a checkpoint corrects only the network it names", () => {
+		const holdings = replayAccountAssets(
+			"wallet",
+			[],
+			[
+				{ assetCode: "USDC", balance: "3", date: "2026-01-01", networkId: "eth" },
+				{ assetCode: "USDC", balance: "9", date: "2026-01-02", networkId: "sol" },
+				{ assetCode: "USDC", balance: "4", date: "2026-01-03", networkId: "eth" },
+			],
+			null,
+			"2026-03-01",
+		);
+		expect(holdings).toEqual([
+			{ assetCode: "USDC", balance: "4.000000", networkId: "eth" },
+			{ assetCode: "USDC", balance: "9.000000", networkId: "sol" },
+		]);
+	});
+	test("normalization defaults fiat holdings to no network and never invents a crypto default holding", () => {
+		const fiat = normalizeAccountAssets({
+			assets: [{ assetCode: "BRL", balance: "1" }],
+			type: "CHECKING",
+			yieldCurrency: "BRL",
+		});
+		expect(fiat.assets).toEqual([{ assetCode: "BRL", balance: "1", networkId: null }]);
+		expect(normalizeAccountAssets({ type: "CRYPTO", yieldCurrency: "BTC" }).assets).toEqual([]);
+	});
 });

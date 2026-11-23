@@ -1,5 +1,6 @@
 import { roundMoney } from "@zaimu/finance/money";
 import { LuTrash2 } from "react-icons/lu";
+import { NetworkPicker } from "@/components/network-suggestions";
 import { AssetAmountField } from "@/components/ui/AssetAmountField";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
@@ -15,6 +16,7 @@ export function FinancialFeeRow({
 	onRemove,
 	currencyCode,
 	index,
+	assetKind,
 	selectableAsset = false,
 }: {
 	fee: FinancialFee;
@@ -23,6 +25,7 @@ export function FinancialFeeRow({
 	onRemove: () => void;
 	currencyCode: string;
 	index: number;
+	assetKind?: "crypto" | "fiat";
 	selectableAsset?: boolean;
 }) {
 	const fee: FinancialFee = {
@@ -73,10 +76,21 @@ export function FinancialFeeRow({
 			</FormFieldRow>
 			{selectableAsset ? (
 				<CurrencySelect
-					allowCrypto
+					allowCrypto={assetKind === undefined}
+					assetKind={assetKind}
 					label="Ativo da taxa"
-					onValueChange={assetCode => onChange({ ...fee, assetCode })}
+					onValueChange={assetCode =>
+						onChange({ ...fee, assetCode, ...(assetKind === "crypto" && { networkId: null }) })
+					}
 					value={assetCode}
+				/>
+			) : null}
+			{assetKind === "crypto" ? (
+				<NetworkPicker
+					disabled={assetCode === currencyCode}
+					label="Rede da taxa"
+					onChange={networkId => onChange({ ...fee, networkId })}
+					value={fee.networkId ?? null}
 				/>
 			) : null}
 		</div>

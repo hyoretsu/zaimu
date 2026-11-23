@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
 import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
@@ -32,6 +32,14 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { getUpdatedStoreName } from "@/lib/store-name";
 import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
+import { useCurrencyStore } from "@/stores/currency";
+import {
+	describeSides,
+	isCryptoAccount,
+	networkPayload,
+	normalizeSides,
+	sidesError,
+} from "../../crypto-sides";
 import { TransactionDetailsFields } from "../../TransactionDetailsFields";
 
 function validAssetAmount(value: string, code: string) {
@@ -51,9 +59,11 @@ function createDraft(transaction: Transaction) {
 		destinationAmount: transaction.destinationAmount == null ? "" : String(transaction.destinationAmount),
 		destinationCurrency: transaction.destinationCurrency ?? "",
 		destinationFinancialAccountId: transaction.destinationFinancialAccountId ?? "",
+		destinationNetworkId: transaction.destinationNetworkId ?? "",
 		fees,
 		isHidden: transaction.isHidden ?? false,
 		originFinancialAccountId: transaction.originFinancialAccountId ?? "",
+		originNetworkId: transaction.originNetworkId ?? "",
 		paymentAmount: transaction.paymentAmount == null ? "" : String(transaction.paymentAmount),
 		paymentCreditCardId: transaction.paymentCreditCardId ?? "",
 		storeName: transaction.storeName ?? "",
@@ -76,7 +86,8 @@ export function EditTransactionForm({
 }) {
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
-	const [draft, setDraft] = useState(() => (transaction ? createDraft(transaction) : null));
+	const [rawDraft, setDraft] = useState(() => (transaction ? createDraft(transaction) : null));
+	const fiatFallback = useCurrencyStore(state => state.currency);
 	const [isDebt, setIsDebt] = useState(Boolean(transaction?.debtSplit));
 	const [debtSplit, setDebtSplit] = useState<DebtSplitInput>(() => ({
 		...debtSplitToInput(transaction?.debtSplit),
@@ -89,6 +100,15 @@ export function EditTransactionForm({
 		queryFn: () => dataService.accounts.getAll(),
 		queryKey: queryKeys.accounts.list(identity!),
 	});
+	const originAccount = accountsQuery.data?.find(item => item.id === rawDraft?.originFinancialAccountId);
+	const destinationAccount = accountsQuery.data?.find(
+		item => item.id === rawDraft?.destinationFinancialAccountId,
+	);
+	// Assets, networks and fees follow the chosen accounts: derived on render, never stored.
+	const draft = useMemo(
+		() => (rawDraft ? normalizeSides(rawDraft, originAccount, destinationAccount, fiatFallback) : null),
+		[rawDraft, originAccount, destinationAccount, fiatFallback],
+	);
 	const payableStatementsQuery = useQuery({
 		enabled: identity !== null && open && draft?.type === "EXPENSE",
 		queryFn: () => dataService.creditCards.getAll(),
@@ -140,6 +160,7 @@ export function EditTransactionForm({
 				date: draft.date,
 				debtSplit: isDebt && !isCryptoAsset(draft.currency) ? debtSplit : null,
 				description: description.trim(),
+				...networkPayload(draft),
 				destinationAmount:
 					draft.type === "TRANSFER" &&
 					draft.destinationAmount &&
@@ -181,6 +202,9 @@ export function EditTransactionForm({
 	});
 
 	if (!transaction || !draft) return null;
+	const sides = describeSides(draft.type, originAccount, destinationAccount);
+	const sidesMessage = sidesError(draft, originAccount, destinationAccount);
+	const originIsCrypto = sides.originCrypto;
 	const writableAccounts = writableRows(accountsQuery.data ?? []);
 	const selectedOrigin = accountsQuery.data?.find(item => item.id === draft.originFinancialAccountId);
 	const balanceDestinationAccounts = sameOwnerRows(
@@ -202,8 +226,12 @@ export function EditTransactionForm({
 		.toSorted(compareFinancialAccountsByOptionLabel);
 	const sourceAccounts = sameOwnerRows(
 		getTransactionSourceAccounts(writableAccounts)
+			.filter(account => !draft.paymentCreditCardId || !isCryptoAccount(account))
 			.filter(
-				account => draft.type !== "TRANSFER" || account.id !== draft.destinationFinancialAccountId,
+				account =>
+					draft.type !== "TRANSFER" ||
+					account.id !== draft.destinationFinancialAccountId ||
+					isCryptoAccount(account),
 			)
 			.toSorted(compareFinancialAccountsByOptionLabel),
 		draft.type === "TRANSFER"
@@ -264,6 +292,52 @@ export function EditTransactionForm({
 								}
 								counterpartIsPoints={pointsConversion.counterpartIsPoints}
 								counterpartValue={counterpartValue}
+								cryptoSides={{
+									assetKind: sides.assetKind,
+									destinationAssetKind: sides.destinationAssetKind,
+									destinationNetwork:
+										sides.destinationCrypto && draft.type === "TRANSFER"
+											? {
+													label: "Rede de destino",
+													onChange: destinationNetworkId =>
+														setDraft(current =>
+															current
+																? { ...current, destinationNetworkId }
+																: current,
+														),
+													value: draft.destinationNetworkId,
+												}
+											: undefined,
+									feeAssetKind: sides.feeAssetKind,
+									feeDefaultNetworkId: draft.originNetworkId || undefined,
+									originNetwork:
+										draft.type === "INCOME" && sides.destinationCrypto
+											? {
+													label: "Rede",
+													onChange: destinationNetworkId =>
+														setDraft(current =>
+															current
+																? { ...current, destinationNetworkId }
+																: current,
+														),
+													value: draft.destinationNetworkId,
+												}
+											: sides.originCrypto
+												? {
+														label:
+															draft.type === "TRANSFER"
+																? "Rede de origem"
+																: "Rede",
+														onChange: originNetworkId =>
+															setDraft(current =>
+																current
+																	? { ...current, originNetworkId }
+																	: current,
+															),
+														value: draft.originNetworkId,
+													}
+												: undefined,
+								}}
 								currencyCode={draft.currency}
 								date={draft.date}
 								description={description}
@@ -350,7 +424,7 @@ export function EditTransactionForm({
 								time={draft.time}
 								type={draft.type}
 							/>
-							{draft.type === "EXPENSE" ? (
+							{draft.type === "EXPENSE" && !originIsCrypto ? (
 								<CustomSelect
 									autoSelectSingle={false}
 									disabled={payableStatementsQuery.isPending}
@@ -435,7 +509,14 @@ export function EditTransactionForm({
 																	? account && accountId !== account.id
 																		? account.id
 																		: current.destinationFinancialAccountId ===
-																			  accountId
+																					accountId &&
+																			  !isCryptoAccount(
+																					accountsQuery.data?.find(
+																						item =>
+																							item.id ===
+																							accountId,
+																					),
+																			  )
 																			? ""
 																			: current.destinationFinancialAccountId
 																	: current.destinationFinancialAccountId,
@@ -475,7 +556,11 @@ export function EditTransactionForm({
 									}
 									options={[
 										...balanceDestinationAccounts
-											.filter(account => account.id !== draft.originFinancialAccountId)
+											.filter(
+												account =>
+													account.id !== draft.originFinancialAccountId ||
+													isCryptoAccount(account),
+											)
 											.map(account => ({
 												label: ownerLabel(
 													getFinancialAccountOptionLabel(account),
@@ -500,6 +585,11 @@ export function EditTransactionForm({
 									searchable
 									value={draft.destinationFinancialAccountId}
 								/>
+							) : null}
+							{sidesMessage && (originIsCrypto || sides.destinationCrypto) ? (
+								<p className="text-muted-foreground text-xs" role="status">
+									{sidesMessage}
+								</p>
 							) : null}
 						</div>
 					</div>
@@ -529,6 +619,7 @@ export function EditTransactionForm({
 									!fee.name.trim() || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(fee.amount)),
 							) ||
 							!primaryAccountId ||
+							sidesMessage !== null ||
 							(isDebt && isCryptoAsset(draft.currency)) ||
 							(isDebt &&
 								!isCryptoAsset(draft.currency) &&

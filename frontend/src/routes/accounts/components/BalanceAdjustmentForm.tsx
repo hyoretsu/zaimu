@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { decimalToUnits } from "@zaimu/finance/asset-amount";
+import { cryptoAssets } from "@zaimu/finance/crypto-assets";
 import { useState } from "react";
 import { CurrencySelect } from "@/components/currency";
+import { NetworkPicker } from "@/components/network-suggestions";
 import { AssetAmountField } from "@/components/ui/AssetAmountField";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -31,6 +33,7 @@ export interface BalanceAdjustmentDraft {
 	balance: string;
 	date: string;
 	financialAccountId: string;
+	networkId?: string | null;
 }
 
 export function BalanceAdjustmentForm({
@@ -78,6 +81,14 @@ export function BalanceAdjustmentForm({
 		initialDraft?.assetCode ?? adjustment?.assetCode ?? "",
 	);
 	const assetCode = pickedAssetCode || defaultAssetCode;
+	const isCrypto = selectedAccount?.type === "CRYPTO";
+	// Crypto holdings live on a network: the adjustment names the one it corrects.
+	const [pickedNetworkId, setPickedNetworkId] = useState<string | null>(
+		initialDraft?.networkId ?? adjustment?.networkId ?? null,
+	);
+	const networkId = isCrypto
+		? (pickedNetworkId ?? (pickedAssetCode ? null : (selectedAccount?.assets[0]?.networkId ?? null)))
+		: null;
 	const [error, setError] = useState<string | null>(null);
 	const save = (form: HTMLFormElement) => {
 		const values = new FormData(form);
@@ -90,9 +101,14 @@ export function BalanceAdjustmentForm({
 			getLocalDateKey(parseLocalDate(date)) !== date ||
 			!submittedBalance ||
 			!assetCode ||
+			(selectedAccount.type === "CRYPTO" && !networkId) ||
 			!/^-?\d{1,20}(\.\d{1,18})?$/.test(submittedBalance)
 		) {
-			setError("Preencha conta, data e saldo válido antes de salvar.");
+			setError(
+				selectedAccount?.type === "CRYPTO" && !networkId
+					? "Selecione a rede do ativo antes de salvar."
+					: "Preencha conta, data e saldo válido antes de salvar.",
+			);
 			return;
 		}
 		try {
@@ -107,18 +123,29 @@ export function BalanceAdjustmentForm({
 					existing.id !== adjustment?.id &&
 					existing.financialAccountId === financialAccountId &&
 					existing.assetCode === assetCode &&
+					(existing.networkId ?? null) === networkId &&
 					existing.date.slice(0, 10) === date,
 			)
 		) {
-			setError("Já existe um ajuste para este ativo nesta conta e data. Edite o ajuste existente.");
+			setError(
+				"Já existe um ajuste para este ativo e rede nesta conta e data. Edite o ajuste existente.",
+			);
 			return;
 		}
-		const draft = { adjustment, assetCode, balance: submittedBalance, date, financialAccountId };
+		const draft = {
+			adjustment,
+			assetCode,
+			balance: submittedBalance,
+			date,
+			financialAccountId,
+			networkId,
+		};
 		const data = {
 			assetCode: draft.assetCode,
 			balance: draft.balance,
 			date: draft.date,
 			financialAccountId: draft.financialAccountId,
+			...(networkId ? { networkId } : {}),
 		};
 		runBackgroundModalAction({
 			cache: { client: queryClient, operations: ["transaction"] },
@@ -165,7 +192,10 @@ export function BalanceAdjustmentForm({
 								label="Conta"
 								onValueChange={value => {
 									setFinancialAccountId(value);
-									if (!adjustment) setPickedAssetCode("");
+									if (!adjustment) {
+										setPickedAssetCode("");
+										setPickedNetworkId(null);
+									}
 								}}
 								options={accounts.map(account => ({
 									label: getFinancialAccountOptionLabel(account),
@@ -186,11 +216,19 @@ export function BalanceAdjustmentForm({
 							/>
 							{selectedAccount && (
 								<CurrencySelect
-									allowCrypto
+									allowCrypto={isCrypto}
+									currencies={isCrypto ? cryptoAssets.map(asset => asset.code) : undefined}
 									disabled={!!adjustment}
-									label="Moeda"
+									label={isCrypto ? "Ativo" : "Moeda"}
 									onValueChange={setPickedAssetCode}
 									value={assetCode}
+								/>
+							)}
+							{isCrypto && assetCode && (
+								<NetworkPicker
+									disabled={!!adjustment}
+									onChange={setPickedNetworkId}
+									value={networkId}
 								/>
 							)}
 							{assetCode && (
