@@ -105,6 +105,7 @@ export function EditImportedCreditPurchaseDialog({
 	const grossAmount = roundMoney(Number(totalAmount) + taxesTotal, currencyCode);
 	const isValid =
 		(!item.metadataMissing?.includes("calendar") || Boolean(statementDate && dueDate)) &&
+		Boolean(description.trim()) &&
 		Number.isFinite(Number(totalAmount)) &&
 		Number(totalAmount) > 0 &&
 		taxes.every(tax => tax.name.trim() && Number.isFinite(tax.amount) && tax.amount > 0) &&
@@ -203,6 +204,7 @@ export function EditImportedCreditPurchaseDialog({
 									name="imported-purchase-description"
 									onChange={event => setDescription(event.currentTarget.value)}
 									placeholder="Ex: Mercado Livre"
+									required
 									type="text"
 									value={description}
 								/>

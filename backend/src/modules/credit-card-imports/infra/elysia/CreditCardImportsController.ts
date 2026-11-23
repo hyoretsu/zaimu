@@ -273,6 +273,8 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 			)
 				throw new HttpException("Impostos devem ter nome e não podem exceder o total da compra", 400);
 			const tags = body.tags === undefined ? undefined : normalizeTags(body.tags);
+			if (body.description !== undefined && !body.description.trim())
+				throw new HttpException("Informe o estabelecimento ou a descrição da compra", 400);
 			const description = preserveFinancedOperation(
 				current.description,
 				body.description?.trim() ?? current.description,
