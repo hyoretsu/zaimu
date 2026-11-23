@@ -652,3 +652,9 @@ Próxima etapa: validar fallback de cache e persistência incremental contra reg
 
 - Grafana (Prometheus/Tempo anônimos) em 1 dia: `/credit-cards/payment-suggestions` média 0,92 s e ~155 s acumulados; `readCreditBook` ~1.107 s acumulados, quase todo vindo desse endpoint (uma leitura completa por cartão, cada uma em transação própria). `/dashboard/comparison` média 7,9 s (worker de CPU) segue como maior pendência.
 - Sugestões de pagamento agora leem cada livro pelo leitor de faturas sem transação (sem BEGIN/COMMIT, sem consulta de tombstones, sem resolver titular por cartão). Medição local antes/depois não executada: runner de integração indisponível (sem imagem `postgres:16` e migração falhou no Postgres de desenvolvimento); validar pela média do endpoint no Grafana após deploy.
+
+### Sondas de escrita e contabilidade honesta de cobertura (2026-11-23)
+
+- Executor ganhou sondas de escrita (`write-probes.ts`, `write-sweep-core.ts`, `write-sweep.ts`): 11 sondas cobrindo 17 rotas mutantes antes não medidas, com setup/limpeza fora da latência, limpeza em `finally` e métrica ausente nunca aprovando. Amplificação de escrita (queries/linhas por item extra) medida em compra 1 vs 12 parcelas e divisão de dívida 1 vs 8 participantes.
+- `coverage.json` só é atualizado por `coverage-write.ts`, que recusa relatório diagnóstico, impressão digital antiga ou resultado vazio. Inventário atual: 266 rotas, todas ainda pendentes; 208 com motivo explícito de pendência, 41 cobertas por cenários existentes, 17 pelas novas sondas. 32 telas e 18 jornadas seguem pendentes com motivo.
+- Testes do executor: 61 passaram. A execução diagnóstica real das sondas NÃO ocorreu (seed bloqueado pelo postcheck de migração de tags, já corrigido na main em `906944a2`); nenhuma medição nova nem violação registrada. Pendentes: rodar diagnóstico 10 mil/2 usuários, rodada oficial 3x25, `coverage-write.ts`, cenários das 208 rotas pendentes, telas/jornadas e plataformas.
