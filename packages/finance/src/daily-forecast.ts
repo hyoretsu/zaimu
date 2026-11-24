@@ -109,6 +109,12 @@ export function dailyForecast(input: {
 			return [account.id, ledger] as const;
 		}),
 	);
+	const versions = new Map<string, number>();
+	const rates = new Map<string, { date: string; rate: number; version: number }>();
+	const applyFlow = (id: string, amount: number, date: string) => {
+		ledgers.get(id)?.applyCashFlow(amount, date);
+		versions.set(id, (versions.get(id) ?? 0) + 1);
+	};
 	const days: ForecastDay[] = [];
 	let deficit = 0;
 	const cash = accounts.filter(account => ["CHECKING", "CASH"].includes(account.type));
@@ -151,10 +157,8 @@ export function dailyForecast(input: {
 						throw new Error("Invalid forecast destination amount");
 					const credit = requestedDebit > 0 ? (requestedCredit * amount) / requestedDebit : 0;
 					balances.set(origin.id, (balances.get(origin.id) ?? 0) - amount);
-					ledgers.get(origin.id)?.applyCashFlow(-amount, date);
-					ledgers
-						.get(destination.id)
-						?.applyCashFlow(roundMoney(credit, nativeCurrency(destination)), date);
+					applyFlow(origin.id, -amount, date);
+					applyFlow(destination.id, roundMoney(credit, nativeCurrency(destination)), date);
 					balances.set(
 						destination.id,
 						(balances.get(destination.id) ?? 0) + roundMoney(credit, nativeCurrency(destination)),
@@ -166,9 +170,11 @@ export function dailyForecast(input: {
 				income += consolidatedAmount;
 				recurringIncome += consolidatedRecurring;
 				if (destination) {
-					ledgers
-						.get(destination.id)
-						?.applyCashFlow(consolidatedAmount / factor(nativeCurrency(destination), date), date);
+					applyFlow(
+						destination.id,
+						consolidatedAmount / factor(nativeCurrency(destination), date),
+						date,
+					);
 					balances.set(
 						destination.id,
 						(balances.get(destination.id) ?? 0) +
@@ -179,12 +185,13 @@ export function dailyForecast(input: {
 			}
 			expenses += consolidatedAmount;
 			recurringExpenses += consolidatedRecurring;
-			const rates = new Map<string, number>();
 			const rateOf = (account: ForecastAccount) => {
+				// Reuse the rate while the account ledger has seen no cash flow since it was priced.
+				const version = versions.get(account.id) ?? 0;
 				const cached = rates.get(account.id);
-				if (cached !== undefined) return cached;
+				if (cached && cached.date === date && cached.version === version) return cached.rate;
 				const rate = yieldRate(account, date);
-				rates.set(account.id, rate);
+				rates.set(account.id, { date, rate, version });
 				return rate;
 			};
 			const order = (input.strictAccounts ? (origin ? [origin] : []) : accounts).toSorted((a, b) => {
@@ -200,7 +207,7 @@ export function dailyForecast(input: {
 				const accountFactor = factor(nativeCurrency(account), date);
 				const used = Math.min(remaining / accountFactor, Math.max(0, balances.get(account.id) ?? 0));
 				balances.set(account.id, (balances.get(account.id) ?? 0) - used);
-				ledgers.get(account.id)?.applyCashFlow(-used, date);
+				applyFlow(account.id, -used, date);
 				remaining = Math.max(0, remaining - used * accountFactor);
 				if (!remaining) break;
 			}
@@ -210,9 +217,11 @@ export function dailyForecast(input: {
 						? origin
 						: primary;
 				if (deficitAccount) {
-					ledgers
-						.get(deficitAccount.id)
-						?.applyCashFlow(-remaining / factor(nativeCurrency(deficitAccount), date), date);
+					applyFlow(
+						deficitAccount.id,
+						-remaining / factor(nativeCurrency(deficitAccount), date),
+						date,
+					);
 					balances.set(
 						deficitAccount.id,
 						(balances.get(deficitAccount.id) ?? 0) -
