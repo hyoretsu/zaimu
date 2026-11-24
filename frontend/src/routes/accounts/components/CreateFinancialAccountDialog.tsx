@@ -50,12 +50,6 @@ import { useCurrencyStore } from "@/stores/currency";
 import { AccountYieldFields } from "./AccountYieldFields";
 import { CardCalendarTransitionFields } from "./CardCalendarTransitionFields";
 import { CardPayerFields } from "./CardPayerFields";
-import {
-	type CryptoHoldingDraft,
-	CryptoHoldingsEditor,
-	newCryptoHolding,
-	validateCryptoHoldings,
-} from "./CryptoHoldingsEditor";
 import { RecalculateCurrentDayYieldDialog } from "./RecalculateCurrentDayYieldDialog";
 
 const types = ACCOUNT_TYPE_OPTIONS;
@@ -154,7 +148,6 @@ export function CreateFinancialAccountDialog({
 		account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")),
 	);
 	const [ownerId, setOwnerId] = useState("");
-	const [holdings, setHoldings] = useState<CryptoHoldingDraft[]>([newCryptoHolding()]);
 	const isCrypto = type === "CRYPTO";
 	// Crypto accounts have no default currency and never earn yield.
 	const earnsYield = type !== "CREDIT_CARD" && type !== "CRYPTO";
@@ -256,7 +249,6 @@ export function CreateFinancialAccountDialog({
 		setDueDay(String(account?.creditCard?.dueDay ?? 17));
 		setTransitionOverride(null);
 		setOwnerId("");
-		setHoldings([newCryptoHolding()]);
 		setPaymentAccountId(account?.creditCard?.paymentAccountId ?? null);
 		setPaymentSuggestionsEnabled(account?.creditCard?.paymentSuggestionsEnabled ?? true);
 		setYieldEnabled(Boolean(account?.yieldFixedRate || (!isGuestMode && account?.yieldReferenceType)));
@@ -320,8 +312,7 @@ export function CreateFinancialAccountDialog({
 		if (!institution) error = "Selecione a instituição.";
 		if (institution && !offeredTypes.includes(type))
 			error = "A instituição não oferece esse tipo de conta.";
-		if (isCrypto) error = error ?? validateCryptoHoldings(holdings);
-		else if (!currency || isCryptoAsset(currency)) error = "Selecione uma moeda fiduciária.";
+		if (!isCrypto && (!currency || isCryptoAsset(currency))) error = "Selecione uma moeda fiduciária.";
 		setValidationError(error);
 		return !error;
 	};
@@ -331,15 +322,6 @@ export function CreateFinancialAccountDialog({
 			if (calendarTransition) assertCalendarPeriod(calendarTransition);
 			const data = {
 				countryCode: isCrypto ? undefined : countryCode,
-				...(isCrypto && !account
-					? {
-							assets: holdings.map(holding => ({
-								assetCode: holding.assetCode,
-								balance: holding.balance || "0",
-								networkId: holding.networkId,
-							})),
-						}
-					: {}),
 				creditCard:
 					type === "CREDIT_CARD"
 						? {
@@ -612,9 +594,6 @@ export function CreateFinancialAccountDialog({
 								taxModes={yieldTaxModes}
 								taxRate={yieldTaxRate}
 							/>
-						)}
-						{isCrypto && !account && (
-							<CryptoHoldingsEditor holdings={holdings} onChange={setHoldings} />
 						)}
 						{type === "REWARDS" && (
 							<div className="bg-muted/35 grid gap-5 rounded-2xl border p-4">
