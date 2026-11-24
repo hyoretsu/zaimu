@@ -5,6 +5,7 @@ import {
 	type DataShareRuleInput,
 	dataShares,
 } from "@/lib/api/data-shares";
+import { pendingPollInterval } from "@/lib/poll-interval";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores/auth";
 
@@ -19,7 +20,7 @@ export function useDataShares() {
 		enabled: authenticated,
 		queryFn: ({ signal }) => dataShares.list(signal),
 		queryKey: dataSharesKey(identity),
-		refetchInterval: 60_000,
+		refetchInterval: query => pendingPollInterval(query.state.data),
 		retry: false,
 	});
 }

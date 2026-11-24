@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
+import { pendingPollInterval } from "@/lib/poll-interval";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores/auth";
 
@@ -32,7 +33,7 @@ export function useAccountTransfers() {
 			return result;
 		},
 		queryKey: ["identity", identity, "account-transfers"],
-		refetchInterval: 60_000,
+		refetchInterval: query => pendingPollInterval(query.state.data),
 		retry: false,
 	});
 }
