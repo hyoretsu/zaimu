@@ -16,11 +16,19 @@ suite("isolated Redis write fences", () => {
 			lock = `${prefix}:lock`;
 		const guards = [{ fenceKey: fence, generationKey: generation }];
 		try {
-			expect(await cache.readState(epoch, guards)).toEqual({ epoch: "1", fenced: false, generations: ["0"] });
+			expect(await cache.readState(epoch, guards)).toEqual({
+				epoch: "1",
+				fenced: false,
+				generations: ["0"],
+			});
 			await cache.beginFence(fence, "writer", 1000);
 			expect((await cache.readState(epoch, guards)).fenced).toBe(true);
 			await cache.finishFence(generation, fence, "writer");
-			expect(await cache.readState(epoch, guards)).toEqual({ epoch: "1", fenced: false, generations: ["1"] });
+			expect(await cache.readState(epoch, guards)).toEqual({
+				epoch: "1",
+				fenced: false,
+				generations: ["1"],
+			});
 			expect(await cache.set(lock, "owner", { onlyIfAbsent: true, ttlMs: 1000 })).toBe(true);
 			expect(await cache.set(lock, "other", { onlyIfAbsent: true, ttlMs: 1000 })).toBe(false);
 			expect(await cache.renewLock(lock, "other", 1000)).toBe(false);
@@ -104,6 +112,31 @@ suite("isolated Redis write fences", () => {
 		} finally {
 			await cache.delete(fence);
 			await cache.delete(generation);
+			cache.client.close();
+		}
+	});
+	test("fences and finishes many keys in one round trip with the single-key semantics", async () => {
+		const cache = new RedisCache(redisUrl);
+		const prefix = cacheKey(`test:${crypto.randomUUID()}`);
+		const keys = ["a", "b", "c"].map(name => ({
+			fence: `${prefix}:${name}:fence`,
+			generation: `${prefix}:${name}:generation`,
+		}));
+		try {
+			await cache.beginFences(keys.map(key => ({ key: key.fence, leaseMs: 1000, token: "writer" })));
+			for (const key of keys) expect(await cache.hasFence(key.fence)).toBe(true);
+			await cache.finishFences(
+				keys.map(key => ({ fenceKey: key.fence, generationKey: key.generation, token: "writer" })),
+			);
+			for (const key of keys) {
+				expect(await cache.hasFence(key.fence)).toBe(false);
+				expect(await cache.get(key.generation)).toBe("1");
+			}
+		} finally {
+			for (const key of keys) {
+				await cache.delete(key.fence);
+				await cache.delete(key.generation);
+			}
 			cache.client.close();
 		}
 	});

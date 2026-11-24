@@ -4,6 +4,7 @@ import type { CacheGuard, CachePort } from "~/shared/application/ports";
 import { createRecoveringRedisClient } from "../redis-connection";
 import { cacheKey } from "../service-namespace";
 
+const FENCE_BATCH = 200;
 const cleanupQueue = () => cacheKey("cache:cleanup");
 
 export class RedisCache implements CachePort {
@@ -128,6 +129,18 @@ export class RedisCache implements CachePort {
 			String(leaseMs),
 		]);
 	}
+	/** Same semantics as `beginFence` for each entry, one round trip per chunk. */
+	async beginFences(fences: Array<{ key: string; token: string; leaseMs: number }>) {
+		for (let start = 0; start < fences.length; start += FENCE_BATCH) {
+			const chunk = fences.slice(start, start + FENCE_BATCH);
+			await this.client.send("EVAL", [
+				'local t=redis.call("TIME"); local now=t[1]*1000+math.floor(t[2]/1000); for i=1,#KEYS do local lease=tonumber(ARGV[2*i]); redis.call("ZREMRANGEBYSCORE",KEYS[i],"-inf",now); redis.call("ZADD",KEYS[i],now+lease,ARGV[2*i-1]); redis.call("PEXPIRE",KEYS[i],lease) end; return #KEYS',
+				String(chunk.length),
+				...chunk.map(fence => fence.key),
+				...chunk.flatMap(fence => [fence.token, String(fence.leaseMs)]),
+			]);
+		}
+	}
 	async hasFence(key: string) {
 		return (
 			Number(
@@ -149,6 +162,20 @@ export class RedisCache implements CachePort {
 			token ?? "",
 		]);
 		this.scheduleCleanup();
+	}
+	/** Same semantics as `finishFence` for each entry, one round trip per chunk. */
+	async finishFences(fences: Array<{ generationKey: string; fenceKey: string; token?: string }>) {
+		for (let start = 0; start < fences.length; start += FENCE_BATCH) {
+			const chunk = fences.slice(start, start + FENCE_BATCH);
+			await this.client.send("EVAL", [
+				'for i=2,#KEYS,2 do local old=redis.call("GET",KEYS[i]) or "0"; redis.call("INCR",KEYS[i]); local registry=KEYS[i]..":entries:"..old; if redis.call("EXISTS",registry)==1 then redis.call("RPUSH",KEYS[1],registry) end; local token=ARGV[i/2]; if token ~= "" then redis.call("ZREM",KEYS[i+1],token) end end; return #KEYS',
+				String(1 + chunk.length * 2),
+				cleanupQueue(),
+				...chunk.flatMap(fence => [fence.generationKey, fence.fenceKey]),
+				...chunk.map(fence => fence.token ?? ""),
+			]);
+		}
+		if (fences.length) this.scheduleCleanup();
 	}
 	async delete(key: string) {
 		await this.client.del(key);

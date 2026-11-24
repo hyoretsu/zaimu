@@ -318,33 +318,50 @@ export class DistributedCache {
 		}
 	}
 	async beginWrite(
-		userId: string,
+		userId: string | readonly string[],
 		namespaces: readonly CacheNamespace[],
 		token: string = crypto.randomUUID(),
 	) {
-		await Promise.all(
-			namespaces.map(namespace =>
-				this.safely(
-					() => this.cache.beginFence(this.fenceKey(userId, namespace), token, 120_000),
-					true,
+		const fences = this.fencePairs(userId, namespaces).map(pair => ({
+			key: pair.fenceKey,
+			leaseMs: 120_000,
+			token,
+		}));
+		const { beginFences } = this.cache;
+		if (beginFences) await this.safely(() => beginFences.call(this.cache, fences), true);
+		else
+			await Promise.all(
+				fences.map(fence =>
+					this.safely(() => this.cache.beginFence(fence.key, fence.token, fence.leaseMs), true),
 				),
-			),
-		);
+			);
 		return token;
 	}
-	async finishWrite(userId: string, namespaces: readonly CacheNamespace[], token?: string) {
-		await Promise.all(
-			namespaces.map(namespace =>
-				this.safely(
-					() =>
-						this.cache.finishFence(
-							this.generationKey(userId, namespace),
-							this.fenceKey(userId, namespace),
-							token,
-						),
-					true,
+	async finishWrite(
+		userId: string | readonly string[],
+		namespaces: readonly CacheNamespace[],
+		token?: string,
+	) {
+		const fences = this.fencePairs(userId, namespaces).map(pair => ({ ...pair, token }));
+		const { finishFences } = this.cache;
+		if (finishFences) await this.safely(() => finishFences.call(this.cache, fences), true);
+		else
+			await Promise.all(
+				fences.map(fence =>
+					this.safely(
+						() => this.cache.finishFence(fence.generationKey, fence.fenceKey, fence.token),
+						true,
+					),
 				),
-			),
+			);
+	}
+	private fencePairs(userId: string | readonly string[], namespaces: readonly CacheNamespace[]) {
+		const users = typeof userId === "string" ? [userId] : [...new Set(userId)];
+		return users.flatMap(owner =>
+			namespaces.map(namespace => ({
+				fenceKey: this.fenceKey(owner, namespace),
+				generationKey: this.generationKey(owner, namespace),
+			})),
 		);
 	}
 }

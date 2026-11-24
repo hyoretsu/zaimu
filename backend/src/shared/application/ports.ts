@@ -15,6 +15,9 @@ export interface CachePort {
 	getRegistered(key: string, guards: CacheGuard[]): Promise<string | null>;
 	setRegistered(key: string, value: string, guards: CacheGuard[]): Promise<boolean>;
 	beginFence(key: string, token: string, leaseMs: number): Promise<void>;
+	/** Optional batched forms: one round trip for many keys instead of one per user and namespace. */
+	beginFences?(fences: Array<{ key: string; token: string; leaseMs: number }>): Promise<void>;
+	finishFences?(fences: Array<{ generationKey: string; fenceKey: string; token?: string }>): Promise<void>;
 	hasFence(key: string): Promise<boolean>;
 	finishFence(generationKey: string, fenceKey: string, token?: string): Promise<void>;
 	delete(key: string): Promise<void>;

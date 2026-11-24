@@ -23,15 +23,15 @@ export async function withWorkerCacheFence<Result>(
 	onFailure: "invalidate" | "retain" = "invalidate",
 ) {
 	const owners = [...new Set(userIds)];
-	const tokens = await Promise.all(owners.map(userId => cache.beginWrite(userId, namespaces)));
+	// One token for every owner: each owner has its own fence key, so a shared member never collides.
+	const token = await cache.beginWrite(owners, namespaces);
 	let pendingRenewal: Promise<unknown> = Promise.resolve();
 	const renewal = setInterval(() => {
-		pendingRenewal = Promise.all(
-			owners.map((userId, index) => cache.beginWrite(userId, namespaces, tokens[index])),
-		).catch(error => console.error("Worker cache fence renewal failed", error));
+		pendingRenewal = cache
+			.beginWrite(owners, namespaces, token)
+			.catch(error => console.error("Worker cache fence renewal failed", error));
 	}, 30_000);
-	const finish = () =>
-		Promise.all(owners.map((userId, index) => cache.finishWrite(userId, namespaces, tokens[index])));
+	const finish = () => cache.finishWrite(owners, namespaces, token);
 	try {
 		let result: Result;
 		try {

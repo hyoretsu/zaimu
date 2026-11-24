@@ -8,7 +8,7 @@ test("fences before worker effects and finalizes only after transaction commit",
 			steps.push("fence");
 			return "token";
 		},
-		finishWrite: async (_user: string, _namespaces: unknown, token?: string) => {
+		finishWrite: async (_user: unknown, _namespaces: unknown, token?: string) => {
 			expect(token).toBe("token");
 			steps.push("invalidate");
 		},
@@ -68,7 +68,7 @@ test("download fence stays active until adapter finishes", async () => {
 		},
 		{
 			beginWrite: async () => "token",
-			finishWrite: async (_user, _namespaces, token) => {
+			finishWrite: async (_user: unknown, _namespaces: unknown, token?: string) => {
 				expect(token).toBe("token");
 				invalidated = true;
 			},
@@ -93,7 +93,7 @@ test("a failed download releases the fence and invalidates instead of leaving re
 			},
 			{
 				beginWrite: async () => "token",
-				finishWrite: async (_user, _namespaces, token) => {
+				finishWrite: async (_user: unknown, _namespaces: unknown, token?: string) => {
 					expect(token).toBe("token");
 					steps.push("release");
 				},
