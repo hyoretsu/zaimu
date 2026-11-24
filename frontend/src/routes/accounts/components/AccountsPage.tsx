@@ -10,8 +10,10 @@ import {
 	LuWalletCards,
 } from "react-icons/lu";
 import { NativeMoneyTotals } from "@/components/currency/NativeMoneyTotals";
+import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { SuggestionHubDialog, type SuggestionType } from "@/components/institution-suggestions";
 import { PendingNotices } from "@/components/pending-notices";
+import { groupRowsByOwner, OwnerTotalLine } from "@/components/sharing";
 import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -123,24 +125,40 @@ export function AccountsPage() {
 	const rewardAccounts = visibleAccounts.filter(account => account.type === "REWARDS");
 	const hiddenAccounts =
 		accounts.data?.filter(account => account.type !== "CREDIT_CARD" && account.isHidden) ?? [];
+	const ownerSummaries = useMemo(() => groupRowsByOwner(visibleAccounts), [visibleAccounts]);
+	const ownAccounts = ownerSummaries.find(summary => summary.ownerId === "")?.items ?? [];
+	const sharedSummaries = ownerSummaries.filter(summary => summary.ownerId !== "");
 	const organization = useMemo(() => {
-		const allAccounts = visibleAccounts;
-		const institutions = getFinancialInstitutions(accounts.data ?? []);
-		const groups: Array<{ accounts: FinancialAccount[]; institution: FinancialInstitution | null }> =
-			institutions
-				.map(institution => ({
-					accounts: allAccounts
+		const groups: Array<{
+			accounts: FinancialAccount[];
+			institution: FinancialInstitution | null;
+			key: string;
+		}> = [];
+		for (const { items, ownerId } of ownerSummaries) {
+			const prefix = ownerId ? `${ownerId}:` : "";
+			for (const institution of getFinancialInstitutions(items)) {
+				groups.push({
+					accounts: items
 						.filter(account => account.institutionId === institution.id)
 						.toSorted(compareFinancialAccountsByTitle),
 					institution,
-				}))
-				.filter(group => group.accounts.length > 0);
-		const unassigned = allAccounts
-			.filter(account => !account.institutionId)
-			.toSorted(compareFinancialAccountsByTitle);
-		if (unassigned.length) groups.push({ accounts: unassigned, institution: null });
-		return { groups, institutions };
-	}, [accounts.data, visibleAccounts]);
+					key: `${prefix}${institution.id}`,
+				});
+			}
+			const unassigned = items
+				.filter(account => !account.institutionId)
+				.toSorted(compareFinancialAccountsByTitle);
+			if (unassigned.length)
+				groups.push({ accounts: unassigned, institution: null, key: `${prefix}unassigned` });
+		}
+		// Alphabetical across owners; accounts without an institution stay last.
+		groups.sort(
+			(left, right) =>
+				Number(left.institution === null) - Number(right.institution === null) ||
+				(left.institution?.name ?? "").localeCompare(right.institution?.name ?? "", "pt-BR"),
+		);
+		return { groups };
+	}, [ownerSummaries]);
 
 	return (
 		<PageContainer className="grid gap-8">
@@ -211,12 +229,22 @@ export function AccountsPage() {
 					<NativeMoneyTotals
 						error={accounts.isError && accounts.data === undefined}
 						pending={accounts.isPending}
-						values={visibleAccounts.flatMap(getFinancialAccountMoneyPositions)}
+						values={ownAccounts.flatMap(getFinancialAccountMoneyPositions)}
 					/>
+					{sharedSummaries.map(({ items, ownerId }) => (
+						<OwnerTotalLine key={ownerId} ownerId={ownerId}>
+							<PreferredMoneyAmount values={items.flatMap(getFinancialAccountMoneyPositions)} />
+						</OwnerTotalLine>
+					))}
 				</div>
 				<div className="bg-brand-yellow text-brand-ink shadow-card rounded-2xl border p-5">
 					<p className="text-brand-ink/65 text-sm">Contas cadastradas</p>
-					<p className="mt-2 text-3xl font-bold">{visibleAccounts.length}</p>
+					<p className="mt-2 text-3xl font-bold">{ownAccounts.length}</p>
+					{sharedSummaries.map(({ items, ownerId }) => (
+						<OwnerTotalLine key={ownerId} ownerId={ownerId}>
+							{items.length}
+						</OwnerTotalLine>
+					))}
 				</div>
 			</section>
 			<QueryRefreshStatus
@@ -241,9 +269,10 @@ export function AccountsPage() {
 					{organization.groups.map(group => (
 						<FinancialInstitutionGroup
 							accounts={group.accounts}
+							groupId={group.key}
 							institution={group.institution}
 							institutions={selectableInstitutions}
-							key={group.institution?.id ?? "unassigned"}
+							key={group.key}
 							onCreate={async data => {
 								await createAccount.mutateAsync(data);
 							}}

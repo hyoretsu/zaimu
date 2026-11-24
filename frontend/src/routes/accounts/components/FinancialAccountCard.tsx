@@ -60,6 +60,7 @@ const points = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 export function FinancialAccountCard({
 	account,
 	compact = false,
+	hideOwnerStripe = false,
 	institutionName,
 	institutions,
 	onDelete,
@@ -69,6 +70,7 @@ export function FinancialAccountCard({
 }: {
 	account: FinancialAccount;
 	compact?: boolean;
+	hideOwnerStripe?: boolean;
 	institutionName?: string;
 	institutions: FinancialInstitution[];
 	onDelete: () => void | Promise<void>;
@@ -107,7 +109,7 @@ export function FinancialAccountCard({
 	const accountHasCustomTitle = Boolean(account.name?.trim() && listName !== typeLabel);
 	return (
 		<article
-			className={`group bg-card shadow-card ${shared ? "hover:border-y-primary/30 hover:border-r-primary/30" : "hover:border-primary/30"} rounded-2xl border p-5 transition hover:-translate-y-0.5 ${shared ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""} ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
+			className={`group bg-card shadow-card ${shared && !hideOwnerStripe ? "hover:border-y-primary/30 hover:border-r-primary/30" : "hover:border-primary/30"} rounded-2xl border p-5 transition hover:-translate-y-0.5 ${shared && !hideOwnerStripe ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""} ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
 		>
 			<div className="flex min-h-16 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 				<div className="flex min-w-0 flex-1 items-start gap-3">

@@ -8,9 +8,18 @@ export {
 export { CreateForField } from "./CreateForField";
 export { rowsOwnedBy } from "./owned-rows";
 export { OwnerBadge } from "./OwnerBadge";
+export { OwnerTotalLine } from "./OwnerTotalLine";
 export { ownerColorKeys, ownerColorLabels, ownerPalette } from "./owner-colors";
 export { useOwnerAccent, useOwnerStripe } from "./use-owner-accent";
 export { DataViewSelect } from "./DataViewSelect";
-export { isForeign, isReadOnly, type Ownable, ownerKey, sameOwnerRows, writableRows } from "./ownership";
+export {
+	groupRowsByOwner,
+	isForeign,
+	isReadOnly,
+	type Ownable,
+	ownerKey,
+	sameOwnerRows,
+	writableRows,
+} from "./ownership";
 export { useAccountOptionLabel, useOwnerLabel } from "./use-owner-label";
 export { PendingShareInvitations } from "./PendingShareInvitations";

@@ -25,3 +25,15 @@ export const writableRows = <T extends object>(rows: readonly T[]) =>
 /** The backend rejects records mixing items of different owners, so narrow a picker to the reference's owner. */
 export const sameOwnerRows = <T extends object>(rows: readonly T[], reference?: object | null) =>
 	reference ? rows.filter(row => ownerKey(row) === ownerKey(reference)) : rows;
+
+/** Splits rows by owner, the user's own rows first, then each sharer in first-seen order. */
+export const groupRowsByOwner = <T extends object>(rows: readonly T[]) => {
+	const groups = new Map<string, T[]>();
+	for (const row of rows) {
+		const key = ownerKey(row);
+		groups.set(key, [...(groups.get(key) ?? []), row]);
+	}
+	return [...groups.entries()]
+		.map(([ownerId, items]) => ({ items, ownerId }))
+		.toSorted((left, right) => Number(left.ownerId !== "") - Number(right.ownerId !== ""));
+};

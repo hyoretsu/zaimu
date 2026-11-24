@@ -1,14 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuCreditCard, LuFileUp, LuLightbulb, LuPlus, LuScale } from "react-icons/lu";
 import {
 	CreditCardImportReviewDialog,
 	ImportCreditCardStatementDialog,
 } from "@/components/credit-card-imports";
 import { NativeMoneyTotals } from "@/components/currency/NativeMoneyTotals";
+import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { HiddenAccountsList } from "@/components/hidden-accounts";
 import { SuggestionHubDialog, type SuggestionType } from "@/components/institution-suggestions";
 import { PendingNotices } from "@/components/pending-notices";
+import { groupRowsByOwner, OwnerTotalLine } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -17,6 +19,7 @@ import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
+import type { CreditCard } from "@/lib/api";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
@@ -144,7 +147,13 @@ export function CreditCardsPage() {
 		},
 	});
 
-	const ownCardsCount = cards.data?.length ?? 0;
+	const cardsByOwner = useMemo(() => groupRowsByOwner(cards.data ?? []), [cards.data]);
+	const ownCards = cardsByOwner.find(group => group.ownerId === "")?.items ?? [];
+	const sharedCards = cardsByOwner.filter(group => group.ownerId !== "");
+	const cardLimit = (card: CreditCard) => ({
+		amount: card.limit.effectiveLimit,
+		currency: card.currency ?? "BRL",
+	});
 	const handleDelete = useCallback((id: string) => deleteCard.mutateAsync(id), [deleteCard.mutateAsync]);
 	const handleHide = useCallback((id: string) => hideCard.mutateAsync(id), [hideCard.mutateAsync]);
 	const handleUpdate = useCallback(
@@ -212,16 +221,23 @@ export function CreditCardsPage() {
 						<NativeMoneyTotals
 							error={cards.isError && cards.data === undefined}
 							pending={cards.isPending}
-							values={(cards.data ?? []).map(card => ({
-								amount: card.limit.effectiveLimit,
-								currency: card.currency ?? "BRL",
-							}))}
+							values={ownCards.map(cardLimit)}
 						/>
 					)}
+					{sharedCards.map(({ items, ownerId }) => (
+						<OwnerTotalLine key={ownerId} ownerId={ownerId}>
+							<PreferredMoneyAmount values={items.map(cardLimit)} />
+						</OwnerTotalLine>
+					))}
 				</div>
 				<div className="bg-card shadow-card rounded-2xl border p-5">
 					<p className="text-muted-foreground text-sm">Seus cartões</p>
-					<p className="mt-2 text-3xl font-bold">{ownCardsCount}</p>
+					<p className="mt-2 text-3xl font-bold">{ownCards.length}</p>
+					{sharedCards.map(({ items, ownerId }) => (
+						<OwnerTotalLine key={ownerId} ownerId={ownerId}>
+							{items.length}
+						</OwnerTotalLine>
+					))}
 				</div>
 			</section>
 			<QueryRefreshStatus

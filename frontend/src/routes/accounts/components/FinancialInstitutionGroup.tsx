@@ -17,6 +17,7 @@ import { InstitutionFloatingActions } from "./InstitutionFloatingActions";
 
 export function FinancialInstitutionGroup({
 	accounts,
+	groupId,
 	institution,
 	institutions,
 	onCreate,
@@ -28,6 +29,7 @@ export function FinancialInstitutionGroup({
 	rewardAccounts,
 }: {
 	accounts: FinancialAccount[];
+	groupId: string;
 	institution: FinancialInstitution | null;
 	institutions: FinancialInstitution[];
 	onCreate: Parameters<typeof CreateFinancialAccountDialog>[0]["onCreate"];
@@ -49,7 +51,6 @@ export function FinancialInstitutionGroup({
 		singleAccount !== null &&
 		singleAccount.type !== "CREDIT_CARD" &&
 		(singleAccount.type !== "REWARDS" || singleAccount.rewardsAccount?.kind === "CASHBACK");
-	const groupId = institution?.id ?? "unassigned";
 	const listOpen = openInstitutionId === groupId && !hasStatement;
 	const balances = accounts.flatMap(getFinancialAccountMoneyPositions);
 	const allReadOnly = accounts.every(account => account.access === "VIEW");
@@ -133,6 +134,7 @@ export function FinancialInstitutionGroup({
 								<FinancialAccountCard
 									account={account}
 									compact
+									hideOwnerStripe
 									institutions={institutions}
 									key={account.id}
 									onDelete={() => onDelete(account)}
