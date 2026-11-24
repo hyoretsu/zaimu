@@ -255,7 +255,11 @@ export function TransactionsList({
 						const dayLabel = `${formatLocalDate(date, { weekday: "long" }).replace(/^./, character => character.toUpperCase())}, ${formatLocalDate(date)}`;
 
 						return (
-							<section className="space-y-2" key={date}>
+							<section
+								className="space-y-2 [contain-intrinsic-size:auto_240px] [content-visibility:auto]"
+								data-testid="transaction-day"
+								key={date}
+							>
 								<TransactionDateHeader
 									dateLabel={dayLabel}
 									endingBalance={
