@@ -99,7 +99,12 @@ FROM "CreditPurchaseRecord" purchase
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 JOIN purchase_plans plans ON plans."purchaseId" = purchase."id"
 UNION ALL
-SELECT 'installment', to_jsonb(installment) || jsonb_build_object('creditCardId', purchase."creditCardId")
+SELECT 'installment', jsonb_build_object(
+  'amount', installment."amount", 'creditCardId', purchase."creditCardId", 'hasImportedAmount', installment."hasImportedAmount",
+  'id', installment."id", 'isSettled', installment."isSettled", 'number', installment."number",
+  'occurrenceDate', installment."occurrenceDate", 'purchaseId', installment."purchaseId",
+  'settledByPurchaseId', installment."settledByPurchaseId", 'statementId', installment."statementId"
+)
 FROM "CreditInstallmentRecord" installment
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = installment."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
@@ -109,7 +114,12 @@ FROM "CreditRefundRecord" refund
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = refund."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 UNION ALL
-SELECT 'charge', to_jsonb(charge) || jsonb_build_object('creditCardId', statement."creditCardId")
+SELECT 'charge', jsonb_build_object(
+  'amount', charge."amount", 'chargeDate', charge."chargeDate", 'creditCardId', statement."creditCardId",
+  'description', charge."description", 'externalId', charge."externalId", 'id', charge."id",
+  'isSettled', charge."isSettled", 'settledByPurchaseId', charge."settledByPurchaseId",
+  'statementId', charge."statementId", 'time', charge."time"
+)
 FROM "CreditStatementCharge" charge
 JOIN "CreditCardStatement" statement ON statement."id" = charge."statementId"
 JOIN visible_cards card ON card."id" = statement."creditCardId"
