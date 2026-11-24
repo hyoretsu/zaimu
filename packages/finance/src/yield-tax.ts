@@ -236,14 +236,19 @@ export class YieldTaxLedger {
 	get balance() {
 		return this.debt + this.lots.reduce((sum, lot) => sum + lot.balance, 0);
 	}
+	/** Lots are kept sorted by date, so every lot opened before `day` is a prefix of the list. */
+	private openedBefore(day: string) {
+		const key = day.slice(0, 10);
+		let end = 0;
+		while (end < this.lots.length && this.lots[end]!.date.slice(0, 10) < key) end++;
+		return end;
+	}
 	eligibleBalance(day: string) {
-		return Math.max(
-			0,
-			this.debt +
-				this.lots
-					.filter(lot => lot.date.slice(0, 10) < day.slice(0, 10))
-					.reduce((sum, lot) => sum + lot.balance, 0),
-		);
+		let sum = 0;
+		for (let index = 0, end = this.openedBefore(day); index < end; index++)
+			sum += this.lots[index]!.balance;
+		sum += this.debt;
+		return Math.max(0, sum);
 	}
 	applyCashFlow(amount: number, day: string) {
 		if (amount >= 0) {
@@ -270,20 +275,18 @@ export class YieldTaxLedger {
 	}
 	netYield(gross: number, settings: TaxSettings | undefined, day: string, definitions = catalog) {
 		if (gross < 0) return gross;
-		const key = day.slice(0, 10);
 		const retained = retainedFractionByAge(settings, day, definitions, "DAILY");
 		let total = 0,
 			weighted = 0;
-		for (const lot of this.lots) {
-			if (lot.date.slice(0, 10) >= key) continue;
+		for (let index = 0, end = this.openedBefore(day); index < end; index++) {
+			const lot = this.lots[index]!;
 			total += lot.balance;
 			weighted += lot.balance * retained(contributionAge(lot.date, day));
 		}
 		return total <= 0 ? 0 : (gross * weighted) / total;
 	}
 	accrueGross(gross: number, settings: TaxSettings | undefined, day: string, definitions = catalog) {
-		const key = day.slice(0, 10);
-		const lots = this.lots.filter(lot => lot.date.slice(0, 10) < key);
+		const lots = this.lots.slice(0, this.openedBefore(day));
 		const total = lots.reduce((sum, lot) => sum + lot.balance, 0);
 		if (total <= 0) return 0;
 		const retained = retainedFractionByAge(settings, day, definitions, "DAILY");
