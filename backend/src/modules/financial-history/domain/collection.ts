@@ -34,8 +34,11 @@ export function currencyWindow(reference: string) {
 	return { endDate: shiftDay(reference, -1), startDate: shiftDay(reference, -365) };
 }
 export function windowDays(start: string, end: string): string[] {
+	// Endpoints are validated once; UTC days are a fixed 24 h step, so no per-day parsing is needed.
+	const last = Date.parse(`${dateKey(end)}T00:00:00Z`);
 	const days: string[] = [];
-	for (let day = dateKey(start); day <= dateKey(end); day = shiftDay(day, 1)) days.push(day);
+	for (let time = Date.parse(`${dateKey(start)}T00:00:00Z`); time <= last; time += 86_400_000)
+		days.push(new Date(time).toISOString().slice(0, 10));
 	return days;
 }
 export function historyProgress(
@@ -102,7 +105,8 @@ export function weightedCurrencyRate(samples: readonly { date: string; rate: num
 			sample.date >= shiftDay(reference, -365),
 	);
 	for (const sample of valid) {
-		const age = (Date.parse(`${reference}T00:00:00Z`) - Date.parse(`${sample.date}T00:00:00Z`)) / 86_400_000;
+		const age =
+			(Date.parse(`${reference}T00:00:00Z`) - Date.parse(`${sample.date}T00:00:00Z`)) / 86_400_000;
 		const current = 2 ** (-age / 90);
 		weight += current;
 		total += sample.rate * current;

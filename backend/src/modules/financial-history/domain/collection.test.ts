@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
 	currencyWindow,
-	type HistoryUnit,
 	historyCoverageRanges,
 	historyProgress,
+	type HistoryUnit,
 	retryDelay,
 	weightedCurrencyRate,
 	windowDays,
@@ -95,4 +95,10 @@ test("ten-year coverage schedules only remaining days without crossing occupied 
 		{ covered: false, endDate: "2026-10-06", startDate: "2026-10-06" },
 		{ covered: false, endDate: "2026-10-08", startDate: "2026-10-08" },
 	]);
+});
+
+test("lists inclusive UTC days across leap days and rejects invalid or inverted windows", () => {
+	expect(windowDays("2024-02-28", "2024-03-01")).toEqual(["2024-02-28", "2024-02-29", "2024-03-01"]);
+	expect(windowDays("2026-10-02", "2026-10-01")).toEqual([]);
+	expect(() => windowDays("2026-02-30", "2026-03-01")).toThrow(RangeError);
 });
