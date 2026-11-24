@@ -40,11 +40,28 @@ if build_number > 2_100_000_000:
 override = {"build": {"beforeBuildCommand": ""}, "bundle": {
     "android": {"versionCode": build_number},
     "iOS": {"bundleVersion": str(build_number)}}}
+# In-app updates (desktop only). Enabled solely when the public key is configured, because
+# `createUpdaterArtifacts` fails the build without TAURI_SIGNING_PRIVATE_KEY.
+# Variants share one release and tag, so each variant reads its own manifest asset from the
+# repository's latest release; no rolling release is needed.
+updater_pubkey = os.environ.get("TAURI_UPDATER_PUBKEY", "").strip()
+updater = bool(updater_pubkey) and platform in ("windows", "linux", "macos")
+if updater:
+    if not os.environ.get("TAURI_SIGNING_PRIVATE_KEY"):
+        raise ValueError("TAURI_UPDATER_PUBKEY requires the TAURI_SIGNING_PRIVATE_KEY secret")
+    repository = os.environ["GITHUB_REPOSITORY"]
+    manifest = f"updater-{variant or 'default'}.json"
+    override["bundle"]["createUpdaterArtifacts"] = True
+    override["plugins"] = {"updater": {
+        "endpoints": [f"https://github.com/{repository}/releases/latest/download/{manifest}"],
+        "pubkey": updater_pubkey,
+        "windows": {"installMode": "passive"}}}
 ci_config = Path(os.environ["RUNNER_TEMP"]) / "tauri-ci.json"
 ci_config.write_text(json.dumps(override), encoding="utf-8")
 signed = False
 
 def collect(pattern, destination=public):
+    collected = []
     files = [p for p in native.glob(pattern) if p.is_file()]
     if not files:
         raise ValueError(f"No artifacts matched {pattern}")
@@ -55,11 +72,14 @@ def collect(pattern, destination=public):
         if config["version"] not in base:
             stem, dot, ext = base.partition(".")
             base = f"{stem}_{config['version']}{dot}{ext}"
-        name = f"{platform}-{variant or 'default'}-{base}"
+        # GitHub rewrites unusual characters (spaces) in asset names; do it here so URLs are exact.
+        name = re.sub(r"[^\w.+-]", ".", f"{platform}-{variant or 'default'}-{base}")
         dest = destination / name
         if dest.exists():
             raise ValueError(f"Duplicate artifact: {name}")
         shutil.copy2(file, dest)
+        collected.append(dest)
+    return collected
 
 if platform == "android":
     os.environ["NDK_HOME"] = os.environ["ANDROID_NDK_LATEST_HOME"]
@@ -173,7 +193,8 @@ else:
     extra = {
         "windows": ["--runner", "cargo-xwin", "--target", windows_target, "--bundles", "nsis"],
         "linux": ["--bundles", "deb,rpm,appimage"],
-        "macos": ["--bundles", "dmg"],
+        # The updater archive is made from the .app bundle.
+        "macos": ["--bundles", "app,dmg" if updater else "dmg"],
     }[platform]
     tauri("build", "--ci", "--config", str(ci_config), *extra)
     patterns = {
@@ -183,6 +204,25 @@ else:
     }
     for pattern in patterns[platform]:
         collect(pattern)
+    if updater:
+        # NSIS setup and AppImage are their own update payloads; macOS ships a .app.tar.gz.
+        updater_payloads = {
+            "windows": ("windows-x86_64", [f"target/{windows_target}/release/bundle/nsis/*-setup.exe.sig"]),
+            "linux": ("linux-x86_64", ["target/release/bundle/appimage/*.AppImage.sig"]),
+            "macos": ("darwin-aarch64", ["target/release/bundle/macos/*.app.tar.gz", "target/release/bundle/macos/*.app.tar.gz.sig"]),
+        }
+        updater_key, updater_patterns = updater_payloads[platform]
+        for pattern in updater_patterns:
+            for file in collect(pattern):
+                if file.name.endswith(".sig"):
+                    signature = file.read_text(encoding="utf-8").strip()
+                    payload = file.name[:-len(".sig")]
+        if not (public / payload).exists():
+            raise ValueError("Updater payload missing next to its signature")
+        # Merged into the per-variant manifest by prepare-release.py.
+        (output / "updater.json").write_text(json.dumps({
+            "version": config["version"], "platform": updater_key,
+            "signature": signature, "asset": payload}), encoding="utf-8")
 
 metadata = {"platform": platform, "variant": variant, "version": config["version"],
             "identifier": config["identifier"], "commit": os.environ["GITHUB_SHA"],

@@ -66,6 +66,41 @@ tag; builds that fail never publish a partial release.
 Native desktop signing/notarization is not configured here. Windows/macOS
 installers may prompt users because they are unsigned.
 
+## In-app desktop updates
+
+Installed Windows, Linux (AppImage) and macOS apps update themselves through
+`tauri-plugin-updater`. `DesktopUpdateBanner` (mounted in `__root.tsx`) checks on
+launch and every 6 hours and offers "Update and restart"; it never restarts on its
+own, so open work is not lost. Mobile apps and `.deb`/`.rpm` installs use their
+stores or package managers instead.
+
+One-time setup (run locally; nothing leaves the machine automatically):
+
+1. `bunx tauri signer generate -w ~/.tauri/updater.key` creates the signing key pair.
+2. Add secrets `TAURI_SIGNING_PRIVATE_KEY` (file contents) and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, and variable `TAURI_UPDATER_PUBKEY` (the
+   `.pub` contents).
+3. Never lose the private key: apps signed with another key can never update and
+   need a manual reinstall.
+
+How it works: `build-native.py` adds `plugins.updater` and
+`bundle.createUpdaterArtifacts` through its CI config overlay, only for desktop
+platforms and only when `TAURI_UPDATER_PUBKEY` is set, so local and unsigned builds
+are unchanged. `apps.yml` does not use `tauri-action`, so `prepare-release.py`
+assembles the manifests itself: one `updater-<variant>.json` per variant (the
+default brand uses `updater-default.json`), listing each platform's signature and
+asset URL, uploaded to the version release with the installers. Installed apps poll
+`https://github.com/<owner>/<repo>/releases/latest/download/updater-<variant>.json`.
+All variants share one tag, so no rolling release is required; a per-variant file
+name keeps different brands apart. Only the repository's latest release is
+served, so prereleases (`v1.2.3-rc.1`) never update installed apps.
+
+The repository (or the endpoint) must be reachable without authentication.
+The version in `frontend/src-tauri/tauri.conf.json` must increase on every release:
+the updater only offers strictly higher versions. The `desktop-updater` capability
+(`frontend/src-tauri/capabilities/desktop-updater.json`) is desktop-only through
+`platforms`, because the updater and process plugins are not compiled on mobile.
+
 ## Build cost (runner minutes)
 
 GitHub bills Linux 1x, Windows 2x and macOS 10x. To spend the least:
