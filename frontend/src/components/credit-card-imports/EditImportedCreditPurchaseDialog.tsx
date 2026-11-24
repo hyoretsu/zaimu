@@ -105,7 +105,6 @@ export function EditImportedCreditPurchaseDialog({
 	const grossAmount = roundMoney(Number(totalAmount) + taxesTotal, currencyCode);
 	const isValid =
 		(!item.metadataMissing?.includes("calendar") || Boolean(statementDate && dueDate)) &&
-		Boolean(description.trim()) &&
 		Number.isFinite(Number(totalAmount)) &&
 		Number(totalAmount) > 0 &&
 		taxes.every(tax => tax.name.trim() && Number.isFinite(tax.amount) && tax.amount > 0) &&
@@ -191,15 +190,10 @@ export function EditImportedCreditPurchaseDialog({
 								<FormField
 									autoComplete="off"
 									id="imported-purchase-description"
-									label={
-										getFinancedOperation(item.description)
-											? "Estabelecimento"
-											: "Descrição"
-									}
+									label="Descrição"
 									name="imported-purchase-description"
 									onChange={event => setDescription(event.currentTarget.value)}
 									placeholder="Ex: Mercado Livre"
-									required
 									type="text"
 									value={description}
 								/>
@@ -350,7 +344,7 @@ export function EditImportedCreditPurchaseDialog({
 								taxes: isStatementCharge ? [] : submittedTaxes,
 								...(taxPurchaseItemId && !isStatementCharge ? { taxPurchaseItemId } : {}),
 								debtSplit: isDebt && !isStatementCharge ? debtSplit : null,
-								description: description.trim(),
+								...(description.trim() ? { description: description.trim() } : {}),
 								installments: installmentCount,
 								isStatementCharge,
 								purchaseDate,
