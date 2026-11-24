@@ -454,10 +454,20 @@ export async function listTransactionsPage(
 			userId,
 			dates.map(date => new Date(`${date}T12:00:00`)),
 		),
+		// One ensure per distinct day and currency pair, not per row.
 		Promise.all(
-			page
-				.filter(row => row.currency && row.targetCurrency && row.currency !== row.targetCurrency)
-				.map(row => ensureCurrencyRates(row.date, String(row.currency), String(row.targetCurrency))),
+			[
+				...new Map(
+					page
+						.filter(
+							row => row.currency && row.targetCurrency && row.currency !== row.targetCurrency,
+						)
+						.map(row => [
+							`${row.date.toISOString().slice(0, 10)}:${row.currency}:${row.targetCurrency}`,
+							row,
+						]),
+				).values(),
+			].map(row => ensureCurrencyRates(row.date, String(row.currency), String(row.targetCurrency))),
 		),
 	]);
 	const detachedKinds = new Map(detachedRows.map(row => [row.entityId, row.kind]));
