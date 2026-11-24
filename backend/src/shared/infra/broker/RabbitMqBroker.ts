@@ -12,6 +12,8 @@ const exchanges = ["zaimu.events", "zaimu.commands"] as const;
 
 export class RabbitMqBroker implements EventBrokerPort {
 	private channel?: ConfirmChannel;
+	/** Dedicated confirm channel: publishers never share confirm state or flow control with consumers. */
+	private publishChannel?: ConfirmChannel;
 	private connection?: ChannelModel;
 	private starting?: Promise<void>;
 	private stopped = false;
@@ -36,6 +38,7 @@ export class RabbitMqBroker implements EventBrokerPort {
 				if (this.connection !== connection) return;
 				this.connection = undefined;
 				this.channel = undefined;
+				this.publishChannel = undefined;
 				this.retryConnection();
 			};
 			connection.on("error", () => {});
@@ -54,6 +57,13 @@ export class RabbitMqBroker implements EventBrokerPort {
 				await channel.prefetch(Number(process.env.RABBITMQ_CONSUMER_PREFETCH ?? 1));
 				for (const [queue, handler] of this.consumers)
 					await this.attachConsumer(channel, queue, handler);
+				const publishChannel = await connection.createConfirmChannel();
+				publishChannel.on("error", () => {});
+				publishChannel.on("close", () => {
+					lost();
+					connection.close().catch(() => {});
+				});
+				this.publishChannel = publishChannel;
 				this.channel = channel;
 			} catch (error) {
 				lost();
@@ -70,21 +80,25 @@ export class RabbitMqBroker implements EventBrokerPort {
 	async publish(exchange: (typeof exchanges)[number], routingKey: string, event: EventEnvelope) {
 		const startedAt = performance.now();
 		await this.start();
-		const published = this.channel!.publish(
-			brokerExchange(exchange),
-			routingKey,
-			Buffer.from(JSON.stringify(event)),
-			{
-				contentType: "application/json",
-				correlationId: event.correlationId,
-				deliveryMode: 2,
-				messageId: event.eventId,
-				timestamp: Date.parse(event.occurredAt),
-				type: event.eventType,
-			},
-		);
-		if (!published) await new Promise<void>(resolve => this.channel!.once("drain", resolve));
-		await this.channel!.waitForConfirms();
+		const channel = this.publishChannel!;
+		// Each publish waits for its own broker confirm; waitForConfirms would also wait for every other
+		// in-flight publish on the channel (e.g. the outbox batch), serializing unrelated publishers.
+		await new Promise<void>((resolve, reject) => {
+			channel.publish(
+				brokerExchange(exchange),
+				routingKey,
+				Buffer.from(JSON.stringify(event)),
+				{
+					contentType: "application/json",
+					correlationId: event.correlationId,
+					deliveryMode: 2,
+					messageId: event.eventId,
+					timestamp: Date.parse(event.occurredAt),
+					type: event.eventType,
+				},
+				error => (error ? reject(error) : resolve()),
+			);
+		});
 		console.info(
 			JSON.stringify({
 				durationMs: Number((performance.now() - startedAt).toFixed(2)),
@@ -170,9 +184,11 @@ export class RabbitMqBroker implements EventBrokerPort {
 		if (this.retryTimer) clearTimeout(this.retryTimer);
 		this.retryTimer = undefined;
 		if (this.starting) await this.starting.catch(() => {});
+		await this.publishChannel?.close().catch(() => {});
 		await this.channel?.close().catch(() => {});
 		await this.connection?.close().catch(() => {});
 		this.channel = undefined;
+		this.publishChannel = undefined;
 		this.connection = undefined;
 	}
 }
