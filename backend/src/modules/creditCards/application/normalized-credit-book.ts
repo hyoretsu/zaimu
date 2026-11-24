@@ -65,51 +65,46 @@ export async function loadCreditBook(
 		[cardId, userId],
 	);
 	if (!card) throw new HttpException("Cartão não encontrado", 404);
-	const purchases = await query<Row>(
-		`SELECT p.*, p."cashbackAmount"::text AS "cashbackAmount" FROM "CreditPurchaseRecord" p WHERE p."creditCardId" = $1 AND p."userId" = $2 ORDER BY p."id"`,
-		[cardId, userId],
-	);
-	const plans = await query<Row>(
-		`SELECT plan.* FROM "CreditInstallmentPlan" plan JOIN "CreditPurchaseRecord" p ON p."id" = plan."purchaseId" WHERE p."creditCardId" = $1 ORDER BY plan."number"`,
-		[cardId],
-	);
-	const installments = await query<Row>(
-		`SELECT i.* FROM "CreditInstallmentRecord" i JOIN "CreditPurchaseRecord" p ON p."id" = i."purchaseId" WHERE p."creditCardId" = $1`,
-		[cardId],
-	);
-	const refunds = await query<Row>(
-		`SELECT r.* FROM "CreditRefundRecord" r JOIN "CreditPurchaseRecord" p ON p."id" = r."purchaseId" WHERE p."creditCardId" = $1 ORDER BY r."createdAt", r."id"`,
-		[cardId],
-	);
-	const charges = await query<Row>(
-		`SELECT ch.* FROM "CreditStatementCharge" ch JOIN "CreditCardStatement" s ON s."id" = ch."statementId" WHERE s."creditCardId" = $1`,
-		[cardId],
-	);
-	const statements = await query<Row>(`SELECT * FROM "CreditCardStatement" WHERE "creditCardId" = $1`, [
-		cardId,
-	]);
-	const payments = await query<Row>(
-		`SELECT "id", "amount", "paymentAmount", "bookingCurrency", "conversionSource", "paymentCurrency", "date" FROM "Transaction" WHERE "paymentCreditCardId" = $1 AND "userId" = $2`,
-		[cardId, userId],
-	);
-	const tombstones = await query<{ id: string; entryKind: string }>(
-		`SELECT "id","entryKind" FROM "CreditBookTombstone" WHERE "creditCardId"=$1 AND "userId"=$2`,
-		[cardId, userId],
-	);
-	const splits = metadata
-		? await getDebtSplitInputs(
-				"creditPurchaseId",
-				purchases.map(p => String(p.id)),
-				debtUserId,
-			)
-		: new Map<string, NonNullable<BookPurchase["debtSplitRule"]>>();
+	const [purchases, plans, installments, refunds, charges, statements, payments, tombstones] =
+		await Promise.all([
+			query<Row>(
+				`SELECT p.*, p."cashbackAmount"::text AS "cashbackAmount" FROM "CreditPurchaseRecord" p WHERE p."creditCardId" = $1 AND p."userId" = $2 ORDER BY p."id"`,
+				[cardId, userId],
+			),
+			query<Row>(
+				`SELECT plan.* FROM "CreditInstallmentPlan" plan JOIN "CreditPurchaseRecord" p ON p."id" = plan."purchaseId" WHERE p."creditCardId" = $1 ORDER BY plan."number"`,
+				[cardId],
+			),
+			query<Row>(
+				`SELECT i.* FROM "CreditInstallmentRecord" i JOIN "CreditPurchaseRecord" p ON p."id" = i."purchaseId" WHERE p."creditCardId" = $1`,
+				[cardId],
+			),
+			query<Row>(
+				`SELECT r.* FROM "CreditRefundRecord" r JOIN "CreditPurchaseRecord" p ON p."id" = r."purchaseId" WHERE p."creditCardId" = $1 ORDER BY r."createdAt", r."id"`,
+				[cardId],
+			),
+			query<Row>(
+				`SELECT ch.* FROM "CreditStatementCharge" ch JOIN "CreditCardStatement" s ON s."id" = ch."statementId" WHERE s."creditCardId" = $1`,
+				[cardId],
+			),
+			query<Row>(`SELECT * FROM "CreditCardStatement" WHERE "creditCardId" = $1`, [cardId]),
+			query<Row>(
+				`SELECT "id", "amount", "paymentAmount", "bookingCurrency", "conversionSource", "paymentCurrency", "date" FROM "Transaction" WHERE "paymentCreditCardId" = $1 AND "userId" = $2`,
+				[cardId, userId],
+			),
+			query<{ id: string; entryKind: string }>(
+				`SELECT "id","entryKind" FROM "CreditBookTombstone" WHERE "creditCardId"=$1 AND "userId"=$2`,
+				[cardId, userId],
+			),
+		]);
+	const purchaseIds = purchases.map(p => String(p.id));
+	const [splits, tags] = metadata
+		? await Promise.all([
+				getDebtSplitInputs("creditPurchaseId", purchaseIds, debtUserId),
+				getTagsByEntity(tagEntityType.creditPurchase, purchaseIds),
+			])
+		: [new Map<string, NonNullable<BookPurchase["debtSplitRule"]>>(), new Map<string, string[]>()];
 	const plansByPurchase = Map.groupBy(plans, plan => String(plan.purchaseId));
-	const tags = metadata
-		? await getTagsByEntity(
-				tagEntityType.creditPurchase,
-				purchases.map(p => String(p.id)),
-			)
-		: new Map<string, string[]>();
 	return {
 		card,
 		charges: charges.map(row => ({
