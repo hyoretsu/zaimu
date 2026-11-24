@@ -71,6 +71,8 @@
 		"backend/performance/inventory-source.test.ts",
 		"backend/performance/local-fetch.test.ts",
 		"backend/performance/mutations.test.ts",
+		"backend/performance/write-plan.test.ts",
+		"backend/performance/write-sweep-core.test.ts",
 		"backend/performance/pdf-fixture.test.ts",
 		"backend/performance/runner.test.ts",
 		"backend/performance/sample.test.ts",
