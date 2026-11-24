@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createRootRoute, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { CurrencyLifecycle } from "@/components/currency/CurrencyLifecycle";
+import { DesktopUpdateBanner } from "@/components/desktop";
 import { AppShell } from "@/components/layout";
 import { useFormKeys } from "@/hooks/use-form-keys";
 import { useOpenFinanceAutoSync } from "@/hooks/use-open-finance";
@@ -156,6 +157,7 @@ function RootComponent() {
 			session={{ pending: isLoading, retry: initialize, unavailable: isSessionUnavailable }}
 		>
 			<CurrencyLifecycle />
+			<DesktopUpdateBanner />
 			<YieldCalendarLifecycle>
 				<AppShell key={identity}>
 					<Outlet />

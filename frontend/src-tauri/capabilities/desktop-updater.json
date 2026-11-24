@@ -1,0 +1,8 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"description": "Atualizações no app (somente desktop: os plugins não são compilados no mobile)",
+	"identifier": "desktop-updater",
+	"permissions": ["process:allow-restart", "updater:default"],
+	"platforms": ["linux", "macOS", "windows"],
+	"windows": ["main"]
+}
