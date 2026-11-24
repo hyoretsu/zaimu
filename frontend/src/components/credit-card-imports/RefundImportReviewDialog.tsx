@@ -296,7 +296,7 @@ export function RefundImportReviewDialog({
 										options={eligibleSources
 											.toSorted((a, b) => b.purchaseDate.localeCompare(a.purchaseDate))
 											.map(source => ({
-												label: `${source.description.trim() || "Compra sem nome"} - ${source.purchaseDate.slice(0, 10)} - ${source.installments}x - ${currency.format(source.totalAmount)}`,
+												label: `${source.description.trim() || source.storeName?.trim() || "Compra sem nome"} - ${source.purchaseDate.slice(0, 10)} - ${source.installments}x - ${currency.format(source.totalAmount)}`,
 												value: source.id,
 											}))}
 										placeholder="Busque a compra original"
