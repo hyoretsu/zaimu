@@ -646,7 +646,11 @@ Próxima etapa: validar fallback de cache e persistência incremental contra reg
 - Grafana (Prometheus) alcançável sem credenciais. Em 24 h, `schedule.tick` somou ~922 s, dos quais `ensureReferenceRateBootstrapJobs` ~886 s (~0,6 s por tick por minuto): transação de escrita com advisory locks e varredura de cobertura de dez anos × 4 séries a cada minuto, disputando o pool com requests.
 - Antes: ~0,6-0,85 s por tick, sempre. Depois: janela estável é revalidada no máximo a cada 30 min e na virada de data; ticks intermediários não tocam o banco. Não medido localmente (sem banco de performance ativo); redução esperada ~30× no trabalho do agendador.
 - Outbox: confirmação de publicação passa de um UPDATE por evento para um UPDATE por lote (~125 mil claims/dia, ~230 mil INSERT/UPDATE no total).
-- Pendente: polling ocioso do outbox (500 ms, ~125 mil claims/dia), `RedisBudget`/`redis.send` (~490 s/dia) e `requestHistoryCollection` com dateKey/shiftDay (~800 mil chamadas/dia) em outras janelas de coleta.
+- Polling ocioso do outbox: antes 500 ms fixos (~1,09 mi claims/7 dias); agora dobra até 2 s enquanto vazio e volta a 500 ms ao receber trabalho (~4× menos claims ociosos, latência máxima de comando +1,5 s só após inatividade). Sem LISTEN/NOTIFY no projeto; seria a alternativa para zerar o polling.
+- Redis (Grafana, 1 dia): worker fez ~39,5 mil `beginFence` (~497 s, ~12 ms cada) e ~44,5 mil `redis.send`; cada par usuário×namespace gastava um EVAL e um `RedisBudget.run`. `beginWrite`/`finishWrite` aceitam vários usuários, com um token compartilhado, e `RedisCache.beginFences`/`finishFences` fazem um EVAL por 200 chaves (início, renovação a cada 30 s e término). Esperado: round trips ~ (usuários × namespaces)/200; validar no Grafana após deploy.
+- `requestHistoryCollection`: 844 chamadas/dia, ~774 s (0,9 s cada), quase todas do bootstrap por minuto já resolvido pelo memo de 30 min. `windowDays` deixou de validar/parsear cada dia (`dateKey` + `shiftDay` por dia): valida só as pontas e avança 24 h UTC.
+- Esperas de lock: no Grafana somam < 3 s/dia; não há ganho a perseguir. Prefetch dos consumidores segue 1 (`RABBITMQ_CONSUMER_PREFETCH`), sem evidência para mudar.
+- Pendente: `publishScheduleMaterialization` (~1.053 chamadas/dia, ~1 s cada, é a espera de confirmação do RabbitMQ em `waitForConfirms`; canal compartilhado com o publicador do outbox) e `schedule.tick` ainda mede o código antigo até o deploy.
 
 ### Varredura backend: endpoints lentos e SQL (Grafana)
 
