@@ -9,6 +9,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import type { CreditCard } from "@/lib/api";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
+import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
 import { getLocalMonthKey } from "@/lib/date";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
@@ -121,7 +122,7 @@ export function CreditCardStatementBrowser({
 		>
 			<div className="min-w-0 shrink-0 space-y-4">
 				<DialogHeader>
-					<DialogTitle>Faturas de {card.accountName ?? "Cartão de crédito"}</DialogTitle>
+					<DialogTitle>Faturas de {getCreditCardDisplayName(card)}</DialogTitle>
 					<DialogDescription>
 						Selecione um mês para consultar os detalhes e as transações.
 					</DialogDescription>
