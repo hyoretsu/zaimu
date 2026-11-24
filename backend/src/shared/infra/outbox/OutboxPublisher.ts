@@ -46,8 +46,9 @@ export class OutboxPublisher {
 		return events.length;
 	}
 	/** @otel-ignore Scheduler lifetime is not an operation; each publication batch has its own budget. */
-	async run(pollIntervalMs = 500) {
+	async run(pollIntervalMs = 500, maxIdleIntervalMs = 2000) {
 		this.running = true;
+		let delay = pollIntervalMs;
 		let observedAt = 0;
 		while (this.running) {
 			if (enabled() && Date.now() - observedAt >= 15000) {
@@ -64,7 +65,15 @@ export class OutboxPublisher {
 				console.error("Outbox publish batch failed; retrying", error);
 				return 0;
 			});
-			if (count === 0) await Bun.sleep(pollIntervalMs);
+			// Idle polling backs off (doubling up to the cap) so an empty outbox stops claiming twice a second;
+			// any claimed work returns to the base interval.
+			if (count === 0) {
+				await Bun.sleep(delay);
+				delay = Math.min(
+					Math.max(delay * 2, pollIntervalMs),
+					Math.max(maxIdleIntervalMs, pollIntervalMs),
+				);
+			} else delay = pollIntervalMs;
 		}
 	}
 	stop() {
