@@ -47,6 +47,8 @@ export function parseInterCreditCardStatementText(text: string): CreditCardState
 		.replaceAll("\u0000", " ");
 	// PDF.js may place the Pix breakdown between its description and amount.
 	text = text.replace(/\nPrincipal[^\n]*\n[\t ]*(?=-[\t ]+R\$)/giu, "\t");
+	// Refinanced purchases ("PARCELAMENTO DE COMPRA") put the INTER beneficiary after the breakdown.
+	text = text.replace(/\nPrincipal[^\n]*\n[\t ]*INTER[\t ]+(?=R\$)/giu, "\t");
 	const dueDateMatch = text.match(/(?:Data\s+de\s+)?Vencimento\s+(\d{2}\/\d{2}\/\d{4})/iu);
 	const dueDate = dueDateMatch ? parseFullDate(dueDateMatch[1]!) : undefined;
 	const statementDate = parseStatementDate(text);
