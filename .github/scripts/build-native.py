@@ -52,8 +52,13 @@ if updater:
     repository = os.environ["GITHUB_REPOSITORY"]
     manifest = f"updater-{variant or 'default'}.json"
     override["bundle"]["createUpdaterArtifacts"] = True
+    # Tried in order: the CDN mirror (works for private repositories) first, then the GitHub release.
+    endpoints = [f"https://github.com/{repository}/releases/latest/download/{manifest}"]
+    cdn_url = os.environ.get("VITE_CDN_URL", "").strip().rstrip("/")
+    if cdn_url:
+        endpoints.insert(0, f"{cdn_url}/updates/{variant or 'default'}/latest.json")
     override["plugins"] = {"updater": {
-        "endpoints": [f"https://github.com/{repository}/releases/latest/download/{manifest}"],
+        "endpoints": endpoints,
         "pubkey": updater_pubkey,
         "windows": {"installMode": "passive"}}}
 ci_config = Path(os.environ["RUNNER_TEMP"]) / "tauri-ci.json"

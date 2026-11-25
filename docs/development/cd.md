@@ -95,7 +95,17 @@ All variants share one tag, so no rolling release is required; a per-variant fil
 name keeps different brands apart. Only the repository's latest release is
 served, so prereleases (`v1.2.3-rc.1`) never update installed apps.
 
-The repository (or the endpoint) must be reachable without authentication.
+**Private repositories:** installed apps cannot read GitHub releases, so the release job can mirror
+payloads and manifests into the public media bucket. Set secrets `S3_ACCESS_KEY_ID` and
+`S3_SECRET_ACCESS_KEY` and variables `VITE_CDN_URL`, `S3_BUCKET`, `S3_ENDPOINT` and optionally
+`S3_PREFIX` (the same bucket the backend uses; the CDN serves the prefix root).
+`publish-updater-cdn.py` uploads `updates/<variant>/<version>/<payload>` and then
+`updates/<variant>/latest.json` (stable releases only; it skips with a notice when unconfigured).
+When `VITE_CDN_URL` is set, `build-native.py` lists the CDN manifest first and the GitHub one second;
+the updater tries endpoints in order, so public repositories keep working without any bucket. The
+signature protects integrity, so a public bucket is safe.
+
+Without the CDN mirror, the repository (or the endpoint) must be reachable without authentication.
 The version in `frontend/src-tauri/tauri.conf.json` must increase on every release:
 the updater only offers strictly higher versions. The `desktop-updater` capability
 (`frontend/src-tauri/capabilities/desktop-updater.json`) is desktop-only through
