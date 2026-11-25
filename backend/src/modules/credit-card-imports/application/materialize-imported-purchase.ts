@@ -4,6 +4,8 @@ import {
 	bookRefinancingLinks,
 	type CreditBook,
 	ensureBookStatement,
+	findRefinancingOriginals,
+	linkBookRefinancing,
 	moneyCents,
 	refinanceBookPurchase,
 	resizePurchaseCashback,
@@ -310,6 +312,16 @@ async function materializePurchaseInBook(
 		existing = book.purchases.find(p => !previousIds.has(p.id));
 		if (!existing) throw new HttpException("Não foi possível criar o reparcelamento", 409);
 		existing.externalId = input.externalId;
+	}
+	const refinancedBalance = importedRefinancing(input.description);
+	if (existing && duplicate && refinancedBalance) {
+		// The plan was approved before its original: associate it now when exactly one purchase fits the cancelled balance.
+		const links = bookRefinancingLinks(book).get(existing.id);
+		const originals = links?.refinancedFromPurchaseId
+			? []
+			: findRefinancingOriginals(book, existing.id, refinancedBalance);
+		if (originals.length === 1)
+			linkBookRefinancing(book, originals[0]!.id, existing.id, refinancedBalance);
 	}
 	const anticipated = importedAnticipation(input.description)?.map(item => ({
 		...item,

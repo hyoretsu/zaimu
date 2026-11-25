@@ -9,6 +9,8 @@ import {
 	creditBookPlan,
 	creditBookRewards,
 	ensureBookStatement,
+	findRefinancingOriginals,
+	linkBookRefinancing,
 	materializeBookInstallments,
 	moveBookPurchase,
 	newBookPurchase,
@@ -511,6 +513,40 @@ describe("normalized credit book", () => {
 		expect(book.installments.find(i => i.purchaseId === p.id && i.isSettled)?.settledByPurchaseId).toBe(
 			book.purchases.at(-1)!.id,
 		);
+	});
+	test("an existing plan can be linked afterwards to the purchase it replaced", () => {
+		const book = emptyBook();
+		const original = newBookPurchase(book, {
+			description: "Loja",
+			installments: 4,
+			purchaseDate: "2025-10-01",
+			tags: ["jogos"],
+			totalAmount: 400,
+		});
+		const plan = newBookPurchase(book, {
+			description: "PARCELAMENTO DE COMPRA",
+			installments: 2,
+			purchaseDate: "2025-11-09",
+			totalAmount: 210,
+		});
+		expect(findRefinancingOriginals(book, plan.id, 40_000).map(p => p.id)).toEqual([original.id]);
+		expect(findRefinancingOriginals(book, plan.id, 12_345)).toEqual([]);
+		expect(() => linkBookRefinancing(book, original.id, plan.id, 50_000)).toThrow(
+			"não correspondem ao saldo",
+		);
+		const result = linkBookRefinancing(book, original.id, plan.id, 40_000);
+		expect(result.settledAmount).toBe(400);
+		expect(plan).toMatchObject({
+			description: "Parcelamento - Loja",
+			refinancingFeeAmount: 0,
+			tags: ["jogos"],
+		});
+		expect(bookRefinancingLinks(book).get(plan.id)?.refinancedFromPurchaseId).toBe(original.id);
+		expect(
+			book.installments.filter(i => i.purchaseId === original.id && i.settledByPurchaseId === plan.id),
+		).toHaveLength(4);
+		expect(() => linkBookRefinancing(book, original.id, plan.id)).toThrow("já vinculado");
+		expect(() => linkBookRefinancing(book, plan.id, original.id)).toThrow();
 	});
 	test("single purchase can be refinanced with an explicit new total", () => {
 		const book = emptyBook();

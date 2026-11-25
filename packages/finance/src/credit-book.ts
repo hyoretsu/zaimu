@@ -1445,18 +1445,7 @@ export function refinanceBookPurchase(
 	assertDateKey(input.purchaseDate);
 	if (!Number.isInteger(input.installments) || input.installments < 1 || input.installments > 48)
 		throw new RangeError("Quantidade de parcelas inválida");
-	const ledger = replayCreditBook(book).statements;
-	const selected = creditBookEntries(book).filter(
-		row =>
-			row.purchaseId === source.id &&
-			!row.isRefund &&
-			!row.isStatementCharge &&
-			!row.isSettled &&
-			!row.isReimbursed &&
-			!row.settledByPurchaseId &&
-			!book.statements.find(s => s.id === row.statementId)?.isPaid &&
-			!ledger.find(s => s.id === row.statementId)?.isPaid,
-	);
+	const selected = refinanceableRows(book, source.id);
 	if (!selected.length) throw new RangeError("Não há parcelas disponíveis");
 	const settledCents = sumCents(
 		selected.map(row => moneyCents(row.installmentAmount, 0, book.card.currency)),
@@ -1476,6 +1465,36 @@ export function refinanceBookPurchase(
 		time: input.time ?? null,
 		totalAmount,
 	});
+	settleRowsByPurchase(book, source, selected, purchase.id);
+	if (input.sourceTime !== undefined) {
+		source.time = input.sourceTime;
+		source.updatedAt = new Date().toISOString();
+	}
+	return { settledAmount: settledCents / currencyScale(book.card.currency), totalAmount };
+}
+
+/** Installments of a purchase that a refinancing may still replace: still due, unpaid and unsettled. */
+function refinanceableRows(book: CreditBook, purchaseId: string) {
+	const ledger = replayCreditBook(book).statements;
+	return creditBookEntries(book).filter(
+		row =>
+			row.purchaseId === purchaseId &&
+			!row.isRefund &&
+			!row.isStatementCharge &&
+			!row.isSettled &&
+			!row.isReimbursed &&
+			!row.settledByPurchaseId &&
+			!book.statements.find(s => s.id === row.statementId)?.isPaid &&
+			!ledger.find(s => s.id === row.statementId)?.isPaid,
+	);
+}
+
+function settleRowsByPurchase(
+	book: CreditBook,
+	source: BookPurchase,
+	selected: ReturnType<typeof refinanceableRows>,
+	settledByPurchaseId: string,
+) {
 	for (const row of selected) {
 		let installment = book.installments.find(
 			item => item.purchaseId === source.id && item.number === row.currentInstallment,
@@ -1495,17 +1514,67 @@ export function refinanceBookPurchase(
 				number: row.currentInstallment,
 				occurrenceDate,
 				purchaseId: source.id,
-				settledByPurchaseId: purchase.id,
+				settledByPurchaseId,
 				statementId: statement.id,
 			};
 			book.installments.push(installment);
 		}
 		installment.isSettled = true;
-		installment.settledByPurchaseId = purchase.id;
+		installment.settledByPurchaseId = settledByPurchaseId;
 	}
-	if (input.sourceTime !== undefined) {
-		source.time = input.sourceTime;
-		source.updatedAt = new Date().toISOString();
-	}
-	return { settledAmount: settledCents / currencyScale(book.card.currency), totalAmount };
+}
+
+/**
+ * Links an existing plan to the purchase it replaced, compensating the original's still-due installments.
+ * `expectedBalanceCents` is the balance the bank reported cancelling; it must match within five cents.
+ */
+export function linkBookRefinancing(
+	book: CreditBook,
+	originalId: string,
+	planId: string,
+	expectedBalanceCents?: number,
+) {
+	const original = bookPurchase(book, originalId);
+	const plan = bookPurchase(book, planId);
+	if (original.id === plan.id) throw new RangeError("Uma compra não pode reparcelar a si mesma");
+	const links = bookRefinancingLinks(book);
+	if (links.get(plan.id)?.refinancedFromPurchaseId) throw new RangeError("Reparcelamento já vinculado");
+	if (links.get(plan.id)?.refinancingPurchaseIds.length)
+		throw new RangeError("Reparcelamento não pode ter reparcelamentos próprios");
+	if (links.get(original.id)?.refinancedFromPurchaseId)
+		throw new RangeError("Não é possível reparcelar um reparcelamento");
+	if (original.purchaseDate > plan.purchaseDate)
+		throw new RangeError("A compra original não pode ser posterior ao reparcelamento");
+	const selected = refinanceableRows(book, original.id);
+	if (!selected.length) throw new RangeError("Não há parcelas disponíveis");
+	const settledCents = sumCents(
+		selected.map(row => moneyCents(row.installmentAmount, 0, book.card.currency)),
+	);
+	if (expectedBalanceCents !== undefined && Math.abs(settledCents - expectedBalanceCents) > 5)
+		throw new RangeError("Parcelas da compra original não correspondem ao saldo reparcelado");
+	settleRowsByPurchase(book, original, selected, plan.id);
+	plan.description = `Parcelamento - ${original.description}`;
+	plan.tags = [...original.tags];
+	plan.refinancingFeeAmount =
+		Math.max(0, plan.totalAmountCents - settledCents) / currencyScale(book.card.currency);
+	plan.updatedAt = new Date().toISOString();
+	return { settledAmount: settledCents / currencyScale(book.card.currency) };
+}
+
+/** Purchases whose still-due installments sum to the balance a refinancing plan reports replacing. */
+export function findRefinancingOriginals(book: CreditBook, planId: string, balanceCents: number) {
+	const plan = bookPurchase(book, planId);
+	const links = bookRefinancingLinks(book);
+	return book.purchases.filter(candidate => {
+		if (candidate.id === plan.id || candidate.purchaseDate > plan.purchaseDate) return false;
+		if (links.get(candidate.id)?.refinancedFromPurchaseId) return false;
+		const rows = refinanceableRows(book, candidate.id);
+		return (
+			rows.length > 0 &&
+			Math.abs(
+				sumCents(rows.map(row => moneyCents(row.installmentAmount, 0, book.card.currency))) -
+					balanceCents,
+			) <= 5
+		);
+	});
 }
