@@ -23,8 +23,21 @@ export function importedAnticipation(description: string) {
 	return installments;
 }
 
+const refinancingMarker = /\s*\[\[refinanced:(\d+)\]\]$/u;
+
+/** Balance (in cents) of the original purchase a bank refinancing plan replaced, when the statement says so. */
+export function importedRefinancing(description: string) {
+	const cents = Number(description.match(refinancingMarker)?.[1]);
+	return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+export function withImportedRefinancing(description: string, amountCents: number) {
+	return `${withoutImportedAnticipation(description)} [[refinanced:${amountCents}]]`;
+}
+
+/** Strips every compact import marker (anticipation and refinancing) from a title. */
 export function withoutImportedAnticipation(description: string) {
-	return description.replace(marker, "");
+	return description.replace(marker, "").replace(refinancingMarker, "");
 }
 
 export function withImportedAnticipation(
@@ -39,9 +52,9 @@ export function hasCompleteImportedPlan(description: string, installments: numbe
 	const imported = importedAnticipation(description);
 	return Boolean(
 		Number.isInteger(installments) &&
-			installments >= 2 &&
-			imported?.length === installments &&
-			imported.every(item => item.number <= installments),
+		installments >= 2 &&
+		imported?.length === installments &&
+		imported.every(item => item.number <= installments),
 	);
 }
 

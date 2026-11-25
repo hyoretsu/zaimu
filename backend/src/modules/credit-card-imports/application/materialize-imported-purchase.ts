@@ -10,7 +10,11 @@ import {
 	synchronizeImportedStatementDates,
 } from "@zaimu/finance/credit-book";
 import { distributePurchaseCents, installmentOccurrenceDate } from "@zaimu/finance/credit-purchase";
-import { importedAnticipation, withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
+import {
+	importedAnticipation,
+	importedRefinancing,
+	withoutImportedAnticipation,
+} from "@zaimu/finance/imported-anticipation";
 import {
 	createRewardSnapshotLoader,
 	rewardSnapshot,
@@ -292,7 +296,10 @@ async function materializePurchaseInBook(
 	)
 		throw new HttpException("A compra original não pode ser posterior à antecipação", 400);
 	const refinancing =
-		existing && existing.installmentAmountsCents.length !== input.installments && !duplicate;
+		existing &&
+		!duplicate &&
+		(existing.installmentAmountsCents.length !== input.installments ||
+			importedRefinancing(input.description) !== null);
 	if (refinancing) {
 		const previousIds = new Set(book.purchases.map(p => p.id));
 		refinanceBookPurchase(book, existing!.id, {

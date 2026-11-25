@@ -2,6 +2,30 @@ import { describe, expect, test } from "bun:test";
 import { parseInterCreditCardStatementText } from "./inter-credit-card";
 
 describe("parseInterCreditCardStatementText", () => {
+	test("folds the credit that cancels an original purchase into its refinancing plan", () => {
+		const statement = parseInterCreditCardStatementText(`
+Data de Vencimento
+25/11/2025
+Despesas da fatura
+CARTÃO 2306****5248
+Data Movimentação Beneficiário Valor
+09 de nov. 2025 COMPRA PARCELADA INTER - + R$ 33,97
+09 de nov. 2025 PARCELAMENTO DE COMPRA (Parcela 01 de 04)
+Principal (R$ 7,60) + Juros (R$ 2,54)
+INTER \tR$ 10,14
+09 de nov. 2025 COMPRA PARCELADA INTER - + R$ 200,00
+09 de nov. 2025 COMPRA PARCELADA INTER - + R$ 9,99
+09 de nov. 2025 PARCELAMENTO DE COMPRA (Parcela 01 de 08)
+Principal (R$ 19,15) + Juros (R$ 14,98)
+INTER \tR$ 34,13
+`);
+		expect(statement.purchases.map(p => [p.description, p.installmentAmount])).toEqual([
+			["PARCELAMENTO DE COMPRA [[refinanced:3397]]", 10.14],
+			["COMPRA PARCELADA INTER", -9.99],
+			["PARCELAMENTO DE COMPRA [[refinanced:20000]]", 34.13],
+		]);
+	});
+
 	test("parses refinanced purchases whose breakdown sits between description and amount", () => {
 		const statement = parseInterCreditCardStatementText(`
 Data de Vencimento

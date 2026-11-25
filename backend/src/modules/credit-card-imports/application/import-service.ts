@@ -3,6 +3,7 @@ import { distributePurchaseCents } from "@zaimu/finance/credit-purchase";
 import { hasMatchingInstallmentSum } from "@zaimu/finance/credit-refund";
 import {
 	importedAnticipation,
+	importedRefinancing,
 	withImportedAnticipation,
 	withoutImportedAnticipation,
 } from "@zaimu/finance/imported-anticipation";
@@ -69,6 +70,29 @@ import { approveReviewedRefund } from "./refund-review";
 const importItemTagEntityType = "CREDIT_CARD_IMPORT_ITEM";
 const dateKey = (value: Date | string) => new Date(value).toISOString().slice(0, 10);
 
+/** A plan that replaced a cancelled purchase names the cancelled balance; the original's installments must sum to it. */
+function matchesRefinancedBalance(
+	item: { description: string; purchaseDate: Date | string },
+	candidate: {
+		id: string;
+		isSettled: boolean;
+		purchaseDate: Date | string;
+		settledByPurchaseId: null | string;
+	},
+	plans: Map<string, readonly number[]>,
+) {
+	const balance = importedRefinancing(item.description);
+	const plan = plans.get(candidate.id);
+	return Boolean(
+		balance &&
+		plan &&
+		!candidate.isSettled &&
+		!candidate.settledByPurchaseId &&
+		dateKey(candidate.purchaseDate) <= dateKey(item.purchaseDate) &&
+		hasMatchingInstallmentSum(plan, balance, 5),
+	);
+}
+
 export async function getPotentialDuplicates(
 	creditCardId: string,
 	items: Array<{
@@ -87,7 +111,8 @@ export async function getPotentialDuplicates(
 	const entries = await readCreditEntries(creditCardId);
 	const candidates = entries.filter(p => !p.parentId && !p.isRefund && !p.isStatementCharge);
 	const book =
-		entries[0] && items.some(item => importedAnticipation(item.description))
+		entries[0] &&
+		items.some(item => importedAnticipation(item.description) || importedRefinancing(item.description))
 			? await readCreditBook(entries[0].userId, creditCardId)
 			: undefined;
 	const plans = new Map(book?.purchases.map(p => [p.id, p.installmentAmountsCents]));
@@ -180,6 +205,7 @@ export async function getPotentialDuplicates(
 								candidate.installments === item.installments &&
 								dateKey(candidate.purchaseDate) === dateKey(item.purchaseDate)
 							: matchesExistingCreditPurchase(item, candidate, 1) ||
+								matchesRefinancedBalance(item, candidate, plans) ||
 								matchesPlaceholderOriginal(item, candidate) ||
 								(!candidate.isSettled &&
 									!candidate.settledByPurchaseId &&
