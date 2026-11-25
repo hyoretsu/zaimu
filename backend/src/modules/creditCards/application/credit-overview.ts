@@ -47,6 +47,36 @@ export interface CreditOverviewStatement {
 }
 
 /**
+ * Only the purchase columns the finance replay reads. Audited by removal in
+ * credit-overview-purchase-fields.integration.test.ts: fees, userId, currency, originalAmount,
+ * exchangeRate, storeName, time and updatedAt are never read and stay out of the payload.
+ */
+const purchaseColumns = [
+	"bookingCurrency",
+	"cashbackAccountId",
+	"cashbackAmount",
+	"cashbackCurrency",
+	"cashbackYieldPeriod",
+	"cashbackYieldReferencePercentage",
+	"cashbackYieldReferenceRate",
+	"createdAt",
+	"creditCardId",
+	"description",
+	"externalId",
+	"feeAmount",
+	"feeDescription",
+	"id",
+	"purchaseDate",
+	"recurrenceId",
+	"recurrenceOccurrenceDate",
+	"refinancingFeeAmount",
+	"totalAmount",
+];
+export const creditOverviewPurchaseJson = `jsonb_build_object(${purchaseColumns
+	.map(column => `'${column}', purchase."${column}"`)
+	.join(", ")})`;
+
+/**
  * Binds `$1` to the viewer, `$2` to `view.ownerIds` (see `scopeValues`). Cards come from the scoped
  * accounts; every dependent row belongs to those cards, payments to the card owner.
  */
@@ -91,7 +121,7 @@ SELECT 'statement', jsonb_build_object(
 FROM "CreditCardStatement" statement
 JOIN visible_cards card ON card."id" = statement."creditCardId"
 UNION ALL
-SELECT 'purchase', to_jsonb(purchase) || jsonb_build_object(
+SELECT 'purchase', ${creditOverviewPurchaseJson} || jsonb_build_object(
   'installmentAmounts', plans."installmentAmounts", 'importedNumbers', COALESCE(plans."importedNumbers", '[]'::jsonb),
   'statementDates', plans."statementDates"
 )
