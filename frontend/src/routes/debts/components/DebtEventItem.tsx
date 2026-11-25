@@ -34,7 +34,7 @@ export function DebtEventItem({
 	const pending = useModalRecoveryStore(state => state.pending);
 	const installmentLabel = getDebtEventInstallmentLabel(event);
 	return (
-		<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border p-3">
+		<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border p-3 [contain-intrinsic-size:auto_96px] [content-visibility:auto]">
 			<div className="text-muted-foreground">
 				{event.kind === "PURCHASE" ? <LuShoppingCart /> : <LuWalletCards />}
 			</div>

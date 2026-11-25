@@ -31,7 +31,12 @@ export function LoanCard({
 		: `${loan.interestRate * 100}% p.m.`;
 
 	return (
-		<div className={cn("card space-y-4 p-4", ownerStripe(loan))}>
+		<div
+			className={cn(
+				"card space-y-4 p-4 [contain-intrinsic-size:auto_260px] [content-visibility:auto]",
+				ownerStripe(loan),
+			)}
+		>
 			{/* Header */}
 			<div className="flex items-center justify-between gap-3">
 				<div className="flex min-w-0 flex-1 items-center gap-3">

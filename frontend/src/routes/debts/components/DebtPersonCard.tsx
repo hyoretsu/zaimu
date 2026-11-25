@@ -129,7 +129,7 @@ export function DebtPersonCard({
 		</div>
 	);
 	return (
-		<article className="bg-card max-w-full min-w-0 overflow-x-clip rounded-2xl border p-4 shadow-sm">
+		<article className="bg-card max-w-full min-w-0 overflow-x-clip rounded-2xl border p-4 shadow-sm [contain-intrinsic-size:auto_120px] [content-visibility:auto]">
 			<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
 				<div className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-2xl">
 					<LuUsersRound />

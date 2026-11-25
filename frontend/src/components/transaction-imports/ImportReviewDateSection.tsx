@@ -31,7 +31,7 @@ export function ImportReviewDateSection({
 		<section className="space-y-2">
 			<div className="flex items-center justify-between gap-3">
 				<div className="min-w-0">
-					<h3 className="font-medium text-muted-foreground text-sm">{dateLabel}</h3>
+					<h3 className="text-muted-foreground text-sm font-medium">{dateLabel}</h3>
 					<p className="text-muted-foreground text-xs">{countLabel}</p>
 				</div>
 				<div className="flex shrink-0 items-center gap-2">
@@ -55,7 +55,11 @@ export function ImportReviewDateSection({
 								size="icon-sm"
 								variant="outline"
 							>
-								{collapsed ? <LuChevronDown aria-hidden="true" /> : <LuChevronUp aria-hidden="true" />}
+								{collapsed ? (
+									<LuChevronDown aria-hidden="true" />
+								) : (
+									<LuChevronUp aria-hidden="true" />
+								)}
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent>{actionLabel}</TooltipContent>
@@ -63,7 +67,9 @@ export function ImportReviewDateSection({
 				</div>
 			</div>
 			{collapsed ? null : (
-				<div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">{children}</div>
+				<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm [contain-intrinsic-size:auto_480px] [content-visibility:auto]">
+					{children}
+				</div>
 			)}
 		</section>
 	);

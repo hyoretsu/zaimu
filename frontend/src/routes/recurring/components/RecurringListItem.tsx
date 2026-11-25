@@ -6,6 +6,7 @@ import { AppBadge } from "@/components/ui/AppBadge";
 import type { Transaction } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
+import { cn } from "@/lib/utils";
 import { isRecurrenceEnded } from "./recurrence-dates";
 import { formatRecurrenceStartDate, getRecurrenceScheduleSummary } from "./recurrence-schedule";
 import type { RecurringListItemData } from "./types";
@@ -118,7 +119,10 @@ export function RecurringListItem({
 					{createCurrencyFormatter(item.recurrence?.currency ?? "BRL").format(item.amount)}
 				</p>
 			}
-			className={item.active ? undefined : "opacity-60"}
+			className={cn(
+				"[contain-intrinsic-size:auto_76px] [content-visibility:auto]",
+				!item.active && "opacity-60",
+			)}
 			deleting={deleting || toggling}
 			icon={
 				<div
