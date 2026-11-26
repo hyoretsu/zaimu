@@ -16,7 +16,7 @@ import {
 	assertBalanceAccountOwnership,
 	assertCreditCardOwnership,
 	assertNotCryptoAccount,
-} from "~/modules/auth";
+} from "~/modules/auth/ownership";
 import type { ViewContext } from "~/modules/auth/view-context";
 import { rewardSnapshot } from "~/modules/creditCards/application/cashback-snapshot";
 import { mutateCreditBook, newBookPurchase } from "~/modules/creditCards/application/normalized-credit-book";

@@ -209,7 +209,12 @@ JOIN visible_cards card ON card."id" = purchase."creditCardId"
 JOIN purchase_plans plans ON plans."purchaseId" = purchase."id"
 WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
 UNION ALL
-SELECT 'installment', to_jsonb(installment) || jsonb_build_object('creditCardId', purchase."creditCardId")
+SELECT 'installment', jsonb_build_object(
+  'amount', installment."amount", 'creditCardId', purchase."creditCardId", 'hasImportedAmount', installment."hasImportedAmount",
+  'id', installment."id", 'isSettled', installment."isSettled", 'number', installment."number",
+  'occurrenceDate', installment."occurrenceDate", 'purchaseId', installment."purchaseId",
+  'settledByPurchaseId', installment."settledByPurchaseId", 'statementId', installment."statementId"
+)
 FROM "CreditInstallmentRecord" installment
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = installment."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
