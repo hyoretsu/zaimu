@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { LuSearch, LuX } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
@@ -29,7 +29,12 @@ interface TransactionFiltersProps {
 	transactions: Transaction[];
 }
 
-export function TransactionFilters({ filters, onChange, onClear, transactions }: TransactionFiltersProps) {
+export const TransactionFilters = memo(function TransactionFilters({
+	filters,
+	onChange,
+	onClear,
+	transactions,
+}: TransactionFiltersProps) {
 	const isMobile = useMediaQuery("(max-width: 639px)");
 	const identity = useCacheIdentity();
 	const [accountsRequested, setAccountsRequested] = useState(false);
@@ -175,4 +180,4 @@ export function TransactionFilters({ filters, onChange, onClear, transactions }:
 			</div>
 		</FormSection>
 	);
-}
+});

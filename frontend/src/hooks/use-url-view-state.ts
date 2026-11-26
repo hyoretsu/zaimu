@@ -4,6 +4,7 @@ import {
 	type SetStateAction,
 	useCallback,
 	useEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -30,7 +31,11 @@ export function useUrlViewState<T>(
 			return lastHref.current;
 		},
 	);
-	const urlValue = readViewState(href, key, fallback, schema, fields);
+	// Parsed once per URL so consumers get a referentially stable value between unrelated renders.
+	const urlValue = useMemo(
+		() => readViewState(href, key, fallback, schema, fields),
+		[fallback, fields, href, key, schema],
+	);
 	// Optimistic value shown immediately; the URL write is deferred so the toggle paints before routing runs.
 	const [pending, setPending] = useState<{ baseHref: string; value: T } | null>(null);
 	const value = pending && pending.baseHref === href ? pending.value : urlValue;
