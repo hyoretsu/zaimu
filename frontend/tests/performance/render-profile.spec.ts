@@ -167,7 +167,7 @@ const measure = async (page: Page, label: string, action: () => Promise<void>, r
 	results.push({
 		label,
 		...profile,
-		components: profile.components.slice(0, 14),
+		components: profile.components.slice(0, 40),
 		triggers: profile.triggers.slice(0, 10),
 	});
 };
@@ -195,6 +195,13 @@ test("React commits and component renders on transactions and dashboard (guest, 
 			JSON.stringify({ state: { guestId: "guest_render_profile", isGuestMode: true }, version: 0 }),
 		),
 	);
+	// Optional visual evidence: RENDER_PROFILE_VIEWPORT=390x844 RENDER_PROFILE_SCREENSHOTS=/tmp/dir
+	const viewport = process.env.RENDER_PROFILE_VIEWPORT?.split("x").map(Number);
+	if (viewport?.length === 2) await page.setViewportSize({ height: viewport[1]!, width: viewport[0]! });
+	const screenshots = process.env.RENDER_PROFILE_SCREENSHOTS;
+	const shot = async (name: string) => {
+		if (screenshots) await page.screenshot({ path: `${screenshots}/${name}.png` });
+	};
 	await page.clock.setFixedTime(new Date("2026-10-04T12:00:00-03:00"));
 	await page.goto("/settings");
 	await expect(page.getByRole("heading", { exact: true, name: "Ajustes" })).toBeVisible();
@@ -207,6 +214,7 @@ test("React commits and component renders on transactions and dashboard (guest, 
 	await expect(page.getByRole("heading", { exact: true, name: "Transações" })).toBeVisible();
 	await expect(page.locator(".animate-pulse")).toHaveCount(0);
 	await page.waitForTimeout(800);
+	await shot("transactions-initial");
 	await measure(
 		page,
 		"transactions: scroll loads more pages",
@@ -221,6 +229,7 @@ test("React commits and component renders on transactions and dashboard (guest, 
 		results,
 	);
 	await page.evaluate(() => window.scrollTo(0, 0));
+	await shot("transactions-after-scroll");
 	await measure(
 		page,
 		"transactions: open and close create dialog",
@@ -269,6 +278,7 @@ test("React commits and component renders on transactions and dashboard (guest, 
 	});
 	await expect(page.locator(".animate-pulse")).toHaveCount(0);
 	await page.waitForTimeout(800);
+	await shot("dashboard");
 	await measure(
 		page,
 		"dashboard: idle 2 s",
