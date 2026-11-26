@@ -5,7 +5,10 @@ import { max, min } from "date-fns";
 import { cashbackReversalsSql } from "~/modules/accounts/application/cashback-reversals-sql";
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
-import { replayOverviewStatements as replayDashboardStatements } from "~/modules/creditCards/application/credit-overview";
+import {
+	creditOverviewPurchaseJson,
+	replayOverviewStatements as replayDashboardStatements,
+} from "~/modules/creditCards/application/credit-overview";
 import { projectedYieldContext } from "~/modules/reference-rates/application/projected-yield-context";
 import {
 	accessSql,
@@ -200,7 +203,7 @@ SELECT 'statement', jsonb_build_object(
 FROM "CreditCardStatement" statement
 JOIN visible_cards card ON card."id" = statement."creditCardId"
 UNION ALL
-SELECT 'purchase', to_jsonb(purchase) || jsonb_build_object(
+SELECT 'purchase', ${creditOverviewPurchaseJson} || jsonb_build_object(
   'installmentAmounts', plans."installmentAmounts", 'importedNumbers', COALESCE(plans."importedNumbers", '[]'::jsonb),
   'statementDates', plans."statementDates"
 )
