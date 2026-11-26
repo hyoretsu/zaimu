@@ -20,6 +20,7 @@
 		"test:loan-comparison": "playwright test --config playwright.loan-comparison.config.ts",
 		"test:open-finance": "playwright test --config playwright.open-finance.config.ts",
 		"check-types": "bun check -b",
+		"performance:render": "playwright test --config playwright.render-profile.config.ts",
 		"performance:test": "playwright test --config playwright.performance.config.ts",
 		"generate": "bun scripts/generate-sdk.ts"
 	},

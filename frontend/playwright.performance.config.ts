@@ -5,6 +5,7 @@ export default defineConfig({
 	outputDir: "/tmp/zaimu-browser-performance",
 	reporter: [["list"], ["json", { outputFile: "/tmp/zaimu-browser-performance/result.json" }]],
 	testDir: "./tests/performance",
+	testIgnore: "**/render-profile.spec.ts",
 	timeout: 1200000,
 	use: {
 		actionTimeout: 15000,
