@@ -5,7 +5,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { HiPlus } from "react-icons/hi2";
 import { LuArrowLeftRight, LuEye, LuFileUp } from "react-icons/lu";
 import { PendingNotices } from "@/components/pending-notices";
@@ -43,6 +43,7 @@ import { uniqueTransactions } from "@/routes/transactions/-unique-transactions";
 import { TransactionFilters } from "@/routes/transactions/components";
 import { showToast } from "@/stores";
 
+const noTransferSuggestions: Awaited<ReturnType<typeof dataService.transactions.getTransferSuggestions>> = [];
 const transactionsPageSize = 50;
 const searchResultsPageSize = 10;
 interface TransactionsPageParam extends TransactionQueryFilters {
@@ -114,7 +115,10 @@ export function TransactionsPage() {
 		filters.source !== "CREDIT_CARD" &&
 		filters.tag === "all" &&
 		(!filters.search || "rendimento".includes(filters.search.trim().toLocaleLowerCase("pt-BR")));
-	const transactionDays = transactionsQuery.data?.pages.flatMap(page => page.days) ?? [];
+	const transactionDays = useMemo(
+		() => transactionsQuery.data?.pages.flatMap(page => page.days) ?? [],
+		[transactionsQuery.data],
+	);
 	const transactionQueryFilters = toTransactionQueryFilters(filters);
 	const yieldFilters = {
 		endDate: filters.dateRange.endDate || undefined,
@@ -166,7 +170,10 @@ export function TransactionsPage() {
 			return false;
 		return true;
 	});
-	const transactions = uniqueTransactions(transactionDays.map(day => day.transactions));
+	const transactions = useMemo(
+		() => uniqueTransactions(transactionDays.map(day => day.transactions)),
+		[transactionDays],
+	);
 	const hasActiveFilters = countActiveTransactionFilters(filters) > 0;
 	const creditCardsQuery = useQuery({
 		enabled: identity !== null && editingPurchase !== null,
@@ -179,7 +186,7 @@ export function TransactionsPage() {
 		queryFn: () => dataService.transactions.getTransferSuggestions(),
 		queryKey: [...queryKeys.transactions.list(identity!, {}), "transfer-suggestions"],
 	});
-	const visibleTransferSuggestions = transferSuggestionsQuery.data ?? [];
+	const visibleTransferSuggestions = transferSuggestionsQuery.data ?? noTransferSuggestions;
 	const acceptTransferSuggestion = useMutation({
 		meta: { cacheOperations: ["transaction"] },
 		mutationFn: ({ counterpart, transaction }: { counterpart: Transaction; transaction: Transaction }) =>
@@ -201,11 +208,15 @@ export function TransactionsPage() {
 		},
 	});
 
-	const dailyEndingBalances = new Map(
-		transactionDays.map(day => [
-			day.date,
-			day.endingBalances ?? [{ amount: day.endingBalance, currency: "BRL" }],
-		]),
+	const dailyEndingBalances = useMemo(
+		() =>
+			new Map(
+				transactionDays.map(day => [
+					day.date,
+					day.endingBalances ?? [{ amount: day.endingBalance, currency: "BRL" }],
+				]),
+			),
+		[transactionDays],
 	);
 	const removeYield = useMutation({
 		meta: { cacheOperations: ["yield"] },
@@ -332,6 +343,42 @@ export function TransactionsPage() {
 		},
 	});
 
+	// Stable identities keep the memoized statement rows from re-rendering on unrelated page state.
+	const { mutate: removeTransaction } = remove;
+	const { mutate: removePurchaseTransaction } = removePurchase;
+	const handleDeleteTransaction = useCallback(
+		(transaction: Transaction) => {
+			if (transaction.source === "CREDIT_CARD") removePurchaseTransaction(transaction);
+			else removeTransaction(transaction.id);
+		},
+		[removePurchaseTransaction, removeTransaction],
+	);
+	const handleEditTransaction = useCallback((transaction: Transaction) => {
+		if (transaction.source === "CREDIT_CARD")
+			if (transaction.isRefund) setRefundingPurchase(transaction);
+			else setEditingPurchase(transaction);
+		else setEditingTransaction(transaction);
+	}, []);
+	const clearFilters = useCallback(() => setFilters(initialTransactionFilters), [setFilters]);
+	const suggestedTransactionIds = useMemo(
+		() => new Set(visibleTransferSuggestions.flatMap(item => [item.transaction.id, item.counterpart.id])),
+		[visibleTransferSuggestions],
+	);
+	const renderTransactionMetadata = useCallback(
+		(transaction: Transaction) =>
+			suggestedTransactionIds.has(transaction.id) ? (
+				<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+					<span className="text-primary inline-flex items-center gap-1">
+						<LuArrowLeftRight /> Transferência sugerida
+					</span>
+					{formatLocalTime(transaction.time) ? (
+						<span className="text-muted-foreground">{formatLocalTime(transaction.time)}</span>
+					) : null}
+				</div>
+			) : undefined,
+		[suggestedTransactionIds],
+	);
+
 	return (
 		<PageContainer className="space-y-6">
 			<PageHeader
@@ -397,7 +444,7 @@ export function TransactionsPage() {
 			<TransactionFilters
 				filters={filters}
 				onChange={setFilters}
-				onClear={() => setFilters(initialTransactionFilters)}
+				onClear={clearFilters}
 				transactions={transactions}
 			/>
 
@@ -420,18 +467,9 @@ export function TransactionsPage() {
 				isFetchingMoreTransactions={transactionsQuery.isFetchingNextPage}
 				isFetchingMoreYields={yieldsQuery.isFetchingNextPage}
 				isPending={transactionsQuery.isPending || (yieldsMatchFilters && yieldsQuery.isPending)}
-				onDeleteTransaction={transaction => {
-					if (transaction.source === "CREDIT_CARD") removePurchase.mutate(transaction);
-					else remove.mutate(transaction.id);
-				}}
+				onDeleteTransaction={handleDeleteTransaction}
 				onDeleteYield={entry => removeYield.mutateAsync(entry)}
-				onEditTransaction={transaction =>
-					transaction.source === "CREDIT_CARD"
-						? transaction.isRefund
-							? setRefundingPurchase(transaction)
-							: setEditingPurchase(transaction)
-						: setEditingTransaction(transaction)
-				}
+				onEditTransaction={handleEditTransaction}
 				onEditYield={setEditingYield}
 				onLoadMoreTransactions={transactionsQuery.fetchNextPage}
 				onLoadMoreYields={yieldsQuery.fetchNextPage}
@@ -454,23 +492,7 @@ export function TransactionsPage() {
 						!yieldsQuery.isPending &&
 						!yieldsQuery.isFetchingNextPage)
 				}
-				transactionMetadata={transaction =>
-					visibleTransferSuggestions.some(
-						item =>
-							item.transaction.id === transaction.id || item.counterpart.id === transaction.id,
-					) ? (
-						<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-							<span className="text-primary inline-flex items-center gap-1">
-								<LuArrowLeftRight /> Transferência sugerida
-							</span>
-							{formatLocalTime(transaction.time) ? (
-								<span className="text-muted-foreground">
-									{formatLocalTime(transaction.time)}
-								</span>
-							) : null}
-						</div>
-					) : undefined
-				}
+				transactionMetadata={renderTransactionMetadata}
 				transactions={transactions}
 				yieldAccountNames={accountNames}
 				yieldEntries={yieldEntries}

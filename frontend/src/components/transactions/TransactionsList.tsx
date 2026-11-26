@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { HiArrowsRightLeft } from "react-icons/hi2";
 import { LuLoaderCircle } from "react-icons/lu";
-import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -12,9 +11,9 @@ import { statementPagination } from "@/lib/statement-pagination";
 import { groupTransactionsForDisplay } from "@/lib/transaction-display-groups";
 import { sortTransactionsByMostRecent } from "@/lib/transaction-sort";
 import { FinancialAccountYieldStatementItem } from "./FinancialAccountYieldStatementItem";
-import { TransactionDateHeader } from "./TransactionDateHeader";
-import { TransactionListItem } from "./TransactionListItem";
 import { TransactionsGroupToggle } from "./TransactionsGroupToggle";
+import { TransactionsListDayHeader } from "./TransactionsListDayHeader";
+import { TransactionsListRow } from "./TransactionsListRow";
 
 type TransactionDisplayEntry =
 	| {
@@ -144,20 +143,16 @@ export function TransactionsList({
 				/>
 			);
 		const transaction = entry.value;
-		const time = formatLocalTime(transaction.time);
 		return (
-			<TransactionListItem
-				deleting={isDeletingTransaction?.(transaction)}
+			<TransactionsListRow
+				deleting={isDeletingTransaction?.(transaction) ?? false}
 				key={entry.id}
-				metadataPrefix={
-					transactionMetadata?.(transaction) ??
-					(time ? <span className="text-muted-foreground text-xs">{time}</span> : undefined)
-				}
-				onDelete={() => onDeleteTransaction(transaction)}
-				onEdit={() => onEditTransaction(transaction)}
+				onDeleteTransaction={onDeleteTransaction}
+				onEditTransaction={onEditTransaction}
 				perspectiveAccountId={perspectiveAccountId}
 				showOwner={showOwner}
 				transaction={transaction}
+				transactionMetadata={transactionMetadata}
 			/>
 		);
 	};
@@ -260,16 +255,10 @@ export function TransactionsList({
 								data-testid="transaction-day"
 								key={date}
 							>
-								<TransactionDateHeader
+								<TransactionsListDayHeader
+									date={date}
 									dateLabel={dayLabel}
-									endingBalance={
-										dailyEndingBalances.has(date) ? (
-											<PreferredMoneyAmount
-												date={date}
-												values={dailyEndingBalances.get(date)!}
-											/>
-										) : undefined
-									}
+									endingBalances={dailyEndingBalances.get(date)}
 								/>
 								{entries.length === 0 ? (
 									<EmptyState
