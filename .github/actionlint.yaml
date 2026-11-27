@@ -1,0 +1,4 @@
+# actionlint predates GitHub's 1-vCPU hosted runner label.
+self-hosted-runner:
+  labels:
+    - ubuntu-slim

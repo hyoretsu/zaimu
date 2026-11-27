@@ -33,10 +33,13 @@ caches per service/variant. All images receive a full `sha-<commit>` tag;
 only the repository default branch receives `latest`.
 
 Workflow concurrency serializes publications per branch, without canceling a
-partially published run. GitHub keeps at most one running and one pending run
-per concurrency group; intermediate pending runs may be replaced. Do not rely on
-this queue to publish every intermediate commit. Pin deployed images by digest
-(printed in the job summary), not `latest`.
+partially published run (that would leave `latest` and the registry cache half
+updated). GitHub keeps at most one running and one pending run per concurrency
+group; intermediate pending runs are replaced, so `detect` diffs against the last
+successful push run instead of the previous push and no replaced commit's changes
+are lost. Pushes touching only docs, plans, observability or agent files skip the
+workflow (`paths-ignore`). Pin deployed images by digest (printed in the job
+summary), not `latest`.
 
 ## App builds and releases
 
@@ -124,8 +127,19 @@ GitHub bills Linux 1x, Windows 2x and macOS 10x. To spend the least:
   macOS, so there is no supported Linux path. Cost is limited instead by building only
   the published bundle (`--bundles dmg`), Rust/Bun caches and tag-only triggers.
 - Each build only bundles what is published; `CARGO_INCREMENTAL=0` keeps caches small.
-- Android also caches Gradle; CI cancels superseded PR runs, caches
-  the Postgres/Valkey/RabbitMQ test images.
+- Android also caches Gradle. CI cancels superseded PR runs (and build-only app
+  dispatches; publishing runs are never cancelled), caches the Postgres/Valkey/RabbitMQ
+  test images, installs dependencies while the images load, and only spawns the test
+  jobs that will run (`detect` plans the matrix).
+- **Planning and bookkeeping jobs run on `ubuntu-slim`** (1 vCPU, 5 GB, unprivileged
+  container, 15-minute limit, $0.002/min against $0.006 for `ubuntu-latest`; GitHub
+  rounds each job up to a whole minute): `detect`, `plan`, `release`, `summary`,
+  dashboards sync. Anything needing Docker, a privileged step or more than 15 minutes
+  stays on `ubuntu-latest`. `.github/actionlint.yaml` registers the label for older
+  `actionlint` releases.
+- Every job has `timeout-minutes`, and the shared `.github/actions/setup-bun` action
+  installs the pinned Bun, restores the package cache and optionally installs
+  dependencies. Third-party actions are pinned by commit SHA.
 - Docker images use a GHCR registry cache (`:buildcache`, `mode=max`) beside the GHA
   cache, so layers survive the 10 GB GitHub cache quota.
 

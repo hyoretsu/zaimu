@@ -3,6 +3,9 @@ name: CI
 on:
   pull_request:
 
+permissions:
+  contents: read
+
 # A newer push supersedes any run still in progress for the same PR.
 concurrency:
   group: ci-${{ github.event.pull_request.number }}
@@ -11,13 +14,15 @@ concurrency:
 jobs:
   detect:
     name: Detect affected
-    runs-on: ubuntu-latest
+    # Planning only: the 1-vCPU runner costs a third of ubuntu-latest and is plenty here.
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     outputs:
       tasks: ${{ steps.affected.outputs.tasks }}
       test-matrix: ${{ steps.test-matrix.outputs.matrix }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           # Need the base commit present to diff the PR against it.
           fetch-depth: 0
@@ -40,13 +45,14 @@ jobs:
     name: "${{ matrix.package }} / Build"
     needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         package: ${{ fromJSON(needs.detect.outputs.tasks)['build'] }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Build
         uses: hyoretsu/gh-actions/build@main
@@ -58,9 +64,10 @@ jobs:
     needs: detect
     if: contains(fromJSON(needs.detect.outputs.tasks)['build'], 'frontend')
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Build Android app (debug, unsigned)
         uses: hyoretsu/gh-actions/tauri-android-build@main
@@ -71,13 +78,14 @@ jobs:
     name: "${{ matrix.package }} / Type-check"
     needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         package: ${{ fromJSON(needs.detect.outputs.tasks)['check-types'] }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Check types
         uses: hyoretsu/gh-actions/check-types@main
@@ -89,53 +97,56 @@ jobs:
     name: "${{ matrix.package }} / ${{ matrix.category }} tests"
     needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.detect.outputs.test-matrix) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+        uses: ./.github/actions/setup-bun
         with:
-          bun-version-file: package.json
-
-      - name: Cache Bun packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Check shared runner types and failure regressions
-        if: matrix.package == 'backend' && matrix.category == 'unit'
-        run: |
-          bun check --project scripts/tsconfig.json
-          bun run test:runner
+          install: "false"
 
       # Service images are cached as a tarball instead of being pulled on every job.
       - name: Restore service images
+        id: images
         if: matrix.category != 'unit'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/docker-images.tar
           key: docker-images-postgres16-valkey-rabbitmq-v1
 
-      - name: Load or pull service images
-        if: matrix.category != 'unit'
+      # Dependency install and image preparation are independent: run them side by side.
+      - name: Install dependencies and prepare service images
+        env:
+          CATEGORY: ${{ matrix.category }}
+          IMAGES_CACHED: ${{ steps.images.outputs.cache-hit }}
         run: |
-          if [ -f ~/docker-images.tar ]; then
-            docker load -i ~/docker-images.tar
-          else
-            docker pull postgres:16 & docker pull valkey/valkey:latest & docker pull rabbitmq:latest & wait
-            docker save -o ~/docker-images.tar postgres:16 valkey/valkey:latest rabbitmq:latest
+          bun install --frozen-lockfile &
+          install_pid=$!
+          if [ "$CATEGORY" != "unit" ]; then
+            if [ "$IMAGES_CACHED" = "true" ]; then
+              docker load -i ~/docker-images.tar
+            else
+              pids=()
+              for image in postgres:16 valkey/valkey:latest rabbitmq:latest; do
+                docker pull "$image" & pids+=($!)
+              done
+              wait "${pids[@]}"
+              docker save -o ~/docker-images.tar postgres:16 valkey/valkey:latest rabbitmq:latest
+            fi
           fi
+          wait "$install_pid"
+
+      - name: Check shared runner types and failure regressions
+        if: matrix.package == 'backend' && matrix.category == 'unit'
+        run: |
+          bun check --project scripts/tsconfig.json
+          bun run test:runner
 
       - name: Run tests
         run: bun run --filter '${{ matrix.package }}' 'test:${{ matrix.category }}'

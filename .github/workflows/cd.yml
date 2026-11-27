@@ -3,6 +3,16 @@ name: CD - images
 on:
   push:
     branches: [main]
+    # A push touching only these paths cannot change an image: skip the run entirely.
+    paths-ignore:
+      - "**/*.md"
+      - docs/**
+      - plans/**
+      - observability/**
+      - .agents/**
+      - .claude/**
+      - .codex/**
+      - .serena/**
   workflow_dispatch:
     inputs:
       target:
@@ -14,37 +24,46 @@ on:
 permissions:
   contents: read
 
-# Finish the current publication before starting another on the same branch.
-# Do not cancel a run midway through updating mutable image tags.
+# Finish the current publication before starting another on the same branch: cancelling a
+# run midway would leave the mutable `latest` tag and the registry cache half-updated.
+# Pushes that arrive meanwhile collapse into one pending run, and `detect` diffs against the
+# last successful run, so no commit's changes are skipped by the collapse.
 concurrency:
   group: cd-images-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   detect:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Planning only: the 1-vCPU runner costs a third of ubuntu-latest.
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - uses: ./.github/actions/setup-bun
         with:
-          bun-version-file: package.json
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-      - run: bun install --frozen-lockfile --ignore-scripts
+          ignore-scripts: "true"
+      # Diff against the last commit a run of this workflow completed for, not just the
+      # previous push: runs superseded while queued would otherwise lose their changes.
+      # No usable base (first run, rewritten history) plans every package.
       - name: Compute affected packages
         id: affected
         env:
-          BASE_SHA: ${{ github.event.before }}
-        run: echo "tasks=$(bun scripts/affected-packages.ts "$BASE_SHA" build)" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_BEFORE: ${{ github.event.before }}
+        run: |
+          base=$(gh run list --workflow "$GITHUB_WORKFLOW" --branch "$GITHUB_REF_NAME" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+          base=${base:-$EVENT_BEFORE}
+          if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base=
+          fi
+          echo "tasks=$(bun scripts/affected-packages.ts "$base" build)" >> "$GITHUB_OUTPUT"
       - name: Plan image matrix
         id: plan
         env:
