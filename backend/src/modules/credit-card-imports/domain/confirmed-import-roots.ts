@@ -1,7 +1,7 @@
 import { statementEntryKind } from "@zaimu/finance/credit-card";
 import { importedAnticipation } from "@zaimu/finance/imported-anticipation";
+import type { CreditCardStatementPurchase } from "@zaimu/finance/statement-parsing/credit-card-statement";
 import { matchesExistingCreditPurchase } from "./credit-card-import-reconciliation";
-import type { CreditCardStatementPurchase } from "./credit-card-statement";
 import { uniquePurchaseMatches } from "./unique-purchase-matches";
 
 type ConfirmedEntry = Parameters<typeof matchesExistingCreditPurchase>[1] & {

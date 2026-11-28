@@ -4,7 +4,10 @@ import { parseCreditCardStatementText } from "./credit-card-statement-parser";
 
 for (const layout of ["legacy", "current"] as const) {
 	test(`reads Will Bank ${layout} invoice`, () => {
-		const text = readFileSync(new URL(`./tests/fixtures/will-bank-${layout}.txt`, import.meta.url), "utf8");
+		const text = readFileSync(
+			new URL(`./tests/fixtures/will-bank-${layout}.txt`, import.meta.url),
+			"utf8",
+		);
 		const result = parseCreditCardStatementText(text, "WILL_BANK");
 		expect(result.dueDate).toBe(layout === "legacy" ? "2025-07-25" : "2025-10-25");
 		expect(result.statementDate).toBe(layout === "legacy" ? undefined : "2025-10-22");

@@ -57,3 +57,36 @@ export const RefundImportReviewDTO = t.Object({
 export type RefundImportReviewDTO = typeof RefundImportReviewDTO.static;
 
 export const SavedRefundImportReviewReturn = t.Object({ refundReview: RefundImportReviewDTO });
+
+const statementDate = t.String({ format: "date" });
+export const ParsedStatementPurchaseDTO = t.Object({
+	currentInstallment: t.Integer({ maximum: 999, minimum: 1 }),
+	description: t.String({ maxLength: 500 }),
+	financingSourceIndex: t.Optional(t.Integer({ minimum: 0 })),
+	installmentAmount: t.Number(),
+	installments: t.Integer({ maximum: 999, minimum: 1 }),
+	placeholderOriginal: t.Optional(t.Boolean()),
+	purchaseDate: t.String({ maxLength: 40, minLength: 1 }),
+	statementPurchaseDate: t.Optional(t.String({ maxLength: 40 })),
+	totalAmount: t.Number(),
+});
+export const CreateParsedCreditCardImportBody = t.Object({
+	creditCardId: t.String({ maxLength: 36, minLength: 1 }),
+	fileName: t.String({ maxLength: 255, minLength: 1 }),
+	statement: t.Object({
+		dueDate: t.Optional(statementDate),
+		nextStatementDate: t.Optional(statementDate),
+		provider: t.Union([
+			t.Literal("MERCADO_PAGO"),
+			t.Literal("BRADESCO"),
+			t.Literal("INTER"),
+			t.Literal("NUBANK"),
+			t.Literal("PICPAY"),
+			t.Literal("WILL_BANK"),
+		]),
+		purchases: t.Array(ParsedStatementPurchaseDTO, { maxItems: 5000 }),
+		reportedPreviousBalance: t.Optional(t.Number()),
+		statementDate: t.Optional(statementDate),
+	}),
+	statementId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
+});

@@ -38,7 +38,9 @@ function parsePurchaseDate(day: number, monthName: string, statementDate: Date, 
 }
 
 export function parseNubankCreditCardStatementText(text: string): CreditCardStatement {
-	const dueDateMatch = text.match(/(?:Data\s+d[eo]\s+)?vencimento\s*:?\s*(\d{2}\s+[A-Za-zÀ-ÿ]{3}\s+\d{4})/iu);
+	const dueDateMatch = text.match(
+		/(?:Data\s+d[eo]\s+)?vencimento\s*:?\s*(\d{2}\s+[A-Za-zÀ-ÿ]{3}\s+\d{4})/iu,
+	);
 	const periodMatch = text.match(
 		/(?:Período\s+vigente:|Total\s+de\s+compras(?:\s+de\s+todos\s+os\s+cartões)?,)\s*\d{2}\s+[A-Za-zÀ-ÿ]{3}\s+a\s+(\d{2}\s+[A-Za-zÀ-ÿ]{3})/iu,
 	);

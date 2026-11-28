@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
-import type { CreditCardStatementPurchase } from "./credit-card-statement";
+import type { CreditCardStatementPurchase } from "@zaimu/finance/statement-parsing/credit-card-statement";
 
 const normalize = (value: string) =>
 	value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");

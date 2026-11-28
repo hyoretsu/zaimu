@@ -4,7 +4,6 @@ import { parseInterCreditCardStatementText } from "./inter-credit-card";
 import { parseMercadoPagoCreditCardStatementText } from "./mercado-pago-credit-card";
 import { parseNubankCreditCardStatementText } from "./nubank-credit-card";
 import { parsePicPayCreditCardStatementText } from "./picpay-credit-card";
-
 import { parseWillBankCreditCardStatementText } from "./will-bank-credit-card";
 
 const readers = [

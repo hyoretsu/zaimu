@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { calculateRefundEffects, matchingGenericRefundSource } from "@zaimu/finance/credit-refund";
 import { importedAnticipation, withImportedAnticipation } from "@zaimu/finance/imported-anticipation";
+import { parseBradescardCreditCardStatementText } from "@zaimu/finance/statement-parsing/bradescard-credit-card";
+import { parseBradescoCreditCardStatementText } from "@zaimu/finance/statement-parsing/bradesco-credit-card";
+import { parseInterCreditCardStatementText } from "@zaimu/finance/statement-parsing/inter-credit-card";
+import { parseMercadoPagoCreditCardStatementText } from "@zaimu/finance/statement-parsing/mercado-pago-credit-card";
+import { parseNubankCreditCardStatementText } from "@zaimu/finance/statement-parsing/nubank-credit-card";
+import { parsePicPayCreditCardStatementText } from "@zaimu/finance/statement-parsing/picpay-credit-card";
 import { combineAnticipationRefunds } from "../domain/anticipation-refunds";
-import { parseBradescardCreditCardStatementText } from "../domain/bradescard-credit-card";
-import { parseBradescoCreditCardStatementText } from "../domain/bradesco-credit-card";
 import { assignCreditCardPurchaseExternalIds } from "../domain/credit-card-import-identity";
-import { parseInterCreditCardStatementText } from "../domain/inter-credit-card";
-import { parseMercadoPagoCreditCardStatementText } from "../domain/mercado-pago-credit-card";
-import { parseNubankCreditCardStatementText } from "../domain/nubank-credit-card";
-import { parsePicPayCreditCardStatementText } from "../domain/picpay-credit-card";
 import { selectNewImportPurchases } from "../domain/select-new-import-purchases";
 
 const providers = [
@@ -100,11 +100,17 @@ for (const provider of providers)
 			if (sign === "-") amounts.push(currency ? "R$ 176,03 −" : "176,03 −");
 			for (const amount of amounts) {
 				const result = provider.parse(
-					provider.text.replace(creditLine, `${prefix}${provider.name === "Inter" ? " -" : ""} ${amount}`),
+					provider.text.replace(
+						creditLine,
+						`${prefix}${provider.name === "Inter" ? " -" : ""} ${amount}`,
+					),
 				);
 				expect(result.purchases).toHaveLength(2);
 				expect(result.purchases[1]).toMatchObject({
-					description: provider.name === "PicPay" ? "Reembolso - AMAZON BR SAO PAULO" : "AMAZON BR SAO PAULO",
+					description:
+						provider.name === "PicPay"
+							? "Reembolso - AMAZON BR SAO PAULO"
+							: "AMAZON BR SAO PAULO",
 					installmentAmount: -176.03,
 					totalAmount: -176.03,
 				});
@@ -137,7 +143,9 @@ for (const provider of providers)
 				};
 				const future = { ...original, id: "after", purchaseDate: "2026-05-01" };
 				expect(matchingGenericRefundSource(credit, [original, future])?.id).toBe("before");
-				expect(matchingGenericRefundSource(credit, [original, { ...original, id: "other" }])).toBeUndefined();
+				expect(
+					matchingGenericRefundSource(credit, [original, { ...original, id: "other" }]),
+				).toBeUndefined();
 			}
 		});
 		test("collapses anticipation and offsetting credit before duplicate filtering", () => {

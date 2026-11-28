@@ -1,8 +1,6 @@
-import { HttpException } from "~/shared/errors";
-import { loadPdfParser } from "~/shared/pdf-worker";
 import { parseBradescardCreditCardStatementText } from "./bradescard-credit-card";
 import { parseBradescoCreditCardStatementText } from "./bradesco-credit-card";
-import type { CreditCardImportProvider } from "./credit-card-statement";
+import type { CreditCardImportProvider, CreditCardStatement } from "./credit-card-statement";
 import {
 	type CreditCardStatementLayout,
 	selectCreditCardStatementLayout,
@@ -16,6 +14,7 @@ import { parseMercadoPagoCreditCardStatementText } from "./mercado-pago-credit-c
 import { normalizeMercadoPagoText } from "./mercado-pago-text";
 import { parseNubankCreditCardStatementText } from "./nubank-credit-card";
 import { parsePicPayCreditCardStatementText } from "./picpay-credit-card";
+import { StatementParseError } from "./statement-parse-error";
 import { statementPreviousBalance } from "./statement-previous-balance";
 import { parseWillBankCreditCardStatementText } from "./will-bank-credit-card";
 
@@ -88,18 +87,23 @@ export function nextStatementDateFromText(text: string) {
 				const date = `${year}-${month}-${day}`;
 				const parsed = new Date(`${date}T12:00:00Z`);
 				if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date)
-					throw new HttpException("Data de fechamento da próxima fatura inválida", 400);
+					throw new StatementParseError("Data de fechamento da próxima fatura inválida");
 				return date;
 			}),
 		),
 	);
-	if (dates.size > 1) throw new HttpException("Datas de fechamento da próxima fatura conflitantes", 400);
+	if (dates.size > 1) throw new StatementParseError("Datas de fechamento da próxima fatura conflitantes");
 	return [...dates][0];
 }
 
-export function parseCreditCardStatementText(text: string, provider: CreditCardImportProvider) {
+export type ParsedCreditCardStatement = CreditCardStatement & { reportedPreviousBalance?: number };
+
+export function parseCreditCardStatementText(
+	text: string,
+	provider: CreditCardImportProvider,
+): ParsedCreditCardStatement {
 	if (provider === "MERCADO_PAGO") text = normalizeMercadoPagoText(text);
-	if (!text.trim()) throw new HttpException("Não foi possível extrair texto do PDF", 400);
+	if (!text.trim()) throw new StatementParseError("Não foi possível extrair texto do PDF");
 	try {
 		const layout = selectCreditCardStatementLayout(text, provider, creditCardStatementLayouts);
 		return {
@@ -109,32 +113,8 @@ export function parseCreditCardStatementText(text: string, provider: CreditCardI
 		};
 	} catch (error) {
 		const detail = error instanceof Error ? ` Detalhe: ${error.message}` : "";
-		throw new HttpException(
+		throw new StatementParseError(
 			`Não foi possível ler a fatura para o banco selecionado. Verifique se o banco escolhido corresponde ao arquivo enviado e selecione o banco ou a fatura correta.${detail}`,
-			400,
 		);
-	}
-}
-
-export async function parseCreditCardStatementPdf(
-	data: ArrayBuffer,
-	provider: CreditCardImportProvider,
-	password?: string,
-) {
-	const { PDFParse } = await loadPdfParser();
-	const parser = new PDFParse({ data: new Uint8Array(data), password });
-	try {
-		const { text } = await parser.getText();
-		return parseCreditCardStatementText(text, provider);
-	} catch (error) {
-		if (error instanceof HttpException) throw error;
-		if (error instanceof Error && /password|senha/iu.test(error.message))
-			throw new HttpException("Informe a senha correta do PDF", 400);
-		throw new HttpException(
-			error instanceof Error ? error.message : "Não foi possível ler a fatura",
-			400,
-		);
-	} finally {
-		await parser.destroy();
 	}
 }

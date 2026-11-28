@@ -67,14 +67,21 @@ export function parseBradescoPurchases(text: string, transactionsSection: string
 			description: description.replace(/\s*\(\d{1,2}\/\d{1,2}\)\s*$/u, ""),
 			installmentAmount,
 			installments,
-			purchaseDate: inferPurchaseDate(Number(match[1]), Number(match[2]), referenceDate, currentInstallment),
+			purchaseDate: inferPurchaseDate(
+				Number(match[1]),
+				Number(match[2]),
+				referenceDate,
+				currentInstallment,
+			),
 			statementPurchaseDate: `${match[1]}/${match[2]}`,
 			totalAmount: Math.round(installmentAmount * installments * 100) / 100,
 		});
 	}
 	if (!purchases.length) throw new Error("Nenhuma compra foi encontrada na fatura");
 	return {
-		dueDate: dueDate ? dateKey(dueDate.getDate(), dueDate.getMonth() + 1, dueDate.getFullYear()) : undefined,
+		dueDate: dueDate
+			? dateKey(dueDate.getDate(), dueDate.getMonth() + 1, dueDate.getFullYear())
+			: undefined,
 		provider: "BRADESCO",
 		purchases: groupAnticipatedInstallments(purchases),
 		statementDate: statementDate

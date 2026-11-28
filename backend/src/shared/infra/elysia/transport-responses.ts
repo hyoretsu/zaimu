@@ -470,6 +470,7 @@ export const transportResponses = {
 		finished: t.Boolean(),
 	}),
 	"post /credit-card-imports/{}/items/{}/reconcile": contracts.CreditCardImportReturn,
+	"post /credit-card-imports/parsed": contracts.CreditCardImportCreateResultReturn,
 	"post /credit-cards/{}/payments": t.Object({
 		transaction: contracts.TransactionReturn,
 	}),

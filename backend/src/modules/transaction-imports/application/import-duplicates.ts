@@ -1,4 +1,4 @@
-import { isInvoicePayment } from "~/modules/credit-card-imports/domain/invoice-payment";
+import { isInvoicePayment } from "@zaimu/finance/statement-parsing/invoice-payment";
 import {
 	getDebtSplitInput,
 	type getDebtSplitReturn,

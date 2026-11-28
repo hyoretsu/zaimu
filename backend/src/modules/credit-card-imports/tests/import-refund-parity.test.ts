@@ -1,13 +1,13 @@
 import { expect, test } from "bun:test";
 import { importedAnticipation } from "@zaimu/finance/imported-anticipation";
+import { parseBradescardCreditCardStatementText } from "@zaimu/finance/statement-parsing/bradescard-credit-card";
+import { parseBradescoCreditCardStatementText } from "@zaimu/finance/statement-parsing/bradesco-credit-card";
+import { parseInterCreditCardStatementText } from "@zaimu/finance/statement-parsing/inter-credit-card";
+import { parseMercadoPagoCreditCardStatementText } from "@zaimu/finance/statement-parsing/mercado-pago-credit-card";
+import { parseNubankCreditCardStatementText } from "@zaimu/finance/statement-parsing/nubank-credit-card";
+import { parsePicPayCreditCardStatementText } from "@zaimu/finance/statement-parsing/picpay-credit-card";
+import { parseWillBankCreditCardStatementText } from "@zaimu/finance/statement-parsing/will-bank-credit-card";
 import { combineAnticipationRefunds } from "../domain/anticipation-refunds";
-import { parseBradescardCreditCardStatementText } from "../domain/bradescard-credit-card";
-import { parseBradescoCreditCardStatementText } from "../domain/bradesco-credit-card";
-import { parseInterCreditCardStatementText } from "../domain/inter-credit-card";
-import { parseMercadoPagoCreditCardStatementText } from "../domain/mercado-pago-credit-card";
-import { parseNubankCreditCardStatementText } from "../domain/nubank-credit-card";
-import { parsePicPayCreditCardStatementText } from "../domain/picpay-credit-card";
-import { parseWillBankCreditCardStatementText } from "../domain/will-bank-credit-card";
 
 const layouts = [
 	{
@@ -49,8 +49,7 @@ const layouts = [
 	{
 		credit: "04 SET Crédito concedido R$ 249,00",
 		footer: "",
-		header:
-			"Data de vencimento: 21 SET 2026\nPeríodo vigente: 15 AGO a 15 SET\nTRANSAÇÕES DE 15 AGO A 15 SET",
+		header: "Data de vencimento: 21 SET 2026\nPeríodo vigente: 15 AGO a 15 SET\nTRANSAÇÕES DE 15 AGO A 15 SET",
 		name: "Nubank",
 		parse: parseNubankCreditCardStatementText,
 		part: (n: number) => `08 AGO LOJA - Parcela ${n}/8 R$ 31,12`,

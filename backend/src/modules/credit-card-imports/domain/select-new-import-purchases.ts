@@ -1,5 +1,5 @@
 import { importedAnticipation } from "@zaimu/finance/imported-anticipation";
-import type { CreditCardStatementPurchase } from "./credit-card-statement";
+import type { CreditCardStatementPurchase } from "@zaimu/finance/statement-parsing/credit-card-statement";
 
 type IdentifiedPurchase = CreditCardStatementPurchase & {
 	externalId: string;
@@ -35,7 +35,8 @@ export function selectNewImportPurchases(
 			existingInstallments
 				.filter(
 					installment =>
-						(installment.id === rootId || installment.parentId === rootId) && installment.hasImportedAmount,
+						(installment.id === rootId || installment.parentId === rootId) &&
+						installment.hasImportedAmount,
 				)
 				.map(installment => installment.currentInstallment),
 		);

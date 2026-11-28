@@ -1,5 +1,5 @@
-import { HttpException } from "~/shared/errors";
 import type { CreditCardImportProvider, CreditCardStatement } from "./credit-card-statement";
+import { StatementParseError } from "./statement-parse-error";
 
 export interface CreditCardStatementLayout {
 	id: string;
@@ -15,10 +15,11 @@ export function selectCreditCardStatementLayout(
 	layouts: readonly CreditCardStatementLayout[],
 ) {
 	const providerLayouts = layouts.filter(layout => layout.provider === provider);
-	if (!providerLayouts.length) throw new HttpException("Instituição de cartão não suportada", 400);
+	if (!providerLayouts.length) throw new StatementParseError("Instituição de cartão não suportada");
 	const matches = providerLayouts.filter(layout => layout.matches(text));
-	if (!matches.length) throw new HttpException("Layout de fatura não reconhecido para esta instituição", 400);
+	if (!matches.length)
+		throw new StatementParseError("Layout de fatura não reconhecido para esta instituição");
 	if (matches.length > 1)
-		throw new HttpException("Não foi possível identificar um único layout para esta fatura", 400);
+		throw new StatementParseError("Não foi possível identificar um único layout para esta fatura");
 	return matches[0]!;
 }

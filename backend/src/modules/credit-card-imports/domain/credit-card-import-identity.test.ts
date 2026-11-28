@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { parsePicPayCreditCardStatementText } from "@zaimu/finance/statement-parsing/picpay-credit-card";
 import { assignCreditCardPurchaseExternalIds } from "./credit-card-import-identity";
-import { parsePicPayCreditCardStatementText } from "./picpay-credit-card";
 
 test("financed installments keep the same identity when the monthly IOF changes", () => {
 	const base = {

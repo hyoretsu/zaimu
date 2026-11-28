@@ -7,6 +7,7 @@ import {
 	withImportedAnticipation,
 	withoutImportedAnticipation,
 } from "@zaimu/finance/imported-anticipation";
+import { isInvoicePayment } from "@zaimu/finance/statement-parsing/invoice-payment";
 import { requireEditableOwner } from "~/modules/auth/ownership";
 import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
 import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
@@ -55,7 +56,6 @@ import { existingPurchaseImportValues } from "../domain/existing-purchase-import
 import { getFinancingSource, getFinancingTarget } from "../domain/financing-source-reference";
 import { readImportTaxes } from "../domain/import-purchase-taxes";
 import { importedInstallmentDates } from "../domain/imported-installment-dates";
-import { isInvoicePayment } from "../domain/invoice-payment";
 import {
 	includePendingPurchaseSources,
 	pendingPurchaseId,

@@ -34,7 +34,8 @@ export function normalizeMercadoPagoText(text: string) {
 	return text
 		.split("\n")
 		.map(line => {
-			if (line.includes("$9")) return line.replace(/./gu, character => characters[character] ?? character);
+			if (line.includes("$9"))
+				return line.replace(/./gu, character => characters[character] ?? character);
 			if (line.startsWith("+echamento da fatura")) return line.replace("+echamento", "Fechamento");
 			const next = line.match(/^Prx\.imo fechamento\s+(.+)$/u);
 			if (next)

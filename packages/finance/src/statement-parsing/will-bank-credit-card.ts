@@ -18,7 +18,10 @@ function legacyDate(value: string, reference: string, installment: number) {
 		const year = ref.getUTCFullYear() - ago;
 		const key = fullDate(`${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`);
 		const distance = (ref.getUTCFullYear() - year) * 12 + ref.getUTCMonth() - month! + 1;
-		return { key, score: Math.min(Math.abs(distance - installment), Math.abs(distance - installment + 1)) };
+		return {
+			key,
+			score: Math.min(Math.abs(distance - installment), Math.abs(distance - installment + 1)),
+		};
 	});
 	const selected = candidates.filter(c => c.key <= reference).toSorted((a, b) => a.score - b.score)[0];
 	if (!selected) throw new Error("Data da compra inválida");

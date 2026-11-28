@@ -3,6 +3,7 @@ import { statementEntryKind } from "@zaimu/finance/credit-card";
 import { distributePurchaseCents } from "@zaimu/finance/credit-purchase";
 import { hasMatchingInstallmentSum } from "@zaimu/finance/credit-refund";
 import { importedAnticipation, withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
+import type { ParsedCreditCardStatement } from "@zaimu/finance/statement-parsing/credit-card-statement-parser";
 import { format } from "date-fns";
 import { t } from "elysia";
 import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
@@ -19,7 +20,6 @@ import { db, executeStatement, queryRaw, queryRows, withRawTransaction } from "~
 import { combineAnticipationRefunds } from "../domain/anticipation-refunds";
 import { confirmedImportRoots } from "../domain/confirmed-import-roots";
 import { assignCreditCardPurchaseExternalIds } from "../domain/credit-card-import-identity";
-import { parseCreditCardStatementPdf } from "../domain/credit-card-statement-parser";
 import { existingImportRoots } from "../domain/existing-import-roots";
 import { existingPurchaseImportValues } from "../domain/existing-purchase-import-values";
 import { filterZeroValuePurchases } from "../domain/filter-zero-value-purchases";
@@ -31,6 +31,7 @@ import {
 } from "../domain/resolve-import-statement-dates";
 import { findPendingImport, selectNewImportPurchases } from "../domain/select-new-import-purchases";
 import { getImportReturn, markStatementAsFullySynced } from "./import-service";
+import { parseCreditCardStatementPdf } from "./parse-statement-pdf";
 
 const dateKey = (value: Date | string) => new Date(value).toISOString().slice(0, 10);
 const importItemTagEntityType = "CREDIT_CARD_IMPORT_ITEM";
@@ -62,6 +63,32 @@ export async function createUploadedCreditCardImport(
 	if (fileBytes.length < 5 || new TextDecoder().decode(fileBytes.slice(0, 5)) !== "%PDF-")
 		throw new HttpException("Envie um PDF válido", 400);
 	const parsedStatement = await parseCreditCardStatementPdf(fileBytes.buffer, body.provider, body.password);
+	return createParsedCreditCardImport(
+		userId,
+		{
+			creditCardId: body.creditCardId,
+			fileName: body.file.name,
+			statement: parsedStatement,
+			statementId: body.statementId,
+		},
+		guard,
+		complete,
+	);
+}
+
+/** Imports a statement already parsed on the client, so the PDF itself never reaches the server. */
+export async function createParsedCreditCardImport(
+	userId: string,
+	body: {
+		creditCardId: string;
+		fileName: string;
+		statement: ParsedCreditCardStatement;
+		statementId?: string;
+	},
+	guard?: () => Promise<void>,
+	complete?: (result: { importId: string | null; ignoredCount: number }) => Promise<void>,
+) {
+	const parsedStatement = body.statement;
 	return withRawTransaction(async () => {
 		await guard?.();
 		const result = await (async () => {
@@ -235,7 +262,7 @@ export async function createUploadedCreditCardImport(
 			const creditCardImport = await createCreditCardBatch({
 				creditCardId: body.creditCardId,
 				dueDate: new Date(`${statement.dueDate}T12:00:00`),
-				fileName: body.file.name.slice(0, 255),
+				fileName: body.fileName.slice(0, 255),
 				provider: statement.provider,
 				reportedPreviousBalance:
 					reportedPreviousBalance === undefined ? null : String(reportedPreviousBalance),

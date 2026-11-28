@@ -106,8 +106,10 @@ for (const fixture of [
 			result.purchases.reduce(
 				(sum, p) =>
 					sum +
-					(importedAnticipation(p.description)?.reduce((total, part) => total + part.amountCents, 0) ??
-						Math.round(p.installmentAmount * 100)),
+					(importedAnticipation(p.description)?.reduce(
+						(total, part) => total + part.amountCents,
+						0,
+					) ?? Math.round(p.installmentAmount * 100)),
 				0,
 			),
 		).toBe(fixture.cents);
@@ -120,14 +122,20 @@ for (const fixture of [
 				.every(p => p.installmentAmount < 0),
 		).toBe(true);
 		expect(
-			result.purchases.filter(p => /^Reversão/iu.test(p.description)).every(p => p.installmentAmount > 0),
+			result.purchases
+				.filter(p => /^Reversão/iu.test(p.description))
+				.every(p => p.installmentAmount > 0),
 		).toBe(true);
 		if (fixture.file === "2024-09") {
-			expect(result.purchases.find(p => p.description === 'IOF de "Spred"')?.installmentAmount).toBe(2.57);
+			expect(result.purchases.find(p => p.description === 'IOF de "Spred"')?.installmentAmount).toBe(
+				2.57,
+			);
 			expect(result.purchases.find(p => p.description === "Spred")?.installmentAmount).toBe(58.89);
 			expect(
 				result.purchases.find(
-					p => p.description === "Saldo adicionado na sua conta do Nubank" && p.currentInstallment === 3,
+					p =>
+						p.description === "Saldo adicionado na sua conta do Nubank" &&
+						p.currentInstallment === 3,
 				),
 			).toMatchObject({ installmentAmount: 98.5, installments: 5 });
 		}
