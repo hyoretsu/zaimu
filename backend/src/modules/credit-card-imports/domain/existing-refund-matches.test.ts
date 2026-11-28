@@ -46,3 +46,17 @@ test("bank identity takes precedence over matching manual refund", () => {
 		[item.id, identified],
 	]);
 });
+test("a refund credited later reconciles with the credit dated by its original purchase", () => {
+	const purchase = {
+		id: "purchase",
+		installmentAmountsCents: [1137, 1134, 1134, 1134, 1134],
+		purchaseDate: "2026-09-04",
+	};
+	const later = { ...refund, creditDate: "2026-10-15" };
+	expect(existingRefundMatches([{ ...item, installments: 5 }], [later], [purchase])).toEqual([
+		[item.id, later],
+	]);
+	expect(existingRefundMatches([{ ...item, installments: 3 }], [later], [purchase])).toEqual([]);
+	expect(existingRefundMatches([item], [later], [{ ...purchase, purchaseDate: "2026-09-01" }])).toEqual([]);
+	expect(existingRefundMatches([item], [{ ...later, creditDate: "2026-09-03" }], [purchase])).toEqual([]);
+});

@@ -9,6 +9,7 @@ export async function reconcileExistingRefunds(userId: string, importId: string,
 			"id",
 			"externalId",
 			"installmentAmount",
+			"installments",
 			"purchaseDate",
 			"reconciledCreditPurchaseId",
 			"refundReview",
@@ -23,7 +24,7 @@ export async function reconcileExistingRefunds(userId: string, importId: string,
 	);
 	if (!items.length) return;
 	const book = await readCreditBook(userId, cardId);
-	for (const [id, refund] of existingRefundMatches(items, book.refunds))
+	for (const [id, refund] of existingRefundMatches(items, book.refunds, book.purchases))
 		await executeStatement(
 			db.sql.public.CreditCardImportItem.update({
 				reconciledCreditPurchaseId: refund.purchaseId,
