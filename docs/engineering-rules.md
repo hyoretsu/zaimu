@@ -199,6 +199,15 @@ external/noncanonical paths and client-supplied operation credentials.
 Import row approvals use `completionGroup` in the shared background action runner.
 Keep row locks until grouped refresh finishes, aggregate final feedback, and retain
 individual failure recovery. Closing a dialog must not discard its queued actions.
+Credit card invoice PDFs are parsed on the device, never uploaded: the frontend reads the text
+with `pdf-parse` (PDF.js worker bundled from this origin, so it also works offline), runs the
+shared layouts from `@zaimu/finance/statement-parsing` and sends only the extracted purchases
+to `POST /credit-card-imports/parsed`. Files are parsed in parallel through
+`runConcurrently` (at most `statementParseConcurrency()` at once) while uploads stay sequential
+and in file order, because each import reconciles against the previous ones. Parsers are pure
+and must not import backend or browser APIs; the server PDF path (`parse-statement-pdf.ts`) only
+serves the queued `/credit-card-imports/batch` endpoint.
+
 PDF statement and invoice imports use dedicated multipart `/transaction-imports/batch` and
 `/credit-card-imports/batch` endpoints, not the JSON action queue. Each selected file
 is durably queued with its own outcome; workers bound processing concurrency and

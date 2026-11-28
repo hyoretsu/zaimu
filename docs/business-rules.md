@@ -394,7 +394,7 @@ O histórico de perfis do vínculo do usuário com a instituição determina o b
 
 ## Senha de PDF na importação
 
-A senha do PDF é sempre opcional na importação, independentemente da instituição. Arquivos sem proteção devem ser processados sem senha. Se o PDF estiver protegido, a leitura informa que é necessário fornecer a senha correta.
+Faturas de cartão em PDF são lidas no dispositivo do usuário: o arquivo e a senha do PDF não são enviados ao servidor, que recebe apenas as compras extraídas. A senha do PDF é sempre opcional na importação, independentemente da instituição. Arquivos sem proteção devem ser processados sem senha. Se o PDF estiver protegido, a leitura informa que é necessário fornecer a senha correta.
 
 ## Edição de compras sincronizadas
 

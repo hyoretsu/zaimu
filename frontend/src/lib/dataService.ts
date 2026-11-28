@@ -104,11 +104,11 @@ import {
 	patchTransactionImportsByIdItemsByItemId,
 	patchTransactionsById,
 	postBalanceAdjustments,
-	postCreditCardImports,
 	postCreditCardImportsByIdApprove,
 	postCreditCardImportsByIdItemsByItemIdApprove,
 	postCreditCardImportsByIdItemsByItemIdApproveRefund,
 	postCreditCardImportsByIdItemsByItemIdReconcile,
+	postCreditCardImportsParsed,
 	postCreditCardsByIdPayments,
 	postCreditCardsByIdPaymentSuggestionsConfirm,
 	postCreditCardsByIdPurchases,
@@ -159,7 +159,6 @@ import {
 } from "./account-assets";
 import {
 	deleteRecurringById,
-	getCreditCardImportsBatchByBatchId,
 	getCreditCardImportsById,
 	getCreditCardsByIdStatements,
 	getDashboard,
@@ -178,7 +177,6 @@ import {
 	getTransactionImportsById,
 	getTransactions,
 	patchRecurringById,
-	postCreditCardImportsBatch,
 	postRecurring,
 	postRecurringByIdAdvance,
 	postRecurringByIdReplay,
@@ -298,6 +296,8 @@ import {
 import { getCurrentCacheIdentity } from "./query-cache";
 import { projectGuestRecurrenceCreditBook } from "./recurrence-credit-projection";
 import { createRecurrenceService } from "./recurrence-service";
+import { importParsedCreditCardStatements } from "./statement-parsing/import-parsed-statements";
+import { parseStatementPdf } from "./statement-parsing/parse-statement-pdf";
 import { normalizeTag, validateTags } from "./tags";
 import { getTransactionSearchText, normalizeTransactionSearch } from "./transaction-search";
 import { sortTransactionsByMostRecent } from "./transaction-sort";
@@ -1424,10 +1424,11 @@ export const dataService = {
 			provider: CreditCardImport["provider"];
 		}): Promise<CreditCardImportCreateResult> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
-			const uploadFile = await prepareUploadFile(file);
 			if (provider === "MEUPLUGGY") throw new Error("Selecione um provedor de arquivo válido.");
-			return postCreditCardImports({
-				body: { creditCardId, file: uploadFile, password, provider, statementId },
+			// The PDF is read on this device; only the extracted purchases are sent.
+			const statement = await parseStatementPdf(file, provider, password);
+			return postCreditCardImportsParsed({
+				body: { creditCardId, fileName: file.name, statement, statementId },
 			}).then(result => result.data);
 		},
 
@@ -1440,30 +1441,9 @@ export const dataService = {
 			onProgress?: (progress: ImportProgress) => void;
 		}) {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar arquivos.");
-			const files = await Promise.all(data.files.map(file => prepareUploadFile(file)));
 			if (data.provider === "MEUPLUGGY") throw new Error("Selecione um provedor de arquivo válido.");
-			return resumeImportBatch(
-				`${getCurrentCacheIdentity()}:CreditCard:${data.creditCardId}:${data.files.map(file => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`,
-				() =>
-					postCreditCardImportsBatch({
-						body: {
-							creditCardId: data.creditCardId,
-							files,
-							password: data.password,
-							provider: data.provider as Exclude<typeof data.provider, "MEUPLUGGY">,
-							statementId: data.statementId,
-						},
-					}).then(result => result.data),
-				batchId =>
-					waitForImportBatch(
-						batchId,
-						() =>
-							getCreditCardImportsBatchByBatchId({ path: { batchId } }).then(
-								result => result.data,
-							),
-						data.onProgress,
-					),
-			);
+			// Known providers are parsed locally in parallel; no PDF is uploaded and no server queue is needed.
+			return importParsedCreditCardStatements({ ...data, provider: data.provider });
 		},
 		async delete(id: string): Promise<void> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
