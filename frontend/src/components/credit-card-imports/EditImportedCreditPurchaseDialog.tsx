@@ -268,6 +268,7 @@ export function EditImportedCreditPurchaseDialog({
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
 							tags={<TagPicker onValueChange={setTags} value={tags} />}
 							taxes={
+								!isStatementCharge &&
 								item.installments === 1 &&
 								item.installmentAmount > 0 &&
 								!item.taxes?.length && (
