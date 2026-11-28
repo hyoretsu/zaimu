@@ -156,3 +156,16 @@ Fechamento da fatura 15/10/2026
 Parcele a fatura`);
 	expect(statement.purchases.map(purchase => purchase.installmentAmount)).toEqual([-6, 100]);
 });
+
+test("keeps interest and fines listed among the movements as charges", () => {
+	const statement = parseMercadoPagoCreditCardStatementText(`Vence em 22/07/2024
+Movimentações na fatura
+22/06 Pagamento da fatura de junho/2024 R$ 781,02
+15/07 Juros de mora R$ 0,52
+15/07 Multas por atraso R$ 15,34
+Cartão Visa [************6467]
+15/07 IOF rotativo R$ 3,09
+15/07 Juros do rotativo R$ 8,80
+Parcele a fatura`);
+	expect(statement.purchases.map(purchase => purchase.installmentAmount)).toEqual([0.52, 15.34, 3.09, 8.8]);
+});

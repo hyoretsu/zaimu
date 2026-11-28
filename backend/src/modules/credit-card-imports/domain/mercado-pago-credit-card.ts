@@ -5,6 +5,8 @@ import { normalizeMercadoPagoText } from "./mercado-pago-text";
 import { statementMoney } from "./statement-money";
 
 const moneyToNumber = statementMoney;
+// Interest, fines, taxes and fees are charges even when listed among the movements.
+const chargeLabel = /^(?:juros|multas?|iof|tarifas?|anuidade|encargos?|seguro)\b/iu;
 const dateKey = (day: number, month: number, year: number) =>
 	`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
@@ -60,8 +62,8 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 	const purchases: CreditCardStatementPurchase[] = [];
 	for (const match of cardSection.matchAll(purchasePattern)) {
 		if (/^pagamento\b/iu.test(match[3]!.trim())) continue;
-		// Every non-payment movement listed before the card purchases is a credit, whatever its label.
-		const isMovementCredit = match.index < cardsOffset;
+		// Every non-payment, non-charge movement listed before the card purchases is a credit.
+		const isMovementCredit = match.index < cardsOffset && !chargeLabel.test(match[3]!.trim());
 		const installmentAmount = isMovementCredit
 			? -Math.abs(moneyToNumber(match[6]!))
 			: moneyToNumber(match[6]!);
