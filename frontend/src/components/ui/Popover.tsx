@@ -40,7 +40,6 @@ function PopoverContent({
 			)}
 			collisionPadding={16}
 			data-slot="popover-content"
-			hideWhenDetached
 			ref={node => {
 				popupRef(node);
 				placement.ref(node);
