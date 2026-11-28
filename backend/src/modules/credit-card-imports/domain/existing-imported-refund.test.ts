@@ -162,3 +162,27 @@ test("import approval rejects purchases after the refund and accepts the same da
 		purchase.id,
 	);
 });
+
+test("a refund booked after the purchase date is reused when the statement dates it by the purchase", () => {
+	const book = newBook();
+	const purchase = newBookPurchase(book, {
+		description: "Capinha",
+		installments: 5,
+		purchaseDate: "2026-09-29",
+		totalAmount: 56.73,
+	});
+	const manual = addBookRefund(book, purchase.id, {
+		amount: 56.73,
+		canceledInstallmentNumbers: [2, 3, 4, 5],
+		creditDate: "2026-10-15",
+	});
+	const approved = approveImportedRefund(book, purchase.id, {
+		amount: 56.73,
+		creditDate: "2026-09-29",
+		externalId: "bank-refund",
+	});
+	expect(approved.id).toBe(manual.id);
+	expect(book.refunds).toHaveLength(1);
+	expect(approved.externalId).toBe("bank-refund");
+	expect(approved.canceledInstallmentNumbers).toEqual([2, 3, 4, 5]);
+});
