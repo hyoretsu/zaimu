@@ -4,11 +4,12 @@ Sete problemas independentes agrupados em quatro frentes (cada uma em seu worktr
 
 ## Frente A — Notificações e convites de transferência (itens 1 e 4)
 
-- [ ] **A1** `GET /financial-institutions/notifications` (`InstitutionsController.ts:94`): o schema do payload não pode exigir `proposalId`. Tornar o payload uma união discriminada por `type` (`INSTITUTION_REVIEW` com `proposalId`; convite de compartilhamento; convite de transferência de conta) ou `proposalId` opcional, e garantir que um tipo desconhecido nunca derrube a lista inteira. Cobrir com teste de integração (convite + revisão na mesma lista).
-- [ ] **A2** Frontend: exibir os tipos de convite (compartilhamento e transferência) na lista, com ações aceitar/recusar quando já existirem endpoints; traduzir os tipos via `t()` com `defaultValue`.
-- [ ] **A3** Central de notificações (página/popover) com contador de não lidas no cabeçalho; marcar como lida.
-- [ ] **A4** Remetente de convite de transferência: listar convites enviados e permitir cancelar (endpoint de cancelamento se faltar, conforme `docs`: "Remetente pode cancelar"); banner/lista para o remetente além de `AccountTransferBanner.tsx`.
+- [x] **A1** `GET /financial-institutions/notifications` (`InstitutionsController.ts:94`): o schema do payload não pode exigir `proposalId`. Tornar o payload uma união discriminada por `type` (`INSTITUTION_REVIEW` com `proposalId`; convite de compartilhamento; convite de transferência de conta) ou `proposalId` opcional, e garantir que um tipo desconhecido nunca derrube a lista inteira. Cobrir com teste de integração (convite + revisão na mesma lista).
+- [x] **A2** Frontend: exibir os tipos de convite (compartilhamento e transferência) na lista, com ações aceitar/recusar quando já existirem endpoints; traduzir os tipos via `t()` com `defaultValue`.
+- [x] **A3** Central de notificações (página/popover) com contador de não lidas no cabeçalho; marcar como lida.
+- [x] **A4** Remetente de convite de transferência: listar convites enviados e permitir cancelar (endpoint de cancelamento se faltar, conforme `docs`: "Remetente pode cancelar"); banner/lista para o remetente além de `AccountTransferBanner.tsx`.
 - Skills: `backend-endpoint-sdk`, `tanstack-route-files`, `ui-screenshot-validation`. i18n em todos os locales.
+- Pendente: validação visual (desktop/mobile) da central de notificações e do banner do remetente; i18n não aplicável ainda (projeto sem `frontend/src/i18n`, textos em português como no restante da UI).
 
 ## Frente B — Pagamento que cobre vários períodos no sync de convidado (item 2)
 
