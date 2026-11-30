@@ -2,6 +2,8 @@ import { dataService } from "@/lib/dataService";
 
 /** A recurrence period the user picked inside a create/edit modal; saved together with the record. */
 export interface RecurrenceLinkSelection {
+	/** Reference period coarser than the schedule: the record settles every open occurrence inside it. */
+	coverUnit?: "WEEK" | "MONTH" | "YEAR";
 	date: string;
 	name: string;
 	recurrenceId: string;
@@ -31,11 +33,17 @@ export async function applyRecurrenceLink({
 	if (change === undefined) return;
 	const same =
 		change !== null &&
+		!change.coverUnit &&
 		current?.recurrenceId === change.recurrenceId &&
 		current.date?.slice(0, 10) === change.date;
 	if (same) return;
 	if (current?.recurrenceId)
 		await dataService.recurrences.disassociate(current.recurrenceId, { kind, recordId });
 	if (change)
-		await dataService.recurrences.associate(change.recurrenceId, { date: change.date, kind, recordId });
+		await dataService.recurrences.associate(change.recurrenceId, {
+			coverUnit: change.coverUnit,
+			date: change.date,
+			kind,
+			recordId,
+		});
 }

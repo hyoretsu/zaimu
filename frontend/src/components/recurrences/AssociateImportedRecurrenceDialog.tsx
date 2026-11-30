@@ -5,6 +5,8 @@ import type { Transaction } from "@/lib/api";
 const AssociateRecurrenceDialog = lazy(() => import("./AssociateRecurrenceDialog"));
 
 export interface PendingImportRecurrence {
+	/** Only set by create/edit modals; imports link a single occurrence. */
+	coverUnit?: "WEEK" | "MONTH" | "YEAR";
 	date: string;
 	name: string;
 	recurrenceId: string;

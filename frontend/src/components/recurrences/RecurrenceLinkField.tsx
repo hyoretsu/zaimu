@@ -92,6 +92,7 @@ export function RecurrenceLinkField({
 			{open && (
 				<Suspense fallback={null}>
 					<AssociateRecurrenceDialog
+						allowCover
 						deferredNote="O vínculo será gravado quando o lançamento for salvo. "
 						deferredToast="Recorrência definida. Salve o lançamento para gravar o vínculo."
 						initialDate={linked?.date ?? date}

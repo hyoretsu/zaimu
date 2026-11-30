@@ -34,6 +34,7 @@ const periodUnitOptions: { label: string; value: RecurrenceUnit }[] = [
 ];
 
 export default function AssociateRecurrenceDialog({
+	allowCover = false,
 	target,
 	onAssociate,
 	onAssociated,
@@ -43,6 +44,8 @@ export default function AssociateRecurrenceDialog({
 	deferredToast = "Recorrência definida. Aprove o item para salvar o vínculo.",
 	onOpenChange,
 }: {
+	/** Deferred links (modals) can reference a period coarser than the schedule; imports cannot. */
+	allowCover?: boolean;
 	deferredNote?: string;
 	deferredToast?: string;
 	initialRecurrenceId?: string;
@@ -71,7 +74,7 @@ export default function AssociateRecurrenceDialog({
 	const unit = (periodUnit || selected?.unit) as RecurrenceUnit | undefined;
 	// A reference coarser than the schedule (a month for a weekly recurrence) settles every occurrence inside it.
 	const coverUnit =
-		unit && selected && isCoarserRecurrenceUnit(unit, selected.unit)
+		(!onAssociate || allowCover) && unit && selected && isCoarserRecurrenceUnit(unit, selected.unit)
 			? (unit as "WEEK" | "MONTH" | "YEAR")
 			: undefined;
 	const mutation = useMutation({
@@ -80,6 +83,7 @@ export default function AssociateRecurrenceDialog({
 			if (!selected || !date) throw new Error("Selecione uma recorrência e o período da ocorrência.");
 			if (onAssociate)
 				return onAssociate({
+					coverUnit,
 					date,
 					name: selected.name,
 					preview: {
@@ -208,7 +212,7 @@ export default function AssociateRecurrenceDialog({
 										unit={unit}
 										value={date}
 									/>
-									{coverUnit && !onAssociate && (
+									{coverUnit && (
 										<p className="text-muted-foreground text-sm">
 											Este lançamento quitará todas as ocorrências em aberto deste
 											período.
