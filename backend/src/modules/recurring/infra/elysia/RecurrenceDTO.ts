@@ -92,6 +92,8 @@ export type AdvanceRecurrenceBody = typeof AdvanceRecurrenceBody.static;
 export const AdvanceRecurrenceReturn = t.Object({ created: t.Integer({ minimum: 0 }) });
 
 export const AssociateRecurrenceBody = t.Object({
+	/** Period a payment covers when coarser than the schedule unit: settles every occurrence scheduled in it. */
+	coverUnit: t.Optional(t.Union([t.Literal("WEEK"), t.Literal("MONTH"), t.Literal("YEAR")])),
 	date: t.String({ format: "date" }),
 	kind: t.Union([t.Literal("TRANSACTION"), t.Literal("PURCHASE")]),
 	recordId: t.String({ maxLength: 36, minLength: 1 }),

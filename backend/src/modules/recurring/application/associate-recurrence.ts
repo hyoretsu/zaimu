@@ -1,12 +1,16 @@
 import {
+	coveredRecurrenceDates,
+	isCoarserRecurrenceUnit,
 	type RecurrenceAssociationTarget,
 	recurrenceDateKey,
+	recurrencePeriodStart,
 	validateRecurrenceAssociation,
 } from "@zaimu/finance/recurrence";
 import { payLinkedLoans } from "~/modules/loans/application/loan-recurrence";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import type { AssociateRecurrenceBody, DisassociateRecurrenceBody } from "../infra/elysia/RecurrenceDTO";
+import { getRecurrencePeriodOccurrence } from "./recurrence-period-occurrence";
 import { getStoredRecurrence } from "./recurrences";
 
 async function getOccurrenceOnDate(recurrenceId: string, date: string) {
@@ -22,9 +26,26 @@ async function getOccurrenceOnDate(recurrenceId: string, date: string) {
 }
 
 /** Reserve the same key as materialization while keeping every existing financial reference. */
-export async function associateRecurrence(userId: string, id: string, input: AssociateRecurrenceBody) {
+export async function associateRecurrence(userId: string, id: string, body: AssociateRecurrenceBody) {
 	return withRawTransaction(async query => {
 		const recurrence = await getStoredRecurrence(userId, id, true);
+		let input = body;
+		// A payment referenced to a coarser period settles every still-open occurrence scheduled inside it.
+		let coveredDates: string[] = [];
+		if (body.coverUnit) {
+			if (!isCoarserRecurrenceUnit(body.coverUnit, recurrence.unit))
+				throw new HttpException(
+					"O período de referência deve ser maior que a periodicidade da recorrência.",
+					400,
+				);
+			const settled = new Set<string>();
+			for (const date of coveredRecurrenceDates(recurrence, body.coverUnit, body.date)) {
+				if (await getRecurrencePeriodOccurrence(recurrence, date))
+					settled.add(recurrencePeriodStart(recurrence.unit, date));
+			}
+			coveredDates = coveredRecurrenceDates(recurrence, body.coverUnit, body.date, settled);
+			input = { ...body, date: coveredDates[0] ?? body.date };
+		}
 		const purchase = input.kind === "PURCHASE";
 		if (purchase) {
 			// Same lock order as recurrence materialization and credit-book writers.
@@ -36,6 +57,17 @@ export async function associateRecurrence(userId: string, id: string, input: Ass
 			[input.recordId, userId],
 		);
 		if (!row) throw new HttpException("Lançamento não encontrado.", 404);
+		if (body.coverUnit && !coveredDates.length) {
+			// Replaying the same coverage is a no-op; anything else has no open occurrence left to settle.
+			if (
+				row.recurrenceId === id &&
+				row.recurrenceOccurrenceDate &&
+				recurrencePeriodStart(body.coverUnit, row.recurrenceOccurrenceDate) ===
+					recurrencePeriodStart(body.coverUnit, body.date)
+			)
+				return { success: true as const };
+			throw new HttpException("Todas as ocorrências deste período já foram processadas.", 409);
+		}
 		try {
 			validateRecurrenceAssociation(recurrence, { ...row, kind: input.kind }, input.date);
 		} catch (error) {
@@ -70,6 +102,12 @@ export async function associateRecurrence(userId: string, id: string, input: Ass
 			`UPDATE "${table}" SET "recurrenceId"=$1,"recurrenceOccurrenceDate"=$2,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=$3 AND "userId"=$4`,
 			[id, recurrenceDateKey(input.date), row.id, userId],
 		);
+		// Extra covered occurrences share the record; the first one stays its unique identity on the record itself.
+		for (const date of coveredDates.slice(1))
+			await query(
+				'INSERT INTO "RecurrenceOccurrence" ("recurrenceId","date","transactionId","purchaseId") VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING',
+				[id, date, purchase ? null : row.id, purchase ? row.id : null],
+			);
 		// Informational only: no occurrence is generated for the dates this moves the start across.
 		const occurrenceDate = recurrenceDateKey(input.date);
 		if (occurrenceDate < recurrence.startDate) {
