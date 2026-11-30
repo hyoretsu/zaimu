@@ -39,6 +39,7 @@ import { Route as AdminInstitutionsIndexRouteImport } from './routes/admin/insti
 import { Route as AdminNetworksIndexRouteImport } from './routes/admin/networks/index'
 import { Route as AdminTaxesIndexRouteImport } from './routes/admin/taxes/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
+import { Route as SettingsAccountIndexRouteImport } from './routes/settings/account/index'
 import { Route as SettingsOpenFinanceIndexRouteImport } from './routes/settings/open-finance/index'
 import { Route as SettingsSharingIndexRouteImport } from './routes/settings/sharing/index'
 
@@ -192,6 +193,11 @@ const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
   path: '/admin/users/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAccountIndexRoute = SettingsAccountIndexRouteImport.update({
+  id: '/account/',
+  path: '/account/',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsOpenFinanceIndexRoute =
   SettingsOpenFinanceIndexRouteImport.update({
     id: '/open-finance/',
@@ -235,6 +241,7 @@ export interface FileRoutesByFullPath {
   '/admin/networks/': typeof AdminNetworksIndexRoute
   '/admin/taxes/': typeof AdminTaxesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/settings/account/': typeof SettingsAccountIndexRoute
   '/settings/open-finance/': typeof SettingsOpenFinanceIndexRoute
   '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
@@ -267,6 +274,7 @@ export interface FileRoutesByTo {
   '/admin/networks': typeof AdminNetworksIndexRoute
   '/admin/taxes': typeof AdminTaxesIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/settings/account': typeof SettingsAccountIndexRoute
   '/settings/open-finance': typeof SettingsOpenFinanceIndexRoute
   '/settings/sharing': typeof SettingsSharingIndexRoute
 }
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/admin/networks/': typeof AdminNetworksIndexRoute
   '/admin/taxes/': typeof AdminTaxesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/settings/account/': typeof SettingsAccountIndexRoute
   '/settings/open-finance/': typeof SettingsOpenFinanceIndexRoute
   '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/admin/networks/'
     | '/admin/taxes/'
     | '/admin/users/'
+    | '/settings/account/'
     | '/settings/open-finance/'
     | '/settings/sharing/'
   fileRoutesByTo: FileRoutesByTo
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/admin/networks'
     | '/admin/taxes'
     | '/admin/users'
+    | '/settings/account'
     | '/settings/open-finance'
     | '/settings/sharing'
   id:
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/admin/networks/'
     | '/admin/taxes/'
     | '/admin/users/'
+    | '/settings/account/'
     | '/settings/open-finance/'
     | '/settings/sharing/'
   fileRoutesById: FileRoutesById
@@ -647,6 +659,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/account/': {
+      id: '/settings/account/'
+      path: '/account'
+      fullPath: '/settings/account/'
+      preLoaderRoute: typeof SettingsAccountIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/open-finance/': {
       id: '/settings/open-finance/'
       path: '/open-finance'
@@ -684,12 +703,14 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
 interface SettingsRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
+  SettingsAccountIndexRoute: typeof SettingsAccountIndexRoute
   SettingsOpenFinanceIndexRoute: typeof SettingsOpenFinanceIndexRoute
   SettingsSharingIndexRoute: typeof SettingsSharingIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
+  SettingsAccountIndexRoute: SettingsAccountIndexRoute,
   SettingsOpenFinanceIndexRoute: SettingsOpenFinanceIndexRoute,
   SettingsSharingIndexRoute: SettingsSharingIndexRoute,
 }

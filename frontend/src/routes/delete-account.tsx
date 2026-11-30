@@ -4,11 +4,13 @@ import { PublicPageLayout } from "@/components/layout/PublicPageLayout";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useAuthStore } from "@/stores";
 
 const deletionRequestHref =
 	"mailto:developer@hyoretsu.com?subject=Solicita%C3%A7%C3%A3o%20de%20exclus%C3%A3o%20de%20conta%20Zaimu";
 
 function DeleteAccountPage() {
+	const isAuthenticated = useAuthStore(state => state.isAuthenticated);
 	return (
 		<PublicPageLayout>
 			<article className="border-border/70 bg-card shadow-card rounded-3xl border p-6 sm:p-10">
@@ -25,18 +27,32 @@ function DeleteAccountPage() {
 					<div className="flex gap-3">
 						<LuMail className="text-primary mt-0.5 size-5 shrink-0" />
 						<div>
-							<h2 className="text-lg font-semibold">Como solicitar</h2>
+							<h2 className="text-lg font-semibold">Como excluir</h2>
 							<ol className="text-foreground/80 mt-3 list-decimal space-y-2 pl-5 leading-6">
-								<li>Envie a solicitação usando o e-mail vinculado à sua conta Zaimu.</li>
-								<li>Informe que deseja excluir sua conta.</li>
-								<li>Após confirmarmos sua identidade, processaremos a solicitação.</li>
+								<li>Entre na sua conta e abra Ajustes &gt; Minha conta.</li>
+								<li>Use a opção Excluir conta e confirme com sua senha.</li>
+								<li>
+									Sem acesso à conta? Envie a solicitação pelo e-mail vinculado a ela e
+									confirmaremos sua identidade.
+								</li>
 							</ol>
 						</div>
 					</div>
 					<ActionGroup className="ml-auto">
 						<Button asChild className="mt-5 sm:w-auto" variant="destructive">
+							{isAuthenticated ? (
+								<Link to="/settings/account">
+									Excluir minha conta agora <LuArrowRight />
+								</Link>
+							) : (
+								<Link to="/auth">
+									Entrar para excluir minha conta <LuArrowRight />
+								</Link>
+							)}
+						</Button>
+						<Button asChild className="mt-5 sm:w-auto" variant="outline">
 							<a href={deletionRequestHref}>
-								Solicitar exclusão por e-mail <LuArrowRight />
+								Solicitar por e-mail <LuMail />
 							</a>
 						</Button>
 					</ActionGroup>

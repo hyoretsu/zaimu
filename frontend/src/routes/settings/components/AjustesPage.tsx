@@ -3,7 +3,6 @@ import { useState } from "react";
 import {
 	HiArrowPath,
 	HiArrowRightOnRectangle,
-	HiBell,
 	HiCheck,
 	HiChevronRight,
 	HiCloudArrowUp,
@@ -24,6 +23,7 @@ import { CurrencySettings } from "./CurrencySettings";
 import { FinancialCoverageDialog } from "./FinancialCoverageDialog";
 import { InstitutionNotifications } from "./InstitutionNotifications";
 import { InvoicePaymentSettings } from "./InvoicePaymentSettings";
+import { PushNotificationsToggle } from "./PushNotificationsToggle";
 import { TimeFormatSettings } from "./TimeFormatSettings";
 import { TimeZoneSettings } from "./TimeZoneSettings";
 
@@ -42,7 +42,6 @@ export function AjustesPage() {
 	const navigate = useNavigate();
 	const { user, logout, isGuestMode, isAuthenticated } = useAuthStore();
 	const { mode, setMode, resolvedTheme } = useThemeStore();
-	const [notifications, setNotificações] = useState(true);
 	const [isSyncing, setIsSyncing] = useState(false);
 
 	const handleLogout = async () => {
@@ -93,13 +92,17 @@ export function AjustesPage() {
 					label: "Compartilhamento",
 				},
 				{
-					action: () => {},
+					action: () => {
+						void navigate({ to: "/settings/account" });
+					},
 					description: "Gerencie seus dados pessoais",
 					icon: HiUser,
 					label: "Perfil",
 				},
 				{
-					action: () => {},
+					action: () => {
+						void navigate({ to: "/settings/account" });
+					},
 					description: "Senha e autenticação",
 					icon: HiShieldCheck,
 					label: "Segurança",
@@ -110,10 +113,12 @@ export function AjustesPage() {
 		{
 			items: [
 				{
-					action: () => {},
-					description: "Encontre ajuda e respostas",
+					action: () => {
+						window.location.href = "mailto:developer@hyoretsu.com?subject=Ajuda%20Zaimu";
+					},
+					description: "Fale com o suporte por e-mail",
 					icon: HiQuestionMarkCircle,
-					label: "Help & FAQ",
+					label: "Ajuda e suporte",
 				},
 			],
 			title: "Suporte",
@@ -146,7 +151,12 @@ export function AjustesPage() {
 								</p>
 								<p className="text-foreground-secondary truncate text-sm">{user.email}</p>
 							</div>
-							<button className="icon-box-sm bg-primary-500/10 text-primary-500 hover:bg-primary-500/20 transition-colors">
+							<button
+								aria-label="Minha conta"
+								className="icon-box-sm bg-primary-500/10 text-primary-500 hover:bg-primary-500/20 cursor-pointer transition-colors"
+								onClick={() => void navigate({ to: "/settings/account" })}
+								type="button"
+							>
 								<HiChevronRight className="h-5 w-5" />
 							</button>
 						</div>
@@ -259,26 +269,7 @@ export function AjustesPage() {
 				{/* Notificações */}
 				<div className="animate-fade-in" style={{ animationDelay: "0.15s" }}>
 					<p className="section-header">Notificações</p>
-					<div className="card p-4">
-						<div className="flex items-center gap-4">
-							<div className="icon-box-sm bg-primary-500/10 text-primary-500">
-								<HiBell className="h-5 w-5" />
-							</div>
-							<div className="flex-1">
-								<p className="text-foreground font-semibold">Notificações push</p>
-								<p className="text-foreground-secondary text-sm">
-									Receba alertas e lembretes
-								</p>
-							</div>
-							<button
-								className="toggle"
-								data-checked={notifications}
-								onClick={() => setNotificações(!notifications)}
-							>
-								<span className="toggle-thumb" />
-							</button>
-						</div>
-					</div>
+					<PushNotificationsToggle />
 				</div>
 
 				{/* Ajustes Groups */}

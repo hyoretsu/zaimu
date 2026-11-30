@@ -24,9 +24,9 @@ Sete problemas independentes agrupados em quatro frentes (cada uma em seu worktr
 
 ## Frente D — Conta e configurações (itens 6 e 7)
 
-- [ ] **D1** Tela "Minha conta": editar nome, trocar senha, trocar e-mail, listar/revogar sessões, excluir conta (substituir o `mailto:` de `/delete-account` por fluxo real, mantendo a rota); acessível pelas Configurações.
-- [ ] **D2** Configurações: ligar "Perfil" e "Segurança" à tela de conta, "Help & FAQ" a um destino real (ou remover o controle), e o toggle "Notificações push" à API (persistir preferência, reverter em erro).
-- [ ] **D3** i18n em todos os locales; validação visual desktop/mobile.
+- [x] **D1** Tela "Minha conta": editar nome, trocar senha, trocar e-mail, listar/revogar sessões, excluir conta (substituir o `mailto:` de `/delete-account` por fluxo real, mantendo a rota); acessível pelas Configurações.
+- [x] **D2** Configurações: ligar "Perfil" e "Segurança" à tela de conta, "Help & FAQ" a um destino real (ou remover o controle), e o toggle "Notificações push" à API (persistir preferência, reverter em erro).
+- [x] **D3** i18n: o projeto ainda não adotou i18n (sem `frontend/src/i18n`), textos em pt-BR como no restante. Validação visual desktop/mobile pendente (ver relatório).
 
 ## Regras de execução
 
