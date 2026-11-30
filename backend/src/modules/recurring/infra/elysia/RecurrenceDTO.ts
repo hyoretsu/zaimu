@@ -98,6 +98,12 @@ export const AssociateRecurrenceBody = t.Object({
 });
 export type AssociateRecurrenceBody = typeof AssociateRecurrenceBody.static;
 
+export const DisassociateRecurrenceBody = t.Object({
+	kind: t.Union([t.Literal("TRANSACTION"), t.Literal("PURCHASE")]),
+	recordId: t.String({ maxLength: 36, minLength: 1 }),
+});
+export type DisassociateRecurrenceBody = typeof DisassociateRecurrenceBody.static;
+
 export const ImportRecurrenceDTO = t.Object({
 	date: t.String({ format: "date" }),
 	recurrenceId: t.String({ maxLength: 36, minLength: 1 }),

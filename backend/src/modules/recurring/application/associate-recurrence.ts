@@ -6,7 +6,7 @@ import {
 import { payLinkedLoans } from "~/modules/loans/application/loan-recurrence";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
-import type { AssociateRecurrenceBody } from "../infra/elysia/RecurrenceDTO";
+import type { AssociateRecurrenceBody, DisassociateRecurrenceBody } from "../infra/elysia/RecurrenceDTO";
 import { getStoredRecurrence } from "./recurrences";
 
 async function getOccurrenceOnDate(recurrenceId: string, date: string) {
@@ -83,6 +83,34 @@ export async function associateRecurrence(userId: string, id: string, input: Ass
 			);
 		}
 		await payAssociatedIncome(userId, recurrence, row, input);
+		return { success: true as const };
+	});
+}
+
+/** Unlinks a record from its recurrence and frees the period so it can be generated or associated again. */
+export async function disassociateRecurrence(userId: string, id: string, input: DisassociateRecurrenceBody) {
+	return withRawTransaction(async query => {
+		const recurrence = await getStoredRecurrence(userId, id, true);
+		const purchase = input.kind === "PURCHASE";
+		if (purchase) {
+			await query('SELECT "id" FROM "CreditCard" WHERE "id"=$1 FOR UPDATE', [recurrence.creditCardId]);
+		}
+		const table = purchase ? "CreditPurchaseRecord" : "Transaction";
+		const [row] = await query<{ id: string; recurrenceId: string | null }>(
+			`SELECT "id","recurrenceId" FROM "${table}" WHERE ("id"=$1${purchase ? ' OR "id"=(SELECT "purchaseId" FROM "CreditEntryReference" WHERE "id"=$1 AND "refundId" IS NULL AND "chargeId" IS NULL)' : ""}) AND "userId"=$2 FOR UPDATE`,
+			[input.recordId, userId],
+		);
+		if (!row) throw new HttpException("Lançamento não encontrado.", 404);
+		if (row.recurrenceId !== id)
+			throw new HttpException("Lançamento não está associado a esta recorrência.", 409);
+		await query(
+			`DELETE FROM "RecurrenceOccurrence" WHERE "recurrenceId"=$1 AND "${purchase ? "purchaseId" : "transactionId"}"=$2`,
+			[id, row.id],
+		);
+		await query(
+			`UPDATE "${table}" SET "recurrenceId"=NULL,"recurrenceOccurrenceDate"=NULL,"updatedAt"=CURRENT_TIMESTAMP WHERE "id"=$1 AND "userId"=$2`,
+			[row.id, userId],
+		);
 		return { success: true as const };
 	});
 }

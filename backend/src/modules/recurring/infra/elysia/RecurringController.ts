@@ -5,7 +5,7 @@ import { requireViewContext } from "~/modules/auth/view-context";
 import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
 import { strictJsonBody } from "~/shared/infra/elysia/strict-json-body";
-import { associateRecurrence } from "../../application/associate-recurrence";
+import { associateRecurrence, disassociateRecurrence } from "../../application/associate-recurrence";
 import { getCachedRecurrenceHistory } from "../../application/recurrence-history";
 import {
 	deleteRecurrence,
@@ -18,6 +18,7 @@ import {
 	AdvanceRecurrenceBody,
 	AdvanceRecurrenceReturn,
 	AssociateRecurrenceBody,
+	DisassociateRecurrenceBody,
 	RecurrenceCreateBody,
 	RecurrenceHistoryQuery,
 	RecurrenceHistoryReturn,
@@ -157,6 +158,16 @@ export const RecurringController = new Elysia({ prefix: "/recurring" })
 			associateRecurrence(await editableOwner(request, params.id), params.id, body),
 		{
 			body: AssociateRecurrenceBody,
+			params,
+			response: RecurrenceSuccessReturn,
+		},
+	)
+	.post(
+		"/:id/disassociate",
+		async ({ request, params, body }) =>
+			disassociateRecurrence(await editableOwner(request, params.id), params.id, body),
+		{
+			body: DisassociateRecurrenceBody,
 			params,
 			response: RecurrenceSuccessReturn,
 		},

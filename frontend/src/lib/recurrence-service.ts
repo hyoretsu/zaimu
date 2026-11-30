@@ -24,7 +24,7 @@ import type {
 	postRecurringByIdReplay,
 	Transaction,
 } from "./api";
-import { associateLocalRecurrence } from "./associate-recurrence";
+import { associateLocalRecurrence, disassociateLocalRecurrence } from "./associate-recurrence";
 import { guestCashbackSnapshot } from "./cashback-snapshot";
 import { withoutGuestOwner } from "./create-owner";
 import { activeCurrency } from "./currency-context";
@@ -388,6 +388,16 @@ export function createRecurrenceService(deps: Dependencies) {
 				return;
 			}
 			await deleteLocalRecurrence(owner, id, deleteTransactions);
+		},
+		async disassociate(id: string, input: { kind: "PURCHASE" | "TRANSACTION"; recordId: string }) {
+			if (!deps.isGuestMode()) {
+				const { postRecurringByIdDisassociate } = await import("./api");
+				return postRecurringByIdDisassociate({ body: input, path: { id } }).then(
+					result => result.data,
+				);
+			}
+			await disassociateLocalRecurrence(getCurrentCacheIdentity()!, id, input);
+			return { success: true };
 		},
 		async get(id: string): Promise<Recurrence> {
 			const owner = getCurrentCacheIdentity()!;
