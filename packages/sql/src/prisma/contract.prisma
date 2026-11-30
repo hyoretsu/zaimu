@@ -1347,6 +1347,7 @@ namespace public {
     debtEvents     DebtEvent[]
     debtSplitParticipants DebtSplitParticipant[]
     debtSplitRemainders DebtSplit[] @relation("DebtSplitRemainderPerson")
+    loans          Loan[]
 
     @@index([userId, normalizedName], map: "DebtPerson_userId_normalizedName_key", unique: true)
 		@@index([userId, hiddenAt, name, id], map: "DebtPerson_userId_hiddenAt_name_id_idx")
@@ -1394,6 +1395,7 @@ namespace public {
     visibilities    DebtEventVisibility[]
     transactionLinks DebtTransactionLink[]
     purchaseLinks   DebtPurchaseLink[]
+    loan            Loan?
 
 		@@index([debtPersonId, date, id], map: "DebtEvent_debtPersonId_date_id_idx")
 		@@index([connectionId, date, id], map: "DebtEvent_connectionId_date_id_idx")
@@ -1507,8 +1509,13 @@ namespace public {
     contractBook Json?
     recurrenceId VarChar(36)?
     recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_recurrence_fkey", index: false)
+    debtPersonId VarChar(36)?
+    debtPerson DebtPerson? @relation(fields: [debtPersonId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_debtPersonId_fkey", index: false)
+    debtEventId VarChar(36)? @unique(map: "Loan_debtEventId_key")
+    debtEvent DebtEvent? @relation(fields: [debtEventId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_debtEventId_fkey", index: false)
     @@index([recurrenceId], map: "Loan_recurrenceId_idx")
     @@index([institutionId], map: "Loan_institutionId_idx")
+    @@index([debtPersonId], map: "Loan_debtPersonId_idx")
     currency VarChar(3) @default("BRL")
 
     id                VarChar(36)               @id(map: "Loan_pkey") @default(sql`cuid2()`)
@@ -1966,6 +1973,7 @@ namespace public {
     TRANSACTION = "TRANSACTION"
     PURCHASE = "PURCHASE"
     MIGRATED_SETTLEMENT = "MIGRATED_SETTLEMENT"
+    LOAN = "LOAN"
   }
 
   native_enum DebtSplitMode {

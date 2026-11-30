@@ -1,0 +1,385 @@
+[
+  {
+    "id": "addNativeEnumValue.DebtEventKind.LOAN",
+    "label": "Add value \"LOAN\" to enum type \"DebtEventKind\"",
+    "summary": "Adds value \"LOAN\" to enum type \"DebtEventKind\". A newly added enum value cannot be used until the transaction that adds it commits, so a migration that both appends a value and uses it in the same step will fail at apply.",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DebtEventKind"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure enum type \"DebtEventKind\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_type\" AS \"t\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"t\".\"typtype\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DebtEventKind",
+          "e"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "enum type \"DebtEventKind\""
+        }
+      },
+      {
+        "description": "ensure value \"LOAN\" is absent from enum type \"DebtEventKind\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DebtEventKind",
+          "LOAN"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "value \"LOAN\" in enum type \"DebtEventKind\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add value \"LOAN\" to enum type \"DebtEventKind\"",
+        "sql": "ALTER TYPE \"public\".\"DebtEventKind\" ADD VALUE 'LOAN'"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify value \"LOAN\" exists on enum type \"DebtEventKind\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_enum\" AS \"e\" INNER JOIN \"pg_type\" AS \"t\" ON \"t\".\"oid\" = \"e\".\"enumtypid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"t\".\"typnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"t\".\"typname\" = $2 AND \"e\".\"enumlabel\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "DebtEventKind",
+          "LOAN"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "value \"LOAN\" in enum type \"DebtEventKind\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.debtEventId",
+    "label": "Add column \"debtEventId\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "debtEventId",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"debtEventId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "debtEventId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"debtEventId\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"debtEventId\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"debtEventId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"debtEventId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "debtEventId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"debtEventId\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"debtEventId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "debtEventId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.debtPersonId",
+    "label": "Add column \"debtPersonId\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "debtPersonId",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"debtPersonId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "debtPersonId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"debtPersonId\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"debtPersonId\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"debtPersonId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"debtPersonId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "debtPersonId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"debtPersonId\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"debtPersonId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "debtPersonId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Loan.Loan_debtEventId_key",
+    "label": "Add unique constraint on \"Loan\" (debtEventId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Loan_debtEventId_key",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Loan_debtEventId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Loan_debtEventId_key",
+          "public",
+          "\"public\".\"Loan\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"Loan_debtEventId_key\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Loan_debtEventId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD CONSTRAINT \"Loan_debtEventId_key\" UNIQUE (\"debtEventId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"Loan_debtEventId_key\" exists on (debtEventId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "Loan_debtEventId_key",
+          "public",
+          "\"public\".\"Loan\"",
+          "u",
+          "[\"debtEventId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Loan.Loan_debtPersonId_idx",
+    "label": "Create index \"Loan_debtPersonId_idx\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Loan_debtPersonId_idx",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Loan_debtPersonId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Loan_debtPersonId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Loan_debtPersonId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Loan_debtPersonId_idx\"",
+        "sql": "CREATE INDEX \"Loan_debtPersonId_idx\" ON \"public\".\"Loan\" (\"debtPersonId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Loan_debtPersonId_idx\" exists on \"Loan\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Loan_debtPersonId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"Loan\"",
+          "btree",
+          "[\"debtPersonId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Loan.Loan_debtEventId_fkey",
+    "label": "Add foreign key \"Loan_debtEventId_fkey\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Loan_debtEventId_fkey",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Loan_debtEventId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Loan_debtEventId_fkey",
+          "public",
+          "\"public\".\"Loan\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Loan_debtEventId_fkey\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Loan_debtEventId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\"\nADD CONSTRAINT \"Loan_debtEventId_fkey\"\nFOREIGN KEY (\"debtEventId\")\nREFERENCES \"public\".\"DebtEvent\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Loan_debtEventId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Loan_debtEventId_fkey",
+          "public",
+          "\"public\".\"Loan\"",
+          "f",
+          "[\"debtEventId\"]",
+          "\"public\".\"DebtEvent\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Loan.Loan_debtPersonId_fkey",
+    "label": "Add foreign key \"Loan_debtPersonId_fkey\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Loan_debtPersonId_fkey",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Loan_debtPersonId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Loan_debtPersonId_fkey",
+          "public",
+          "\"public\".\"Loan\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Loan_debtPersonId_fkey\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Loan_debtPersonId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\"\nADD CONSTRAINT \"Loan_debtPersonId_fkey\"\nFOREIGN KEY (\"debtPersonId\")\nREFERENCES \"public\".\"DebtPerson\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Loan_debtPersonId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Loan_debtPersonId_fkey",
+          "public",
+          "\"public\".\"Loan\"",
+          "f",
+          "[\"debtPersonId\"]",
+          "\"public\".\"DebtPerson\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]
