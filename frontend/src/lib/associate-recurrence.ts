@@ -1,5 +1,9 @@
 import { resolveBookInstallment } from "@zaimu/finance/credit-book";
-import { recurrencePeriodStart, validateRecurrenceAssociation } from "@zaimu/finance/recurrence";
+import {
+	coveredRecurrenceDates,
+	recurrencePeriodStart,
+	validateRecurrenceAssociation,
+} from "@zaimu/finance/recurrence";
 import type { PostRecurringByIdAssociateBody } from "./api";
 import {
 	commitLocalRecurrenceChanges,
@@ -34,17 +38,35 @@ export async function associateLocalRecurrence(
 			)
 		: transaction?.data;
 	if (!target) throw new Error("Lançamento não encontrado.");
+	const rows = await getByRecurrenceId<RecurrenceOccurrence>("recurrenceOccurrences", id, owner);
+	const periodOf = (date: string) => recurrencePeriodStart(record.data.unit, date);
+	// A payment referenced to a coarser period settles every still-open occurrence scheduled inside it.
+	const covered = input.coverUnit
+		? coveredRecurrenceDates(
+				record.data,
+				input.coverUnit,
+				input.date,
+				new Set(rows.map(row => periodOf(row.data.date))),
+			)
+		: [];
+	if (input.coverUnit && !covered.length) {
+		const linkedDate = (target as { recurrenceOccurrenceDate?: string }).recurrenceOccurrenceDate;
+		if (
+			(target as { recurrenceId?: string }).recurrenceId === id &&
+			linkedDate &&
+			recurrencePeriodStart(input.coverUnit, linkedDate) ===
+				recurrencePeriodStart(input.coverUnit, input.date)
+		)
+			return;
+		throw new Error("Todas as ocorrências deste período já foram processadas.");
+	}
+	const date = covered[0] ?? input.date;
 	validateRecurrenceAssociation(
 		record.data,
 		{ ...target, creditCardId: purchase ? cardId : undefined, kind: input.kind },
-		input.date,
+		date,
 	);
-	const occurrenceId = `${id}:${input.date}`;
-	const existing = (await getByRecurrenceId<RecurrenceOccurrence>("recurrenceOccurrences", id, owner)).find(
-		row =>
-			recurrencePeriodStart(record.data.unit, row.data.date) ===
-			recurrencePeriodStart(record.data.unit, input.date),
-	);
+	const existing = rows.find(row => periodOf(row.data.date) === periodOf(date));
 	if (existing) {
 		if (
 			!existing.data.deletedAt &&
@@ -53,21 +75,19 @@ export async function associateLocalRecurrence(
 			return;
 		throw new Error("Este período já foi processado. Escolha outro período.");
 	}
-	const linked = { ...target, recurrenceId: id, recurrenceOccurrenceDate: input.date };
+	const linked = { ...target, recurrenceId: id, recurrenceOccurrenceDate: date };
 	if (book) Object.assign(target, linked);
 	await commitLocalRecurrenceChanges(
 		owner,
 		record,
 		record.data,
-		[
-			{
-				date: input.date,
-				id: occurrenceId,
-				recurrenceId: id,
-				...(purchase ? { purchaseId: target.id } : { transactionId: target.id }),
-			},
-		],
-		transaction ? [{ ...transaction.data, recurrenceId: id, recurrenceOccurrenceDate: input.date }] : [],
+		[date, ...covered.slice(1)].map(occurrenceDate => ({
+			date: occurrenceDate,
+			id: `${id}:${occurrenceDate}`,
+			recurrenceId: id,
+			...(purchase ? { purchaseId: target.id } : { transactionId: target.id }),
+		})),
+		transaction ? [{ ...transaction.data, recurrenceId: id, recurrenceOccurrenceDate: date }] : [],
 		book,
 		expectedBook,
 		transaction ? [transaction] : [],

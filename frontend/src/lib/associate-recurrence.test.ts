@@ -190,3 +190,67 @@ test("concurrent guest links cannot attach one transaction to two recurrences", 
 	expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
 	expect(await storage.localRecurrenceOccurrences.getAll(owner)).toHaveLength(1);
 });
+
+test("guest association settles every weekly occurrence of the referenced month with one transaction", async () => {
+	Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: new IDBFactory() });
+	const storage = await import("./localStorage");
+	const { associateLocalRecurrence } = await import("./associate-recurrence");
+	const owner = "guest:associate-cover";
+	const recurrence: Recurrence = {
+		amount: 290,
+		createdAt: "2026-10-01",
+		dayOfWeek: 1,
+		id: "weekly",
+		interval: 1,
+		isActive: true,
+		materializedThrough: "2026-09-30",
+		movement: "EXPENSE",
+		name: "Therapy",
+		originFinancialAccountId: "a",
+		startDate: "2026-10-01",
+		unit: "WEEK",
+		updatedAt: "2026-10-01",
+		userId: "guest",
+	};
+	await storage.localRecurrences.put(recurrence, recurrence.id, owner);
+	const transaction = {
+		amount: 1160,
+		createdAt: "2026-10-01",
+		date: "2026-10-05",
+		id: "paid",
+		originFinancialAccountId: "a",
+		type: "EXPENSE" as const,
+	};
+	await storage.localTransactions.put(transaction, transaction.id, owner);
+	await storage.localRecurrenceOccurrences.put(
+		{ date: "2026-10-12", id: "weekly:2026-10-12", recurrenceId: "weekly", transactionId: "earlier" },
+		"weekly:2026-10-12",
+		owner,
+	);
+	const input = {
+		coverUnit: "MONTH" as const,
+		date: "2026-10-01",
+		kind: "TRANSACTION" as const,
+		recordId: transaction.id,
+	};
+	await associateLocalRecurrence(owner, recurrence.id, input);
+	await associateLocalRecurrence(owner, recurrence.id, input);
+	const occurrences = await storage.getByRecurrenceId<{ date: string; transactionId?: string }>(
+		"recurrenceOccurrences",
+		recurrence.id,
+		owner,
+	);
+	expect(
+		occurrences
+			.filter(row => row.data.transactionId === "paid")
+			.map(row => row.data.date)
+			.sort(),
+	).toEqual(["2026-10-05", "2026-10-19", "2026-10-26"]);
+	expect((await storage.localTransactions.getById("paid", owner))!.data).toMatchObject({
+		recurrenceId: "weekly",
+		recurrenceOccurrenceDate: "2026-10-05",
+	});
+	await expect(
+		associateLocalRecurrence(owner, recurrence.id, { ...input, recordId: "missing" }),
+	).rejects.toThrow("não encontrado");
+});

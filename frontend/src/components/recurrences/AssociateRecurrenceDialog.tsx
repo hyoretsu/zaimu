@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+	isCoarserRecurrenceUnit,
 	type RecurrenceAssociationTarget,
 	type RecurrenceUnit,
 	validateRecurrenceAssociation,
@@ -68,6 +69,11 @@ export default function AssociateRecurrenceDialog({
 	const recurrenceOptions = sameOwnerRows(writableRows(recurrences), target);
 	const selected = recurrences.find(item => item.id === recurrenceId);
 	const unit = (periodUnit || selected?.unit) as RecurrenceUnit | undefined;
+	// A reference coarser than the schedule (a month for a weekly recurrence) settles every occurrence inside it.
+	const coverUnit =
+		unit && selected && isCoarserRecurrenceUnit(unit, selected.unit)
+			? (unit as "WEEK" | "MONTH" | "YEAR")
+			: undefined;
 	const mutation = useMutation({
 		meta: { cacheOperations: onAssociate ? [] : ["recurring"] },
 		mutationFn: async () => {
@@ -84,6 +90,7 @@ export default function AssociateRecurrenceDialog({
 					recurrenceId: selected.id,
 				});
 			return dataService.recurrences.associate(selected.id, {
+				coverUnit,
 				date,
 				kind: target.kind,
 				recordId: target.id,
@@ -201,6 +208,12 @@ export default function AssociateRecurrenceDialog({
 										unit={unit}
 										value={date}
 									/>
+									{coverUnit && !onAssociate && (
+										<p className="text-muted-foreground text-sm">
+											Este lançamento quitará todas as ocorrências em aberto deste
+											período.
+										</p>
+									)}
 								</>
 							)}
 							{error && (
