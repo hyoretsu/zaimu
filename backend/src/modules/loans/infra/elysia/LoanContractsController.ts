@@ -351,7 +351,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			response: LoanContractBookDTO,
 		},
 	)
-	.put(
+	.patch(
 		"/:id/debt",
 		async ({ params, body, request }) => {
 			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));

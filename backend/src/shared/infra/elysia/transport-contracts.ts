@@ -1128,6 +1128,7 @@ export const LoanReturn = t.Object({
 	amortization: t.Union([t.Literal("PRICE"), t.Literal("SAC")]),
 	contractBook: t.Optional(t.Nullable(LoanContractBookDTO)),
 	currency: t.Optional(t.String()),
+	debtPersonId: t.Optional(t.Nullable(t.String())),
 	description: t.Optional(t.Nullable(t.String())),
 	dueDay: t.Number(),
 	firstDueDate: t.String(),

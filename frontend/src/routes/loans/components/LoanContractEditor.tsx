@@ -99,6 +99,8 @@ export function LoanContractEditor({
 	const [ownerId, setOwnerId] = useState("");
 	const [disbursementAccountId, setDisbursementAccountId] = useState("");
 	// Payroll deduction (consignado): undefined = untouched, "" = none.
+	// Person who owes the contract cost: undefined = untouched, "" = none.
+	const [debtPersonChoice, setDebtPersonChoice] = useState<string | undefined>();
 	const [recurrenceChoice, setRecurrenceChoice] = useState<string | undefined>();
 	// Linking posts the payments the salary already covered, by default.
 	// New links backfill by default; an existing link only re-runs it on request (it is idempotent).
@@ -122,6 +124,15 @@ export function LoanContractEditor({
 		queryFn: () => dataService.loans.getAll(),
 		queryKey: queryKeys.loans.list(identity!),
 	});
+	const debtPeople = useQuery({
+		enabled: payrollEnabled,
+		queryFn: () => dataService.debts.getLedger(),
+		queryKey: queryKeys.debts.ledger(identity!),
+	});
+	const currentDebtPersonId = book
+		? (loans.data?.find(row => row.id === book.loanId)?.debtPersonId ?? "")
+		: "";
+	const debtPersonId = debtPersonChoice ?? currentDebtPersonId;
 	const currentRecurrenceId = book
 		? (loans.data?.find(row => row.id === book.loanId)?.recurrenceId ?? "")
 		: "";
@@ -193,6 +204,11 @@ export function LoanContractEditor({
 									institutionId,
 									terms,
 								});
+								if (payrollEnabled && debtPersonId !== currentDebtPersonId)
+									await loanContractService.setDebtPerson(
+										book.loanId,
+										debtPersonId || null,
+									);
 								if (payrollEnabled && (linkChanged || (recurrenceId && backfill)))
 									backfilled = (
 										await loanContractService.setRecurrence(
@@ -214,6 +230,8 @@ export function LoanContractEditor({
 									...(ownerId ? { ownerId } : {}),
 									terms,
 								});
+								if (payrollEnabled && debtPersonId)
+									await loanContractService.setDebtPerson(created.loanId, debtPersonId);
 								if (payrollEnabled && recurrenceId)
 									backfilled = (
 										await loanContractService.setRecurrence(
@@ -225,6 +243,7 @@ export function LoanContractEditor({
 							}
 							await client.invalidateQueries({ queryKey: queryKeys.loans.all(identity!) });
 							await client.invalidateQueries({ queryKey: queryKeys.accounts.all(identity!) });
+							await client.invalidateQueries({ queryKey: queryKeys.debts.all(identity!) });
 							showToast(
 								backfilled === undefined || !backfill
 									? "Contrato salvo"
@@ -372,6 +391,35 @@ export function LoanContractEditor({
 										<p className="text-muted-foreground text-xs">
 											A cada entrada da recorrência, a próxima parcela é paga na conta
 											que a recebe.
+										</p>
+									</div>
+								))}
+							{payrollEnabled &&
+								(debtPeople.isPending || (!!book && loans.isPending) ? (
+									<Skeleton className="h-16" />
+								) : (
+									<div className="space-y-1">
+										<CustomSelect
+											label="Dívida de (pessoa que paga este empréstimo)"
+											onValueChange={setDebtPersonChoice}
+											options={[
+												{
+													label: "Sem vínculo com dívidas",
+													special: true,
+													value: "",
+												},
+												...(debtPeople.data?.people ?? []).map(person => ({
+													label: person.name,
+													value: person.id,
+												})),
+											]}
+											placeholder="Ex: Maria"
+											searchable
+											value={debtPersonId}
+										/>
+										<p className="text-muted-foreground text-xs">
+											O total do contrato, com juros, vira dívida da pessoa e acompanha
+											antecipações e quitações automaticamente.
 										</p>
 									</div>
 								))}

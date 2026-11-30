@@ -298,6 +298,11 @@ export const loanContractService = {
 			identity,
 		);
 	},
+	/** The linked person owes the contract cost; the server keeps that debt in sync with every operation. */
+	async setDebtPerson(id: string, debtPersonId: string | null) {
+		if (useAuthStore.getState().isGuestMode) throw new Error("Vincular dívida exige conta conectada");
+		return loanContractsApi.setDebtPerson(id, debtPersonId);
+	},
 	/** Payroll deduction is applied by the server when the income recurrence materializes. */
 	async setRecurrence(id: string, recurrenceId: string | null, backfill = true) {
 		if (useAuthStore.getState().isGuestMode) throw new Error("Desconto em folha exige conta conectada");
