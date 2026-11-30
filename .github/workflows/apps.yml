@@ -26,7 +26,6 @@ concurrency:
 
 env:
   VITE_API_URL: ${{ vars.VITE_API_URL }}
-  VITE_APP_URL: ${{ vars.VITE_APP_URL }}
   VITE_CDN_URL: ${{ vars.VITE_CDN_URL }}
   DATABASE_URL: ${{ secrets.DATABASE_URL }}
   # Pin compiler and Bun (packageManager) for every platform.

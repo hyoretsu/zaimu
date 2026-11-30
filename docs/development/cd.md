@@ -43,8 +43,8 @@ summary), not `latest`.
 
 ## App builds and releases
 
-Set repository variables `VITE_API_URL` and `VITE_APP_URL` to HTTPS production
-URLs. They reach both native/web builds and Turbo's frontend build cache key.
+Set repository variable `VITE_API_URL` to the HTTPS production URL.
+It reaches both native/web builds and Turbo's frontend build cache key.
 Set `DATABASE_URL` for the existing SQL/codegen build pipeline. Dependency install
 uses the root `packageManager` Bun version and `--frozen-lockfile --ignore-scripts`;
 the explicit build generates contracts. Docker stages use that same Bun version.

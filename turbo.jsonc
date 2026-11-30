@@ -52,7 +52,7 @@
 		},
 		"frontend#build": {
 			"dependsOn": ["generate"],
-			"env": ["DATABASE_URL", "VITE_API_URL", "VITE_APP_URL"],
+			"env": ["DATABASE_URL", "VITE_API_URL"],
 			"inputs": ["$TURBO_DEFAULT$", "!src/lib/api/generated/**", "$TURBO_ROOT$/shared/**"],
 			"outputLogs": "new-only",
 			"outputs": ["build/**", "dist/**", "out/**", ".next/**", "!.next/cache/**"],

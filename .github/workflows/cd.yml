@@ -91,7 +91,6 @@ jobs:
         if: matrix.service == 'frontend'
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
         run: python .github/scripts/validate-build-urls.py
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Image metadata
@@ -119,7 +118,6 @@ jobs:
           build-args: |
             NODE_ENV=production
             VITE_API_URL=${{ vars.VITE_API_URL }}
-            VITE_APP_URL=${{ vars.VITE_APP_URL }}
             VITE_CDN_URL=${{ vars.VITE_CDN_URL }}
             VARIANT=${{ matrix.variant.slug }}
             BRANDING_REVISION=${{ github.run_id }}-${{ github.run_attempt }}
