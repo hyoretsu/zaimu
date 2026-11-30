@@ -22,6 +22,7 @@ import { viewBoolean, viewString } from "@/lib/view-state";
 import { LoanCard, LoanCreateDialog, LoanPaymentsDialog } from "@/routes/loans/components";
 import { LoanContractDialog } from "./LoanContractDialog";
 import { LoanContractEditor } from "./LoanContractEditor";
+import { LoanDeleteDialog } from "./LoanDeleteDialog";
 import type { LoanPaymentRecovery } from "./LoanPaymentsDialog";
 const LoanPlannerDialog = lazy(() =>
 	import("./LoanPlannerDialog").then(module => ({ default: module.LoanPlannerDialog })),
@@ -33,6 +34,7 @@ export function EmpréstimosPage() {
 	const [plannerOpen, setPlannerOpen] = useUrlViewState("planner", false, viewBoolean);
 	const [institution, setInstitution] = useUrlViewState("institution", "", viewString);
 	const [createOpen, setCreateOpen] = useState(false);
+	const [deleting, setDeleting] = useState<Loan | null>(null);
 	const [recoveredCreate, setRecoveredCreate] = useState<Parameters<typeof dataService.loans.create>[0]>();
 	const createPending = useModalRecoveryStore(state => !!state.pending[`${identity}:loan-create`]);
 	useBackgroundModalRecovery<Parameters<typeof dataService.loans.create>[0]>("loan-create", entry => {
@@ -187,6 +189,7 @@ export function EmpréstimosPage() {
 							isPaid={paid}
 							key={loan.id}
 							loan={loan}
+							onDelete={isReadOnly(loan) ? undefined : () => setDeleting(loan)}
 							onPayments={
 								isReadOnly(loan) && loan.needsPaymentReview
 									? undefined
@@ -198,6 +201,7 @@ export function EmpréstimosPage() {
 			) : (
 				<p>{paid ? "Nenhum empréstimo quitado." : "Nenhum empréstimo ativo."}</p>
 			)}
+			<LoanDeleteDialog loan={deleting} onClose={() => setDeleting(null)} />
 			{plannerOpen && (
 				<Suspense fallback={null}>
 					<LoanPlannerDialog onClose={() => setPlannerOpen(false)} />

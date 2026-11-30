@@ -1,6 +1,6 @@
 import { importedAnticipation, withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
 import { type ReactNode, useState } from "react";
-import { LuCheck, LuCircleAlert, LuLink, LuLoaderCircle, LuPencil, LuUndo2 } from "react-icons/lu";
+import { LuCheck, LuCircleAlert, LuLink, LuLoaderCircle, LuPencil, LuTrash2, LuUndo2 } from "react-icons/lu";
 import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import {
 	AssociateImportedRecurrenceDialog,
@@ -92,6 +92,7 @@ export function CreditCardImportItemRow({
 	pending = false,
 	item,
 	onApprove,
+	onDiscard,
 	recurrence,
 	onRecurrenceChange,
 	onEdit,
@@ -106,6 +107,7 @@ export function CreditCardImportItemRow({
 	pending?: boolean;
 	item: CreditCardImportItem;
 	onApprove: () => void;
+	onDiscard: () => void;
 	recurrence?: PendingImportRecurrence;
 	onRecurrenceChange: (recurrence: PendingImportRecurrence) => void;
 	onEdit: () => void;
@@ -166,6 +168,12 @@ export function CreditCardImportItemRow({
 								text="Editar"
 							/>
 						)}
+						<ImportAction
+							disabled={disabled}
+							icon={<LuTrash2 />}
+							onClick={onDiscard}
+							text="Descartar item"
+						/>
 						<ImportAction
 							disabled={
 								disabled ||

@@ -58,12 +58,14 @@ import { transactionPageDates } from "@zaimu/finance/transaction-page-dates";
 import {
 	deleteBalanceAdjustmentsById,
 	deleteCreditCardImportsById,
+	deleteCreditCardImportsByIdItemsByItemId,
 	deleteCreditCardsByIdPurchasesByPurchaseId,
 	deleteDebtsEventsByEventId,
 	deleteDebtsPeopleById,
 	deleteFinancialAccountsById,
 	deleteFinancialAccountYieldsById,
 	deleteFinancialInstitutionsById,
+	deleteLoansById,
 	deleteTransactionImportsById,
 	deleteTransactionsById,
 	getBalanceAdjustments,
@@ -1448,6 +1450,12 @@ export const dataService = {
 		async delete(id: string): Promise<void> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
 			await deleteCreditCardImportsById({ path: { id } }).then(result => result.data);
+		},
+		async discardItem(importId: string, itemId: string) {
+			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
+			return deleteCreditCardImportsByIdItemsByItemId({ path: { id: importId, itemId } }).then(
+				result => result.data,
+			);
 		},
 		async get(id: string, cursor?: string): Promise<CreditCardImport> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
@@ -3554,6 +3562,17 @@ export const dataService = {
 			}).then(result => result.data);
 			cacheRemoteData(localLoans.put(loan, loan.id));
 			return loan;
+		},
+
+		async delete(id: string): Promise<void> {
+			if (isGuestMode()) {
+				for (const row of await localLoanPayments.getAll())
+					if (row.data.loanId === id) await localLoanPayments.delete(row.localId);
+				await localLoans.delete(id);
+				return;
+			}
+			await deleteLoansById({ path: { id } });
+			cacheRemoteData(localLoans.delete(id));
 		},
 
 		async getAll(): Promise<Loan[]> {

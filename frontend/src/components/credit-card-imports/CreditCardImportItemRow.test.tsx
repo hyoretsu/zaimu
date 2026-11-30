@@ -36,6 +36,7 @@ for (const reviewed of [false, true]) {
 					disabled={false}
 					item={{ ...item, refundReview: reviewed ? { purchaseId: "original" } : null }}
 					onApprove={() => {}}
+					onDiscard={() => {}}
 					onEdit={() => {}}
 					onReconcile={() => {}}
 					onRecurrenceChange={() => {}}
@@ -66,6 +67,7 @@ test("BRL purchase shows imported IOF as purchase tax", () => {
 					totalAmount: 54.62,
 				}}
 				onApprove={() => undefined}
+				onDiscard={() => {}}
 				onEdit={() => undefined}
 				onReconcile={() => undefined}
 				onRecurrenceChange={() => {}}
@@ -96,6 +98,7 @@ for (const [label, changes, allowed] of [
 					importId="import"
 					item={{ ...item, ...changes } as CreditCardImportItem}
 					onApprove={() => {}}
+					onDiscard={() => {}}
 					onEdit={() => {}}
 					onReconcile={() => {}}
 					onRecurrenceChange={() => {}}

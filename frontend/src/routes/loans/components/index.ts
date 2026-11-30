@@ -21,3 +21,4 @@ export { LoanPlannerManualScenario } from "./LoanPlannerManualScenario";
 
 export { LoanPlannerDailyBalances } from "./LoanPlannerDailyBalances";
 export { LoanPlannerHorizonNotice } from "./LoanPlannerHorizonNotice";
+export { LoanDeleteDialog } from "./LoanDeleteDialog";

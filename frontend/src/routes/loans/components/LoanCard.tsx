@@ -1,5 +1,5 @@
 import { HiBanknotes, HiCheckCircle, HiClock } from "react-icons/hi2";
-import { LuListChecks } from "react-icons/lu";
+import { LuListChecks, LuTrash2 } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import type { Loan } from "@/lib/api";
@@ -7,10 +7,12 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "./loan-format";
 export function LoanCard({
 	loan,
+	onDelete,
 	onPayments,
 	isPaid,
 }: {
 	loan: Loan;
+	onDelete?: () => void;
 	onPayments?: () => void;
 	isPaid?: boolean;
 }) {
@@ -59,15 +61,26 @@ export function LoanCard({
 						<p className="text-foreground-muted text-xs">{loan.description || rate}</p>
 					</div>
 				</div>
-				{onPayments && (
-					<button
-						aria-label="Ver parcelas e pagamentos"
-						className="border-primary/30 bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer rounded-xl border p-2.5 transition-colors"
-						onClick={onPayments}
-					>
-						<LuListChecks className="h-5 w-5" />
-					</button>
-				)}
+				<div className="flex shrink-0 items-center gap-2">
+					{onPayments && (
+						<button
+							aria-label="Ver parcelas e pagamentos"
+							className="border-primary/30 bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer rounded-xl border p-2.5 transition-colors"
+							onClick={onPayments}
+						>
+							<LuListChecks className="h-5 w-5" />
+						</button>
+					)}
+					{onDelete && (
+						<button
+							aria-label="Excluir empréstimo"
+							className="border-danger-500/30 bg-danger-500/10 text-danger-600 hover:bg-danger-500/20 cursor-pointer rounded-xl border p-2.5 transition-colors"
+							onClick={onDelete}
+						>
+							<LuTrash2 className="h-5 w-5" />
+						</button>
+					)}
+				</div>
 			</div>
 
 			{/* Progress */}

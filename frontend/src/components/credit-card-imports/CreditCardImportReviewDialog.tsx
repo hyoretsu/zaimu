@@ -104,6 +104,7 @@ export function CreditCardImportReviewDialog({
 	} | null>(null);
 	const [recurrences, setRecurrences] = useState<Record<string, PendingImportRecurrence>>({});
 	const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
+	const [discardingItem, setDiscardingItem] = useState<CreditCardImportItem | null>(null);
 	const creditCardImport = useInfiniteQuery<
 		CreditCardImport,
 		Error,
@@ -237,6 +238,31 @@ export function CreditCardImportReviewDialog({
 			successMessage: "Importação descartada.",
 		});
 	};
+	const discardItem = () => {
+		if (!importId || !discardingItem) return;
+		const targetImportId = importId;
+		const item = discardingItem;
+		runBackgroundModalAction({
+			cache: { client: queryClient, operations: ["statement"] },
+			close: () => setDiscardingItem(null),
+			completionGroup: `credit-card-import:${targetImportId}`,
+			conflictKey: `credit-card-import:${targetImportId}:${item.id}`,
+			failureMessage: "Não foi possível descartar o item.",
+			loadingMessage: "Descartando item...",
+			onFailureRefresh: () => refreshReview(targetImportId),
+			onSuccess: async () => {
+				await refreshReview(targetImportId);
+			},
+			progress: "record",
+			recovery: {
+				entityId: item.id,
+				kind: "credit-card-import-action",
+				payload: { importId: targetImportId },
+			},
+			run: () => dataService.creditCardImports.discardItem(targetImportId, item.id),
+			successMessage: "Item descartado.",
+		});
+	};
 	const discardPending = Boolean(pendingActions[`${identity}:credit-card-import:${importId}:batch`]);
 	useBackgroundModalRecovery<{ importId: string }>("credit-card-import-discard", entry => {
 		setRecoveryImportId(entry.payload.importId);
@@ -260,7 +286,11 @@ export function CreditCardImportReviewDialog({
 		<>
 			<ImportDialog
 				childDialogOpen={Boolean(
-					editingItem || reviewingRefund || reconcilingImport || discardConfirmationOpen,
+					editingItem ||
+					reviewingRefund ||
+					reconcilingImport ||
+					discardConfirmationOpen ||
+					discardingItem,
 				)}
 				onOpenChange={onOpenChange}
 				open={open}
@@ -298,6 +328,7 @@ export function CreditCardImportReviewDialog({
 											item={item}
 											key={item.id}
 											onApprove={() => approveItem(item, recurrences[item.id])}
+											onDiscard={() => setDiscardingItem(item)}
 											onEdit={() => setEditingItem(item)}
 											onReconcile={() => {
 												if (!importId) return;
@@ -400,6 +431,35 @@ export function CreditCardImportReviewDialog({
 							onClick={() => discardImport()}
 						>
 							<LuTrash2 /> {discardPending ? "Excluindo…" : "Excluir lote"}
+						</Button>
+					</DialogFooter>
+				</ImportDialogContent>
+			</ImportDialog>
+			<ImportDialog
+				onOpenChange={open => !open && setDiscardingItem(null)}
+				open={discardingItem !== null}
+			>
+				<ImportDialogContent showCloseButton={false}>
+					<DialogHeader>
+						<DialogTitle>Descartar item?</DialogTitle>
+						<DialogDescription>
+							O item sairá do lote sem criar nenhuma compra. Quando não restarem itens, a fatura
+							passa a Sincronizada.
+						</DialogDescription>
+					</DialogHeader>
+					<DialogFooter>
+						<Button
+							className="cursor-pointer"
+							onClick={() => setDiscardingItem(null)}
+							variant="outline"
+						>
+							Cancelar
+						</Button>
+						<Button
+							className="bg-destructive text-destructive-foreground hover:bg-destructive/80 cursor-pointer"
+							onClick={discardItem}
+						>
+							<LuTrash2 /> Descartar item
 						</Button>
 					</DialogFooter>
 				</ImportDialogContent>
