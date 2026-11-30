@@ -2244,4 +2244,124 @@ suite("Prisma 8 SQL query builder", () => {
 				.status,
 		).toBe(422);
 	});
+
+	test("guest sync keeps a payment covering several periods idempotent", async () => {
+		const owner = await createSession("cover-owner", "BRL");
+		const guest = await createSession("cover-guest", "BRL");
+		const accountResponse = await jsonRequest(
+			"/financial-accounts/",
+			"POST",
+			{
+				assets: [{ assetCode: "BRL", balance: "0" }],
+				name: `Cover ${crypto.randomUUID()}`,
+				type: "CASH",
+				yieldCurrency: "BRL",
+			},
+			owner.cookie,
+		);
+		const account = (await accountResponse.json()) as { id: string };
+		const recurrenceResponse = await jsonRequest(
+			"/recurring/",
+			"POST",
+			{
+				amount: 80,
+				dayOfMonth: 10,
+				interval: 1,
+				movement: "EXPENSE",
+				name: "Cobertura anual",
+				originFinancialAccountId: account.id,
+				startDate: "2027-01-01",
+				unit: "MONTH",
+			},
+			owner.cookie,
+		);
+		const recurrence = (await recurrenceResponse.json()) as { id: string };
+		const paymentResponse = await jsonRequest(
+			"/transactions/",
+			"POST",
+			{
+				amount: "960",
+				bookingCurrency: "BRL",
+				currency: "BRL",
+				date: "2027-01-10",
+				originFinancialAccountId: account.id,
+				type: "EXPENSE",
+			},
+			owner.cookie,
+		);
+		const payment = (await paymentResponse.json()) as { id: string };
+		const associated = await jsonRequest(
+			`/recurring/${recurrence.id}/associate`,
+			"POST",
+			{ coverUnit: "YEAR", date: "2027-01-10", kind: "TRANSACTION", recordId: payment.id },
+			owner.cookie,
+		);
+		expect(associated.status, await associated.clone().text()).toBe(200);
+
+		const exported = (await (await jsonRequest("/sync/", "POST", {}, owner.cookie)).json()) as {
+			serverData: {
+				financialAccounts: Record<string, unknown>[];
+				recurrenceOccurrences: Record<string, unknown>[];
+				recurrences: Record<string, unknown>[];
+				transactions: Record<string, unknown>[];
+			};
+		};
+		const occurrences = exported.serverData.recurrenceOccurrences.filter(
+			row => row.recurrenceId === recurrence.id,
+		);
+		expect(occurrences.length).toBeGreaterThan(1);
+		const suffix = crypto.randomUUID().slice(0, 8);
+		const ids = (id: unknown) => `${String(id).slice(0, 27)}-${suffix}`;
+		const payload = {
+			financialAccounts: exported.serverData.financialAccounts
+				.filter(row => row.id === account.id)
+				.map(row => ({ ...row, id: ids(row.id), userId: guest.userId })),
+			recurrenceOccurrences: occurrences.map(row => ({
+				...row,
+				id: ids(row.id),
+				recurrenceId: ids(row.recurrenceId),
+				transactionId: ids(row.transactionId),
+			})),
+			recurrences: exported.serverData.recurrences
+				.filter(row => row.id === recurrence.id)
+				.map(row => ({
+					...row,
+					id: ids(row.id),
+					originFinancialAccountId: ids(row.originFinancialAccountId),
+					userId: guest.userId,
+				})),
+			transactions: exported.serverData.transactions
+				.filter(row => row.id === payment.id)
+				.map(row => ({
+					...row,
+					id: ids(row.id),
+					originFinancialAccountId: ids(row.originFinancialAccountId),
+					recurrenceId: ids(row.recurrenceId),
+					userId: guest.userId,
+				})),
+		};
+		for (let attempt = 0; attempt < 2; attempt++) {
+			const response = await jsonRequest("/sync/", "POST", payload, guest.cookie);
+			expect(response.status, await response.clone().text()).toBe(200);
+			const result = (await response.json()) as {
+				syncResults: Record<string, { errors: string[] }>;
+			};
+			expect(Object.values(result.syncResults).flatMap(group => group.errors)).toEqual([]);
+		}
+		const guestRecurrenceId = ids(recurrence.id);
+		const synced = await queryRows(
+			db.sql.public.RecurrenceOccurrence.select("date", "transactionId")
+				.where((fields, functions) => functions.eq(fields.recurrenceId, guestRecurrenceId))
+				.build(),
+		);
+		expect(synced).toHaveLength(occurrences.length);
+		expect(new Set(synced.map(row => row.transactionId))).toEqual(new Set([ids(payment.id)]));
+		expect(
+			await queryRows(
+				db.sql.public.Transaction.select("id")
+					.where((fields, functions) => functions.eq(fields.recurrenceId, guestRecurrenceId))
+					.build(),
+			),
+		).toHaveLength(1);
+	});
 });
