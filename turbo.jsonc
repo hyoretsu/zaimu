@@ -78,6 +78,34 @@
 			"cache": false,
 			"dependsOn": ["generate"],
 		},
+		"frontend#tauri": {
+			"cache": false,
+			"dependsOn": ["^export", "generate"],
+			"env": ["DATABASE_URL", "VITE_API_URL"],
+		},
+		"frontend#tauri:android": {
+			"cache": false,
+			"dependsOn": ["^export", "generate"],
+			"env": ["DATABASE_URL", "VITE_API_URL"],
+			"persistent": true,
+		},
+		"frontend#tauri:build": {
+			"cache": false,
+			"dependsOn": ["^export", "generate"],
+			"env": ["DATABASE_URL", "VITE_API_URL"],
+		},
+		"frontend#tauri:dev": {
+			"cache": false,
+			"dependsOn": ["^export", "generate"],
+			"env": ["DATABASE_URL", "VITE_API_URL"],
+			"persistent": true,
+		},
+		"frontend#tauri:ios": {
+			"cache": false,
+			"dependsOn": ["^export", "generate"],
+			"env": ["DATABASE_URL", "VITE_API_URL"],
+			"persistent": true,
+		},
 		"frontend#test": {
 			"cache": false,
 			"dependsOn": ["generate"],
