@@ -3,6 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
+import { RecurrenceLinkField } from "@/components/recurrences";
 import { isForeign, ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -34,6 +35,7 @@ import {
 } from "@/lib/financial-account";
 import { loanContractService } from "@/lib/loan-contract-service";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { applyRecurrenceLink, type RecurrenceLinkChange } from "@/lib/recurrence-link";
 import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
 import { useAuthStore } from "@/stores/auth";
@@ -78,6 +80,7 @@ interface CreateTransactionInput {
 	draft: ReturnType<typeof initialDraft>;
 	isDebt: boolean;
 	loanId?: string;
+	recurrenceChange: RecurrenceLinkChange;
 }
 
 export function CreateTransactionDialog({
@@ -270,7 +273,9 @@ export function CreateTransactionDialog({
 		setDebtSplit({ mode: "SHARES", ownerShares: null, participants: [{ debtPersonId: "", shares: 1 }] });
 	};
 	useDialogCloseReset(open, reset);
+	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const handleOpenChange = (nextOpen: boolean) => {
+		if (!nextOpen) setRecurrenceChange(undefined);
 		onOpenChange(nextOpen);
 	};
 	const loansQuery = useQuery({
@@ -285,8 +290,23 @@ export function CreateTransactionDialog({
 		accountsQuery.data?.find(item => item.id === (account?.id ?? draft.originFinancialAccountId)),
 	);
 	const create = useMutation({
-		meta: { cacheOperations: ["yield", "transaction"] },
-		mutationFn: async ({ debtSplit, description, draft, isDebt, loanId }: CreateTransactionInput) => {
+		meta: { cacheOperations: ["yield", "transaction", "recurring"] },
+		mutationFn: async ({
+			debtSplit,
+			description,
+			draft,
+			isDebt,
+			loanId,
+			recurrenceChange,
+		}: CreateTransactionInput) => {
+			const finish = async (transaction: Transaction) => {
+				await applyRecurrenceLink({
+					change: recurrenceChange,
+					kind: "TRANSACTION",
+					recordId: transaction.id,
+				});
+				return { statement: null, transaction };
+			};
 			const amount = isCryptoAsset(draft.currency) ? draft.amount : Number.parseFloat(draft.amount);
 			const originFinancialAccountId =
 				account && draft.type !== "TRANSFER" ? account.id : draft.originFinancialAccountId;
@@ -347,7 +367,7 @@ export function CreateTransactionDialog({
 						destinationNetworkId: draft.destinationNetworkId || null,
 						type: "INCOME",
 					});
-					return { statement: null, transaction: income };
+					return finish(income);
 				} catch (error) {
 					await dataService.transactions.delete(expense.id).catch(() => undefined);
 					throw error;
@@ -401,7 +421,7 @@ export function CreateTransactionDialog({
 			});
 			// The expense stays the cash movement; the loan receipt just references it.
 			if (loanId) await loanContractService.associateTransaction(loanId, transaction.id);
-			return { statement: null, transaction };
+			return finish(transaction);
 		},
 		onError: (error, variables, context) => {
 			toast.dismiss(context?.toastId);
@@ -753,6 +773,26 @@ export function CreateTransactionDialog({
 							) : null}
 						</div>
 					</div>
+					{draft.type !== "YIELD" && (
+						<RecurrenceLinkField
+							date={draft.date}
+							disabled={create.isPending}
+							onChange={setRecurrenceChange}
+							target={{
+								...(accountsQuery.data?.find(
+									item =>
+										item.id ===
+										(account?.id ??
+											(draft.type === "INCOME"
+												? draft.destinationFinancialAccountId
+												: draft.originFinancialAccountId)),
+								) ?? {}),
+								id: "",
+								kind: "TRANSACTION",
+							}}
+							value={recurrenceChange}
+						/>
+					)}
 				</DialogBody>
 				<DialogFooter>
 					<Button
@@ -817,6 +857,7 @@ export function CreateTransactionDialog({
 								},
 								isDebt,
 								loanId: loanId || undefined,
+								recurrenceChange,
 							});
 						}}
 					>

@@ -37,8 +37,14 @@ export default function AssociateRecurrenceDialog({
 	onAssociate,
 	onAssociated,
 	initialDate,
+	initialRecurrenceId,
+	deferredNote = "O vínculo será gravado quando o item for aprovado. ",
+	deferredToast = "Recorrência definida. Aprove o item para salvar o vínculo.",
 	onOpenChange,
 }: {
+	deferredNote?: string;
+	deferredToast?: string;
+	initialRecurrenceId?: string;
 	onAssociated?: () => Promise<unknown>;
 	onAssociate?: (selection: PendingImportRecurrence) => unknown;
 	target: RecurrenceAssociationTarget;
@@ -46,7 +52,7 @@ export default function AssociateRecurrenceDialog({
 	onOpenChange: (open: boolean) => void;
 }) {
 	const fieldId = useId();
-	const [recurrenceId, setRecurrenceId] = useState("");
+	const [recurrenceId, setRecurrenceId] = useState(initialRecurrenceId ?? "");
 	const [date, setDate] = useState(initialDate.slice(0, 10));
 	const [periodUnit, setPeriodUnit] = useState<RecurrenceUnit | "">("");
 	const [error, setError] = useState("");
@@ -95,12 +101,7 @@ export default function AssociateRecurrenceDialog({
 					showToast("Vínculo salvo. Atualize a revisão para consultar os dados atuais.", "info");
 				}
 			}
-			showToast(
-				onAssociate
-					? "Recorrência definida. Aprove o item para salvar o vínculo."
-					: "Lançamento associado à recorrência.",
-				"positive",
-			);
+			showToast(onAssociate ? deferredToast : "Lançamento associado à recorrência.", "positive");
 			onOpenChange(false);
 		},
 	});
@@ -137,7 +138,7 @@ export default function AssociateRecurrenceDialog({
 					<DialogHeader>
 						<DialogTitle>Associar a recorrência</DialogTitle>
 						<DialogDescription>
-							{onAssociate && "O vínculo será gravado quando o item for aprovado. "}
+							{onAssociate && deferredNote}
 							Escolha o período representado por este lançamento. A regeneração do histórico
 							preservará esse vínculo sem duplicá-lo.
 						</DialogDescription>

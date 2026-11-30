@@ -3,6 +3,7 @@ import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
+import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -29,6 +30,7 @@ import {
 	getTransactionSourceAccounts,
 } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { applyRecurrenceLink, type RecurrenceLinkChange } from "@/lib/recurrence-link";
 import { getUpdatedStoreName } from "@/lib/store-name";
 import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
@@ -94,6 +96,7 @@ export function EditTransactionForm({
 		currency: transaction?.bookingCurrency ?? "BRL",
 	}));
 	const [description, setDescription] = useDebouncedInput(transaction?.description ?? "", () => undefined);
+	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const ownerLabel = useOwnerLabel();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
@@ -124,6 +127,7 @@ export function EditTransactionForm({
 		if (!transaction || initializedTransaction.current === transaction.id) return;
 		initializedTransaction.current = transaction.id;
 		setDraft(createDraft(transaction));
+		setRecurrenceChange(undefined);
 		setIsDebt(Boolean(transaction.debtSplit));
 		setDebtSplit({
 			...debtSplitToInput(transaction.debtSplit),
@@ -133,14 +137,16 @@ export function EditTransactionForm({
 	}, [open, setDescription, transaction]);
 
 	const update = useMutation({
-		meta: { cacheOperations: ["transaction"] },
-		mutationFn: ({
+		meta: { cacheOperations: ["transaction", "recurring"] },
+		mutationFn: async ({
 			transaction,
 			draft,
 			isDebt,
 			debtSplit,
 			description,
+			recurrenceChange,
 		}: {
+			recurrenceChange: RecurrenceLinkChange;
 			transaction: Transaction;
 			draft: ReturnType<typeof createDraft>;
 			isDebt: boolean;
@@ -151,7 +157,7 @@ export function EditTransactionForm({
 				transaction.storeName,
 				draft.type === "EXPENSE" ? draft.storeName : null,
 			);
-			return dataService.transactions.update(transaction.id, {
+			const updated = await dataService.transactions.update(transaction.id, {
 				amount: isCryptoAsset(draft.currency) ? draft.amount : Number.parseFloat(draft.amount),
 				bookingCurrency: isCryptoAsset(draft.currency)
 					? draft.currency
@@ -185,6 +191,15 @@ export function EditTransactionForm({
 				time: draft.time || null,
 				type: draft.type,
 			});
+			await applyRecurrenceLink({
+				change: recurrenceChange,
+				current: transaction.recurrenceId
+					? { date: transaction.recurrenceOccurrenceDate, recurrenceId: transaction.recurrenceId }
+					: null,
+				kind: "TRANSACTION",
+				recordId: transaction.id,
+			});
+			return updated;
 		},
 		onError: (error, variables, context) => {
 			toast.dismiss(context?.toastId);
@@ -594,6 +609,23 @@ export function EditTransactionForm({
 							) : null}
 						</div>
 					</div>
+					{!transaction.isRefund && (
+						<RecurrenceLinkField
+							current={
+								transaction.recurrenceId
+									? {
+											date: transaction.recurrenceOccurrenceDate,
+											recurrenceId: transaction.recurrenceId,
+										}
+									: null
+							}
+							date={draft.date}
+							disabled={update.isPending}
+							onChange={setRecurrenceChange}
+							target={{ ...transaction, kind: "TRANSACTION" }}
+							value={recurrenceChange}
+						/>
+					)}
 				</DialogBody>
 				<DialogFooter>
 					<Button className="cursor-pointer" onClick={() => onOpenChange(false)} variant="outline">
@@ -660,6 +692,7 @@ export function EditTransactionForm({
 								description,
 								draft: submittedDraft,
 								isDebt,
+								recurrenceChange,
 								transaction,
 							});
 						}}

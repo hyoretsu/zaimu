@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { LuDollarSign, LuLandmark, LuPencil, LuTrash2 } from "react-icons/lu";
 import { MoneyFees } from "@/components/currency";
 import { NetworkName } from "@/components/network-suggestions";
-import { AssociateRecurrenceButton } from "@/components/recurrences";
 import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
 import type { Transaction } from "@/lib/api";
@@ -200,29 +199,13 @@ export function TransactionListItem({
 	const allActionItems = readOnly
 		? (actionItems ?? [...(additionalActionItems ?? [])]).filter(action => action.readOnlyAllowed)
 		: (actionItems ?? [...(additionalActionItems ?? []), ...defaultActionItems]);
-	const showAssociateRecurrence = !readOnly && Boolean(onEdit || onDelete) && !transaction.isRefund;
-	// The recurrence link button is always icon-only, so it counts toward the 3+ actions rule.
-	const compactActions =
-		forceCompactActions || allActionItems.length + (showAssociateRecurrence ? 1 : 0) >= 3;
+	const compactActions = forceCompactActions || allActionItems.length >= 3;
 
 	return (
 		<ListItemLayout
 			actions={
 				allActionItems.length ? (
 					<div className="flex flex-wrap items-center justify-end gap-2">
-						{showAssociateRecurrence && (
-							<AssociateRecurrenceButton
-								date={transaction.date}
-								disabled={deleting}
-								target={{
-									...transaction,
-									id: isCreditCardPurchase
-										? (transaction.parentId ?? transaction.id)
-										: transaction.id,
-									kind: isCreditCardPurchase ? "PURCHASE" : "TRANSACTION",
-								}}
-							/>
-						)}
 						<ItemActions actions={allActionItems} forceCompact={compactActions} />
 					</div>
 				) : undefined

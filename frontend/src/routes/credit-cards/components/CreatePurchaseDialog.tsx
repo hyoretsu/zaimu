@@ -8,6 +8,7 @@ import {
 } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
+import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey, useOwnerLabel } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
@@ -39,6 +40,7 @@ import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import type { RecurrenceLinkChange } from "@/lib/recurrence-link";
 import { useCurrencyStore } from "@/stores/currency";
 
 interface PurchaseDraft {
@@ -53,6 +55,8 @@ interface PurchaseDraft {
 	installments?: number;
 	matchDebtEventId?: string;
 	purchaseDate: string;
+	recurrenceId?: string;
+	recurrenceOccurrenceDate?: string;
 	statementDate?: string | null;
 	targetAmount?: number | null;
 	time?: string | null;
@@ -105,6 +109,7 @@ export function CreatePurchaseDialog({
 	}, [open]);
 	const [tags, setTags] = useState<string[]>([]);
 	const [storeName, setStoreName] = useState("");
+	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const [cardId, setCardId] = useState(initialCardId ?? "");
 	const writableCards = cards.filter(card => card.access !== "VIEW");
 	const ownerLabel = useOwnerLabel();
@@ -174,6 +179,7 @@ export function CreatePurchaseDialog({
 		setTime(getCurrentLocalTime());
 		setTags([]);
 		setStoreName("");
+		setRecurrenceChange(undefined);
 		setCardId(initialCardId ?? "");
 	};
 	useDialogCloseReset(open, reset);
@@ -198,6 +204,10 @@ export function CreatePurchaseDialog({
 			installments: isStatementCharge ? 1 : installmentCount,
 			isStatementCharge,
 			purchaseDate: date,
+			...(recurrenceChange && {
+				recurrenceId: recurrenceChange.recurrenceId,
+				recurrenceOccurrenceDate: recurrenceChange.date,
+			}),
 			statementDate:
 				purchaseCard && !isStatementCharge
 					? resolvePurchaseStatement(statementOptions, statementDate)
@@ -425,6 +435,15 @@ export function CreatePurchaseDialog({
 								/>
 							}
 						/>
+						{!isStatementCharge && (
+							<RecurrenceLinkField
+								date={date}
+								disabled={pending}
+								onChange={setRecurrenceChange}
+								target={{ ...(purchaseCard ?? {}), id: "", kind: "PURCHASE" }}
+								value={recurrenceChange}
+							/>
+						)}
 					</DialogBody>
 					<DialogFooter>
 						<Button onClick={() => handleOpenChange(false)} type="button" variant="outline">

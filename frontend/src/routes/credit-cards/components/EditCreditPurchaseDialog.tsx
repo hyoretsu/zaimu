@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { currencyScale, roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { LuUndo2 } from "react-icons/lu";
@@ -9,6 +9,7 @@ import {
 } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
+import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
@@ -39,6 +40,7 @@ import { runDialogSave } from "@/lib/dialog-save";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { resolvePurchaseStatement } from "@/lib/purchase-statement-choices";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { applyRecurrenceLink, type RecurrenceLinkChange } from "@/lib/recurrence-link";
 import { getUpdatedStoreName } from "@/lib/store-name";
 
 interface CreditPurchaseDetailsUpdate {
@@ -199,6 +201,20 @@ export function EditCreditPurchaseDialog({
 	const [tags, setTags] = useState(() => purchase.tags ?? []);
 	const [storeName, setStoreName] = useState(purchase.storeName ?? "");
 	const [validationError, setValidationError] = useState<string | null>(null);
+	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
+	const purchaseRecordId = purchase.purchaseId ?? purchase.parentId ?? purchase.id;
+	const linkRecurrence = useMutation({
+		meta: { cacheOperations: ["recurring", "statement"] },
+		mutationFn: (change: RecurrenceLinkChange) =>
+			applyRecurrenceLink({
+				change,
+				current: purchase.recurrenceId
+					? { date: purchase.recurrenceOccurrenceDate, recurrenceId: purchase.recurrenceId }
+					: null,
+				kind: "PURCHASE",
+				recordId: purchaseRecordId,
+			}),
+	});
 	const installmentAmountId = useId();
 
 	useEffect(() => {
@@ -397,7 +413,13 @@ export function EditCreditPurchaseDialog({
 			time: time || null,
 			totalAmount: submittedAmount,
 		});
-		runDialogSave(operation, () => onOpenChange(false), "Salvando compra…");
+		runDialogSave(
+			recurrenceChange === undefined
+				? operation
+				: operation.then(() => linkRecurrence.mutateAsync(recurrenceChange)),
+			() => onOpenChange(false),
+			"Salvando compra…",
+		);
 	};
 
 	return (
@@ -660,6 +682,25 @@ export function EditCreditPurchaseDialog({
 								/>
 							}
 						/>
+						{!purchase.isRefund &&
+							!purchase.isStatementCharge &&
+							!purchase.refinancedFromPurchaseId && (
+								<RecurrenceLinkField
+									current={
+										purchase.recurrenceId
+											? {
+													date: purchase.recurrenceOccurrenceDate,
+													recurrenceId: purchase.recurrenceId,
+												}
+											: null
+									}
+									date={purchase.purchaseDate}
+									disabled={pending}
+									onChange={setRecurrenceChange}
+									target={{ ...purchase, id: purchaseRecordId, kind: "PURCHASE" }}
+									value={recurrenceChange}
+								/>
+							)}
 					</DialogBody>
 					<DialogFooter>
 						<Button

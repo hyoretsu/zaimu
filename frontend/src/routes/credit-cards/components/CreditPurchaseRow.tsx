@@ -1,7 +1,6 @@
 import { LuFastForward, LuPencil, LuRefreshCw, LuTrash2, LuUndo2 } from "react-icons/lu";
 import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import { MoneyFees, OriginalMoneyDetails } from "@/components/currency";
-import { AssociateRecurrenceButton } from "@/components/recurrences";
 import { SyncedIndicator } from "@/components/transactions/SyncedIndicator";
 import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
 import { Button } from "@/components/ui/Button";
@@ -61,20 +60,6 @@ export function CreditPurchaseRow({
 		<CreditPurchaseListItem
 			actions={
 				<>
-					{!purchase.isRefund &&
-						!purchase.isForecast &&
-						!purchase.isStatementCharge &&
-						!purchase.refinancedFromPurchaseId && (
-							<AssociateRecurrenceButton
-								date={purchase.purchaseDate}
-								disabled={editDisabled || deleteDisabled}
-								target={{
-									...purchase,
-									id: purchase.purchaseId ?? purchase.parentId ?? purchase.id,
-									kind: "PURCHASE",
-								}}
-							/>
-						)}
 					{!purchase.isRefund ? (
 						<Tooltip>
 							<TooltipTrigger asChild>
