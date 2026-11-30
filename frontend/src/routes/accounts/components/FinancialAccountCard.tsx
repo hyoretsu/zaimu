@@ -111,12 +111,16 @@ export function FinancialAccountCard({
 		<article
 			className={`group bg-card shadow-card ${shared && !hideOwnerStripe ? "hover:border-y-primary/30 hover:border-r-primary/30" : "hover:border-primary/30"} rounded-2xl border ${compact ? "p-3 sm:p-5" : "p-5"} min-w-0 transition hover:-translate-y-0.5 ${shared && !hideOwnerStripe ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""} ${compact ? "flex flex-col gap-y-0" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
 		>
-			<div className="flex min-h-16 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-				<div className="flex min-w-0 flex-1 items-start gap-3">
-					<span className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-2xl">
+			<div
+				className={`min-h-16 sm:flex sm:flex-row sm:items-start sm:justify-between sm:gap-4 ${compact ? "grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2" : "flex flex-col gap-3"}`}
+			>
+				<div className={`min-w-0 flex-1 items-start gap-3 ${compact ? "contents sm:flex" : "flex"}`}>
+					<span
+						className={`bg-primary/10 text-primary flex shrink-0 items-center justify-center rounded-2xl ${compact ? "size-9 sm:size-11" : "size-11"}`}
+					>
 						<Icon className="size-5" />
 					</span>
-					<div className="min-w-0">
+					<div className={`min-w-0 ${compact ? "col-span-2 row-start-2 sm:col-auto" : ""}`}>
 						<h2 className="text-base leading-snug font-bold break-words">{listName}</h2>
 						{institutionName && (
 							<p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-sm">
@@ -139,7 +143,9 @@ export function FinancialAccountCard({
 						)}
 					</div>
 				</div>
-				<div className="flex shrink-0 items-center gap-2 self-end sm:self-start">
+				<div
+					className={`flex shrink-0 items-center gap-2 sm:self-start ${compact ? "col-start-2 row-start-1 justify-self-end" : "self-end"}`}
+				>
 					{readOnly ? (
 						<Tooltip>
 							<TooltipTrigger asChild>
