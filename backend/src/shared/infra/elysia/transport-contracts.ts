@@ -1072,6 +1072,7 @@ export const DebtEventReturn = t.Object({
 		t.Literal("ORIGIN"),
 		t.Literal("PURCHASE"),
 		t.Literal("MIGRATED_SETTLEMENT"),
+		t.Literal("LOAN"),
 	]),
 	time: t.Union([t.Null(), t.String()]),
 });

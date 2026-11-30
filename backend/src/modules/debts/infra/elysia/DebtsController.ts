@@ -40,7 +40,7 @@ import { DebtSplitInputDTO } from "./DebtSplitsDTO";
 const PersonIdParams = t.Object({ id: t.String({ maxLength: 36, minLength: 1 }) });
 const EventIdParams = t.Object({ eventId: t.String({ maxLength: 36, minLength: 1 }) });
 type DebtConnectionState = "PENDING" | "ACCEPTED" | "DECLINED";
-type DebtEventType = "ORIGIN" | "TRANSACTION" | "PURCHASE" | "MIGRATED_SETTLEMENT";
+type DebtEventType = "ORIGIN" | "TRANSACTION" | "PURCHASE" | "MIGRATED_SETTLEMENT" | "LOAN";
 interface DebtEventCursor {
 	date: null | string;
 	id: string;

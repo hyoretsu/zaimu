@@ -714,6 +714,16 @@ export function sameLoanContract(a: unknown, b: unknown): boolean {
 }
 
 /** Receipt counts never stand in for settled installments (partial payments may be repeated). */
+/**
+ * What the contract costs its holder in total: net payments made (reversals cancel, the REFINANCE
+ * settlement is excluded because its successor carries that balance) plus the schedule still due.
+ * Paying an installment on time moves value from "due" to "paid" and leaves this unchanged; discounted
+ * advances, payoffs, reversals and edited terms change it.
+ */
+export function loanContractCost(book: LoanContractBook): number {
+	const summary = loanContractSummary(book);
+	return roundMoney(summary.totalPaid + summary.remainingTotal, activeLoanVersion(book).terms.currency);
+}
 export function loanContractSummary(book: LoanContractBook) {
 	const terms = activeLoanVersion(book).terms;
 	const rows = outstandingLoanSchedule(book);

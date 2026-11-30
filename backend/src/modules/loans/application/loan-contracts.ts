@@ -13,6 +13,7 @@ import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/appl
 import { loanScopeSql } from "~/modules/sharing/application/shared-scope";
 import { HttpException } from "~/shared/errors";
 import { db, executeStatement, nullableNumeric, queryRaw, queryRows } from "~/shared/infra/sql";
+import { syncLoanDebtEvent } from "./loan-debt";
 
 export { financialIndicatorContext as loanReferenceContext } from "~/modules/reference-rates/application/financial-indicators";
 const loanColumns = [
@@ -202,6 +203,7 @@ export async function saveLoanBook(userId: string, book: LoanContractBook): Prom
 				})),
 			).build(),
 		);
+	await syncLoanDebtEvent(userId, book, (owner, id) => loadLoanBook(owner, id));
 	for (const id of new Set(book.receipts.map(row => row.accountId).filter((id): id is string => !!id)))
 		await enqueueAccountYieldRecalculation(
 			id,

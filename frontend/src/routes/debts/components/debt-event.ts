@@ -7,6 +7,7 @@ const eventLabelCollator = new Intl.Collator("pt-BR", { sensitivity: "base" });
 export function getDebtEventLabel(event: DebtEvent) {
 	if (event.description) return event.description;
 	if (event.kind === "PURCHASE") return "Compra";
+	if (event.kind === "LOAN") return "Empréstimo";
 	if (event.kind === "TRANSACTION") return event.effect < 0 ? "Recebimento" : "Pagamento";
 	if (event.kind === "MIGRATED_SETTLEMENT") return "Quitação migrada";
 	return "Lançamento manual";
@@ -21,6 +22,7 @@ export function getDebtEventInstallmentLabel(event: DebtEvent) {
 
 export function getDebtEventKindLabel(event: DebtEvent) {
 	if (event.kind === "PURCHASE") return "Compra";
+	if (event.kind === "LOAN") return "Empréstimo";
 	if (event.kind === "TRANSACTION") return "Transação";
 	if (event.kind === "MIGRATED_SETTLEMENT") return "Quitação migrada";
 	return "Lançamento";
@@ -32,7 +34,7 @@ const toMinor = (amount: number, currency: string) => Math.round(amount * curren
 
 /**
  * Labels each event by what it did to the balance at that moment: an entry that moves the balance
- * toward (or across) zero is a payment; one that moves it away from zero is new debt. Purchases always
+ * toward (or across) zero is a payment; one that moves it away from zero is new debt. Purchases and loans always
  * read as debt and migrated settlements always as payment.
  *
  * `events` must be in display order (newest first); walking back from the current per-currency
@@ -52,7 +54,10 @@ export function getDebtEventEffectLabels(
 		if (effect === 0) continue;
 		const isPayment =
 			event.kind === "MIGRATED_SETTLEMENT" ||
-			(event.kind !== "PURCHASE" && before !== 0 && Math.sign(before) !== Math.sign(effect));
+			(event.kind !== "PURCHASE" &&
+				event.kind !== "LOAN" &&
+				before !== 0 &&
+				Math.sign(before) !== Math.sign(effect));
 		labels.set(
 			event.id,
 			isPayment ? (effect > 0 ? "Você pagou" : "Te pagou") : effect > 0 ? "Te deve" : "Você deve",

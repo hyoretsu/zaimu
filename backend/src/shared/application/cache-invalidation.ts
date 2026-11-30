@@ -99,6 +99,9 @@ export const cacheInvalidationMatrix: Record<string, NamespaceResolver> = {
 		"accounts:list",
 		"accounts:yields",
 		"dashboard",
+		// A loan linked to a debt person keeps a managed debt event in sync with its cost.
+		"debts:events",
+		"debts:overview",
 		"loans:detail",
 		"loans:history",
 		"loans:installments",

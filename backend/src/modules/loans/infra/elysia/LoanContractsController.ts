@@ -38,6 +38,7 @@ import {
 	loanReferenceContext,
 	saveLoanBook,
 } from "../../application/loan-contracts";
+import { setLoanDebtPerson } from "../../application/loan-debt";
 import {
 	attachTransactionToLatestReceipt,
 	createLoanPaymentTransaction,
@@ -348,6 +349,24 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			}),
 			params: Params,
 			response: LoanContractBookDTO,
+		},
+	)
+	.put(
+		"/:id/debt",
+		async ({ params, body, request }) => {
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
+			await withRawTransaction(async () => {
+				const book = await loadLoanBook(userId, params.id, true);
+				await setLoanDebtPerson(userId, book, body.debtPersonId, (owner, id) =>
+					loadLoanBook(owner, id),
+				);
+			});
+			return { debtPersonId: body.debtPersonId };
+		},
+		{
+			body: t.Object({ debtPersonId: t.Nullable(t.String({ maxLength: 36, minLength: 1 })) }),
+			params: Params,
+			response: t.Object({ debtPersonId: t.Nullable(t.String()) }),
 		},
 	)
 	.patch(

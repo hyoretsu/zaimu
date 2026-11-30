@@ -7,7 +7,7 @@ import { debtEffectForTransaction, isCompatibleDebtPair } from "./debt-balance";
 import { getDuplicateCreatorDebtEventIds } from "./debt-event-deduplication";
 import { getDebtSplitInput, replaceDebtSplit } from "./debt-splits";
 
-export type DebtEventKind = "ORIGIN" | "TRANSACTION" | "PURCHASE" | "MIGRATED_SETTLEMENT";
+export type DebtEventKind = "ORIGIN" | "TRANSACTION" | "PURCHASE" | "MIGRATED_SETTLEMENT" | "LOAN";
 
 const participantDescription = (participant: { description?: string }, fallback?: string) =>
 	participant.description?.trim() || fallback;

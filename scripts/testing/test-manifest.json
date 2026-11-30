@@ -44,6 +44,7 @@
 		"backend/src/modules/tags/tests/tags-list.integration.test.ts",
 		"backend/src/modules/taxes/tests/taxes-admin.integration.test.ts",
 		"backend/src/modules/loans/tests/loan-contracts.integration.test.ts",
+		"backend/src/modules/loans/tests/loan-debt.integration.test.ts",
 		"backend/src/modules/loans/tests/shared-reads.integration.test.ts",
 		"backend/src/modules/reference-rates/tests/daily-account-yields.integration.test.ts",
 		"backend/src/modules/sharing/tests/data-shares.integration.test.ts",

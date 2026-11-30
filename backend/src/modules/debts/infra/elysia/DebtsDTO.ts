@@ -9,6 +9,7 @@ const EventKind = t.Union([
 	t.Literal("TRANSACTION"),
 	t.Literal("PURCHASE"),
 	t.Literal("MIGRATED_SETTLEMENT"),
+	t.Literal("LOAN"),
 ]);
 
 export const DebtEventReturn = t.Object({
