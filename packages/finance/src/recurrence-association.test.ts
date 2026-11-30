@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import {
+	coveredRecurrenceDates,
+	isCoarserRecurrenceUnit,
 	processedRecurrencePeriods,
 	type RecurrenceDefinition,
 	recurrencePeriodStart,
@@ -66,4 +68,36 @@ test("period identities ignore date changes and respect month, year and ISO week
 	expect(() =>
 		validateRecurrenceAssociation({ ...recurrence, interval: 2 }, target, "2026-02-01"),
 	).not.toThrow();
+});
+
+const weekly: RecurrenceDefinition = { ...recurrence, dayOfWeek: 1, startDate: "2026-01-01", unit: "WEEK" };
+test("a monthly reference covers every weekly occurrence scheduled in that month", () => {
+	expect(coveredRecurrenceDates(weekly, "MONTH", "2026-03-15")).toEqual([
+		"2026-03-02",
+		"2026-03-09",
+		"2026-03-16",
+		"2026-03-23",
+		"2026-03-30",
+	]);
+});
+test("coverage skips periods that already have an occurrence", () => {
+	const settled = new Set(["2026-03-09", "2026-03-16"]);
+	expect(coveredRecurrenceDates(weekly, "MONTH", "2026-03-01", settled)).toEqual([
+		"2026-03-02",
+		"2026-03-23",
+		"2026-03-30",
+	]);
+});
+test("a yearly reference covers monthly occurrences and respects the schedule end", () => {
+	const monthly = { ...recurrence, endDate: "2026-03-31", startDate: "2026-01-01" };
+	expect(coveredRecurrenceDates(monthly, "YEAR", "2026-08-10")).toEqual([
+		"2026-01-31",
+		"2026-02-28",
+		"2026-03-31",
+	]);
+});
+test("coverage requires a coarser reference than the schedule unit", () => {
+	expect(isCoarserRecurrenceUnit("MONTH", "WEEK")).toBe(true);
+	expect(isCoarserRecurrenceUnit("WEEK", "WEEK")).toBe(false);
+	expect(() => coveredRecurrenceDates(weekly, "WEEK", "2026-03-02")).toThrow();
 });

@@ -281,3 +281,26 @@ export function processedRecurrencePeriods(
 			.map(key => recurrencePeriodStart(recurrence.unit, key.slice(prefix.length))),
 	);
 }
+
+const unitRank: Record<RecurrenceUnit, number> = { DAY: 0, MONTH: 2, WEEK: 1, YEAR: 3 };
+/** A payment referenced to a coarser period (a month for a weekly schedule) can settle several occurrences. */
+export const isCoarserRecurrenceUnit = (cover: RecurrenceUnit, unit: RecurrenceUnit) =>
+	unitRank[cover] > unitRank[unit];
+/**
+ * Scheduled dates a payment referenced to `coverUnit` settles: the occurrences whose scheduled date falls in
+ * the calendar period containing `date`. `settledPeriods` holds the schedule-unit period starts that already
+ * have an occurrence (paid, anticipated or manually deleted); those stay untouched.
+ */
+export function coveredRecurrenceDates(
+	schedule: RecurrenceSchedule,
+	coverUnit: RecurrenceUnit,
+	date: string,
+	settledPeriods: ReadonlySet<string> = new Set(),
+) {
+	if (!isCoarserRecurrenceUnit(coverUnit, schedule.unit))
+		throw new Error("O período de referência deve ser maior que a periodicidade da recorrência.");
+	const range = recurrencePeriodRange(coverUnit, recurrenceDateKey(date));
+	return recurrenceDates(schedule, range.from, range.through).filter(
+		scheduled => !settledPeriods.has(recurrencePeriodStart(schedule.unit, scheduled)),
+	);
+}
