@@ -59,7 +59,12 @@ export async function loadCreditBook(
 	lock = false,
 	metadata = true,
 	debtUserId = userId,
+	/** Restricts purchases, plans, installments and refunds to these purchases (statements stay complete). */
+	onlyPurchaseIds?: readonly string[],
 ): Promise<CreditBook> {
+	// Queries keep their exact text and parameters unless a purchase restriction is requested.
+	const only = onlyPurchaseIds ? [...onlyPurchaseIds] : null;
+	const scope = (position: number) => (only ? ` AND p."id" = ANY($${position})` : "");
 	const [card] = await query<CreditBook["card"]>(
 		`SELECT c."id", c."currency", a."userId", c."statementDay", c."calendarHistory", c."dueDay", ${workingDueDateSql("a")} AS "workingDueDate", c."ignoreStatementsBefore"::text AS "ignoreStatementsBefore", a."institutionId", i."creditRefundPolicy" AS "refundPolicy", COALESCE(i."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(i."creditStatementClosingInclusive", false) AS "statementClosingInclusive" FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id" = c."financialAccountId" LEFT JOIN "FinancialInstitution" i ON i."id" = a."institutionId" WHERE c."id" = $1 AND a."userId" = $2 ${lock ? "FOR UPDATE OF c" : ""}`,
 		[cardId, userId],
@@ -68,20 +73,20 @@ export async function loadCreditBook(
 	const [purchases, plans, installments, refunds, charges, statements, payments, tombstones] =
 		await Promise.all([
 			query<Row>(
-				`SELECT p.*, p."cashbackAmount"::text AS "cashbackAmount" FROM "CreditPurchaseRecord" p WHERE p."creditCardId" = $1 AND p."userId" = $2 ORDER BY p."id"`,
-				[cardId, userId],
+				`SELECT p.*, p."cashbackAmount"::text AS "cashbackAmount" FROM "CreditPurchaseRecord" p WHERE p."creditCardId" = $1 AND p."userId" = $2${scope(3)} ORDER BY p."id"`,
+				only ? [cardId, userId, only] : [cardId, userId],
 			),
 			query<Row>(
-				`SELECT plan.* FROM "CreditInstallmentPlan" plan JOIN "CreditPurchaseRecord" p ON p."id" = plan."purchaseId" WHERE p."creditCardId" = $1 ORDER BY plan."number"`,
-				[cardId],
+				`SELECT plan.* FROM "CreditInstallmentPlan" plan JOIN "CreditPurchaseRecord" p ON p."id" = plan."purchaseId" WHERE p."creditCardId" = $1${scope(2)} ORDER BY plan."number"`,
+				only ? [cardId, only] : [cardId],
 			),
 			query<Row>(
-				`SELECT i.* FROM "CreditInstallmentRecord" i JOIN "CreditPurchaseRecord" p ON p."id" = i."purchaseId" WHERE p."creditCardId" = $1`,
-				[cardId],
+				`SELECT i.* FROM "CreditInstallmentRecord" i JOIN "CreditPurchaseRecord" p ON p."id" = i."purchaseId" WHERE p."creditCardId" = $1${scope(2)}`,
+				only ? [cardId, only] : [cardId],
 			),
 			query<Row>(
-				`SELECT r.* FROM "CreditRefundRecord" r JOIN "CreditPurchaseRecord" p ON p."id" = r."purchaseId" WHERE p."creditCardId" = $1 ORDER BY r."createdAt", r."id"`,
-				[cardId],
+				`SELECT r.* FROM "CreditRefundRecord" r JOIN "CreditPurchaseRecord" p ON p."id" = r."purchaseId" WHERE p."creditCardId" = $1${scope(2)} ORDER BY r."createdAt", r."id"`,
+				only ? [cardId, only] : [cardId],
 			),
 			query<Row>(
 				`SELECT ch.* FROM "CreditStatementCharge" ch JOIN "CreditCardStatement" s ON s."id" = ch."statementId" WHERE s."creditCardId" = $1`,
