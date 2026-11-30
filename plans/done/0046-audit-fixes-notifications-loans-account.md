@@ -35,3 +35,10 @@ Sete problemas independentes agrupados em quatro frentes (cada uma em seu worktr
 - Cada frente em worktree próprio (`task-worktree`), commits atômicos com hook, integração na `main` sem push.
 - Migrações só locais/efêmeras; nada contra banco remoto.
 - Ao concluir, mover este plano para `plans/done/` registrando validações pendentes.
+
+## Validações pendentes (não concluídas)
+
+- Capturas de tela desktop/mobile (`ui-screenshot-validation`) das Frentes C e D não foram feitas.
+- `statement-reads.integration.test.ts` falhou numa rodada completa da suíte; não investigado.
+- i18n: o projeto ainda não tem `frontend/src/i18n`; textos novos em pt-BR.
+- "Ajuda e suporte" abre um `mailto:` provisório; o toggle de push reflete a assinatura do dispositivo (sem API de preferência por usuário).
