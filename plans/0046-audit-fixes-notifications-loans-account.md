@@ -18,10 +18,11 @@ Sete problemas independentes agrupados em quatro frentes (cada uma em seu worktr
 
 ## Frente C — Exclusão de empréstimo e descarte de item de fatura (itens 3 e 5)
 
-- [ ] **C1** Backend: excluir empréstimo (com contrato, cenários, vínculos de dívida e efeitos em "Restante", previsões e planejador); regras de bloqueio/cascata documentadas em `docs/business-rules.md`.
-- [ ] **C2** Frontend: botão de excluir com confirmação (modal, sem `confirm`).
-- [ ] **C3** Importação de fatura: descartar um único item do lote (endpoint + botão); itens descartados não impedem o status "Sincronizada" da fatura.
-- [ ] **C4** Testes de integração para ambos.
+- [x] **C1** Backend: excluir empréstimo (com contrato, cenários, vínculos de dívida e efeitos em "Restante", previsões e planejador); regras de bloqueio/cascata documentadas em `docs/business-rules.md`.
+- [x] **C2** Frontend: botão de excluir com confirmação (modal, sem `confirm`).
+- [x] **C3** Importação de fatura: descartar um único item do lote (endpoint + botão); itens descartados não impedem o status "Sincronizada" da fatura.
+- [x] **C4** Testes de integração para ambos.
+    - Pendente: validação visual desktop/mobile (ui-screenshot-validation) do botão de excluir empréstimo e do descarte de item; projeto ainda sem i18n (textos em pt-BR fixos, como o restante da UI).
 
 ## Frente D — Conta e configurações (itens 6 e 7)
 
