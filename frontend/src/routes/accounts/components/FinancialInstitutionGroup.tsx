@@ -127,7 +127,7 @@ export function FinancialInstitutionGroup({
 					</DialogHeader>
 					<DialogBody>
 						<div
-							className="grid grid-cols-1 gap-4 pb-20 sm:[grid-template-columns:repeat(var(--columns),20rem)]"
+							className="grid grid-cols-2 gap-2 pb-20 sm:[grid-template-columns:repeat(var(--columns),20rem)] sm:gap-4"
 							style={{ "--columns": Math.min(accounts.length, 3) } as CSSProperties}
 						>
 							{accounts.map(account => (
