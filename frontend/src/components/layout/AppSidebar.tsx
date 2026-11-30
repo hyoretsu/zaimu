@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { LuLogOut } from "react-icons/lu";
 import { BrandMark } from "@/components/BrandMark";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores";
@@ -49,6 +50,7 @@ export function AppSidebar() {
 						{isGuestMode ? "Dados salvos neste dispositivo" : user?.email}
 					</p>
 				</div>
+				<NotificationCenter />
 				<Button aria-label={settingsNavigation.label} asChild size="icon" variant="outline">
 					<Link to={settingsNavigation.to}>
 						<settingsNavigation.icon />

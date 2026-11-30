@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { Activity, type ComponentType, lazy, Suspense, useEffect, useState } from "react";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useCacheIdentity } from "@/lib/query-cache";
 import {
@@ -181,6 +182,7 @@ export function MobileAppShell() {
 					</Activity>
 				);
 			})}
+			<NotificationCenter className="bg-card/95 fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-3 z-30 backdrop-blur-xl" />
 			<MobileNavigation
 				activeTab={currentRoute.tabId}
 				onReselect={refreshTab}
