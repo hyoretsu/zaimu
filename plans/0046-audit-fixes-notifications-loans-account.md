@@ -13,8 +13,8 @@ Sete problemas independentes agrupados em quatro frentes (cada uma em seu worktr
 
 ## Frente B — Pagamento que cobre vários períodos no sync de convidado (item 2)
 
-- [ ] **B1** `SyncController.ts:1469-1484`: a busca do lançamento por `recurrenceId + entity.date` falha para as ocorrências além da primeira. Resolver o lançamento via vínculo pagamento→ocorrências (todas as datas cobertas apontam para o mesmo lançamento), sem lançar "Ocorrência sem lançamento financeiro correspondente" nem gerar duplicata.
-- [ ] **B2** Teste de integração: pagamento cobrindo N períodos sincronizado no modo convidado, idempotente, sem reaparecer em previsões.
+- [x] **B1** `SyncController.ts:1469-1484`: a busca do lançamento por `recurrenceId + entity.date` falha para as ocorrências além da primeira. Resolver o lançamento via vínculo pagamento→ocorrências (todas as datas cobertas apontam para o mesmo lançamento), sem lançar "Ocorrência sem lançamento financeiro correspondente" nem gerar duplicata.
+- [x] **B2** Teste de integração: pagamento cobrindo N períodos sincronizado no modo convidado, idempotente, sem reaparecer em previsões.
 
 ## Frente C — Exclusão de empréstimo e descarte de item de fatura (itens 3 e 5)
 

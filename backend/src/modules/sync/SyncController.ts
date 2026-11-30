@@ -1478,8 +1478,31 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 								[recurrenceId, entity.date, userId],
 							)
 						)[0];
-						const transactionId = transaction?.id ?? null;
-						const purchaseId = purchase?.id ?? null;
+						// A payment covering several periods carries the first date on the record itself; the other
+						// covered occurrences reference it through the occurrence link, so resolve it from there.
+						const linkedTransaction =
+							!transaction && !purchase && typeof entity.transactionId === "string"
+								? (
+										await queryRaw(
+											'SELECT "id" FROM "Transaction" WHERE "id"=$1 AND "recurrenceId"=$2 AND "userId"=$3',
+											[entity.transactionId, recurrenceId, userId],
+										)
+									)[0]
+								: undefined;
+						const linkedPurchase =
+							!transaction &&
+							!purchase &&
+							!linkedTransaction &&
+							typeof entity.purchaseId === "string"
+								? (
+										await queryRaw(
+											'SELECT "id" FROM "CreditPurchaseRecord" WHERE "id"=$1 AND "recurrenceId"=$2 AND "userId"=$3',
+											[entity.purchaseId, recurrenceId, userId],
+										)
+									)[0]
+								: undefined;
+						const transactionId = transaction?.id ?? linkedTransaction?.id ?? null;
+						const purchaseId = purchase?.id ?? linkedPurchase?.id ?? null;
 						if (!entity.deletedAt && !transactionId && !purchaseId)
 							throw new Error("Ocorrência sem lançamento financeiro correspondente");
 						if (
