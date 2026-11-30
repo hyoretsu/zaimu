@@ -1,5 +1,9 @@
 import Elysia, { t } from "elysia";
 import { assertBalanceAccountOwnership, requireUserId } from "~/modules/auth";
+import {
+	discardExternalReviews,
+	refreshAppliedSnapshots,
+} from "~/modules/bank-sync/application/review-tracking";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { calculateFinancialFees } from "~/modules/currencies/application/financial-fees";
 import {
@@ -13,10 +17,6 @@ import {
 	linkTransactionToDebt,
 	replaceDebtSplit,
 } from "~/modules/debts/application";
-import {
-	discardExternalReviews,
-	refreshAppliedSnapshots,
-} from "~/modules/open-finance/application/review-tracking";
 import { applyRecurrenceToImportItem } from "~/modules/recurring/application/apply-recurrence-to-import-item";
 import { associateRecurrence } from "~/modules/recurring/application/associate-recurrence";
 import { getStoredRecurrence } from "~/modules/recurring/application/recurrences";
@@ -470,7 +470,7 @@ async function getImportReturn(
 	const requiredPaymentItems = new Set(
 		(
 			await queryRaw<{ reviewItemId: string }>(
-				`SELECT "reviewItemId" FROM "OpenFinanceRecord" WHERE "userId"=$1 AND "reviewItemId"=ANY($2::text[]) AND "state"='REVIEW' AND "snapshot"->>'operation'='PAYMENT'`,
+				`SELECT "reviewItemId" FROM "BankSyncRecord" WHERE "userId"=$1 AND "reviewItemId"=ANY($2::text[]) AND "state"='REVIEW' AND "snapshot"->>'operation'='PAYMENT'`,
 				[userId, itemIds],
 			)
 		).map(record => record.reviewItemId),

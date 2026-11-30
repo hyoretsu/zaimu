@@ -9,6 +9,11 @@ import {
 } from "@zaimu/finance/imported-anticipation";
 import { isInvoicePayment } from "@zaimu/finance/statement-parsing/invoice-payment";
 import { requireEditableOwner } from "~/modules/auth/ownership";
+import {
+	refreshAppliedSnapshotsForIds,
+	settleExternalReview,
+	settleExternalReviews,
+} from "~/modules/bank-sync/application/review-tracking";
 import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
 import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import {
@@ -22,11 +27,6 @@ import {
 	getDebtSplitReturns,
 	replaceDebtSplit,
 } from "~/modules/debts/application/debt-splits";
-import {
-	refreshAppliedSnapshotsForIds,
-	settleExternalReview,
-	settleExternalReviews,
-} from "~/modules/open-finance/application/review-tracking";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import {
 	getTagsByEntity,
@@ -639,7 +639,7 @@ export async function getImportReturn(
 export async function cleanupItemTags(itemIds: string[]) {
 	if (!itemIds.length) return;
 	const reviews = await queryRaw<{ reviewItemId: string }>(
-		`SELECT DISTINCT "reviewItemId" FROM "OpenFinanceRecord" WHERE "reviewItemId"=ANY($1::text[])`,
+		`SELECT DISTINCT "reviewItemId" FROM "BankSyncRecord" WHERE "reviewItemId"=ANY($1::text[])`,
 		[itemIds],
 	);
 	for (const { reviewItemId: itemId } of reviews) {

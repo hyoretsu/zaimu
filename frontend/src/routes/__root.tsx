@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { CurrencyLifecycle } from "@/components/currency/CurrencyLifecycle";
 import { DesktopUpdateBanner } from "@/components/desktop";
 import { AppShell } from "@/components/layout";
+import { useBankSyncAutoSync } from "@/hooks/use-bank-sync";
 import { useFormKeys } from "@/hooks/use-form-keys";
-import { useOpenFinanceAutoSync } from "@/hooks/use-open-finance";
 import { useScrollKeys } from "@/hooks/use-scroll-keys";
 import { getCurrentCacheIdentity, invalidateCacheOperation, useCacheIdentity } from "@/lib/query-cache";
 import { connectRealtimeInvalidation } from "@/lib/realtime";
@@ -17,7 +17,7 @@ import { PublicCapableRouteSkeleton } from "./components/PublicCapableRouteSkele
 import { YieldCalendarLifecycle } from "./components/YieldCalendarLifecycle";
 
 function RootComponent() {
-	useOpenFinanceAutoSync();
+	useBankSyncAutoSync();
 	useFormKeys();
 	useScrollKeys();
 	const pathname = useLocation().pathname;

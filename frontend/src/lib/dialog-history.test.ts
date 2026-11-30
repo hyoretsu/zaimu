@@ -5,7 +5,7 @@ import { createDialogHistory } from "./dialog-history";
 describe("dialog history", () => {
 	test("Back unwinds nested dialogs before subpages", () => {
 		const history = createMemoryHistory({
-			initialEntries: ["/more", "/settings", "/settings/open-finance"],
+			initialEntries: ["/more", "/settings", "/settings/bank-sync"],
 		});
 		const dialogs = createDialogHistory(history);
 		const closed: string[] = [];
@@ -13,7 +13,7 @@ describe("dialog history", () => {
 		dialogs.retain("child", () => closed.push("child"));
 		history.back();
 		expect(closed).toEqual(["child"]);
-		expect(history.location.pathname).toBe("/settings/open-finance");
+		expect(history.location.pathname).toBe("/settings/bank-sync");
 		history.back();
 		expect(closed).toEqual(["child", "parent"]);
 		history.back();

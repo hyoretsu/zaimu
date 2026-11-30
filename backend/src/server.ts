@@ -7,6 +7,7 @@ import {
 	InstitutionsController,
 } from "./modules/accounts/infra";
 import { inheritAuthSession } from "./modules/auth/session";
+import { BankSyncController } from "./modules/bank-sync/infra/BankSyncController";
 import { createBatchController } from "./modules/batch/infra/elysia/BatchController";
 import { CreditCardImportsController } from "./modules/credit-card-imports/infra";
 import { CreditCardsController } from "./modules/creditCards/infra";
@@ -19,7 +20,6 @@ import { LoansController } from "./modules/loans/infra";
 import { MonthlyBudgetsController } from "./modules/monthly-budgets/infra/MonthlyBudgetsController";
 import { NetworksController } from "./modules/networks/infra";
 import { NotificationsController } from "./modules/notifications/NotificationsController";
-import { OpenFinanceController } from "./modules/open-finance/infra/OpenFinanceController";
 import { RealtimeController } from "./modules/realtime/infra/RealtimeController";
 import { RecurringController } from "./modules/recurring/infra";
 import { ReferenceRateController } from "./modules/reference-rates/infra/ReferenceRateController";
@@ -45,7 +45,7 @@ export const server = app.use([
 	FinancialHistoryController,
 	CurrenciesController,
 	ReferenceRateController,
-	OpenFinanceController,
+	BankSyncController,
 	AccountsController,
 	BalanceAdjustmentsController,
 	InstitutionsController,

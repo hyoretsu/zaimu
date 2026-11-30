@@ -9,10 +9,10 @@
 		{
 			"allow": [
 				{
-					"url": "https://meu.pluggy.ai/*"
+					"url": "https://polp.com.br/*"
 				},
 				{
-					"url": "https://dashboard.pluggy.ai/*"
+					"url": "https://*.polp.com.br/*"
 				}
 			],
 			"identifier": "opener:allow-open-url"

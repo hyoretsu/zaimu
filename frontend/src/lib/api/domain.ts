@@ -1,4 +1,7 @@
 export type {
+	BankSyncBindingReturn as BankSyncBinding,
+	BankSyncConnectionReturn as BankSyncConnection,
+	BankSyncSyncStatusReturn as BankSyncSyncStatus,
 	CreditCardImportCreateResultReturn as CreditCardImportCreateResult,
 	CreditCardImportItemReturn as CreditCardImportItem,
 	CreditCardImportPurchaseDuplicateReturn as CreditCardImportPurchaseDuplicate,
@@ -28,10 +31,6 @@ export type {
 	LoanPaymentPageReturn as LoanPaymentPage,
 	LoanPaymentReturn as LoanPayment,
 	LoanReturn as Loan,
-	OpenFinanceBindingReturn as OpenFinanceBinding,
-	OpenFinanceConfigurationReturn as OpenFinanceConfiguration,
-	OpenFinanceConnectionReturn as OpenFinanceConnection,
-	OpenFinanceSyncStatusReturn as OpenFinanceSyncStatus,
 	PaymentSuggestionReturn as PaymentSuggestion,
 	RewardsAccountReturn as RewardsAccount,
 	StoredDebtEventReturn as StoredDebtEvent,

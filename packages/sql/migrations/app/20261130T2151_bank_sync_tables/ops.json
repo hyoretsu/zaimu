@@ -1,0 +1,2103 @@
+[
+  {
+    "id": "renameTable.OpenFinanceConfig",
+    "label": "Rename table \"OpenFinanceConfig\" to \"BankSyncConfig\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BankSyncConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OpenFinanceConfig\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceConfig\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OpenFinanceConfig\""
+        }
+      },
+      {
+        "description": "ensure table \"BankSyncConfig\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BankSyncConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"OpenFinanceConfig\" to \"BankSyncConfig\"",
+        "sql": "ALTER TABLE \"public\".\"OpenFinanceConfig\" RENAME TO \"BankSyncConfig\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BankSyncConfig\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BankSyncConfig\""
+        }
+      },
+      {
+        "description": "verify table \"OpenFinanceConfig\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OpenFinanceConfig\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.BankSyncConfig.OpenFinanceConfig_pkey.rename",
+    "label": "Rename primary key \"OpenFinanceConfig_pkey\" to \"BankSyncConfig_pkey\" on \"BankSyncConfig\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "BankSyncConfig_pkey",
+        "table": "BankSyncConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceConfig_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConfig_pkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceConfig_pkey\" on \"BankSyncConfig\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncConfig_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConfig_pkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncConfig_pkey\" on \"BankSyncConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"OpenFinanceConfig_pkey\" to \"BankSyncConfig_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConfig\" RENAME CONSTRAINT \"OpenFinanceConfig_pkey\" TO \"BankSyncConfig_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncConfig_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConfig_pkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncConfig_pkey\" on \"BankSyncConfig\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceConfig_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConfig_pkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceConfig_pkey\" on \"BankSyncConfig\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.BankSyncConfig.OpenFinanceConfig_userId_fkey.rename",
+    "label": "Rename foreign key \"OpenFinanceConfig_userId_fkey\" to \"BankSyncConfig_userId_fkey\" on \"BankSyncConfig\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BankSyncConfig_userId_fkey",
+        "table": "BankSyncConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceConfig_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConfig_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceConfig_userId_fkey\" on \"BankSyncConfig\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncConfig_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConfig_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncConfig_userId_fkey\" on \"BankSyncConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"OpenFinanceConfig_userId_fkey\" to \"BankSyncConfig_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConfig\" RENAME CONSTRAINT \"OpenFinanceConfig_userId_fkey\" TO \"BankSyncConfig_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncConfig_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConfig_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncConfig_userId_fkey\" on \"BankSyncConfig\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceConfig_userId_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConfig_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceConfig_userId_fkey\" on \"BankSyncConfig\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.OpenFinanceConnection",
+    "label": "Rename table \"OpenFinanceConnection\" to \"BankSyncConnection\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OpenFinanceConnection\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceConnection\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OpenFinanceConnection\""
+        }
+      },
+      {
+        "description": "ensure table \"BankSyncConnection\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BankSyncConnection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"OpenFinanceConnection\" to \"BankSyncConnection\"",
+        "sql": "ALTER TABLE \"public\".\"OpenFinanceConnection\" RENAME TO \"BankSyncConnection\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BankSyncConnection\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "verify table \"OpenFinanceConnection\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceConnection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OpenFinanceConnection\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.BankSyncConnection.OpenFinanceConnection_pkey.rename",
+    "label": "Rename primary key \"OpenFinanceConnection_pkey\" to \"BankSyncConnection_pkey\" on \"BankSyncConnection\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "BankSyncConnection_pkey",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceConnection_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConnection_pkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceConnection_pkey\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncConnection_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConnection_pkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncConnection_pkey\" on \"BankSyncConnection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"OpenFinanceConnection_pkey\" to \"BankSyncConnection_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConnection\" RENAME CONSTRAINT \"OpenFinanceConnection_pkey\" TO \"BankSyncConnection_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncConnection_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConnection_pkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncConnection_pkey\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceConnection_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConnection_pkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceConnection_pkey\" on \"BankSyncConnection\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.BankSyncConnection.OpenFinanceConnection_userId_fkey.rename",
+    "label": "Rename foreign key \"OpenFinanceConnection_userId_fkey\" to \"BankSyncConnection_userId_fkey\" on \"BankSyncConnection\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BankSyncConnection_userId_fkey",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceConnection_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConnection_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceConnection_userId_fkey\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncConnection_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConnection_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncConnection_userId_fkey\" on \"BankSyncConnection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"OpenFinanceConnection_userId_fkey\" to \"BankSyncConnection_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConnection\" RENAME CONSTRAINT \"OpenFinanceConnection_userId_fkey\" TO \"BankSyncConnection_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncConnection_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncConnection_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncConnection_userId_fkey\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceConnection_userId_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceConnection_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncConnection\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceConnection_userId_fkey\" on \"BankSyncConnection\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.OpenFinanceBinding",
+    "label": "Rename table \"OpenFinanceBinding\" to \"BankSyncBinding\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BankSyncBinding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OpenFinanceBinding\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceBinding\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OpenFinanceBinding\""
+        }
+      },
+      {
+        "description": "ensure table \"BankSyncBinding\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BankSyncBinding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"OpenFinanceBinding\" to \"BankSyncBinding\"",
+        "sql": "ALTER TABLE \"public\".\"OpenFinanceBinding\" RENAME TO \"BankSyncBinding\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BankSyncBinding\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BankSyncBinding\""
+        }
+      },
+      {
+        "description": "verify table \"OpenFinanceBinding\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceBinding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OpenFinanceBinding\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.BankSyncBinding.OpenFinanceBinding_pkey.rename",
+    "label": "Rename primary key \"OpenFinanceBinding_pkey\" to \"BankSyncBinding_pkey\" on \"BankSyncBinding\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "BankSyncBinding_pkey",
+        "table": "BankSyncBinding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceBinding_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceBinding_pkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceBinding_pkey\" on \"BankSyncBinding\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncBinding_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncBinding_pkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncBinding_pkey\" on \"BankSyncBinding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"OpenFinanceBinding_pkey\" to \"BankSyncBinding_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncBinding\" RENAME CONSTRAINT \"OpenFinanceBinding_pkey\" TO \"BankSyncBinding_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncBinding_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncBinding_pkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncBinding_pkey\" on \"BankSyncBinding\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceBinding_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceBinding_pkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceBinding_pkey\" on \"BankSyncBinding\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.BankSyncBinding.OpenFinanceBinding_connectionId_fkey.rename",
+    "label": "Rename foreign key \"OpenFinanceBinding_connectionId_fkey\" to \"BankSyncBinding_connectionId_fkey\" on \"BankSyncBinding\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BankSyncBinding_connectionId_fkey",
+        "table": "BankSyncBinding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceBinding_connectionId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceBinding_connectionId_fkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceBinding_connectionId_fkey\" on \"BankSyncBinding\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncBinding_connectionId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncBinding_connectionId_fkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncBinding_connectionId_fkey\" on \"BankSyncBinding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"OpenFinanceBinding_connectionId_fkey\" to \"BankSyncBinding_connectionId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncBinding\" RENAME CONSTRAINT \"OpenFinanceBinding_connectionId_fkey\" TO \"BankSyncBinding_connectionId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncBinding_connectionId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncBinding_connectionId_fkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncBinding_connectionId_fkey\" on \"BankSyncBinding\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceBinding_connectionId_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceBinding_connectionId_fkey",
+          "public",
+          "\"public\".\"BankSyncBinding\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceBinding_connectionId_fkey\" on \"BankSyncBinding\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.OpenFinanceRun",
+    "label": "Rename table \"OpenFinanceRun\" to \"BankSyncRun\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OpenFinanceRun\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRun\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OpenFinanceRun\""
+        }
+      },
+      {
+        "description": "ensure table \"BankSyncRun\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BankSyncRun\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"OpenFinanceRun\" to \"BankSyncRun\"",
+        "sql": "ALTER TABLE \"public\".\"OpenFinanceRun\" RENAME TO \"BankSyncRun\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BankSyncRun\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "verify table \"OpenFinanceRun\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRun\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OpenFinanceRun\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.BankSyncRun.OpenFinanceRun_pkey.rename",
+    "label": "Rename primary key \"OpenFinanceRun_pkey\" to \"BankSyncRun_pkey\" on \"BankSyncRun\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "BankSyncRun_pkey",
+        "table": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceRun_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRun_pkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceRun_pkey\" on \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncRun_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRun_pkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncRun_pkey\" on \"BankSyncRun\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"OpenFinanceRun_pkey\" to \"BankSyncRun_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncRun\" RENAME CONSTRAINT \"OpenFinanceRun_pkey\" TO \"BankSyncRun_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncRun_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRun_pkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncRun_pkey\" on \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceRun_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRun_pkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceRun_pkey\" on \"BankSyncRun\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.BankSyncRun.OpenFinanceRun_userId_fkey.rename",
+    "label": "Rename foreign key \"OpenFinanceRun_userId_fkey\" to \"BankSyncRun_userId_fkey\" on \"BankSyncRun\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BankSyncRun_userId_fkey",
+        "table": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceRun_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRun_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceRun_userId_fkey\" on \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncRun_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRun_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncRun_userId_fkey\" on \"BankSyncRun\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"OpenFinanceRun_userId_fkey\" to \"BankSyncRun_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncRun\" RENAME CONSTRAINT \"OpenFinanceRun_userId_fkey\" TO \"BankSyncRun_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncRun_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRun_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncRun_userId_fkey\" on \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceRun_userId_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRun_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRun\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceRun_userId_fkey\" on \"BankSyncRun\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.OpenFinanceRecord",
+    "label": "Rename table \"OpenFinanceRecord\" to \"BankSyncRecord\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BankSyncRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OpenFinanceRecord\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRecord\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OpenFinanceRecord\""
+        }
+      },
+      {
+        "description": "ensure table \"BankSyncRecord\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BankSyncRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"OpenFinanceRecord\" to \"BankSyncRecord\"",
+        "sql": "ALTER TABLE \"public\".\"OpenFinanceRecord\" RENAME TO \"BankSyncRecord\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BankSyncRecord\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BankSyncRecord\""
+        }
+      },
+      {
+        "description": "verify table \"OpenFinanceRecord\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRecord\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OpenFinanceRecord\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.BankSyncRecord.OpenFinanceRecord_pkey.rename",
+    "label": "Rename primary key \"OpenFinanceRecord_pkey\" to \"BankSyncRecord_pkey\" on \"BankSyncRecord\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "BankSyncRecord_pkey",
+        "table": "BankSyncRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceRecord_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRecord_pkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceRecord_pkey\" on \"BankSyncRecord\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncRecord_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRecord_pkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncRecord_pkey\" on \"BankSyncRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"OpenFinanceRecord_pkey\" to \"BankSyncRecord_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncRecord\" RENAME CONSTRAINT \"OpenFinanceRecord_pkey\" TO \"BankSyncRecord_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncRecord_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRecord_pkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncRecord_pkey\" on \"BankSyncRecord\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceRecord_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRecord_pkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceRecord_pkey\" on \"BankSyncRecord\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.BankSyncRecord.OpenFinanceRecord_userId_fkey.rename",
+    "label": "Rename foreign key \"OpenFinanceRecord_userId_fkey\" to \"BankSyncRecord_userId_fkey\" on \"BankSyncRecord\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BankSyncRecord_userId_fkey",
+        "table": "BankSyncRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceRecord_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRecord_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceRecord_userId_fkey\" on \"BankSyncRecord\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncRecord_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRecord_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncRecord_userId_fkey\" on \"BankSyncRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"OpenFinanceRecord_userId_fkey\" to \"BankSyncRecord_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncRecord\" RENAME CONSTRAINT \"OpenFinanceRecord_userId_fkey\" TO \"BankSyncRecord_userId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncRecord_userId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncRecord_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncRecord_userId_fkey\" on \"BankSyncRecord\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceRecord_userId_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceRecord_userId_fkey",
+          "public",
+          "\"public\".\"BankSyncRecord\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceRecord_userId_fkey\" on \"BankSyncRecord\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameTable.OpenFinanceIdentity",
+    "label": "Rename table \"OpenFinanceIdentity\" to \"BankSyncIdentity\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BankSyncIdentity"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"OpenFinanceIdentity\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceIdentity\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"OpenFinanceIdentity\""
+        }
+      },
+      {
+        "description": "ensure table \"BankSyncIdentity\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BankSyncIdentity\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename table \"OpenFinanceIdentity\" to \"BankSyncIdentity\"",
+        "sql": "ALTER TABLE \"public\".\"OpenFinanceIdentity\" RENAME TO \"BankSyncIdentity\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BankSyncIdentity\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BankSyncIdentity\""
+        }
+      },
+      {
+        "description": "verify table \"OpenFinanceIdentity\" no longer exists",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceIdentity\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"OpenFinanceIdentity\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "primaryKey.public.BankSyncIdentity.OpenFinanceIdentity_pkey.rename",
+    "label": "Rename primary key \"OpenFinanceIdentity_pkey\" to \"BankSyncIdentity_pkey\" on \"BankSyncIdentity\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "primaryKey",
+        "name": "BankSyncIdentity_pkey",
+        "table": "BankSyncIdentity"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceIdentity_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceIdentity_pkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceIdentity_pkey\" on \"BankSyncIdentity\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncIdentity_pkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncIdentity_pkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncIdentity_pkey\" on \"BankSyncIdentity\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename primary key \"OpenFinanceIdentity_pkey\" to \"BankSyncIdentity_pkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncIdentity\" RENAME CONSTRAINT \"OpenFinanceIdentity_pkey\" TO \"BankSyncIdentity_pkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncIdentity_pkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncIdentity_pkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncIdentity_pkey\" on \"BankSyncIdentity\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceIdentity_pkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceIdentity_pkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceIdentity_pkey\" on \"BankSyncIdentity\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.public.BankSyncIdentity.OpenFinanceIdentity_recordId_fkey.rename",
+    "label": "Rename foreign key \"OpenFinanceIdentity_recordId_fkey\" to \"BankSyncIdentity_recordId_fkey\" on \"BankSyncIdentity\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "BankSyncIdentity_recordId_fkey",
+        "table": "BankSyncIdentity"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"OpenFinanceIdentity_recordId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceIdentity_recordId_fkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"OpenFinanceIdentity_recordId_fkey\" on \"BankSyncIdentity\""
+        }
+      },
+      {
+        "description": "ensure constraint \"BankSyncIdentity_recordId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncIdentity_recordId_fkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"BankSyncIdentity_recordId_fkey\" on \"BankSyncIdentity\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename foreign key \"OpenFinanceIdentity_recordId_fkey\" to \"BankSyncIdentity_recordId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncIdentity\" RENAME CONSTRAINT \"OpenFinanceIdentity_recordId_fkey\" TO \"BankSyncIdentity_recordId_fkey\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"BankSyncIdentity_recordId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "BankSyncIdentity_recordId_fkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"BankSyncIdentity_recordId_fkey\" on \"BankSyncIdentity\""
+        }
+      },
+      {
+        "description": "verify constraint \"OpenFinanceIdentity_recordId_fkey\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "OpenFinanceIdentity_recordId_fkey",
+          "public",
+          "\"public\".\"BankSyncIdentity\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"OpenFinanceIdentity_recordId_fkey\" on \"BankSyncIdentity\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "renameColumn.BankSyncConnection.itemId",
+    "label": "Rename column \"BankSyncConnection\".\"itemId\" to \"externalId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "externalId",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"itemId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "itemId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"itemId\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "ensure column \"externalId\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "externalId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"externalId\" on \"BankSyncConnection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "rename column \"itemId\" to \"externalId\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConnection\" RENAME COLUMN \"itemId\" TO \"externalId\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"externalId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "externalId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"externalId\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "verify column \"itemId\" no longer exists",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "itemId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"itemId\" on \"BankSyncConnection\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.BankSyncBinding.OpenFinanceBinding_connection_account_key",
+    "label": "Drop index \"OpenFinanceBinding_connection_account_key\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OpenFinanceBinding_connection_account_key",
+        "table": "BankSyncBinding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OpenFinanceBinding_connection_account_key\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceBinding_connection_account_key\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"OpenFinanceBinding_connection_account_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"OpenFinanceBinding_connection_account_key\"",
+        "sql": "DROP INDEX \"public\".\"OpenFinanceBinding_connection_account_key\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OpenFinanceBinding_connection_account_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceBinding_connection_account_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OpenFinanceBinding_connection_account_key\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.BankSyncConfig.encryptedCredentials",
+    "label": "Drop column \"encryptedCredentials\" from \"BankSyncConfig\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "encryptedCredentials",
+        "table": "BankSyncConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"encryptedCredentials\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConfig",
+          "encryptedCredentials"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"encryptedCredentials\" on \"BankSyncConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"encryptedCredentials\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConfig\" DROP COLUMN \"encryptedCredentials\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"encryptedCredentials\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConfig",
+          "encryptedCredentials"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"encryptedCredentials\" on \"BankSyncConfig\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.BankSyncConnection.OpenFinanceConnection_user_item_key",
+    "label": "Drop index \"OpenFinanceConnection_user_item_key\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OpenFinanceConnection_user_item_key",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OpenFinanceConnection_user_item_key\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceConnection_user_item_key\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"OpenFinanceConnection_user_item_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"OpenFinanceConnection_user_item_key\"",
+        "sql": "DROP INDEX \"public\".\"OpenFinanceConnection_user_item_key\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OpenFinanceConnection_user_item_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceConnection_user_item_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OpenFinanceConnection_user_item_key\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.BankSyncRecord.OpenFinanceRecord_identity_key",
+    "label": "Drop index \"OpenFinanceRecord_identity_key\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OpenFinanceRecord_identity_key",
+        "table": "BankSyncRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OpenFinanceRecord_identity_key\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRecord_identity_key\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"OpenFinanceRecord_identity_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"OpenFinanceRecord_identity_key\"",
+        "sql": "DROP INDEX \"public\".\"OpenFinanceRecord_identity_key\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OpenFinanceRecord_identity_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRecord_identity_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OpenFinanceRecord_identity_key\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.BankSyncRun.OpenFinanceRun_user_started_idx",
+    "label": "Drop index \"OpenFinanceRun_user_started_idx\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "OpenFinanceRun_user_started_idx",
+        "table": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"OpenFinanceRun_user_started_idx\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRun_user_started_idx\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"OpenFinanceRun_user_started_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"OpenFinanceRun_user_started_idx\"",
+        "sql": "DROP INDEX \"public\".\"OpenFinanceRun_user_started_idx\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"OpenFinanceRun_user_started_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"OpenFinanceRun_user_started_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"OpenFinanceRun_user_started_idx\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.BankSyncConnection.institutionId",
+    "label": "Add column \"institutionId\" to \"BankSyncConnection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "institutionId",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"institutionId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "institutionId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"institutionId\" on \"BankSyncConnection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"institutionId\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConnection\" ADD COLUMN \"institutionId\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"institutionId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "institutionId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"institutionId\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "verify column \"institutionId\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "institutionId",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.BankSyncRun.scope",
+    "label": "Add column \"scope\" to \"BankSyncRun\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scope",
+        "table": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scope\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "scope"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"scope\" on \"BankSyncRun\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"scope\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncRun\" ADD COLUMN \"scope\" json"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"scope\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "scope"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scope\" on \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "verify column \"scope\" has type \"json\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "scope",
+          "json"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.BankSyncConnection.provider",
+    "label": "Add column \"provider\" to \"BankSyncConnection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "provider",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"provider\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "provider"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"provider\" on \"BankSyncConnection\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"provider\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConnection\" ADD COLUMN \"provider\" character varying(32)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"provider\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "provider"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"provider\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "verify column \"provider\" has type \"character varying(32)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "provider",
+          "character varying(32)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bankSync.backfillProvider",
+    "label": "Mark existing connections as created through the Polp provider",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Backfill BankSyncConnection.provider",
+        "sql": "UPDATE public.\"BankSyncConnection\" SET \"provider\"='POLP' WHERE \"provider\" IS NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Every connection has a provider",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM public.\"BankSyncConnection\" WHERE \"provider\" IS NULL) AS result"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.BankSyncConnection.provider",
+    "label": "Set NOT NULL on \"BankSyncConnection\".\"provider\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "provider",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"provider\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "provider"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"provider\" on \"BankSyncConnection\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"provider\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"BankSyncConnection\" WHERE \"provider\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "BankSyncConnection",
+            "column": "provider",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"provider\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncConnection\" ALTER COLUMN \"provider\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"provider\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncConnection",
+          "provider",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BankSyncBinding.BankSyncBinding_connection_account_key",
+    "label": "Create index \"BankSyncBinding_connection_account_key\" on \"BankSyncBinding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BankSyncBinding_connection_account_key",
+        "table": "BankSyncBinding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BankSyncBinding_connection_account_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncBinding_connection_account_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BankSyncBinding_connection_account_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BankSyncBinding_connection_account_key\"",
+        "sql": "CREATE UNIQUE INDEX \"BankSyncBinding_connection_account_key\" ON \"public\".\"BankSyncBinding\" (\"connectionId\", \"remoteAccountId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BankSyncBinding_connection_account_key\" exists on \"BankSyncBinding\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncBinding_connection_account_key\"",
+          "i",
+          "I",
+          "\"public\".\"BankSyncBinding\"",
+          "btree",
+          "[\"connectionId\",\"remoteAccountId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BankSyncConnection.BankSyncConnection_provider_external_key",
+    "label": "Create index \"BankSyncConnection_provider_external_key\" on \"BankSyncConnection\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BankSyncConnection_provider_external_key",
+        "table": "BankSyncConnection"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BankSyncConnection_provider_external_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncConnection_provider_external_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BankSyncConnection_provider_external_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BankSyncConnection_provider_external_key\"",
+        "sql": "CREATE UNIQUE INDEX \"BankSyncConnection_provider_external_key\" ON \"public\".\"BankSyncConnection\" (\"provider\", \"externalId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BankSyncConnection_provider_external_key\" exists on \"BankSyncConnection\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncConnection_provider_external_key\"",
+          "i",
+          "I",
+          "\"public\".\"BankSyncConnection\"",
+          "btree",
+          "[\"provider\",\"externalId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BankSyncRecord.BankSyncRecord_identity_key",
+    "label": "Create index \"BankSyncRecord_identity_key\" on \"BankSyncRecord\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BankSyncRecord_identity_key",
+        "table": "BankSyncRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BankSyncRecord_identity_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRecord_identity_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BankSyncRecord_identity_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BankSyncRecord_identity_key\"",
+        "sql": "CREATE UNIQUE INDEX \"BankSyncRecord_identity_key\" ON \"public\".\"BankSyncRecord\" (\"userId\", \"remoteAccountId\", \"identity\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BankSyncRecord_identity_key\" exists on \"BankSyncRecord\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRecord_identity_key\"",
+          "i",
+          "I",
+          "\"public\".\"BankSyncRecord\"",
+          "btree",
+          "[\"userId\",\"remoteAccountId\",\"identity\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.BankSyncRun.BankSyncRun_user_started_idx",
+    "label": "Create index \"BankSyncRun_user_started_idx\" on \"BankSyncRun\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BankSyncRun_user_started_idx",
+        "table": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BankSyncRun_user_started_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRun_user_started_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BankSyncRun_user_started_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BankSyncRun_user_started_idx\"",
+        "sql": "CREATE INDEX \"BankSyncRun_user_started_idx\" ON \"public\".\"BankSyncRun\" (\"userId\", \"startedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BankSyncRun_user_started_idx\" exists on \"BankSyncRun\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BankSyncRun_user_started_idx\"",
+          "i",
+          "I",
+          "\"public\".\"BankSyncRun\"",
+          "btree",
+          "[\"userId\",\"startedAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bankSync.recordOwner",
+    "label": "Resolve BankSync rows through zaimu_record_owner",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Replace zaimu_record_owner with the BankSync table names",
+        "sql": "CREATE OR REPLACE FUNCTION public.zaimu_record_owner(entity text, record jsonb)\n RETURNS text\n LANGUAGE plpgsql\n STABLE\nAS $function$\nDECLARE parent_table text; parent_id text; parent_record jsonb;\nBEGIN\n IF record IS NULL THEN RETURN NULL; END IF;\n IF record ? 'userId' THEN RETURN record->>'userId'; END IF;\n IF entity='CreditEntryReference' THEN\n  IF record->>'purchaseId' IS NOT NULL THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';\n  ELSIF record->>'installmentId' IS NOT NULL THEN parent_table:='CreditInstallmentRecord'; parent_id:=record->>'installmentId';\n  ELSIF record->>'refundId' IS NOT NULL THEN parent_table:='CreditRefundRecord'; parent_id:=record->>'refundId';\n  ELSIF record->>'chargeId' IS NOT NULL THEN parent_table:='CreditStatementCharge'; parent_id:=record->>'chargeId';\n  ELSE parent_table:='CreditRefundReview'; parent_id:=record->>'id'; END IF;\n ELSIF entity='RecurrenceOccurrence' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';\n ELSIF entity='BankSyncIdentity' THEN parent_table:='BankSyncRecord'; parent_id:=record->>'recordId';\n ELSIF entity='UserInstitutionProfileChange' THEN parent_table:='UserFinancialInstitution'; parent_id:=record->>'linkId';\n ELSIF entity='TagAssignment' THEN parent_table:='Category'; parent_id:=record->>'categoryId';\n ELSIF entity='DebtSplitParticipant' THEN parent_table:='DebtSplit'; parent_id:=record->>'debtSplitId';\n ELSIF entity='LoanPayment' THEN parent_table:='Loan'; parent_id:=record->>'loanId';\n ELSIF entity='BankSyncBinding' THEN parent_table:='BankSyncConnection'; parent_id:=record->>'connectionId';\n ELSIF record ? 'financialAccountId' THEN parent_table:='FinancialAccount'; parent_id:=record->>'financialAccountId';\n ELSIF record ? 'creditCardId' THEN parent_table:='CreditCard'; parent_id:=record->>'creditCardId';\n ELSIF record ? 'purchaseId' THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';\n ELSIF record ? 'creditPurchaseId' THEN parent_table:='CreditEntryReference'; parent_id:=record->>'creditPurchaseId';\n ELSIF record ? 'transactionId' THEN parent_table:='Transaction'; parent_id:=record->>'transactionId';\n ELSIF record ? 'transactionImportId' THEN parent_table:='TransactionImport'; parent_id:=record->>'transactionImportId';\n ELSIF record ? 'creditCardImportId' THEN parent_table:='CreditCardImport'; parent_id:=record->>'creditCardImportId';\n ELSIF record ? 'recurrenceId' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';\n ELSIF record ? 'statementId' THEN parent_table:='CreditCardStatement'; parent_id:=record->>'statementId';\n END IF;\n IF parent_id IS NULL THEN RETURN NULL; END IF;\n EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE \"id\"=$1',parent_table) INTO parent_record USING parent_id;\n RETURN public.zaimu_record_owner(parent_table,parent_record);\nEND $function$\n;\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "The function references the renamed tables",
+        "sql": "SELECT pg_get_functiondef('public.zaimu_record_owner(text,jsonb)'::regprocedure) LIKE '%BankSyncRecord%' AS result"
+      }
+    ]
+  }
+]

@@ -1,0 +1,39 @@
+import type { BankSyncBinding } from "./domain";
+import { deleteBankSync } from "./generated/api/clients/deleteBankSync";
+import { deleteBankSyncConnectionsById } from "./generated/api/clients/deleteBankSyncConnectionsById";
+import { getBankSync } from "./generated/api/clients/getBankSync";
+import { getBankSyncProvidersByProviderInstitutions } from "./generated/api/clients/getBankSyncProvidersByProviderInstitutions";
+import { getBankSyncSync } from "./generated/api/clients/getBankSyncSync";
+import { postBankSyncConnections } from "./generated/api/clients/postBankSyncConnections";
+import { postBankSyncConnectionsByIdRefresh } from "./generated/api/clients/postBankSyncConnectionsByIdRefresh";
+import { postBankSyncSync } from "./generated/api/clients/postBankSyncSync";
+import { putBankSyncConnectionsByIdBindings } from "./generated/api/clients/putBankSyncConnectionsByIdBindings";
+
+export type BankSyncOverview = Awaited<ReturnType<typeof getBankSync>>["data"];
+export type BankSyncProvider = BankSyncOverview["providers"][number];
+export type BankSyncInstitution = Awaited<
+	ReturnType<typeof getBankSyncProvidersByProviderInstitutions>
+>["data"][number];
+export type BankSyncConnectionInput = Parameters<typeof postBankSyncConnections>[0]["body"];
+
+export const bankSyncApi = {
+	connect: (body: BankSyncConnectionInput) => postBankSyncConnections({ body }).then(result => result.data),
+	disconnect: (connectionId?: string) =>
+		connectionId
+			? deleteBankSyncConnectionsById({ path: { id: connectionId } }).then(result => result.data)
+			: deleteBankSync({}).then(result => result.data),
+	institutions: (provider: string) =>
+		getBankSyncProvidersByProviderInstitutions({ path: { provider } }).then(result => result.data),
+	overview: () => getBankSync({}).then(result => result.data),
+	refreshConnection: (connectionId: string) =>
+		postBankSyncConnectionsByIdRefresh({ path: { id: connectionId } }).then(result => result.data),
+	saveBinding: (
+		connectionId: string,
+		input: Pick<BankSyncBinding, "remoteAccountId" | "creditCardId" | "financialAccountId" | "paused">,
+	) =>
+		putBankSyncConnectionsByIdBindings({ body: input, path: { id: connectionId } }).then(
+			result => result.data,
+		),
+	status: () => getBankSyncSync({}).then(result => result.data),
+	sync: (force = false) => postBankSyncSync({ body: { force } }).then(result => result.data),
+};

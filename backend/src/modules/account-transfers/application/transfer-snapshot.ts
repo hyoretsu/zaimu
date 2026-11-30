@@ -48,9 +48,9 @@ export const transferTables = [
 	"UserFinancialInstitution",
 	"UserInstitutionProfileChange",
 	"TagAssignment",
-	"OpenFinanceBinding",
-	"OpenFinanceRecord",
-	"OpenFinanceIdentity",
+	"BankSyncBinding",
+	"BankSyncRecord",
+	"BankSyncIdentity",
 	"DetachedFinancialRecord",
 ] as const;
 export type TransferRow = Record<string, unknown> & { id?: string };

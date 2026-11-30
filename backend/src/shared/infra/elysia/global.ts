@@ -68,7 +68,9 @@ export const GlobalPlugin = new Elysia({ name: "GlobalPlugin" })
 	)
 	.error({ HttpException })
 	.onError(({ code, error, request, set }) => {
-		if (new URL(request.url).pathname.startsWith("/open-finance")) {
+		if (new URL(request.url).pathname.startsWith("/bank-sync")) {
+			if (error && typeof error === "object" && "retryAfterSeconds" in error)
+				set.headers["retry-after"] = String(error.retryAfterSeconds);
 			set.status =
 				code === "HttpException"
 					? (error as HttpException).statusCode
@@ -80,8 +82,8 @@ export const GlobalPlugin = new Elysia({ name: "GlobalPlugin" })
 					code === "HttpException"
 						? error.message
 						: code === "VALIDATION"
-							? "Dados Open Finance inválidos"
-							: "Não foi possível concluir a operação Open Finance",
+							? "Dados de sincronização bancária inválidos"
+							: "Não foi possível concluir a operação de sincronização bancária",
 			};
 		}
 		if (error && typeof error === "object" && "code" in error && error.code === "42501") {

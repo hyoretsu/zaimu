@@ -47,7 +47,7 @@ test("classification skips mutations, admin and external routes but keeps read-o
 		method: "GET",
 	});
 	expect(classifyRoute({ method: "GET", path: "/admin/users" }).action).toBe("skip");
-	expect(classifyRoute({ method: "GET", path: "/open-finance/sync" }).action).toBe("skip");
+	expect(classifyRoute({ method: "GET", path: "/bank-sync/sync" }).action).toBe("skip");
 	expect(classifyRoute({ method: "POST", path: "/transactions/" }).action).toBe("skip");
 	expect(classifyRoute({ method: "DELETE", path: "/loans/:id" }).action).toBe("skip");
 	expect(classifyRoute({ method: "POST", path: "/loans/:id/simulate" }).action).toBe("measure");

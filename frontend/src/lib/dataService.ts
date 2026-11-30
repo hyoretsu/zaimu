@@ -1424,7 +1424,7 @@ export const dataService = {
 			provider: CreditCardImport["provider"];
 		}): Promise<CreditCardImportCreateResult> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
-			if (provider === "MEUPLUGGY") throw new Error("Selecione um provedor de arquivo válido.");
+			if (provider === "BANK_SYNC") throw new Error("Selecione um provedor de arquivo válido.");
 			// The PDF is read on this device; only the extracted purchases are sent.
 			const statement = await parseStatementPdf(file, provider, password);
 			return postCreditCardImportsParsed({
@@ -1441,7 +1441,7 @@ export const dataService = {
 			onProgress?: (progress: ImportProgress) => void;
 		}) {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar arquivos.");
-			if (data.provider === "MEUPLUGGY") throw new Error("Selecione um provedor de arquivo válido.");
+			if (data.provider === "BANK_SYNC") throw new Error("Selecione um provedor de arquivo válido.");
 			// Known providers are parsed locally in parallel; no PDF is uploaded and no server queue is needed.
 			return importParsedCreditCardStatements({ ...data, provider: data.provider });
 		},
@@ -4126,7 +4126,7 @@ export const dataService = {
 						body: {
 							files,
 							financialAccountId: data.financialAccountId,
-							provider: data.provider as Exclude<typeof data.provider, "MEUPLUGGY">,
+							provider: data.provider as Exclude<typeof data.provider, "BANK_SYNC">,
 						},
 					}).then(result => result.data),
 				batchId =>

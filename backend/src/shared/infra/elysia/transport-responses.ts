@@ -46,6 +46,9 @@ export const transportResponses = {
 			name: t.Optional(t.Union([t.Null(), t.String()])),
 		}),
 	),
+	"get /bank-sync": contracts.BankSyncConfigurationReturn,
+	"get /bank-sync/providers/{}/institutions": t.Array(contracts.BankSyncInstitutionReturn),
+	"get /bank-sync/sync": contracts.BankSyncSyncStatusReturn,
 	"get /credit-card-imports": t.Array(contracts.CreditCardImportSummaryReturn),
 	"get /credit-card-imports/{}": contracts.CreditCardImportReturn,
 	"get /credit-card-imports/{}/refund-sources": t.Array(
@@ -386,8 +389,6 @@ export const transportResponses = {
 		nextCursor: t.Union([t.Null(), t.String()]),
 	}),
 	"get /loans/{}/payments": contracts.LoanPaymentPageReturn,
-	"get /open-finance": contracts.OpenFinanceConfigurationReturn,
-	"get /open-finance/sync": contracts.OpenFinanceSyncStatusReturn,
 	"get /stores": contracts.StorePageReturn,
 	"get /tags": contracts.TagPageReturn,
 	"get /transaction-imports": t.Array(contracts.TransactionImportSummaryReturn),
@@ -458,6 +459,11 @@ export const transportResponses = {
 		id: t.String(),
 		name: t.Optional(t.Union([t.Null(), t.String()])),
 	}),
+	"post /bank-sync/connections": contracts.BankSyncCreateConnectionReturn,
+	"post /bank-sync/connections/{}/refresh": contracts.BankSyncConfigurationReturn,
+	"post /bank-sync/sync": t.Object({
+		runId: t.Union([t.Null(), t.String()]),
+	}),
 	"post /credit-card-imports": contracts.CreditCardImportCreateResultReturn,
 	"post /credit-card-imports/{}/approve": t.Object({
 		created: t.Number(),
@@ -515,23 +521,6 @@ export const transportResponses = {
 		principalPaid: t.Number(),
 		totalPaid: t.Number(),
 		updatedAt: t.String(),
-	}),
-	"post /open-finance/connections": contracts.OpenFinanceConfigurationReturn,
-	"post /open-finance/connections/discover": t.Object({
-		available: t.Boolean(),
-		configured: t.Boolean(),
-		connections: t.Array(contracts.OpenFinanceConnectionReturn),
-		discoveryAvailable: t.Boolean(),
-		errors: t.Array(
-			t.Object({
-				itemId: t.String(),
-				message: t.String(),
-			}),
-		),
-		lastQueriedAt: t.Union([t.Null(), t.String()]),
-	}),
-	"post /open-finance/sync": t.Object({
-		runId: t.Union([t.Null(), t.String()]),
 	}),
 	"post /stores": contracts.StoreReturn,
 	"post /sync": SyncReturn,

@@ -4,7 +4,7 @@ import { CardCalendarPeriodDTO } from "~/modules/creditCards/infra/elysia/CardCa
 import { LoanContractBookDTO } from "~/modules/loans/infra/elysia/LoanContractDTO";
 import { sharedOwnership } from "./transport-ownership";
 
-export const OpenFinanceBindingReturn = t.Object({
+export const BankSyncBindingReturn = t.Object({
 	connectionId: t.String(),
 	creditCardId: t.Union([t.Null(), t.String()]),
 	financialAccountId: t.Union([t.Null(), t.String()]),
@@ -12,35 +12,59 @@ export const OpenFinanceBindingReturn = t.Object({
 	paused: t.Boolean(),
 	remoteAccountId: t.String(),
 });
-export type OpenFinanceBindingReturn = typeof OpenFinanceBindingReturn.static;
+export type BankSyncBindingReturn = typeof BankSyncBindingReturn.static;
 
-export const OpenFinanceConnectionReturn = t.Object({
+export const BankSyncConnectionReturn = t.Object({
 	bankName: t.String(),
 	bankUpdatedAt: t.Union([t.Null(), t.String()]),
-	bindings: t.Array(OpenFinanceBindingReturn),
+	bindings: t.Array(BankSyncBindingReturn),
+	externalId: t.String(),
 	id: t.String(),
-	itemId: t.String(),
+	institutionId: t.Union([t.Null(), t.String()]),
+	provider: t.String(),
 	remoteAccounts: t.Array(
 		t.Object({
 			currencyCode: t.String(),
 			id: t.String(),
+			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT")]),
 			name: t.String(),
-			type: t.String(),
 		}),
 	),
 	status: t.String(),
 });
-export type OpenFinanceConnectionReturn = typeof OpenFinanceConnectionReturn.static;
+export type BankSyncConnectionReturn = typeof BankSyncConnectionReturn.static;
 
-export const OpenFinanceConfigurationReturn = t.Object({
-	available: t.Boolean(),
-	configured: t.Boolean(),
-	connections: t.Array(OpenFinanceConnectionReturn),
+export const BankSyncConfigurationReturn = t.Object({
+	connections: t.Array(BankSyncConnectionReturn),
 	lastQueriedAt: t.Union([t.Null(), t.String()]),
+	providers: t.Array(
+		t.Object({
+			available: t.Boolean(),
+			countries: t.Array(t.String()),
+			id: t.String(),
+			name: t.String(),
+		}),
+	),
 });
-export type OpenFinanceConfigurationReturn = typeof OpenFinanceConfigurationReturn.static;
+export type BankSyncConfigurationReturn = typeof BankSyncConfigurationReturn.static;
 
-export const OpenFinanceSyncStatusReturn = t.Object({
+export const BankSyncInstitutionReturn = t.Object({
+	id: t.String(),
+	logoUrl: t.Union([t.Null(), t.String()]),
+	name: t.String(),
+	status: t.String(),
+	type: t.Union([t.Literal("PERSONAL"), t.Literal("BUSINESS"), t.Literal("BOTH")]),
+});
+export type BankSyncInstitutionReturn = typeof BankSyncInstitutionReturn.static;
+
+export const BankSyncCreateConnectionReturn = t.Object({
+	authorizeUrl: t.Union([t.Null(), t.String()]),
+	availableAt: t.Union([t.Null(), t.String()]),
+	connection: BankSyncConnectionReturn,
+});
+export type BankSyncCreateConnectionReturn = typeof BankSyncCreateConnectionReturn.static;
+
+export const BankSyncSyncStatusReturn = t.Object({
 	reviews: t.Array(
 		t.Object({
 			count: t.Number(),
@@ -68,7 +92,7 @@ export const OpenFinanceSyncStatusReturn = t.Object({
 		}),
 	]),
 });
-export type OpenFinanceSyncStatusReturn = typeof OpenFinanceSyncStatusReturn.static;
+export type BankSyncSyncStatusReturn = typeof BankSyncSyncStatusReturn.static;
 
 export const FinancialInstitutionYieldRuleReturn = t.Object({
 	upToBalance: t.Optional(t.Union([t.Null(), t.Number()])),
@@ -559,7 +583,7 @@ export const CreditCardImportReturn = t.Object({
 		]),
 	),
 	provider: t.Union([
-		t.Literal("MEUPLUGGY"),
+		t.Literal("BANK_SYNC"),
 		t.Literal("MERCADO_PAGO"),
 		t.Literal("BRADESCO"),
 		t.Literal("INTER"),

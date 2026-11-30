@@ -12,6 +12,7 @@ import { refreshQueries } from "./refresh-queries";
 
 const auxiliaryOperations = {
 	adminUser: ["admin-users"],
+	bankSync: ["bank-sync"],
 	history: ["admin-history-coverage", "admin-history-completion"],
 	institution: [
 		"suggestion-institutions",
@@ -27,7 +28,6 @@ const auxiliaryOperations = {
 		"institution-notifications",
 	],
 	network: ["suggestion-networks", "admin-network-catalog", "network-review", "institution-notifications"],
-	openFinance: ["open-finance"],
 	tax: ["tax-definitions"],
 } as const satisfies Record<string, readonly (keyof typeof auxiliaryQueryTags)[]>;
 type MutationOperation = CacheOperation | keyof typeof auxiliaryOperations;

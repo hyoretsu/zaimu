@@ -32,13 +32,13 @@ test("leaves public query metadata intact", () => {
 	client.clear();
 });
 
-test("tags Open Finance without changing owner or configuration key", () => {
+test("tags bank sync without changing owner or configuration key", () => {
 	const client = new QueryClient();
 	const unsubscribe = configureQueryTags(client);
-	const key = ["identity", "user:open-finance", "open-finance", "configuration"];
+	const key = ["identity", "user:bank-sync", "bank-sync", "configuration"];
 	client.setQueryData(key, { configured: true });
 	const query = client.getQueryCache().find({ exact: true, queryKey: key });
-	expect(query?.meta?.cacheIdentity).toBe("user:open-finance");
+	expect(query?.meta?.cacheIdentity).toBe("user:bank-sync");
 	expect(query?.meta?.apiTags?.length).toBe(1);
 	expect(query?.queryKey).toEqual(key);
 	unsubscribe();

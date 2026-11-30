@@ -3,6 +3,7 @@ import { getBalanceAdjustmentsQueryKey } from "./api/generated/api/hooks/account
 import { getFinancialAccountsQueryKey } from "./api/generated/api/hooks/accounts/useGetFinancialAccounts";
 import { getFinancialAccountYieldsQueryKey } from "./api/generated/api/hooks/accounts/useGetFinancialAccountYields";
 import { getAdminUsersQueryKey } from "./api/generated/api/hooks/admin/useGetAdminUsers";
+import { getBankSyncQueryKey } from "./api/generated/api/hooks/bankSync/useGetBankSync";
 import { getCreditCardImportsQueryKey } from "./api/generated/api/hooks/creditCardImports/useGetCreditCardImports";
 import { getCreditCardsQueryKey } from "./api/generated/api/hooks/creditCards/useGetCreditCards";
 import { getCreditCardsByIdStatementsQueryKey } from "./api/generated/api/hooks/creditCards/useGetCreditCardsByIdStatements";
@@ -14,7 +15,6 @@ import { getFinancialInstitutionsQueryKey } from "./api/generated/api/hooks/inst
 import { getLoansQueryKey } from "./api/generated/api/hooks/loans/useGetLoans";
 import { getMonthlyBudgetsQueryKey } from "./api/generated/api/hooks/monthlyBudgets/useGetMonthlyBudgets";
 import { getCryptoNetworksQueryKey } from "./api/generated/api/hooks/networks/useGetCryptoNetworks";
-import { getOpenFinanceQueryKey } from "./api/generated/api/hooks/openFinance/useGetOpenFinance";
 import { getRecurringQueryKey } from "./api/generated/api/hooks/recurring/useGetRecurring";
 import { getStoresQueryKey } from "./api/generated/api/hooks/stores/useGetStores";
 import { getTagsQueryKey } from "./api/generated/api/hooks/tags/useGetTags";
@@ -49,6 +49,7 @@ export const auxiliaryQueryTags = {
 	"admin-institution-catalog": getFinancialInstitutionsQueryKey()[0],
 	"admin-network-catalog": getCryptoNetworksQueryKey()[0],
 	"admin-users": getAdminUsersQueryKey({ query: { email: "" } })[0],
+	"bank-sync": getBankSyncQueryKey()[0],
 	"institution-notifications": getFinancialInstitutionsQueryKey()[0],
 	"institution-policies": getFinancialInstitutionsQueryKey()[0],
 	"institution-profile-history": getFinancialInstitutionsQueryKey()[0],
@@ -58,7 +59,6 @@ export const auxiliaryQueryTags = {
 	"merge-history": getFinancialInstitutionsQueryKey()[0],
 	"merge-profiles": getFinancialInstitutionsQueryKey()[0],
 	"network-review": getCryptoNetworksQueryKey()[0],
-	"open-finance": getOpenFinanceQueryKey()[0],
 	"suggestion-institutions": getFinancialInstitutionsQueryKey()[0],
 	"suggestion-networks": getCryptoNetworksQueryKey()[0],
 	"tax-definitions": getTaxDefinitionsQueryKey()[0],

@@ -201,39 +201,40 @@ namespace public {
     @@map("CurrencyCountryAssociation")
   }
 
-  model OpenFinanceConfig {
-    userId VarChar(36) @id(map: "OpenFinanceConfig_pkey")
-    encryptedCredentials String?
+  model BankSyncConfig {
+    userId VarChar(36) @id(map: "BankSyncConfig_pkey")
     lastQueriedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
-    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OpenFinanceConfig_userId_fkey", index: false)
-    @@map("OpenFinanceConfig")
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncConfig_userId_fkey", index: false)
+    @@map("BankSyncConfig")
   }
-  model OpenFinanceConnection {
-    id VarChar(36) @id(map: "OpenFinanceConnection_pkey")
+  model BankSyncConnection {
+    id VarChar(36) @id(map: "BankSyncConnection_pkey")
     userId VarChar(36)
-    itemId String
+    provider VarChar(32)
+    externalId String
+    institutionId String?
     bankName String
     status String
     remoteAccounts Json
     bankUpdatedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
-    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OpenFinanceConnection_userId_fkey", index: false)
-    bindings OpenFinanceBinding[]
-    @@index([userId, itemId], map: "OpenFinanceConnection_user_item_key", unique: true)
-    @@map("OpenFinanceConnection")
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncConnection_userId_fkey", index: false)
+    bindings BankSyncBinding[]
+    @@index([provider, externalId], map: "BankSyncConnection_provider_external_key", unique: true)
+    @@map("BankSyncConnection")
   }
-  model OpenFinanceBinding {
-    id VarChar(36) @id(map: "OpenFinanceBinding_pkey")
+  model BankSyncBinding {
+    id VarChar(36) @id(map: "BankSyncBinding_pkey")
     connectionId VarChar(36)
     remoteAccountId String
     financialAccountId VarChar(36)?
     creditCardId VarChar(36)?
     paused Boolean @default(false)
-    connection OpenFinanceConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OpenFinanceBinding_connectionId_fkey", index: false)
-    @@index([connectionId, remoteAccountId], map: "OpenFinanceBinding_connection_account_key", unique: true)
-    @@map("OpenFinanceBinding")
+    connection BankSyncConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncBinding_connectionId_fkey", index: false)
+    @@index([connectionId, remoteAccountId], map: "BankSyncBinding_connection_account_key", unique: true)
+    @@map("BankSyncBinding")
   }
   model ImportFileJob {
     id VarChar(36) @id(map: "ImportFileJob_pkey")
@@ -261,8 +262,8 @@ namespace public {
     @@index([status, lockedUntil], map: "ImportFileJob_recovery_idx")
     @@map("ImportFileJob")
   }
-  model OpenFinanceRun {
-    id VarChar(36) @id(map: "OpenFinanceRun_pkey")
+  model BankSyncRun {
+    id VarChar(36) @id(map: "BankSyncRun_pkey")
     userId VarChar(36)
     status String
     processed Int @default(0)
@@ -274,12 +275,13 @@ namespace public {
     finishedAt TimestampJsDate(3)?
     lockedUntil TimestampJsDate(3)?
     workerToken VarChar(36)?
-    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OpenFinanceRun_userId_fkey", index: false)
-    @@index([userId, startedAt], map: "OpenFinanceRun_user_started_idx")
-    @@map("OpenFinanceRun")
+    scope Json?
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncRun_userId_fkey", index: false)
+    @@index([userId, startedAt], map: "BankSyncRun_user_started_idx")
+    @@map("BankSyncRun")
   }
-  model OpenFinanceRecord {
-    id VarChar(36) @id(map: "OpenFinanceRecord_pkey")
+  model BankSyncRecord {
+    id VarChar(36) @id(map: "BankSyncRecord_pkey")
     userId VarChar(36)
     remoteAccountId String
     identity String
@@ -291,19 +293,19 @@ namespace public {
     reviewItemId VarChar(36)?
     state String
     updatedAt TimestampJsDate(3) @default(now())
-    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OpenFinanceRecord_userId_fkey", index: false)
-    identities OpenFinanceIdentity[]
-    @@index([userId, remoteAccountId, identity], map: "OpenFinanceRecord_identity_key", unique: true)
-    @@map("OpenFinanceRecord")
+    user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncRecord_userId_fkey", index: false)
+    identities BankSyncIdentity[]
+    @@index([userId, remoteAccountId, identity], map: "BankSyncRecord_identity_key", unique: true)
+    @@map("BankSyncRecord")
   }
-  model OpenFinanceIdentity {
+  model BankSyncIdentity {
     userId VarChar(36)
     remoteAccountId String
     externalId String
     recordId VarChar(36)
-    record OpenFinanceRecord @relation(fields: [recordId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "OpenFinanceIdentity_recordId_fkey", index: false)
-    @@id([userId, remoteAccountId, externalId], map: "OpenFinanceIdentity_pkey")
-    @@map("OpenFinanceIdentity")
+    record BankSyncRecord @relation(fields: [recordId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncIdentity_recordId_fkey", index: false)
+    @@id([userId, remoteAccountId, externalId], map: "BankSyncIdentity_pkey")
+    @@map("BankSyncIdentity")
   }
 
   model TaxDefinition {
@@ -497,10 +499,10 @@ namespace public {
     invoicePaymentTiming VarChar(12) @default("DUE_DATE")
     timeFormat VarChar(3) @default("12h")
 
-    openFinanceConfig OpenFinanceConfig?
-    openFinanceConnections OpenFinanceConnection[]
-    openFinanceRuns OpenFinanceRun[]
-    openFinanceRecords OpenFinanceRecord[]
+    bankSyncConfig BankSyncConfig?
+    bankSyncConnections BankSyncConnection[]
+    bankSyncRuns BankSyncRun[]
+    bankSyncRecords BankSyncRecord[]
     creditRefundReviews CreditRefundReview[]
     id                VarChar(36)        @id(map: "User_pkey") @default(sql`cuid2()`)
     email             VarChar(320)
@@ -2059,7 +2061,7 @@ namespace public {
     BANCO_DO_BRASIL = "BANCO_DO_BRASIL"
     INTER = "INTER"
     PICPAY = "PICPAY"
-    MEUPLUGGY = "MEUPLUGGY"
+    BANK_SYNC = "BANK_SYNC"
     BANCO_PAN = "BANCO_PAN"
     BTG_PACTUAL = "BTG_PACTUAL"
   }
@@ -2070,7 +2072,7 @@ namespace public {
     INTER = "INTER"
     NUBANK = "NUBANK"
     PICPAY = "PICPAY"
-    MEUPLUGGY = "MEUPLUGGY"
+    BANK_SYNC = "BANK_SYNC"
     WILL_BANK = "WILL_BANK"
   }
 

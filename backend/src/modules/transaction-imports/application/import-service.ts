@@ -1,7 +1,7 @@
 import { assertBalanceAccountOwnership } from "~/modules/auth";
+import { settleExternalReview } from "~/modules/bank-sync/application/review-tracking";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
 import { financialAccountCurrency } from "~/modules/currencies/application/financial-money";
-import { settleExternalReview } from "~/modules/open-finance/application/review-tracking";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import { getTagsByEntity, normalizeTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
@@ -85,7 +85,7 @@ export interface ReconciledImportTarget {
 
 export async function prepareImportItem(item: ImportItemToApprove, userId: string) {
 	const [payment] = await queryRaw<{ required: boolean }>(
-		`SELECT EXISTS(SELECT 1 FROM "OpenFinanceRecord" WHERE "userId"=$1 AND "reviewItemId"=$2 AND "state"='REVIEW' AND "snapshot"->>'operation'='PAYMENT') AS required`,
+		`SELECT EXISTS(SELECT 1 FROM "BankSyncRecord" WHERE "userId"=$1 AND "reviewItemId"=$2 AND "state"='REVIEW' AND "snapshot"->>'operation'='PAYMENT') AS required`,
 		[userId, item.id],
 	);
 	if (payment.required && (item.type !== "EXPENSE" || !item.paymentCreditCardId))
@@ -288,7 +288,7 @@ export async function removeImportItem(transaction: SqlExecutor, itemId: string)
 	);
 	if (target?.reviewId)
 		await queryRaw(
-			`UPDATE "OpenFinanceRecord" r SET "reviewItemId"=$2, "importId"=i."transactionImportId" FROM "TransactionImportItem" i WHERE r."reviewItemId"=$1 AND i."id"=$2`,
+			`UPDATE "BankSyncRecord" r SET "reviewItemId"=$2, "importId"=i."transactionImportId" FROM "TransactionImportItem" i WHERE r."reviewItemId"=$1 AND i."id"=$2`,
 			[itemId, target.reviewId],
 		);
 	else

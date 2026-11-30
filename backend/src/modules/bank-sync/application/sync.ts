@@ -1,0 +1,369 @@
+import { assertFiatHolding } from "~/modules/accounts/application/account-assets";
+import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
+import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
+import { HttpException } from "~/shared/errors";
+import type { CacheNamespace } from "~/shared/infra/cache";
+import { withWorkerCacheWrite } from "~/shared/infra/cache/worker-cache-write";
+import { PostgresOutbox } from "~/shared/infra/outbox";
+import { executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
+import { normalizeTransaction } from "../domain/normalize";
+import type { BankSyncProvider } from "../domain/provider";
+import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
+import { bankSyncAvailable, findProvider } from "../infra/providers";
+import type { Binding } from "./candidates";
+import { applyRemoteConnection, lockConfiguration } from "./configuration";
+import { processRecord } from "./process-record";
+
+/** Narrows a run to one remote account (and optionally a time window); set by webhook signals. */
+export interface RunScope {
+	remoteAccountId: string;
+	window?: TransactionWindow | null;
+}
+const SYNC_NAMESPACES: CacheNamespace[] = [
+	"transactions:list",
+	"transactions:detail",
+	"imports:pending",
+	"imports:detail",
+	"accounts:list",
+	"accounts:detail",
+	"accounts:yields",
+	"dashboard",
+	"credit-cards:overview",
+	"credit-cards:statements",
+	"debts:events",
+	"debts:overview",
+];
+interface SyncError {
+	connectionId: string;
+	message: string;
+}
+const lease = "now()+interval '2 minutes'";
+export async function startSync(userId: string, force = false) {
+	if (!bankSyncAvailable()) return { runId: null };
+	return withRawTransaction(async () => {
+		await lockConfiguration(userId);
+		const [config] = await queryRaw<{ eligible: boolean }>(
+			`SELECT ("lastQueriedAt" IS NULL OR "lastQueriedAt" < now()-interval '15 minutes') AS "eligible" FROM "BankSyncConfig" WHERE "userId"=$1`,
+			[userId],
+		);
+		const [active] = await queryRaw<{ id: string }>(
+			`SELECT "id" FROM "BankSyncRun" WHERE "userId"=$1 AND "scope" IS NULL AND "status" IN ('QUEUED','RUNNING')`,
+			[userId],
+		);
+		if (active) return { runId: active.id };
+		if (!force && !config?.eligible) return { runId: null };
+		const [binding] = await queryRaw<{ id: string }>(
+			`SELECT b."id" FROM "BankSyncBinding" b JOIN "BankSyncConnection" c ON c."id"=b."connectionId" WHERE c."userId"=$1 AND NOT b."paused" LIMIT 1`,
+			[userId],
+		);
+		if (!binding) return { runId: null };
+		const runId = crypto.randomUUID();
+		await executeRaw(`INSERT INTO "BankSyncRun" ("id", "userId", "status") VALUES ($1,$2,'QUEUED')`, [
+			runId,
+			userId,
+		]);
+		await executeRaw('UPDATE "BankSyncConfig" SET "lastQueriedAt"=now() WHERE "userId"=$1', [userId]);
+		await new PostgresOutbox().append(
+			createEventEnvelope({
+				aggregateId: runId,
+				aggregateType: "bankSync",
+				correlationId: runId,
+				eventType: "command.bank-sync-sync",
+				payload: { runId, userId },
+				userIds: [userId],
+			}),
+		);
+		return { runId };
+	});
+}
+export async function syncStatus(userId: string, runId?: string) {
+	const [run] = await queryRaw<{
+		id: string;
+		status: string;
+		processed: number;
+		imported: number;
+		linked: number;
+		pending: number;
+		errors: Array<{ connectionId: string; message: string }>;
+		startedAt: Date;
+		finishedAt: Date | null;
+	}>(
+		`SELECT "id", "status", "processed", "imported", "linked", "pending", "errors", "startedAt", "finishedAt" FROM "BankSyncRun" WHERE "userId"=$1 ${runId ? 'AND "id"=$2' : 'AND "scope" IS NULL'} ORDER BY "startedAt" DESC LIMIT 1`,
+		runId ? [userId, runId] : [userId],
+	);
+	if (runId && !run) throw new HttpException("Busca não encontrada", 404);
+	const reviews = await queryRaw<{ importId: string; kind: string; count: number }>(
+		`SELECT r."importId", CASE WHEN c."id" IS NOT NULL THEN 'PURCHASE' ELSE 'TRANSACTION' END AS "kind", count(*)::integer AS "count"
+ FROM "BankSyncRecord" r LEFT JOIN "CreditCardImport" c ON c."id"=r."importId" LEFT JOIN "TransactionImport" t ON t."id"=r."importId"
+ WHERE r."userId"=$1 AND r."state"='REVIEW' AND (c."status"='PENDING' OR t."status"='PENDING') GROUP BY r."importId", c."id"`,
+		[userId],
+	);
+	return {
+		reviews,
+		run: run
+			? {
+					...run,
+					finishedAt: run.finishedAt?.toISOString() ?? null,
+					startedAt: run.startedAt.toISOString(),
+				}
+			: null,
+	};
+}
+/** Queues a run limited to one remote account, deduplicated against an identical queued run. */
+export async function enqueueScopedRun(userId: string, scope: RunScope) {
+	return withRawTransaction(async () => {
+		await lockConfiguration(userId);
+		const serialized = JSON.stringify({
+			remoteAccountId: scope.remoteAccountId,
+			window: scope.window ?? null,
+		});
+		const [duplicate] = await queryRaw<{ id: string }>(
+			`SELECT "id" FROM "BankSyncRun" WHERE "userId"=$1 AND "status"='QUEUED' AND "scope"=$2::jsonb`,
+			[userId, serialized],
+		);
+		if (duplicate) return duplicate.id;
+		const runId = crypto.randomUUID();
+		await executeRaw(
+			`INSERT INTO "BankSyncRun" ("id", "userId", "status", "scope") VALUES ($1,$2,'QUEUED',$3::jsonb)`,
+			[runId, userId, serialized],
+		);
+		await new PostgresOutbox().append(
+			createEventEnvelope({
+				aggregateId: runId,
+				aggregateType: "bankSync",
+				correlationId: runId,
+				eventType: "command.bank-sync-sync",
+				payload: { runId, userId },
+				userIds: [userId],
+			}),
+		);
+		return runId;
+	});
+}
+const failureMessage = (error: unknown, fallback: string) =>
+	error instanceof HttpException ? error.message : fallback;
+
+async function processBinding(input: {
+	userId: string;
+	runId: string;
+	token: string;
+	provider: BankSyncProvider;
+	binding: Binding;
+	account: RemoteAccount;
+	connectionId: string;
+	window: TransactionWindow | null;
+	renew: () => Promise<void>;
+	errors: SyncError[];
+}) {
+	const { userId, runId, token, provider, binding, account, renew } = input;
+	const [local] = await queryRaw<{ currency: string | null; countryCode: string | null }>(
+		`SELECT c."currency",a."countryCode" FROM "FinancialAccount" a LEFT JOIN "CreditCard" c ON c."financialAccountId"=a."id" WHERE a."userId"=$1 AND (a."id"=$2 OR c."id"=$3)`,
+		[userId, binding.financialAccountId, binding.creditCardId],
+	);
+	if (local) {
+		const currency = binding.creditCardId
+			? local.currency
+			: (await assertFiatHolding(binding.financialAccountId!, account.currencyCode ?? "BRL", userId))
+					.assetCode;
+		if (!currency) throw new Error("Moeda do destino indisponível");
+		await ensureAccountCoverage(currency, local.countryCode);
+	}
+	let bills: RemoteBill[] = [];
+	if (binding.creditCardId) {
+		try {
+			await renew();
+			bills = await provider.bills({ id: binding.remoteAccountId });
+		} catch (error) {
+			input.errors.push({
+				connectionId: input.connectionId,
+				message: failureMessage(error, "Não foi possível consultar faturas"),
+			});
+		}
+	}
+	const namespaces: CacheNamespace[] = [...SYNC_NAMESPACES];
+	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
+	for await (const page of provider.transactions(
+		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : "BANK" },
+		input.window,
+	)) {
+		await renew();
+		for (const transaction of page) {
+			if (transaction.accountId !== binding.remoteAccountId)
+				throw new Error("Transação de conta incompatível");
+			const remote = normalizeTransaction(transaction, Boolean(binding.creditCardId), bills);
+			const debtUsers = await queryRaw<{ userId: string }>(
+				`SELECT CASE WHEN "requesterId"=$1 THEN "recipientId" ELSE "requesterId" END AS "userId" FROM "DebtConnection" WHERE "status" IN ('PENDING','ACCEPTED') AND ("requesterId"=$1 OR "recipientId"=$1)`,
+				[userId],
+			);
+			await withWorkerCacheWrite([userId, ...debtUsers.map(u => u.userId)], namespaces, async () => {
+				await queryRaw('SELECT "userId" FROM "BankSyncConfig" WHERE "userId"=$1 FOR UPDATE', [
+					userId,
+				]);
+				const [current] = await queryRaw<{ id: string }>(
+					`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
+					[runId, token],
+				);
+				if (!current) throw new Error("Busca perdeu bloqueio");
+				const [currentBinding] = await queryRaw<Binding>(
+					`SELECT b.* FROM "BankSyncBinding" b JOIN "BankSyncConnection" c ON c."id"=b."connectionId" WHERE b."id"=$1 AND c."userId"=$2 AND NOT b."paused"`,
+					[binding.id, userId],
+				);
+				if (
+					!currentBinding ||
+					currentBinding.financialAccountId !== binding.financialAccountId ||
+					currentBinding.creditCardId !== binding.creditCardId
+				)
+					return;
+				const result = await processRecord(userId, binding, remote);
+				await executeRaw(
+					`UPDATE "BankSyncRun" SET "processed"="processed"+1, "imported"="imported"+$2, "linked"="linked"+$3, "pending"="pending"+$4, "lockedUntil"=${lease} WHERE "id"=$1 AND "workerToken"=$5`,
+					[
+						runId,
+						result === "imported" ? 1 : 0,
+						result === "linked" ? 1 : 0,
+						result === "pending" ? 1 : 0,
+						token,
+					],
+				);
+			});
+		}
+	}
+}
+async function processConnection(
+	userId: string,
+	runId: string,
+	token: string,
+	connection: { id: string; provider: string; externalId: string; remoteAccounts: RemoteAccount[] },
+	scope: RunScope | null,
+	errors: SyncError[],
+) {
+	const provider = findProvider(connection.provider);
+	if (!provider?.available())
+		throw new HttpException("Sincronização bancária indisponível neste servidor", 503);
+	const renew = async () => {
+		const result = await queryRaw<{ id: string }>(
+			`UPDATE "BankSyncRun" SET "lockedUntil"=${lease} WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' RETURNING "id"`,
+			[runId, token],
+		);
+		if (!result.length) throw new Error("Busca perdeu bloqueio");
+	};
+	await renew();
+	let accounts = connection.remoteAccounts;
+	// Signal runs trust the stored account list; the signal itself has already refreshed it when needed.
+	if (!scope) {
+		const remote = await provider.connection(connection.externalId);
+		await applyRemoteConnection(userId, connection.id, remote);
+		if (remote.status !== "AUTHORISED")
+			throw new HttpException("Autorização do banco inválida ou expirada. Reconecte o banco.", 409);
+		accounts = remote.accounts;
+	}
+	const bindings = await queryRaw<Binding>(
+		`SELECT * FROM "BankSyncBinding" WHERE "connectionId"=$1 AND NOT "paused" ${scope ? 'AND "remoteAccountId"=$2' : ""}`,
+		scope ? [connection.id, scope.remoteAccountId] : [connection.id],
+	);
+	for (const binding of bindings) {
+		const account = accounts.find(a => a.id === binding.remoteAccountId);
+		if (!account || account.kind !== (binding.creditCardId ? "CREDIT" : "BANK"))
+			throw new Error("Conta remota indisponível");
+		await processBinding({
+			account,
+			binding,
+			connectionId: connection.id,
+			errors,
+			provider,
+			renew,
+			runId,
+			token,
+			userId,
+			window: scope?.window ?? null,
+		});
+	}
+}
+export async function handleBankSyncSync(event: EventEnvelope) {
+	const { runId, userId } = event.payload as { runId: string; userId: string };
+	const token = crypto.randomUUID();
+	// One active run per user: a signal run waits (via broker retry) instead of racing a running one.
+	const [claimed] = await queryRaw<{ id: string; scope: RunScope | null }>(
+		`UPDATE "BankSyncRun" r SET "status"='RUNNING', "workerToken"=$3, "lockedUntil"=${lease} WHERE r."id"=$1 AND r."userId"=$2 AND (r."status"='QUEUED' OR (r."status"='RUNNING' AND (r."lockedUntil" IS NULL OR r."lockedUntil"<now())))
+   AND NOT EXISTS (SELECT 1 FROM "BankSyncRun" o WHERE o."userId"=$2 AND o."id"<>$1 AND o."status"='RUNNING' AND o."lockedUntil">now()) RETURNING r."id", r."scope"`,
+		[runId, userId, token],
+	);
+	if (!claimed) {
+		const [active] = await queryRaw<{ status: string }>(
+			'SELECT "status" FROM "BankSyncRun" WHERE "id"=$1 AND "userId"=$2',
+			[runId, userId],
+		);
+		if (active?.status === "RUNNING" || active?.status === "QUEUED")
+			throw new Error("Busca já em execução");
+		return;
+	}
+	const scope = claimed.scope;
+	const errors: SyncError[] = [];
+	try {
+		const connections = await queryRaw<{
+			id: string;
+			provider: string;
+			externalId: string;
+			remoteAccounts: RemoteAccount[];
+		}>(
+			scope
+				? `SELECT DISTINCT c."id", c."provider", c."externalId", c."remoteAccounts" FROM "BankSyncConnection" c JOIN "BankSyncBinding" b ON b."connectionId"=c."id" WHERE c."userId"=$1 AND b."remoteAccountId"=$2 AND c."status"='AUTHORISED'`
+				: `SELECT "id", "provider", "externalId", "remoteAccounts" FROM "BankSyncConnection" WHERE "userId"=$1`,
+			scope ? [userId, scope.remoteAccountId] : [userId],
+		);
+		for (const connection of connections) {
+			try {
+				await processConnection(userId, runId, token, connection, scope, errors);
+			} catch (error) {
+				errors.push({
+					connectionId: connection.id,
+					message: failureMessage(error, "Falha ao processar conexão. Tente buscar novamente."),
+				});
+			}
+		}
+		await executeRaw(
+			`UPDATE "BankSyncRun" SET "status"=$3, "errors"=$4::jsonb, "finishedAt"=now(), "lockedUntil"=NULL WHERE "id"=$1 AND "workerToken"=$2`,
+			[runId, token, errors.length ? "PARTIAL" : "COMPLETED", JSON.stringify(errors)],
+		);
+	} catch (error) {
+		await executeRaw(
+			`UPDATE "BankSyncRun" SET "status"='FAILED', "finishedAt"=now(), "lockedUntil"=NULL, "errors"=$3::jsonb WHERE "id"=$1 AND "workerToken"=$2`,
+			[
+				runId,
+				token,
+				JSON.stringify([
+					{
+						connectionId: "",
+						message: failureMessage(error, "Busca interrompida. Tente novamente."),
+					},
+				]),
+			],
+		);
+	}
+}
+
+// Re-enqueue leases abandoned by a terminated worker or lost broker delivery.
+export async function recoverBankSyncRuns() {
+	if (!bankSyncAvailable()) return;
+	await withRawTransaction(async () => {
+		const runs = await queryRaw<{ id: string; userId: string }>(
+			`SELECT "id", "userId" FROM "BankSyncRun" WHERE "status" IN ('RUNNING','QUEUED') AND COALESCE("lockedUntil", "startedAt"+interval '5 minutes')<now() FOR UPDATE SKIP LOCKED`,
+		);
+		for (const run of runs) {
+			await executeRaw(
+				`UPDATE "BankSyncRun" SET "status"='QUEUED', "workerToken"=NULL, "lockedUntil"=now()+interval '5 minutes' WHERE "id"=$1`,
+				[run.id],
+			);
+			await new PostgresOutbox().append(
+				createEventEnvelope({
+					aggregateId: run.id,
+					aggregateType: "bankSync",
+					correlationId: run.id,
+					eventType: "command.bank-sync-sync",
+					payload: { runId: run.id, userId: run.userId },
+					userIds: [run.userId],
+				}),
+			);
+		}
+	});
+}

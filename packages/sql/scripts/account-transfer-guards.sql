@@ -12,11 +12,11 @@ BEGIN
   ELSIF record->>'chargeId' IS NOT NULL THEN parent_table:='CreditStatementCharge'; parent_id:=record->>'chargeId';
   ELSE parent_table:='CreditRefundReview'; parent_id:=record->>'id'; END IF;
  ELSIF entity='RecurrenceOccurrence' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';
- ELSIF entity='OpenFinanceIdentity' THEN parent_table:='OpenFinanceRecord'; parent_id:=record->>'recordId';
+ ELSIF entity='BankSyncIdentity' THEN parent_table:='BankSyncRecord'; parent_id:=record->>'recordId';
  ELSIF entity='UserInstitutionProfileChange' THEN parent_table:='UserFinancialInstitution'; parent_id:=record->>'linkId';
  ELSIF entity='DebtSplitParticipant' THEN parent_table:='DebtSplit'; parent_id:=record->>'debtSplitId';
  ELSIF entity='LoanPayment' THEN parent_table:='Loan'; parent_id:=record->>'loanId';
- ELSIF entity='OpenFinanceBinding' THEN parent_table:='OpenFinanceConnection'; parent_id:=record->>'connectionId';
+ ELSIF entity='BankSyncBinding' THEN parent_table:='BankSyncConnection'; parent_id:=record->>'connectionId';
  ELSIF record ? 'financialAccountId' THEN parent_table:='FinancialAccount'; parent_id:=record->>'financialAccountId';
  ELSIF record ? 'creditCardId' THEN parent_table:='CreditCard'; parent_id:=record->>'creditCardId';
  ELSIF record ? 'purchaseId' THEN parent_table:='CreditPurchaseRecord'; parent_id:=record->>'purchaseId';
@@ -72,7 +72,7 @@ BEGIN
 END $$;
 
 DO $$ DECLARE entity text; BEGIN
- FOREACH entity IN ARRAY ARRAY['TransactionTransferSuggestionRejection','TransactionImportTransferSuggestionRejection','FinancialAccount','CreditCard','RewardsAccount','Transaction','TransactionHistory','TransactionExternalReference','BalanceAdjustment','FinancialAccountYield','FinancialAccountYieldRateHistory','DetachedRewardCredit','CreditCardStatement','CreditCardHistory','CreditPurchaseRecord','CreditInstallmentPlan','CreditInstallmentRecord','CreditRefundRecord','CreditStatementCharge','CreditRefundReview','CreditEntryReference','CreditPurchaseHistory','CreditPurchaseImportIdentity','CreditBookTombstone','Recurrence','RecurrenceHistory','RecurrenceOccurrence','TransactionImport','TransactionImportItem','CreditCardImport','CreditCardImportItem','DebtSplit','DebtSplitParticipant','DebtTransactionLink','DebtPurchaseLink','LoanPayment','UserFinancialInstitution','UserInstitutionProfileChange','TagAssignment','OpenFinanceBinding','OpenFinanceRecord','OpenFinanceIdentity'] LOOP
+ FOREACH entity IN ARRAY ARRAY['TransactionTransferSuggestionRejection','TransactionImportTransferSuggestionRejection','FinancialAccount','CreditCard','RewardsAccount','Transaction','TransactionHistory','TransactionExternalReference','BalanceAdjustment','FinancialAccountYield','FinancialAccountYieldRateHistory','DetachedRewardCredit','CreditCardStatement','CreditCardHistory','CreditPurchaseRecord','CreditInstallmentPlan','CreditInstallmentRecord','CreditRefundRecord','CreditStatementCharge','CreditRefundReview','CreditEntryReference','CreditPurchaseHistory','CreditPurchaseImportIdentity','CreditBookTombstone','Recurrence','RecurrenceHistory','RecurrenceOccurrence','TransactionImport','TransactionImportItem','CreditCardImport','CreditCardImportItem','DebtSplit','DebtSplitParticipant','DebtTransactionLink','DebtPurchaseLink','LoanPayment','UserFinancialInstitution','UserInstitutionProfileChange','TagAssignment','BankSyncBinding','BankSyncRecord','BankSyncIdentity'] LOOP
   EXECUTE format('CREATE TRIGGER zaimu_ownership_guard BEFORE INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.zaimu_ownership_guard()',entity);
  END LOOP;
 END $$;

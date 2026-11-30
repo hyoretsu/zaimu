@@ -1,0 +1,75 @@
+import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
+import { PostgresOutbox } from "~/shared/infra/outbox";
+import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
+import type { BankSyncProvider } from "../domain/provider";
+import type { WebhookSignal } from "../domain/remote";
+import { findProvider } from "../infra/providers";
+import { applyRemoteConnection } from "./configuration";
+import { enqueueScopedRun } from "./sync";
+
+interface Owner {
+	connectionId: string;
+	userId: string;
+	externalId: string;
+	byConnection: boolean;
+}
+/** Webhook ids are hints: the owner comes from our own tables, never from the payload. */
+export async function resolveOwner(provider: string, resourceId: string): Promise<Owner | null> {
+	const [row] = await queryRaw<{ id: string; userId: string; externalId: string }>(
+		`SELECT "id", "userId", "externalId" FROM "BankSyncConnection" WHERE "provider"=$1 AND ("externalId"=$2 OR "remoteAccounts" @> $3::jsonb) ORDER BY ("externalId"=$2) DESC LIMIT 1`,
+		[provider, resourceId, JSON.stringify([{ id: resourceId }])],
+	);
+	return row
+		? {
+				byConnection: row.externalId === resourceId,
+				connectionId: row.id,
+				externalId: row.externalId,
+				userId: row.userId,
+			}
+		: null;
+}
+/** Verifies nothing beyond routing: the caller already checked the path secret. Unknown ids are dropped. */
+export async function acceptWebhook(provider: BankSyncProvider, body: unknown) {
+	const signal = provider.parseWebhook(body);
+	if (!signal) return false;
+	const owner = await resolveOwner(signal.provider, signal.resourceId);
+	if (!owner) return false;
+	await withRawTransaction(async () => {
+		await new PostgresOutbox().append(
+			createEventEnvelope({
+				aggregateId: owner.connectionId,
+				aggregateType: "bankSync",
+				correlationId: crypto.randomUUID(),
+				eventType: "command.bank-sync-signal",
+				payload: { signal, userId: owner.userId },
+				userIds: [owner.userId],
+			}),
+		);
+	});
+	return true;
+}
+const isTransactions = (kind: WebhookSignal["kind"]) => kind.endsWith(".transactions");
+
+/** Idempotent: webhooks may be duplicated, delayed or reordered. */
+export async function handleBankSyncSignal(event: EventEnvelope) {
+	const { signal } = event.payload as { signal: WebhookSignal; userId: string };
+	const provider = findProvider(signal.provider);
+	if (!provider?.available()) return;
+	const owner = await resolveOwner(signal.provider, signal.resourceId);
+	if (!owner) return;
+	if (!isTransactions(signal.kind) && signal.kind !== "bills") {
+		const remote = await provider.connection(owner.externalId);
+		await applyRemoteConnection(owner.userId, owner.connectionId, remote);
+		return;
+	}
+	const card = signal.kind !== "accounts.transactions";
+	const bindings = await queryRaw<{ remoteAccountId: string }>(
+		`SELECT b."remoteAccountId" FROM "BankSyncBinding" b WHERE b."connectionId"=$1 AND NOT b."paused" AND (b."creditCardId" IS NOT NULL)=$2 ${owner.byConnection ? "" : 'AND b."remoteAccountId"=$3'}`,
+		owner.byConnection ? [owner.connectionId, card] : [owner.connectionId, card, signal.resourceId],
+	);
+	for (const binding of bindings)
+		await enqueueScopedRun(owner.userId, {
+			remoteAccountId: binding.remoteAccountId,
+			window: isTransactions(signal.kind) ? signal.window : null,
+		});
+}

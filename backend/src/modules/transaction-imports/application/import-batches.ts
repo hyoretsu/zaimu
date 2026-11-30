@@ -5,7 +5,7 @@ export async function createTransactionBatch(input: {
 	userId: string;
 	financialAccountId: string;
 	provider:
-		| "MEUPLUGGY"
+		| "BANK_SYNC"
 		| "MERCADO_PAGO"
 		| "NUBANK"
 		| "GENERIC"
@@ -40,7 +40,7 @@ export async function createTransactionBatch(input: {
 export async function createCreditCardBatch(input: {
 	userId: string;
 	creditCardId: string;
-	provider: "MEUPLUGGY" | "MERCADO_PAGO" | "NUBANK" | "BRADESCO" | "INTER" | "PICPAY" | "WILL_BANK";
+	provider: "BANK_SYNC" | "MERCADO_PAGO" | "NUBANK" | "BRADESCO" | "INTER" | "PICPAY" | "WILL_BANK";
 	fileName: string;
 	statementDate: Date;
 	dueDate: Date;

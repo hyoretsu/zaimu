@@ -1,0 +1,184 @@
+import type {
+	Institution,
+	RemoteAccount,
+	RemoteBill,
+	RemoteCategory,
+	RemoteTransaction,
+	TransactionWindow,
+	WebhookKind,
+	WebhookSignal,
+} from "../../../domain/remote";
+
+export type Raw = Record<string, unknown>;
+const isRaw = (value: unknown): value is Raw =>
+	Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const text = (value: unknown) =>
+	typeof value === "string" && value.trim()
+		? value.trim()
+		: typeof value === "number"
+			? String(value)
+			: null;
+function money(value: unknown): { amount: number; currency: string | null } | null {
+	if (!isRaw(value)) return null;
+	const amount = typeof value.amount === "string" ? Number(value.amount) : value.amount;
+	return typeof amount === "number" && Number.isFinite(amount)
+		? { amount, currency: text(value.currency)?.toUpperCase() ?? null }
+		: null;
+}
+const integer = (value: unknown) => {
+	const parsed = typeof value === "string" ? Number(value) : value;
+	return typeof parsed === "number" && Number.isInteger(parsed) ? parsed : undefined;
+};
+
+export function mapInstitution(raw: Raw): Institution | null {
+	const id = text(raw.id);
+	const name = text(raw.name);
+	if (!id || !name) return null;
+	const type = text(raw.type)?.toUpperCase();
+	return {
+		id,
+		logoUrl: text(raw.logo_url),
+		name,
+		status: text(raw.status) ?? "UNKNOWN",
+		type: type === "BUSINESS" || type === "BOTH" ? type : "PERSONAL",
+	};
+}
+export function mapBankAccount(raw: Raw, bankName: string | null): RemoteAccount | null {
+	const id = text(raw.id);
+	if (!id) return null;
+	const number = text(raw.number);
+	const branch = text(raw.branch_code);
+	const identification = number ? (branch ? `${branch}-${number}` : number) : null;
+	return {
+		currencyCode: text(raw.currency)?.toUpperCase() ?? "BRL",
+		id,
+		kind: "BANK",
+		name: [bankName, identification].filter(Boolean).join(" ") || "Conta bancária",
+	};
+}
+export function mapCreditCard(raw: Raw): RemoteAccount | null {
+	const id = text(raw.id);
+	if (!id) return null;
+	const methods = Array.isArray(raw.payment_methods) ? raw.payment_methods : [];
+	const identification = isRaw(methods[0]) ? text(methods[0].identification_number) : null;
+	const limits = Array.isArray(raw.limits) ? raw.limits : [];
+	const currency = isRaw(limits[0]) ? money(limits[0].limit_amount)?.currency : null;
+	return {
+		currencyCode: currency ?? text(raw.currency)?.toUpperCase() ?? "BRL",
+		id,
+		kind: "CREDIT",
+		name: [text(raw.name) ?? "Cartão de crédito", identification].filter(Boolean).join(" "),
+	};
+}
+export function mapBill(raw: Raw): RemoteBill | null {
+	const id = text(raw.id ?? raw.bill_id);
+	const dueDate = text(raw.due_date);
+	if (!id || !dueDate) return null;
+	return { closingDate: text(raw.bill_closing_date) ?? undefined, dueDate, id };
+}
+
+const PENDING_STATUS = new Set(["LANCAMENTO_FUTURO", "TRANSACAO_PROCESSANDO"]);
+const sign = (kind: unknown) => {
+	const value = text(kind)?.toUpperCase();
+	return value === "CREDITO" ? 1 : value === "DEBITO" ? -1 : null;
+};
+const day = (raw: Raw) =>
+	text(raw.transaction_date ?? raw.transaction_date_time ?? raw.booking_date ?? raw.date);
+
+export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransaction | null {
+	const value = money(raw.transaction_amount);
+	const direction = sign(raw.credit_debit_type);
+	const id = text(raw.id);
+	const date = day(raw);
+	const description = text(raw.transaction_name ?? raw.description ?? raw.type);
+	if (!value || !direction || !id || !date || !description) return null;
+	const type = text(raw.type ?? raw.transaction_type)?.toUpperCase();
+	const category: RemoteCategory =
+		type === "PAGAMENTO_FATURA"
+			? "PAYMENT"
+			: type === "RENDIMENTO_APLIC_FINANCEIRA" && direction === 1
+				? "YIELD"
+				: null;
+	const status = text(raw.completed_authorised_payment_type ?? raw.status)?.toUpperCase();
+	return {
+		accountId,
+		amount: Math.abs(value.amount) * direction,
+		category,
+		currencyCode: value.currency ?? undefined,
+		date,
+		description,
+		id,
+		pending: status ? PENDING_STATUS.has(status) : false,
+		provider: "POLP",
+	};
+}
+const CARD_PAYMENT = new Set(["PAGAMENTO", "PAGAMENTO_FATURA"]);
+const CARD_CHARGE = new Set(["TARIFA", "OPERACOES_CREDITO_CONTRATADAS_CARTAO"]);
+const CARD_REFUND = new Set(["ESTORNO", "CASHBACK"]);
+export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransaction | null {
+	const value = money(raw.amount);
+	const direction = sign(raw.credit_debit_type);
+	const id = text(raw.id);
+	const date = day(raw);
+	const description = text(raw.transaction_name ?? raw.description ?? raw.type);
+	if (!value || !direction || !id || !date || !description) return null;
+	const type = text(raw.transaction_type ?? raw.type)?.toUpperCase() ?? "";
+	// Cards invert the account convention: debit is a purchase (+), credit a refund or payment (-).
+	const category: RemoteCategory = CARD_PAYMENT.has(type)
+		? "PAYMENT"
+		: CARD_CHARGE.has(type)
+			? "CHARGE"
+			: CARD_REFUND.has(type)
+				? "REFUND"
+				: null;
+	return {
+		accountId,
+		amount: Math.abs(value.amount) * -direction,
+		billId: text(raw.bill_id),
+		category,
+		currencyCode: value.currency ?? undefined,
+		date,
+		description,
+		id,
+		// The API documents these names swapped: identificator is the current installment, number the total.
+		installmentNumber: integer(raw.charge_identificator),
+		provider: "POLP",
+		purchaseDate: date,
+		totalInstallments: integer(raw.charge_number),
+	};
+}
+
+const KINDS: readonly WebhookKind[] = [
+	"consents",
+	"accounts",
+	"credit_cards",
+	"bills",
+	"accounts.transactions",
+	"credit_cards.transactions",
+];
+const WINDOW_KEYS = ["fromUpdatedAt", "toUpdatedAt", "fromDate", "toDate"] as const;
+export function parseWebhookBody(body: unknown): WebhookSignal | null {
+	if (!isRaw(body)) return null;
+	const kind = KINDS.find(k => k === body.event);
+	const resourceId = text(body.resource_id);
+	if (!kind || !resourceId || resourceId.length > 200) return null;
+	const query = isRaw(body.query_parameters)
+		? body.query_parameters
+		: typeof body.query_parameters === "string"
+			? Object.fromEntries(new URLSearchParams(body.query_parameters))
+			: {};
+	const window: TransactionWindow = {};
+	for (const key of WINDOW_KEYS) {
+		const value = text(query[key]);
+		// Only plain ISO-like timestamps are forwarded; anything else is dropped rather than relayed.
+		if (value && /^\d{4}-\d{2}-\d{2}([T ][\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/.test(value))
+			window[key] = value;
+	}
+	return {
+		kind,
+		provider: "POLP",
+		resourceId,
+		window: Object.keys(window).length ? window : null,
+	};
+}
+export { isRaw, text };

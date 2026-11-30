@@ -77,11 +77,11 @@ export function AjustesPage() {
 			items: [
 				{
 					action: () => {
-						void navigate({ to: "/settings/open-finance" });
+						void navigate({ to: "/settings/bank-sync" });
 					},
-					description: "Conecte bancos com Meu Pluggy",
+					description: "Conecte seus bancos e importe o histórico",
 					icon: HiCloudArrowUp,
-					label: "Open Finance",
+					label: "Sincronização bancária",
 				},
 				{
 					action: () => {

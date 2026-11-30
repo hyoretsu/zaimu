@@ -461,11 +461,11 @@ export async function moveFinancialHistory(input: {
 	);
 	// Stop credential-backed writes before the ownership barrier is released.
 	await queryRaw(
-		`UPDATE "OpenFinanceBinding" SET "paused"=true,"financialAccountId"=NULL,"creditCardId"=NULL WHERE "financialAccountId"=ANY($1) OR "creditCardId"=ANY($2)`,
+		`UPDATE "BankSyncBinding" SET "paused"=true,"financialAccountId"=NULL,"creditCardId"=NULL WHERE "financialAccountId"=ANY($1) OR "creditCardId"=ANY($2)`,
 		[accountIds, cardIds],
 	);
 	await queryRaw(
-		`UPDATE "OpenFinanceRecord" SET "localId"=NULL,"importId"=NULL,"reviewItemId"=NULL,"snapshot"='{}',"appliedSnapshot"=NULL,"state"='DETACHED' WHERE "userId"=$1 AND ("localId"=ANY($2) OR "importId" IN (SELECT "id" FROM "TransactionImport" WHERE "financialAccountId"=ANY($3)) OR "importId" IN (SELECT "id" FROM "CreditCardImport" WHERE "creditCardId"=ANY($4)))`,
+		`UPDATE "BankSyncRecord" SET "localId"=NULL,"importId"=NULL,"reviewItemId"=NULL,"snapshot"='{}',"appliedSnapshot"=NULL,"state"='DETACHED' WHERE "userId"=$1 AND ("localId"=ANY($2) OR "importId" IN (SELECT "id" FROM "TransactionImport" WHERE "financialAccountId"=ANY($3)) OR "importId" IN (SELECT "id" FROM "CreditCardImport" WHERE "creditCardId"=ANY($4)))`,
 		[senderId, [...movedEntities], accountIds, cardIds],
 	);
 	// Scrub references in pending import reviews that would otherwise cross owners.

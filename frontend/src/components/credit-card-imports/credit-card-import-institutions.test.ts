@@ -28,7 +28,7 @@ describe("invoice institution selection", () => {
 		expect(getCreditCardImportProvider({ id: "catalog", name })).toBe(provider);
 	});
 	test("rejects unsupported, partial and absent institutions", () => {
-		for (const name of ["MeuPluggy", "Banco do Brasil", "Inter Empresas Desconhecido"]) {
+		for (const name of ["Sincronização bancária", "Banco do Brasil", "Inter Empresas Desconhecido"]) {
 			expect(getCreditCardImportProvider({ id: "other", name })).toBeUndefined();
 		}
 		expect(getCreditCardImportProvider(null)).toBeUndefined();

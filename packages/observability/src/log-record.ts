@@ -69,7 +69,8 @@ function performanceFields(record: Record<string, unknown> | undefined, type: st
 	if (typeof record.result === "string" && ["hit", "miss", "bypass"].includes(record.result))
 		fields.result = record.result;
 	const queues = new Set([
-		"open-finance-sync",
+		"bank-sync-sync",
+		"bank-sync-signal",
 		"import-file",
 		"cache-invalidation",
 		"schedule-materialization",

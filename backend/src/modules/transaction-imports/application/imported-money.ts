@@ -49,7 +49,7 @@ export async function importedMoney(
 	);
 	const [source] = item.id
 		? await queryRaw<{ currency: string; amount: number }>(
-				`SELECT "snapshot"->>'currency' AS currency, abs(("snapshot"->>'amount')::numeric) AS amount FROM "OpenFinanceRecord" WHERE "reviewItemId"=$1 LIMIT 1`,
+				`SELECT "snapshot"->>'currency' AS currency, abs(("snapshot"->>'amount')::numeric) AS amount FROM "BankSyncRecord" WHERE "reviewItemId"=$1 LIMIT 1`,
 				[item.id],
 			)
 		: [];

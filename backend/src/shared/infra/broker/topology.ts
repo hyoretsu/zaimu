@@ -2,7 +2,8 @@ import type { ConfirmChannel } from "amqplib";
 import { brokerExchange, brokerQueue } from "../service-namespace";
 
 export const queueNames = [
-	"open-finance-sync",
+	"bank-sync-sync",
+	"bank-sync-signal",
 	"import-file",
 	"cache-invalidation",
 	"schedule-materialization",

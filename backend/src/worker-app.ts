@@ -1,10 +1,11 @@
 import { markOperationFailed, operation } from "@zaimu/observability";
 import { shutdown as shutdownTelemetry } from "@zaimu/observability/sdk";
+import { handleBankSyncSignal } from "./modules/bank-sync/application/signals";
+import { handleBankSyncSync, recoverBankSyncRuns } from "./modules/bank-sync/application/sync";
 import { refreshHeldAssetQuotes } from "./modules/financial-history/application/asset-quote-refresh";
 import { handleCurrencyHistoryCommand } from "./modules/financial-history/application/currency-history-jobs";
 import { recoverHistoryCollections } from "./modules/financial-history/application/history-collections";
 import { deliverNotifications } from "./modules/notifications/notification-deliveries";
-import { handleOpenFinanceSync, recoverOpenFinanceRuns } from "./modules/open-finance/application/sync";
 import { enqueueDailyAccountYieldRecalculations } from "./modules/reference-rates/application/daily-account-yield-jobs";
 import {
 	enqueueDailyReferenceRateFetches,
@@ -41,7 +42,8 @@ process.on("SIGTERM", shutdown);
 
 await broker.start();
 await broker.consume("cache-invalidation", event => cacheInvalidation.handle(event));
-await broker.consume("open-finance-sync", handleOpenFinanceSync);
+await broker.consume("bank-sync-sync", handleBankSyncSync);
+await broker.consume("bank-sync-signal", handleBankSyncSignal);
 await broker.consume("import-file", event => handleImportFile(event as EventEnvelope<{ jobId: string }>));
 async function writeCommand(event: EventEnvelope, operation: () => Promise<unknown>, aggregateType: string) {
 	const rows = await queryRaw<{ userId: string }>(
@@ -75,7 +77,7 @@ await ensureReferenceRateBootstrapJobs();
 await enqueueDailyReferenceRateFetches();
 await enqueueDailyAccountYieldRecalculations();
 await deliverNotifications();
-await recoverOpenFinanceRuns();
+await recoverBankSyncRuns();
 await recoverImportFiles();
 await recoverHistoryCollections();
 void refreshHeldAssetQuotes().catch(() => console.warn("Held asset quote refresh unavailable"));
@@ -85,7 +87,7 @@ scheduleTimer = setInterval(
 			await Promise.all([
 				deliverNotifications(),
 				publishScheduleMaterialization(broker),
-				recoverOpenFinanceRuns(),
+				recoverBankSyncRuns(),
 				recoverImportFiles(),
 				recoverHistoryCollections(),
 				refreshHeldAssetQuotes(),

@@ -40,7 +40,7 @@ import { Route as AdminNetworksIndexRouteImport } from './routes/admin/networks/
 import { Route as AdminTaxesIndexRouteImport } from './routes/admin/taxes/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as SettingsAccountIndexRouteImport } from './routes/settings/account/index'
-import { Route as SettingsOpenFinanceIndexRouteImport } from './routes/settings/open-finance/index'
+import { Route as SettingsBankSyncIndexRouteImport } from './routes/settings/bank-sync/index'
 import { Route as SettingsSharingIndexRouteImport } from './routes/settings/sharing/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -198,12 +198,11 @@ const SettingsAccountIndexRoute = SettingsAccountIndexRouteImport.update({
   path: '/account/',
   getParentRoute: () => SettingsRoute,
 } as any)
-const SettingsOpenFinanceIndexRoute =
-  SettingsOpenFinanceIndexRouteImport.update({
-    id: '/open-finance/',
-    path: '/open-finance/',
-    getParentRoute: () => SettingsRoute,
-  } as any)
+const SettingsBankSyncIndexRoute = SettingsBankSyncIndexRouteImport.update({
+  id: '/bank-sync/',
+  path: '/bank-sync/',
+  getParentRoute: () => SettingsRoute,
+} as any)
 const SettingsSharingIndexRoute = SettingsSharingIndexRouteImport.update({
   id: '/sharing/',
   path: '/sharing/',
@@ -242,7 +241,7 @@ export interface FileRoutesByFullPath {
   '/admin/taxes/': typeof AdminTaxesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/settings/account/': typeof SettingsAccountIndexRoute
-  '/settings/open-finance/': typeof SettingsOpenFinanceIndexRoute
+  '/settings/bank-sync/': typeof SettingsBankSyncIndexRoute
   '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
 export interface FileRoutesByTo {
@@ -275,7 +274,7 @@ export interface FileRoutesByTo {
   '/admin/taxes': typeof AdminTaxesIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/settings/account': typeof SettingsAccountIndexRoute
-  '/settings/open-finance': typeof SettingsOpenFinanceIndexRoute
+  '/settings/bank-sync': typeof SettingsBankSyncIndexRoute
   '/settings/sharing': typeof SettingsSharingIndexRoute
 }
 export interface FileRoutesById {
@@ -311,7 +310,7 @@ export interface FileRoutesById {
   '/admin/taxes/': typeof AdminTaxesIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/settings/account/': typeof SettingsAccountIndexRoute
-  '/settings/open-finance/': typeof SettingsOpenFinanceIndexRoute
+  '/settings/bank-sync/': typeof SettingsBankSyncIndexRoute
   '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
 export interface FileRouteTypes {
@@ -348,7 +347,7 @@ export interface FileRouteTypes {
     | '/admin/taxes/'
     | '/admin/users/'
     | '/settings/account/'
-    | '/settings/open-finance/'
+    | '/settings/bank-sync/'
     | '/settings/sharing/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -381,7 +380,7 @@ export interface FileRouteTypes {
     | '/admin/taxes'
     | '/admin/users'
     | '/settings/account'
-    | '/settings/open-finance'
+    | '/settings/bank-sync'
     | '/settings/sharing'
   id:
     | '__root__'
@@ -416,7 +415,7 @@ export interface FileRouteTypes {
     | '/admin/taxes/'
     | '/admin/users/'
     | '/settings/account/'
-    | '/settings/open-finance/'
+    | '/settings/bank-sync/'
     | '/settings/sharing/'
   fileRoutesById: FileRoutesById
 }
@@ -666,11 +665,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAccountIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
-    '/settings/open-finance/': {
-      id: '/settings/open-finance/'
-      path: '/open-finance'
-      fullPath: '/settings/open-finance/'
-      preLoaderRoute: typeof SettingsOpenFinanceIndexRouteImport
+    '/settings/bank-sync/': {
+      id: '/settings/bank-sync/'
+      path: '/bank-sync'
+      fullPath: '/settings/bank-sync/'
+      preLoaderRoute: typeof SettingsBankSyncIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
     '/settings/sharing/': {
@@ -704,14 +703,14 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface SettingsRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsAccountIndexRoute: typeof SettingsAccountIndexRoute
-  SettingsOpenFinanceIndexRoute: typeof SettingsOpenFinanceIndexRoute
+  SettingsBankSyncIndexRoute: typeof SettingsBankSyncIndexRoute
   SettingsSharingIndexRoute: typeof SettingsSharingIndexRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsAccountIndexRoute: SettingsAccountIndexRoute,
-  SettingsOpenFinanceIndexRoute: SettingsOpenFinanceIndexRoute,
+  SettingsBankSyncIndexRoute: SettingsBankSyncIndexRoute,
   SettingsSharingIndexRoute: SettingsSharingIndexRoute,
 }
 

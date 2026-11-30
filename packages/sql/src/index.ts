@@ -250,14 +250,14 @@ interface ProjectedPlan {
 }
 
 // Some json columns were created by historical migrations with a double-encoded default (the JSON string "[]" or
-// "{}", see the CreditCardImportItem.metadataMissing, OpenFinanceRun.errors and OutboxEvent.payload column defaults).
+// "{}", see the CreditCardImportItem.metadataMissing, BankSyncRun.errors and OutboxEvent.payload column defaults).
 // Rows written with that default are decoded here, only for the exact physical table/column and only when the value
 // is exactly the default sentinel, so genuine scalar JSON strings elsewhere are returned untouched. This applies to
 // builder (`db.sql`) plans, whose provenance is resolved from the plan AST; `db.orm` results and raw queries are
 // not normalized by this function and return the stored JSON value as is.
 const legacyJsonDefaults: Record<string, Record<string, string>> = {
+	BankSyncRun: { errors: "[]" },
 	CreditCardImportItem: { metadataMissing: "[]" },
-	OpenFinanceRun: { errors: "[]" },
 	OutboxEvent: { payload: "{}" },
 };
 

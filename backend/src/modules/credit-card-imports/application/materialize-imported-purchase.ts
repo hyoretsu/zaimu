@@ -125,7 +125,7 @@ export async function materializeImportedPurchases(card: CardSnapshot, inputs: I
 					.build(),
 			);
 			const sources = await query<{ itemId: string; currency: string; originalAmount: number }>(
-				`SELECT "reviewItemId" AS "itemId", "snapshot"->>'currency' AS currency, abs(COALESCE(("snapshot"->>'totalAmount')::numeric,("snapshot"->>'amount')::numeric)) AS "originalAmount" FROM "OpenFinanceRecord" WHERE "reviewItemId"=ANY($1::text[])`,
+				`SELECT "reviewItemId" AS "itemId", "snapshot"->>'currency' AS currency, abs(COALESCE(("snapshot"->>'totalAmount')::numeric,("snapshot"->>'amount')::numeric)) AS "originalAmount" FROM "BankSyncRecord" WHERE "reviewItemId"=ANY($1::text[])`,
 				[inputs.flatMap(input => (input.id ? [input.id] : []))],
 			);
 			const context: ImportBatchContext = {
@@ -364,7 +364,7 @@ async function materializePurchaseInBook(
 				? [context.sources.get(input.id)!]
 				: []
 			: await query<{ currency: string; originalAmount: number }>(
-					`SELECT "snapshot"->>'currency' AS currency, abs(COALESCE(("snapshot"->>'totalAmount')::numeric,("snapshot"->>'amount')::numeric)) AS "originalAmount" FROM "OpenFinanceRecord" WHERE "reviewItemId"=$1 LIMIT 1`,
+					`SELECT "snapshot"->>'currency' AS currency, abs(COALESCE(("snapshot"->>'totalAmount')::numeric,("snapshot"->>'amount')::numeric)) AS "originalAmount" FROM "BankSyncRecord" WHERE "reviewItemId"=$1 LIMIT 1`,
 					[input.id],
 				)
 		: [];

@@ -605,31 +605,28 @@ describe("account ownership transfers", () => {
 	test("detaches provider bindings and refuses late synchronization references", async () => {
 		await account("provider-account");
 		await queryRaw(
-			`INSERT INTO "OpenFinanceConnection" ("id","userId","itemId","bankName","status","remoteAccounts") VALUES ('provider-connection',$1,'remote-item','Banco','UPDATED','[]')`,
+			`INSERT INTO "BankSyncConnection" ("id","userId","provider","externalId","bankName","status","remoteAccounts") VALUES ('provider-connection',$1,'POLP','remote-item','Banco','UPDATED','[]')`,
 			[sender],
 		);
 		await queryRaw(
-			`INSERT INTO "OpenFinanceBinding" ("id","connectionId","remoteAccountId","financialAccountId") VALUES ('provider-binding','provider-connection','remote-account','provider-account')`,
+			`INSERT INTO "BankSyncBinding" ("id","connectionId","remoteAccountId","financialAccountId") VALUES ('provider-binding','provider-connection','remote-account','provider-account')`,
 		);
 		const invitation = await invite(["provider-account"]);
 		await accept(invitation.id);
 		expect(
 			(
 				await queryRaw(
-					`SELECT "paused","financialAccountId" FROM "OpenFinanceBinding" WHERE "id"='provider-binding'`,
+					`SELECT "paused","financialAccountId" FROM "BankSyncBinding" WHERE "id"='provider-binding'`,
 				)
 			)[0],
 		).toMatchObject({ financialAccountId: null, paused: true });
 		expect(
-			(
-				await queryRaw(
-					`SELECT "userId" FROM "OpenFinanceConnection" WHERE "id"='provider-connection'`,
-				)
-			)[0]?.userId,
+			(await queryRaw(`SELECT "userId" FROM "BankSyncConnection" WHERE "id"='provider-connection'`))[0]
+				?.userId,
 		).toBe(sender);
 		await expect(
 			queryRaw(
-				`UPDATE "OpenFinanceBinding" SET "financialAccountId"='provider-account',"paused"=false WHERE "id"='provider-binding'`,
+				`UPDATE "BankSyncBinding" SET "financialAccountId"='provider-account',"paused"=false WHERE "id"='provider-binding'`,
 			),
 		).rejects.toThrow();
 	});
