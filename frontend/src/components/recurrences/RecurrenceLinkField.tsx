@@ -60,7 +60,7 @@ export function RecurrenceLinkField({
 		recurrenceOccurrenceDate: null,
 	};
 	return (
-		<div className="flex flex-wrap items-center gap-2">
+		<div className="flex flex-wrap items-center gap-2 px-1">
 			<Button
 				className="cursor-pointer disabled:cursor-not-allowed"
 				disabled={disabled}
