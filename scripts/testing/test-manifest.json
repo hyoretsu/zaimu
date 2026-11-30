@@ -53,6 +53,7 @@
 		"backend/src/modules/transactions/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/loans/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/monthly-budgets/tests/shared-writes.integration.test.ts",
+		"backend/src/modules/recurring/tests/associate-coverage.integration.test.ts",
 		"backend/src/modules/recurring/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/dashboard/tests/dashboard-sharing.integration.test.ts",
 		"backend/src/modules/dashboard/tests/dashboard-purchase-payload.integration.test.ts"
