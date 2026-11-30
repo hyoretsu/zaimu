@@ -1,4 +1,5 @@
-import { LuEye } from "react-icons/lu";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { LuEye, LuX } from "react-icons/lu";
 import { PushNotificationControl } from "@/components/notifications/PushNotificationControl";
 import { Button } from "@/components/ui/Button";
 import {
@@ -12,6 +13,9 @@ import {
 } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAccountTransfers } from "@/hooks/use-account-transfers";
+import { ownershipTransfers } from "@/lib/api/account-transfers";
+import { useCacheIdentity } from "@/lib/query-cache";
+import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
 import { transferStatusLabels } from "./transfer-status";
 
@@ -24,6 +28,16 @@ export function AccountTransferList({
 }) {
 	const transfers = useAccountTransfers();
 	const userId = useAuthStore(state => state.user?.id);
+	const identity = useCacheIdentity();
+	const queryClient = useQueryClient();
+	const cancel = useMutation({
+		mutationFn: (id: string) => ownershipTransfers.respond(id, "cancel"),
+		onError: error => toast.error(error.message),
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({ queryKey: ["identity", identity] });
+			toast.success("Convite cancelado.");
+		},
+	});
 	return (
 		<Dialog onOpenChange={open => !open && onClose()} open>
 			<DialogContent>
@@ -66,6 +80,18 @@ export function AccountTransferList({
 									</p>
 									<p className="text-sm">{transferStatusLabels[transfer.status]}</p>
 								</div>
+								{transfer.senderId === userId && transfer.status === "PENDING" && (
+									<Button
+										aria-label="Cancelar convite"
+										className="cursor-pointer"
+										disabled={cancel.isPending}
+										onClick={() => cancel.mutate(transfer.id)}
+										size="icon"
+										variant="outline"
+									>
+										<LuX />
+									</Button>
+								)}
 								<Button
 									aria-label="Revisar"
 									className="cursor-pointer"

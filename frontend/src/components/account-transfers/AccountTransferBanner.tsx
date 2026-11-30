@@ -15,6 +15,7 @@ export function AccountTransferBanner() {
 	const [selected, setSelected] = useUrlModalSelection("transfer");
 	const pending =
 		transfers.data?.filter(row => row.recipientId === userId && row.status === "PENDING") ?? [];
+	const sent = transfers.data?.filter(row => row.senderId === userId && row.status === "PENDING") ?? [];
 	return (
 		<>
 			{pending.length > 0 && (
@@ -33,6 +34,23 @@ export function AccountTransferBanner() {
 					description={`${pending.length} ${pending.length === 1 ? "convite pendente" : "convites pendentes"}`}
 					icon={<LuArrowRightLeft aria-hidden="true" className="text-primary size-5" />}
 					title="Convites de transferência"
+					tone="primary"
+				/>
+			)}
+			{sent.length > 0 && (
+				<ActionNotice
+					action={
+						<Button
+							className="cursor-pointer"
+							onClick={() => (sent.length === 1 ? setSelected(sent[0].id) : setListOpen(true))}
+							variant="outline"
+						>
+							<LuSearch /> Gerenciar
+						</Button>
+					}
+					description={`${sent.length} ${sent.length === 1 ? "convite enviado aguardando resposta" : "convites enviados aguardando resposta"}`}
+					icon={<LuArrowRightLeft aria-hidden="true" className="text-primary size-5" />}
+					title="Convites enviados"
 					tone="primary"
 				/>
 			)}
