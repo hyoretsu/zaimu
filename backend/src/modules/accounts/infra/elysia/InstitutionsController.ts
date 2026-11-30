@@ -89,13 +89,21 @@ const NotificationReturn = t.Object(
 	{
 		createdAt: t.Union([t.Date(), t.String()]),
 		id: t.String(),
-		payload: t.Object({
-			institutionId: t.Optional(t.Nullable(t.String())),
-			proposalId: t.String(),
-			reason: t.Optional(t.Nullable(t.String())),
-			status: t.Optional(t.String()),
-			targetId: t.Optional(t.Nullable(t.String())),
-		}),
+		// Every notification type stores its own payload; only INSTITUTION_REVIEW and NETWORK_REVIEW carry
+		// a proposal, so no field is required and unknown keys pass through.
+		payload: t.Object(
+			{
+				event: t.Optional(t.String()),
+				institutionId: t.Optional(t.Nullable(t.String())),
+				proposalId: t.Optional(t.String()),
+				reason: t.Optional(t.Nullable(t.String())),
+				shareId: t.Optional(t.String()),
+				status: t.Optional(t.String()),
+				targetId: t.Optional(t.Nullable(t.String())),
+				transferId: t.Optional(t.String()),
+			},
+			{ additionalProperties: true },
+		),
 		readAt: t.Nullable(t.Union([t.Date(), t.String()])),
 		type: t.String(),
 	},
