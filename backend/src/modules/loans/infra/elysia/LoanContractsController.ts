@@ -31,6 +31,7 @@ import {
 	queryRows,
 	withRawTransaction,
 } from "~/shared/infra/sql";
+import { deleteLoan } from "../../application/delete-loan";
 import {
 	insertLoanBook,
 	loadLoanBook,
@@ -575,5 +576,16 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			}),
 			params: Params,
 			response: LoanContractBookDTO,
+		},
+	)
+	.delete(
+		"/:id",
+		async ({ params, request }) => {
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
+			return withRawTransaction(() => deleteLoan(userId, params.id));
+		},
+		{
+			params: Params,
+			response: t.Object({ deleted: t.Array(t.String()) }),
 		},
 	);

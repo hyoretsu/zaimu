@@ -22,6 +22,7 @@ import { rejectLegacyFinancialFields } from "~/shared/infra/elysia/strict-json-b
 import { db, executeStatement, queryFirst, queryRaw, queryRows } from "~/shared/infra/sql";
 import { approveWithRecurrence } from "../../application/approve-with-recurrence";
 import { associateImportedTax } from "../../application/associate-import-tax";
+import { discardImportItem } from "../../application/discard-import-item";
 import {
 	approveItems,
 	cleanupItemTags,
@@ -498,6 +499,23 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 		{
 			body: ApproveImportItemBody,
 			detail: { operationId: "postCreditCardImportsByIdItemsByItemIdApprove" },
+		},
+	)
+	.delete(
+		"/:id/items/:itemId",
+		async ({ params, request }) =>
+			discardImportItem(
+				await requireImportOwner(await requireUserId(request), params.id),
+				params.id,
+				params.itemId,
+			),
+		{
+			detail: { operationId: "deleteCreditCardImportsByIdItemsByItemId" },
+			params: t.Object({ id: t.String(), itemId: t.String() }),
+			response: t.Object({
+				remaining: t.Integer(),
+				status: t.Union([t.Literal("APPROVED"), t.Literal("PENDING")]),
+			}),
 		},
 	)
 	.post(
