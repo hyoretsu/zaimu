@@ -1,0 +1,35 @@
+# 0046 — Correções da auditoria: notificações, sync, empréstimos, convites, importação e conta
+
+Sete problemas independentes agrupados em quatro frentes (cada uma em seu worktree, arquivos disjuntos na medida do possível).
+
+## Frente A — Notificações e convites de transferência (itens 1 e 4)
+
+- [ ] **A1** `GET /financial-institutions/notifications` (`InstitutionsController.ts:94`): o schema do payload não pode exigir `proposalId`. Tornar o payload uma união discriminada por `type` (`INSTITUTION_REVIEW` com `proposalId`; convite de compartilhamento; convite de transferência de conta) ou `proposalId` opcional, e garantir que um tipo desconhecido nunca derrube a lista inteira. Cobrir com teste de integração (convite + revisão na mesma lista).
+- [ ] **A2** Frontend: exibir os tipos de convite (compartilhamento e transferência) na lista, com ações aceitar/recusar quando já existirem endpoints; traduzir os tipos via `t()` com `defaultValue`.
+- [ ] **A3** Central de notificações (página/popover) com contador de não lidas no cabeçalho; marcar como lida.
+- [ ] **A4** Remetente de convite de transferência: listar convites enviados e permitir cancelar (endpoint de cancelamento se faltar, conforme `docs`: "Remetente pode cancelar"); banner/lista para o remetente além de `AccountTransferBanner.tsx`.
+- Skills: `backend-endpoint-sdk`, `tanstack-route-files`, `ui-screenshot-validation`. i18n em todos os locales.
+
+## Frente B — Pagamento que cobre vários períodos no sync de convidado (item 2)
+
+- [ ] **B1** `SyncController.ts:1469-1484`: a busca do lançamento por `recurrenceId + entity.date` falha para as ocorrências além da primeira. Resolver o lançamento via vínculo pagamento→ocorrências (todas as datas cobertas apontam para o mesmo lançamento), sem lançar "Ocorrência sem lançamento financeiro correspondente" nem gerar duplicata.
+- [ ] **B2** Teste de integração: pagamento cobrindo N períodos sincronizado no modo convidado, idempotente, sem reaparecer em previsões.
+
+## Frente C — Exclusão de empréstimo e descarte de item de fatura (itens 3 e 5)
+
+- [ ] **C1** Backend: excluir empréstimo (com contrato, cenários, vínculos de dívida e efeitos em "Restante", previsões e planejador); regras de bloqueio/cascata documentadas em `docs/business-rules.md`.
+- [ ] **C2** Frontend: botão de excluir com confirmação (modal, sem `confirm`).
+- [ ] **C3** Importação de fatura: descartar um único item do lote (endpoint + botão); itens descartados não impedem o status "Sincronizada" da fatura.
+- [ ] **C4** Testes de integração para ambos.
+
+## Frente D — Conta e configurações (itens 6 e 7)
+
+- [ ] **D1** Tela "Minha conta": editar nome, trocar senha, trocar e-mail, listar/revogar sessões, excluir conta (substituir o `mailto:` de `/delete-account` por fluxo real, mantendo a rota); acessível pelas Configurações.
+- [ ] **D2** Configurações: ligar "Perfil" e "Segurança" à tela de conta, "Help & FAQ" a um destino real (ou remover o controle), e o toggle "Notificações push" à API (persistir preferência, reverter em erro).
+- [ ] **D3** i18n em todos os locales; validação visual desktop/mobile.
+
+## Regras de execução
+
+- Cada frente em worktree próprio (`task-worktree`), commits atômicos com hook, integração na `main` sem push.
+- Migrações só locais/efêmeras; nada contra banco remoto.
+- Ao concluir, mover este plano para `plans/done/` registrando validações pendentes.
