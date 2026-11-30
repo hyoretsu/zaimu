@@ -1,8 +1,8 @@
 # Continuous delivery
 
 `.github/workflows/cd.yml` publishes GHCR images on pushes to the deployment
-branches. `.github/workflows/apps.yml` builds apps on version tags (`v1.2.3`)
-or manual dispatch. Both use `.github/scripts/plan-cd.py` to emit explicit matrices.
+branches and builds apps on version tags (`v1.2.3`) or manual dispatch (`platform`
+input; `target=none` skips images). Both use `.github/scripts/plan-cd.py` to emit explicit matrices.
 Library packages never become container targets. No workflow deploys containers
 to a server or runs database migrations; production migrations run on the server
 through the `migrate` service in `compose.production.yaml` (see
@@ -48,7 +48,7 @@ It reaches both native/web builds and Turbo's frontend build cache key.
 Set `DATABASE_URL` for the existing SQL/codegen build pipeline. Dependency install
 uses the root `packageManager` Bun version and `--frozen-lockfile --ignore-scripts`;
 the explicit build generates contracts. Docker stages use that same Bun version.
-Rust compiler is pinned in `apps.yml`; update deliberately with Cargo.lock.
+Rust compiler is pinned in `cd.yml`; update deliberately with Cargo.lock.
 Third-party workflow actions are pinned to commit SHAs with version comments.
 
 A push of `v<tauri version>` builds Windows (cross-compiled on Linux), Linux, macOS, Android and iOS in
@@ -89,7 +89,7 @@ One-time setup (run locally; nothing leaves the machine automatically):
 How it works: `build-native.py` adds `plugins.updater` and
 `bundle.createUpdaterArtifacts` through its CI config overlay, only for desktop
 platforms and only when `TAURI_UPDATER_PUBKEY` is set, so local and unsigned builds
-are unchanged. `apps.yml` does not use `tauri-action`, so `prepare-release.py`
+are unchanged. `cd.yml` does not use `tauri-action`, so `prepare-release.py`
 assembles the manifests itself: one `updater-<variant>.json` per variant (the
 default brand uses `updater-default.json`), listing each platform's signature and
 asset URL, uploaded to the version release with the installers. Installed apps poll
@@ -151,7 +151,7 @@ Without these, manual build-only runs create debug APKs; releases fail preflight
 Generated Android projects are initialized after applying branding. Signing files
 are temporary and removed with an `always()` step.
 
-The pipeline sets compile/target SDK from `ANDROID_TARGET_SDK` in `apps.yml`
+The pipeline sets compile/target SDK from `ANDROID_TARGET_SDK` in `cd.yml`
 (currently 36) in the runner-generated Gradle file, including older tracked projects.
 Runner build also pins AGP 8.9.1 with Gradle 8.11.1, compatible with API 36.
 Update these together as Google Play target policy evolves.
@@ -163,7 +163,7 @@ if migrating from another numbering scheme, verify the next number exceeds Play'
 last uploaded version. Codes do not depend on Git commit timestamps.
 
 To upload, run **CD - Google Play promotion** (`play.yml`), providing the published
-release tag, its successful **CD - apps** run ID and an explicit track (`internal`,
+release tag, its successful **CD** run ID and an explicit track (`internal`,
 `alpha`, `beta` or `production`). Configure `PLAY_SERVICE_ACCOUNT_JSON` in GitHub
 environment `google-play-<track>` and add required reviewers for production.
 The job downloads the original AAB, verifies its bytes against `builds.json` from
@@ -189,7 +189,7 @@ App Store Connect upload is not configured.
 
 ## Local verification
 
-Validate workflows with `actionlint .github/workflows/cd.yml .github/workflows/apps.yml .github/workflows/play.yml`.
+Validate workflows with `actionlint .github/workflows/cd.yml .github/workflows/play.yml`.
 Planner and artifact assembly use Python's standard library and can be exercised
 locally with temporary output/summary files and synthetic artifacts, without building
 or publishing. Cross-platform signing, Xcode, Android SDK and real registry/store

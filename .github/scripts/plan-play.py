@@ -16,8 +16,8 @@ release = api(f"releases/tags/{tag}")
 if release["draft"]:
     raise ValueError("Cannot promote a draft release")
 run = api(f"actions/runs/{run_id}")
-if run["path"] != ".github/workflows/apps.yml" or run["conclusion"] != "success":
-    raise ValueError("Source must be a successful apps workflow run")
+if run["path"] != ".github/workflows/cd.yml" or run["conclusion"] != "success":
+    raise ValueError("Source must be a successful CD workflow run")
 subprocess.run(["gh", "release", "download", tag, "--pattern", "builds.json", "--dir", "provenance"], check=True)
 builds = json.loads(Path("provenance/builds.json").read_text())
 android = [b for b in builds if b["platform"] == "android"]

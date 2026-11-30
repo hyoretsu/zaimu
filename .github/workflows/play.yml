@@ -8,7 +8,7 @@ on:
         type: string
         required: true
       run-id:
-        description: Successful CD - apps run ID containing the original AAB artifacts
+        description: Successful CD run ID containing the original AAB artifacts
         type: string
         required: true
       track:
