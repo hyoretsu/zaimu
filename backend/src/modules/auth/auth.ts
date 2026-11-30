@@ -57,7 +57,12 @@ export const auth = betterAuth({
 		storeSessionInDatabase: true,
 	},
 	trustedOrigins: [publicWebUrl, "tauri://localhost", "http://tauri.localhost", "https://tauri.localhost"],
-	user: { modelName: "User" },
+	user: {
+		changeEmail: { enabled: true },
+		// Foreign keys from every user-owned table cascade, so deleting the user removes the user data.
+		deleteUser: { enabled: true },
+		modelName: "User",
+	},
 	verification: { modelName: "Verification", storeInDatabase: true },
 });
 
