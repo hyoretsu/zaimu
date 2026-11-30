@@ -27,7 +27,7 @@ export function DashboardQuickActions({ children }: { children: (actions: PageAc
 		queryKey: queryKeys.creditCards.list(identity!),
 	});
 	const purchase = useMutation({
-		meta: { cacheOperations: ["statement"] },
+		meta: { cacheOperations: ["statement", "recurring"] },
 		mutationFn: ({
 			cardId,
 			data,

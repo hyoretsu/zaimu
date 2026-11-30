@@ -20,7 +20,7 @@ export function CreditCardStatementsDialog({
 	const identity = useCacheIdentity();
 	const [isCreatePurchaseOpen, setIsCreatePurchaseOpen] = useState(false);
 	const purchase = useMutation({
-		meta: { cacheOperations: ["statement"] },
+		meta: { cacheOperations: ["statement", "recurring"] },
 		mutationFn: ({
 			cardId,
 			data,

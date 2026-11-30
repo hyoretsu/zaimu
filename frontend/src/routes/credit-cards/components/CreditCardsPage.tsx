@@ -96,7 +96,7 @@ export function CreditCardsPage() {
 	const hiddenCards =
 		accounts.data?.filter(account => account.type === "CREDIT_CARD" && account.isHidden) ?? [];
 	const purchase = useMutation({
-		meta: { cacheOperations: ["statement"] },
+		meta: { cacheOperations: ["statement", "recurring"] },
 		mutationFn: ({
 			cardId,
 			data,
