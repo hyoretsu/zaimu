@@ -24,6 +24,10 @@ export interface LoanContractTerms {
 	rate: FinancialRateRule;
 	graceMonths: number;
 	graceInterest: "PAY" | "CAPITALIZE";
+	/** MONTHLY (default): whole-month periods. ACTUAL_30: interest accrues by the real days between due dates (days / 30). */
+	dayCount?: "MONTHLY" | "ACTUAL_30";
+	/** Due dates falling on a weekend move to the next Monday. */
+	workingDueDate?: boolean;
 	charges: LoanCharge[];
 	lateFinePercent: number;
 	lateMonthlyPercent: number;
@@ -186,6 +190,11 @@ export function monthlyLoanRate(
 		) - 1
 	);
 }
+function nextWeekday(value: string): string {
+	const date = new Date(`${civilDate(value)}T12:00:00Z`);
+	while (date.getUTCDay() === 0 || date.getUTCDay() === 6) date.setUTCDate(date.getUTCDate() + 1);
+	return date.toISOString().slice(0, 10);
+}
 export function buildContractSchedule(
 	terms: LoanContractTerms,
 	revision = 1,
@@ -219,13 +228,34 @@ export function buildContractSchedule(
 			.filter(row => !row.financed && !row.recurring)
 			.reduce((sum, row) => sum + row.amount, 0),
 	);
+	const actual = terms.dayCount === "ACTUAL_30";
+	const dueAt = (index: number) => {
+		const nominal = shiftMonths(terms.firstDueDate, index);
+		return terms.workingDueDate ? nextWeekday(nominal) : nominal;
+	};
+	const periodRate = (index: number) =>
+		monthlyLoanRate(
+			terms,
+			index ? dueAt(index - 1) : terms.startDate,
+			dueAt(index),
+			reference,
+			civilDays(index ? dueAt(index - 1) : terms.startDate, dueAt(index)) / 30,
+		);
+	const actualRates = actual
+		? Array.from({ length: terms.totalInstallments }, (_, i) => periodRate(i))
+		: [];
 	return Array.from({ length: terms.totalInstallments }, (_, index) => {
-		const dueDate = shiftMonths(terms.firstDueDate, index);
-		const previousDate = index ? shiftMonths(terms.firstDueDate, index - 1) : terms.startDate;
-		const rate = monthlyLoanRate(terms, previousDate, dueDate, reference);
+		const dueDate = dueAt(index);
+		const previousDate = index
+			? actual || terms.workingDueDate
+				? dueAt(index - 1)
+				: shiftMonths(terms.firstDueDate, index - 1)
+			: terms.startDate;
+		const rate = actual ? actualRates[index]! : monthlyLoanRate(terms, previousDate, dueDate, reference);
 		// Days between contract and first due date drive the first period's interest (30-day months), as lenders do.
-		const firstRate =
-			index === 0 && previousDate !== shiftMonths(dueDate, -1)
+		const firstRate = actual
+			? rate
+			: index === 0 && previousDate !== shiftMonths(dueDate, -1)
 				? monthlyLoanRate(
 						terms,
 						previousDate,
@@ -246,8 +276,18 @@ export function buildContractSchedule(
 			const left = terms.totalInstallments - index;
 			// Equal installments: the first period's extra (or missing) days are folded into the balance.
 			const base = index === 0 ? (balance * (1 + firstRate)) / (1 + rate) : balance;
-			const fixed =
+			let fixed =
 				rate === 0 ? Math.round(base / left) : Math.round((base * rate) / (1 - (1 + rate) ** -left));
+			if (actual) {
+				// Equal installments over uneven periods: balance = Σ fixed / Π(1 + rate).
+				let discount = 1;
+				let annuity = 0;
+				for (let step = index; step < terms.totalInstallments; step++) {
+					discount *= 1 + actualRates[step]!;
+					annuity += 1 / discount;
+				}
+				fixed = Math.round(balance / annuity);
+			}
 			principal =
 				index === terms.totalInstallments - 1
 					? balance

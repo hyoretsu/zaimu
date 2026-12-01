@@ -260,3 +260,34 @@ test("first installment accounts for the real days between contract and first du
 	expect(total(rows[1]!)).toBeCloseTo(48.27, 1);
 	expect(rows.reduce((sum, row) => sum + total(row), 0)).toBeCloseTo(868.86, 0);
 });
+
+test("ACTUAL_30 with working due dates reproduces the Mercado Pago CCB", () => {
+	const rows = buildContractSchedule({
+		amortization: "PRICE",
+		charges: [{ amount: 16.03, financed: true, name: "IOF", recurring: false }],
+		currency: "BRL",
+		dayCount: "ACTUAL_30",
+		discount: "PRESENT_VALUE",
+		firstDueDate: "2027-01-06",
+		graceInterest: "PAY",
+		graceMonths: 0,
+		lateFinePercent: 0,
+		lateMonthlyPercent: 0,
+		principalAmount: 600,
+		rate: { fixedRate: 3.75 },
+		startDate: "2026-11-30",
+		totalInstallments: 18,
+		workingDueDate: true,
+	});
+	expect(rows.slice(0, 4).map(row => row.dueDate)).toEqual([
+		"2027-01-06",
+		"2027-02-08",
+		"2027-03-08",
+		"2027-04-06",
+	]);
+	expect(rows[17]!.dueDate).toBe("2028-06-06");
+	expect(rows[0]!.principal).toBeCloseTo(19.66, 1);
+	expect(rows[0]!.interest).toBeCloseTo(28.61, 1);
+	for (const row of rows.slice(0, 17)) expect(row.principal + row.interest).toBeCloseTo(48.27, 1);
+	expect(rows.at(-1)!.balance).toBe(0);
+});
