@@ -422,14 +422,17 @@ export function LoanContractEditor({
 								/>
 							)}
 							<LoanContractFields onChange={setDraft} value={draft} />
-							{error && (
-								<p className="text-destructive" role="alert">
-									{error}
-								</p>
-							)}
 							{pending && <p role="status">Salvando contrato...</p>}
 						</div>
 					</DialogBody>
+					{error && (
+						<p
+							className="border-destructive/40 bg-destructive/10 text-destructive mx-6 rounded-xl border px-4 py-3 text-sm font-medium"
+							role="alert"
+						>
+							{error}
+						</p>
+					)}
 					<DialogFooter>
 						<Button disabled={pending} onClick={onClose} type="button" variant="outline">
 							Descartar
