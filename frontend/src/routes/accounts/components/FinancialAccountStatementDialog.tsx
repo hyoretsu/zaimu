@@ -100,6 +100,7 @@ export function FinancialAccountStatementDialog({
 	};
 	const filtered = hasAccountStatementFilters(filters);
 	const yieldsMatchFilters =
+		account.type !== "CRYPTO" &&
 		(filters.type === "all" || filters.type === "INCOME") &&
 		filters.tag === "all" &&
 		(!filters.search || "rendimento".includes(filters.search.trim().toLocaleLowerCase("pt-BR")));
