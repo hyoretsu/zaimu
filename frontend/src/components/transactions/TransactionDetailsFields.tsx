@@ -70,6 +70,7 @@ export function TransactionDetailsFields({
 	onFeesChange,
 	date,
 	description,
+	lockContractFields = false,
 	onAmountChange,
 	onDateChange,
 	onIsHiddenChange,
@@ -112,6 +113,8 @@ export function TransactionDetailsFields({
 	onFeesChange?: (value: FinancialFee[]) => void;
 	date: string;
 	description: string;
+	/** Value, asset, type, date and fees are defined elsewhere (a loan contract) and read-only. */
+	lockContractFields?: boolean;
 	onAmountChange: (amount: string) => void;
 	onDateChange: (date: string) => void;
 	onIsHiddenChange?: (isHidden: boolean) => void;
@@ -137,6 +140,7 @@ export function TransactionDetailsFields({
 		<>
 			{showType ? (
 				<CustomSelect
+					disabled={lockContractFields}
 					label="Tipo"
 					onValueChange={value => onTypeChange(value as TransactionFormType)}
 					options={[
@@ -194,6 +198,7 @@ export function TransactionDetailsFields({
 					<CurrencySelect
 						allowCrypto={type !== "YIELD"}
 						assetKind={cryptoSides?.assetKind}
+						disabled={lockContractFields}
 						label="Ativo da transação"
 						onValueChange={onCurrencyChange}
 						value={currencyCode}
@@ -201,6 +206,7 @@ export function TransactionDetailsFields({
 				) : null}
 				{amountIsPoints ? (
 					<NumericField
+						disabled={lockContractFields}
 						id="transaction-amount"
 						label="Pontos gastos"
 						onValueChange={onAmountChange}
@@ -211,6 +217,7 @@ export function TransactionDetailsFields({
 				) : (
 					<AssetAmountField
 						assetCode={currencyCode}
+						disabled={lockContractFields}
 						id="transaction-amount"
 						label="Valor"
 						onValueChange={onAmountChange}
@@ -312,6 +319,7 @@ export function TransactionDetailsFields({
 				)}
 			<FormFieldRow>
 				<DateField
+					disabled={lockContractFields}
 					id="transaction-date"
 					label="Data"
 					name="date"
@@ -341,7 +349,7 @@ export function TransactionDetailsFields({
 					<span className="text-foreground-muted font-medium">Ocultar na lista do dia</span>
 				</CheckboxField>
 			) : null}
-			{onFeesChange && cryptoSides?.feeAssetKind !== null ? (
+			{onFeesChange && !lockContractFields && cryptoSides?.feeAssetKind !== null ? (
 				<FinancialFeeFields
 					assetKind={cryptoSides?.feeAssetKind}
 					baseAmount={amount || "0"}

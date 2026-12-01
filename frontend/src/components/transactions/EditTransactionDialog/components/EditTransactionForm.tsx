@@ -18,6 +18,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
+import { useLoanDisbursementIds } from "@/hooks/use-loan-disbursement-ids";
 import type { DebtSplitInput, FinancialAccount, FinancialFee, Transaction } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
@@ -98,6 +99,8 @@ export function EditTransactionForm({
 	const [description, setDescription] = useDebouncedInput(transaction?.description ?? "", () => undefined);
 	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const ownerLabel = useOwnerLabel();
+	// A loan's disbursement credit is controlled by the contract: only descriptive fields are editable.
+	const isLoanCredit = useLoanDisbursementIds().has(transaction?.id ?? "");
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
 		queryFn: () => dataService.accounts.getAll(),
@@ -157,48 +160,64 @@ export function EditTransactionForm({
 				transaction.storeName,
 				draft.type === "EXPENSE" ? draft.storeName : null,
 			);
-			const updated = await dataService.transactions.update(transaction.id, {
-				amount: isCryptoAsset(draft.currency) ? draft.amount : Number.parseFloat(draft.amount),
-				bookingCurrency: isCryptoAsset(draft.currency)
-					? draft.currency
-					: (transaction.bookingCurrency ?? draft.currency),
-				currency: draft.currency,
-				date: draft.date,
-				debtSplit: isDebt && !isCryptoAsset(draft.currency) ? debtSplit : null,
-				description: description.trim(),
-				...networkPayload(draft),
-				destinationAmount:
-					draft.type === "TRANSFER" &&
-					draft.destinationAmount &&
-					(pointsConversion.counterpart !== null ||
-						(draft.destinationCurrency || draft.currency) !== draft.currency)
-						? isCryptoAsset(draft.destinationCurrency || draft.currency)
-							? draft.destinationAmount
-							: Number(draft.destinationAmount)
-						: undefined,
-				destinationCurrency: draft.destinationCurrency || draft.currency,
-				destinationFinancialAccountId: draft.destinationFinancialAccountId || null,
-				fees: draft.fees,
-				isHidden: draft.isHidden,
-				originFinancialAccountId: draft.originFinancialAccountId || null,
-				paymentAmount:
-					draft.paymentCreditCardId && draft.paymentAmount
-						? Number(draft.paymentAmount)
-						: undefined,
-				paymentCreditCardId: draft.paymentCreditCardId || null,
-				...(storeName !== undefined && { storeName }),
-				tags: draft.tags,
-				time: draft.time || null,
-				type: draft.type,
-			});
-			await applyRecurrenceLink({
-				change: recurrenceChange,
-				current: transaction.recurrenceId
-					? { date: transaction.recurrenceOccurrenceDate, recurrenceId: transaction.recurrenceId }
-					: null,
-				kind: "TRANSACTION",
-				recordId: transaction.id,
-			});
+			const updated = await dataService.transactions.update(
+				transaction.id,
+				isLoanCredit
+					? {
+							description: description.trim(),
+							isHidden: draft.isHidden,
+							tags: draft.tags,
+							time: draft.time || null,
+						}
+					: {
+							amount: isCryptoAsset(draft.currency)
+								? draft.amount
+								: Number.parseFloat(draft.amount),
+							bookingCurrency: isCryptoAsset(draft.currency)
+								? draft.currency
+								: (transaction.bookingCurrency ?? draft.currency),
+							currency: draft.currency,
+							date: draft.date,
+							debtSplit: isDebt && !isCryptoAsset(draft.currency) ? debtSplit : null,
+							description: description.trim(),
+							...networkPayload(draft),
+							destinationAmount:
+								draft.type === "TRANSFER" &&
+								draft.destinationAmount &&
+								(pointsConversion.counterpart !== null ||
+									(draft.destinationCurrency || draft.currency) !== draft.currency)
+									? isCryptoAsset(draft.destinationCurrency || draft.currency)
+										? draft.destinationAmount
+										: Number(draft.destinationAmount)
+									: undefined,
+							destinationCurrency: draft.destinationCurrency || draft.currency,
+							destinationFinancialAccountId: draft.destinationFinancialAccountId || null,
+							fees: draft.fees,
+							isHidden: draft.isHidden,
+							originFinancialAccountId: draft.originFinancialAccountId || null,
+							paymentAmount:
+								draft.paymentCreditCardId && draft.paymentAmount
+									? Number(draft.paymentAmount)
+									: undefined,
+							paymentCreditCardId: draft.paymentCreditCardId || null,
+							...(storeName !== undefined && { storeName }),
+							tags: draft.tags,
+							time: draft.time || null,
+							type: draft.type,
+						},
+			);
+			if (!isLoanCredit)
+				await applyRecurrenceLink({
+					change: recurrenceChange,
+					current: transaction.recurrenceId
+						? {
+								date: transaction.recurrenceOccurrenceDate,
+								recurrenceId: transaction.recurrenceId,
+							}
+						: null,
+					kind: "TRANSACTION",
+					recordId: transaction.id,
+				});
 			return updated;
 		},
 		onError: (error, variables, context) => {
@@ -359,6 +378,7 @@ export function EditTransactionForm({
 								destinationAmount={draft.destinationAmount}
 								fees={draft.fees}
 								isHidden={draft.isHidden}
+								lockContractFields={isLoanCredit}
 								onAmountChange={amount =>
 									setDraft(current => (current ? { ...current, amount } : current))
 								}
@@ -461,7 +481,7 @@ export function EditTransactionForm({
 									value={draft.paymentCreditCardId}
 								/>
 							) : null}
-							{draft.type !== "TRANSFER" ? (
+							{draft.type !== "TRANSFER" && !isLoanCredit ? (
 								<div className="grid gap-3 rounded-2xl border p-3">
 									<CheckboxField
 										checkboxProps={{
@@ -501,7 +521,9 @@ export function EditTransactionForm({
 							) : null}
 							{accountsQuery.isPending || primaryAccountOptions.length > 0 ? (
 								<CustomSelect
-									disabled={accountsQuery.isPending || accountsQuery.isError}
+									disabled={
+										accountsQuery.isPending || accountsQuery.isError || isLoanCredit
+									}
 									label={draft.type === "INCOME" ? "Conta de destino" : "Conta de origem"}
 									onValueChange={accountId => {
 										const assets = accountsQuery.data?.find(
@@ -609,7 +631,7 @@ export function EditTransactionForm({
 							) : null}
 						</div>
 					</div>
-					{!transaction.isRefund && (
+					{!transaction.isRefund && !isLoanCredit && (
 						<RecurrenceLinkField
 							current={
 								transaction.recurrenceId

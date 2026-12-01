@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from "react";
+import { useLoanDisbursementIds } from "@/hooks/use-loan-disbursement-ids";
 import type { Transaction } from "@/lib/api";
 import { formatLocalTime } from "@/lib/date";
 import { TransactionListItem } from "./TransactionListItem";
@@ -27,6 +28,7 @@ export const TransactionsListRow = memo(function TransactionsListRow({
 	transaction,
 	transactionMetadata,
 }: TransactionsListRowProps) {
+	const isLoanCredit = useLoanDisbursementIds().has(transaction.id);
 	const time = formatLocalTime(transaction.time);
 	return (
 		<TransactionListItem
@@ -35,7 +37,8 @@ export const TransactionsListRow = memo(function TransactionsListRow({
 				transactionMetadata?.(transaction) ??
 				(time ? <span className="text-muted-foreground text-xs">{time}</span> : undefined)
 			}
-			onDelete={() => onDeleteTransaction(transaction)}
+			// The loan contract owns its disbursement credit, so it cannot be deleted here.
+			onDelete={isLoanCredit ? undefined : () => onDeleteTransaction(transaction)}
 			onEdit={() => onEditTransaction(transaction)}
 			perspectiveAccountId={perspectiveAccountId}
 			showOwner={showOwner}
