@@ -21,7 +21,6 @@ import { showToast, type ThemeMode, useAuthStore, useThemeStore } from "@/stores
 import { CountrySettings } from "./CountrySettings";
 import { CurrencySettings } from "./CurrencySettings";
 import { FinancialCoverageDialog } from "./FinancialCoverageDialog";
-import { InstitutionNotifications } from "./InstitutionNotifications";
 import { InvoicePaymentSettings } from "./InvoicePaymentSettings";
 import { PushNotificationsToggle } from "./PushNotificationsToggle";
 import { TimeFormatSettings } from "./TimeFormatSettings";
@@ -213,7 +212,6 @@ export function AjustesPage() {
 				<TimeZoneSettings />
 				<TimeFormatSettings />
 				<InvoicePaymentSettings />
-				<InstitutionNotifications />
 				{!isGuestMode && (
 					<ActionGroup>
 						<FinancialCoverageDialog />

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LuBell } from "react-icons/lu";
+import { LuBell, LuCheckCheck } from "react-icons/lu";
 import { AccountTransferPreview } from "@/components/account-transfers/AccountTransferPreview";
 import { Button } from "@/components/ui/Button";
 import {
@@ -11,12 +11,14 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { useNotifications } from "@/hooks/use-notifications";
+import { useMarkAllNotificationsRead, useNotifications } from "@/hooks/use-notifications";
+import { toast } from "@/lib/toast";
 import { NotificationList } from "./NotificationList";
 
 /** Bell with the unread counter; opens the notification feed. Hidden for guests. */
 export function NotificationCenter({ className }: { className?: string }) {
 	const { guest, unread } = useNotifications();
+	const markAllRead = useMarkAllNotificationsRead();
 	const [open, setOpen] = useState(false);
 	const [transferId, setTransferId] = useState<string | null>(null);
 	if (guest) return null;
@@ -52,6 +54,19 @@ export function NotificationCenter({ className }: { className?: string }) {
 							/>
 						</DialogBody>
 						<DialogFooter>
+							<Button
+								disabled={!unread || markAllRead.isPending}
+								onClick={() =>
+									markAllRead.mutate(undefined, {
+										onError: error => toast.error(error.message),
+										onSuccess: () => toast.info("Notificações marcadas como lidas"),
+									})
+								}
+								variant="outline"
+							>
+								<LuCheckCheck />
+								Ler todas
+							</Button>
 							<Button onClick={() => setOpen(false)} variant="outline">
 								Fechar
 							</Button>

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	getFinancialInstitutionsNotifications,
 	postFinancialInstitutionsNotificationsByIdRead,
+	postFinancialInstitutionsNotificationsReadAll,
 } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
 
@@ -29,6 +30,15 @@ export function useMarkNotificationRead() {
 	return useMutation({
 		mutationFn: (id: string) =>
 			postFinancialInstitutionsNotificationsByIdRead({ path: { id } }).then(result => result.data),
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsKey(userId) }),
+	});
+}
+
+export function useMarkAllNotificationsRead() {
+	const userId = useAuthStore(state => state.user?.id);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: () => postFinancialInstitutionsNotificationsReadAll().then(result => result.data),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsKey(userId) }),
 	});
 }
