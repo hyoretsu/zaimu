@@ -35,11 +35,17 @@ export function PercentageField({
 	value: string;
 }) {
 	const [local, setLocal] = useDebouncedInput(value, onValueChange);
+	const display =
+		local === "" || Number.isNaN(Number(local)) ? "" : `${percentageFormat.format(Number(local))}%`;
 	const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const raw = event.currentTarget.value;
 		const digits = raw.replace(/\D/g, "");
-		// Deleting the trailing "%" means the user pressed backspace: drop the last digit instead.
-		setLocal(digitsToDecimal(raw.endsWith("%") ? digits : digits.slice(0, -1)));
+		// Any deletion (e.g. backspace over the trailing "%") drops the last digit, like the money field.
+		if (raw.length < display.length) {
+			setLocal(digitsToDecimal(display.replace(/\D/g, "").slice(0, -1)));
+			return;
+		}
+		setLocal(digitsToDecimal(digits));
 	};
 
 	return (
@@ -63,11 +69,7 @@ export function PercentageField({
 				placeholder={placeholder}
 				required={required}
 				type="text"
-				value={
-					local === "" || Number.isNaN(Number(local))
-						? ""
-						: `${percentageFormat.format(Number(local))}%`
-				}
+				value={display}
 			/>
 			{description && <p className="text-muted-foreground text-xs">{description}</p>}
 		</div>
