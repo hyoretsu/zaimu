@@ -1,19 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth } from "date-fns";
 import { useState } from "react";
-import { LuTrendingUp, LuWalletCards } from "react-icons/lu";
+import { LuTrendingUp } from "react-icons/lu";
 import { CreditCardImportReviewDialog } from "@/components/credit-card-imports";
 import { HistoryCollectionObserver, TravelCurrencyBanner } from "@/components/currency";
 import { PendingNotices } from "@/components/pending-notices";
 import { DataViewSelect } from "@/components/sharing";
 import { TransactionImportReviewDialog } from "@/components/transaction-imports";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import type { DateRangeValue } from "@/components/ui/DateRangePicker/types";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { MoneyValue } from "@/components/ui/MoneyValue";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { dataService } from "@/lib/dataService";
 import { createCurrencyFormatter } from "@/lib/format-currency";
@@ -22,11 +20,13 @@ import { useOverviewViewScope } from "@/lib/view-scope";
 import { viewDateRange, viewDateRangeParameters } from "@/lib/view-state";
 import {
 	DashboardAccounts,
+	DashboardBalanceHero,
 	DashboardComparisonChart,
 	DashboardCreditCards,
 	DashboardDateFilter,
 	DashboardDebts,
 	DashboardForecasts,
+	DashboardGettingStarted,
 	DashboardPeriodFlowCard,
 	DashboardProjectedCashFlowCard,
 	DashboardQuickActions,
@@ -83,14 +83,24 @@ export function DashboardPage() {
 	const { accountBalance, fixedIncomeBalance, variableIncomeBalance } = dashboard?.balanceBreakdown ?? {};
 	const endingBalance = dashboard?.period?.endingBalance;
 	const isCurrentDay = isToday;
+	const isNewAccount =
+		!!dashboard &&
+		dashboard.accounts.length === 0 &&
+		dashboard.creditCards.length === 0 &&
+		(dashboard.period?.income ?? 0) + (dashboard.period?.expenses ?? 0) === 0;
 	const projectedCashFlow = dashboard?.projectedCashFlowUntilMonthEnd;
 	return (
-		<PageContainer className="space-y-6">
+		<PageContainer className="relative space-y-6">
+			<div
+				aria-hidden="true"
+				className="bg-primary/10 pointer-events-none absolute -top-32 left-1/4 -z-10 size-[28rem] animate-[dash-drift_22s_ease-in-out_infinite] rounded-full blur-3xl"
+			/>
 			<TravelCurrencyBanner />
 			<DashboardQuickActions>
 				{actions => (
 					<PageHeader
 						actions={actions}
+						className="dash-rise"
 						controls={
 							<section
 								aria-label="Filtros"
@@ -119,36 +129,22 @@ export function DashboardPage() {
 			/>
 			{loading || (dashboard?.period && dashboard.balanceBreakdown) ? (
 				<section className="grid gap-3 sm:gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:grid-rows-[auto_auto]">
-					<Card className="bg-primary text-primary-foreground shadow-primary/15 gap-3 border-0 py-4 shadow-xl [--card-spacing:--spacing(4)] sm:gap-6 sm:py-6 sm:[--card-spacing:--spacing(6)] xl:row-span-2">
-						<CardHeader>
-							<CardTitle className="text-primary-foreground flex items-start gap-2 text-xs font-medium sm:text-sm">
-								<LuWalletCards aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-								<span>{isCurrentDay ? "Saldo atual" : "Saldo final do período"}</span>
-							</CardTitle>
-						</CardHeader>
-						<CardContent>
-							<MoneyValue loading={loading}>{currency.format(endingBalance ?? 0)}</MoneyValue>
-							{loading ? (
-								<div className="mt-2 space-y-1.5 sm:mt-3">
-									<Skeleton className="bg-primary-foreground/20 h-3 w-40" />
-									<Skeleton className="bg-primary-foreground/20 h-3 w-36" />
-									<Skeleton className="bg-primary-foreground/20 h-3 w-44" />
-									<Skeleton className="bg-primary-foreground/20 h-3 w-32" />
-								</div>
-							) : (
-								<div className="text-primary-foreground mt-2 space-y-0.5 text-xs sm:mt-3 sm:space-y-1">
-									<p>Em conta: {currency.format(accountBalance!)}</p>
-									<p>Renda fixa: {currency.format(fixedIncomeBalance!)}</p>
-									<p>Renda variável: {currency.format(variableIncomeBalance!)}</p>
-									<p>
-										{isCurrentDay
-											? "Sem projeções futuras."
-											: `Saldo inicial: ${currency.format(dashboard!.period!.initialBalance)}`}
-									</p>
-								</div>
-							)}
-						</CardContent>
-					</Card>
+					<DashboardBalanceHero
+						balance={currency.format(endingBalance ?? 0)}
+						format={value => currency.format(value)}
+						label={isCurrentDay ? "Saldo atual" : "Saldo final do período"}
+						loading={loading}
+						note={
+							isCurrentDay
+								? "Sem projeções futuras."
+								: `Saldo inicial: ${currency.format(dashboard?.period?.initialBalance ?? 0)}`
+						}
+						parts={[
+							{ color: "#38bdf8", label: "Em conta", value: accountBalance ?? 0 },
+							{ color: "#ffd23f", label: "Renda fixa", value: fixedIncomeBalance ?? 0 },
+							{ color: "#a78bfa", label: "Renda variável", value: variableIncomeBalance ?? 0 },
+						]}
+					/>
 					<DashboardPeriodFlowCard
 						currencyCode={currencyCode}
 						expenses={dashboard?.period?.expenses}
@@ -168,7 +164,7 @@ export function DashboardPage() {
 							net={projectedCashFlow?.net}
 						/>
 					) : (
-						<Card>
+						<Card className="rounded-3xl">
 							<CardContent className="text-muted-foreground py-6 text-sm">
 								Fluxo previsto aguarda histórico cambial.
 							</CardContent>
@@ -176,12 +172,36 @@ export function DashboardPage() {
 					)}
 				</section>
 			) : (
-				<Card>
+				<Card className="rounded-3xl">
 					<CardContent className="text-muted-foreground py-6 text-sm">
 						Consolidação em {currencyCode} indisponível enquanto faltam cotações. Saldos nativos
 						continuam disponíveis abaixo.
 					</CardContent>
 				</Card>
+			)}
+			{!loading && dashboard && isNewAccount && (
+				<DashboardGettingStarted
+					steps={[
+						{
+							description: "Banco, carteira ou corretora",
+							done: dashboard.accounts.length > 0,
+							title: "Adicione uma conta",
+							to: "/accounts",
+						},
+						{
+							description: "Uma entrada ou saída recente",
+							done: (dashboard.period?.income ?? 0) + (dashboard.period?.expenses ?? 0) > 0,
+							title: "Registre uma transação",
+							to: "/transactions",
+						},
+						{
+							description: "Limites, faturas e parcelas",
+							done: dashboard.creditCards.length > 0,
+							title: "Cadastre um cartão",
+							to: "/credit-cards",
+						},
+					]}
+				/>
 			)}
 			{dashboard?.consolidation?.histories.map(history => (
 				<HistoryCollectionObserver collectionId={history.collectionId} key={history.collectionId} />
@@ -201,7 +221,7 @@ export function DashboardPage() {
 				/>
 				{dashboard?.consolidation?.unavailable ||
 				dashboard?.consolidation?.forecastAvailable === false ? (
-					<Card>
+					<Card className="rounded-3xl">
 						<CardContent className="text-muted-foreground py-6 text-sm">
 							Previsões consolidadas aguardam cotações.
 						</CardContent>

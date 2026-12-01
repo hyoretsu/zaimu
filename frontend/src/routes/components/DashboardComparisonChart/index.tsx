@@ -9,6 +9,7 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { useOverviewViewScope } from "@/lib/view-scope";
 import { viewChartParameters, viewChartPeriod } from "@/lib/view-state";
 import { useCurrencyStore } from "@/stores/currency";
+import { dashboardStagger } from "../dashboard-motion";
 import { ChartPeriodFilter } from "./components/ChartPeriodFilter";
 import type { ChartPeriodSettings } from "./components/types";
 
@@ -53,7 +54,7 @@ export function DashboardComparisonChart() {
 	}));
 	const currentPeriod = data.find(item => item.startDate <= today && today <= item.endDate);
 	return (
-		<Card>
+		<Card className="dash-rise rounded-3xl" style={dashboardStagger(5)}>
 			<CardHeader>
 				<CardTitle>Evolução por período</CardTitle>
 				<p className="text-muted-foreground text-sm">

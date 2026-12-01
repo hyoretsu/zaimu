@@ -13,7 +13,7 @@ export function MoneyValue({ className, loading = false, children, ...props }: M
 	return (
 		<p
 			className={cn(
-				"min-w-0 text-xl font-bold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl",
+				"z-money min-w-0 text-xl font-bold tracking-tight whitespace-nowrap tabular-nums sm:text-2xl",
 				className,
 			)}
 			{...props}

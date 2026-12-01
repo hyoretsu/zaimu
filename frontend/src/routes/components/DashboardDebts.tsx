@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { LuArrowRight, LuHandshake } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import {
 	Dialog,
 	DialogBody,
@@ -15,6 +14,9 @@ import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { compareDebtPersonNames } from "@/lib/debt-split";
 import { formatAssetAmount } from "@/lib/format-currency";
+import { dashboardRowClass } from "./dashboard-motion";
+import { DashboardEmptyList } from "./DashboardEmptyList";
+import { DashboardListCard } from "./DashboardListCard";
 
 const mobilePreviewLimit = 4;
 const desktopPreviewLimit = 5;
@@ -45,18 +47,39 @@ export function DashboardDebts({
 	const rows = (items: typeof people, isPreview = false) =>
 		items.map((person, index) => (
 			<div
-				className={
+				className={`${dashboardRowClass} ${
 					isPreview && index >= desktopPreviewLimit
 						? "hidden"
 						: isPreview && index >= mobilePreviewLimit
-							? "hidden items-center justify-between gap-6 rounded-xl border p-3 lg:flex"
-							: "flex items-center justify-between gap-6 rounded-xl border p-3"
-				}
+							? "hidden lg:flex"
+							: ""
+				}`}
 				key={person.id}
 			>
-				<span className="min-w-0 truncate font-medium">{person.name}</span>
+				<span
+					aria-hidden="true"
+					className={`flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
+						person.balance === null
+							? "bg-muted text-muted-foreground"
+							: person.balance >= 0
+								? "bg-emerald-500/15 text-emerald-500"
+								: "bg-rose-500/15 text-rose-500"
+					}`}
+				>
+					{person.name.trim().charAt(0).toUpperCase()}
+				</span>
+				<div className="min-w-0 flex-1">
+					<p className="truncate text-sm font-semibold">{person.name}</p>
+					<p className="text-muted-foreground text-xs">
+						{person.balance === null
+							? "Conversão indisponível"
+							: person.balance >= 0
+								? "Te deve"
+								: "Você deve"}
+					</p>
+				</div>
 				<strong
-					className={`shrink-0 tabular-nums ${person.balance === null ? "text-muted-foreground" : person.balance >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+					className={`z-money shrink-0 text-sm tabular-nums ${person.balance === null ? "text-muted-foreground" : person.balance >= 0 ? "text-emerald-500" : "text-rose-500"}`}
 				>
 					{displayAmount(person.balance === null ? null : Math.abs(person.balance))}
 				</strong>
@@ -64,11 +87,8 @@ export function DashboardDebts({
 		));
 	return (
 		<>
-			<Card>
-				<CardHeader className="flex-row items-center justify-between">
-					<CardTitle className="flex items-center gap-2">
-						<LuHandshake className="text-primary" /> Dívidas
-					</CardTitle>
+			<DashboardListCard
+				action={
 					<Button
 						className="cursor-pointer"
 						onClick={() => setOpen(true)}
@@ -77,14 +97,39 @@ export function DashboardDebts({
 					>
 						Ver todas
 					</Button>
-				</CardHeader>
-				<CardContent className="space-y-3">
+				}
+				description="Acertos em aberto com outras pessoas"
+				icon={LuHandshake}
+				index={9}
+				title="Dívidas"
+			>
+				{people.length > 0 && (
+					<div className="grid grid-cols-3 gap-2">
+						{[
+							{ label: "A receber", tone: "text-emerald-500", value: debts.owedToMe },
+							{ label: "A pagar", tone: "text-rose-500", value: debts.iOwe },
+							{ label: "Líquido", tone: "", value: debts.net },
+						].map(item => (
+							<div className="bg-muted/30 min-w-0 rounded-xl border px-3 py-2" key={item.label}>
+								<p className="text-muted-foreground text-[0.7rem]">{item.label}</p>
+								<p className={`z-money truncate text-sm font-bold tabular-nums ${item.tone}`}>
+									{displayAmount(item.value === null ? null : Math.abs(item.value))}
+								</p>
+							</div>
+						))}
+					</div>
+				)}
+				<div className="space-y-2">
 					{rows(people, true)}
 					{!people.length && (
-						<p className="text-muted-foreground text-sm">Nenhuma dívida em aberto.</p>
+						<DashboardEmptyList
+							description="Divida despesas com outras pessoas e acompanhe quem deve a quem."
+							icon={LuHandshake}
+							title="Nenhuma dívida em aberto"
+						/>
 					)}
-				</CardContent>
-			</Card>
+				</div>
+			</DashboardListCard>
 			<Dialog onOpenChange={setOpen} open={open} url={{ parameter: "panel", value: "debts" }}>
 				<DialogContent className="sm:max-w-lg">
 					<DialogHeader>

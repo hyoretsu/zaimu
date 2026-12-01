@@ -5,7 +5,6 @@ import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount
 import { InstitutionLogo } from "@/components/institution-logo";
 import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import {
 	Dialog,
 	DialogBody,
@@ -20,6 +19,22 @@ import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { getFinancialAccountSummaryName } from "@/lib/financial-account";
+import { dashboardRowClass } from "./dashboard-motion";
+import { DashboardEmptyList } from "./DashboardEmptyList";
+import { DashboardListCard } from "./DashboardListCard";
+
+const accountTypeLabel = (type: Dashboard["accounts"][number]["type"]) =>
+	type === "SAVINGS"
+		? "Renda fixa"
+		: type === "INVESTMENT"
+			? "Renda variável"
+			: type === "CASH"
+				? "Dinheiro"
+				: type === "CRYPTO"
+					? "Cripto"
+					: type === "REWARDS"
+						? "Recompensas"
+						: "Conta corrente";
 
 const mobilePreviewLimit = 4;
 const desktopPreviewLimit = 9;
@@ -62,16 +77,8 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 		});
 	return (
 		<>
-			<Card>
-				<CardHeader className="flex-row items-center justify-between">
-					<div>
-						<CardTitle className="flex items-center gap-2">
-							<LuLandmark className="text-primary" /> Contas
-						</CardTitle>
-						<p className="text-muted-foreground mt-1 text-xs">
-							Saldos em {formatLocalDate(endDate)}
-						</p>
-					</div>
+			<DashboardListCard
+				action={
 					<Button
 						className="cursor-pointer"
 						onClick={() => setOpen(true)}
@@ -80,37 +87,55 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 					>
 						Ver todas <LuArrowRight />
 					</Button>
-				</CardHeader>
-				<CardContent className="space-y-3">
+				}
+				description={`Saldos em ${formatLocalDate(endDate)}`}
+				icon={LuLandmark}
+				index={6}
+				title="Contas"
+			>
+				<div className="space-y-2">
 					{loading &&
 						[1, 2, 3].map(item => (
-							<div
-								className="flex items-center justify-between rounded-xl border p-3"
-								key={item}
-							>
-								<Skeleton className="h-5 w-40 max-w-[60%]" />
+							<div className={dashboardRowClass} key={item}>
+								<Skeleton className="size-9 shrink-0 rounded-xl" />
+								<div className="flex-1 space-y-1.5">
+									<Skeleton className="h-4 w-32 max-w-[60%]" />
+									<Skeleton className="h-3 w-20" />
+								</div>
 								<Skeleton className="h-5 w-24" />
 							</div>
 						))}
 					{ordered.map((account, index) => (
 						<div
-							className={`${
+							className={`${dashboardRowClass} ${
 								index >= desktopPreviewLimit
 									? "hidden"
 									: index >= mobilePreviewLimit
-										? "hidden items-center justify-between rounded-xl border p-3 lg:flex"
-										: "flex items-center justify-between rounded-xl border p-3"
+										? "hidden lg:flex"
+										: ""
 							} ${ownerStripe(account)}`}
 							key={account.id}
 						>
-							<span className="flex min-w-0 flex-wrap items-center gap-2">
-								{logo(account)}
-								{getName(account)}
-								{isForeign(account) && (
-									<OwnerBadge access={account.access} ownerId={account.ownerId} />
-								)}
+							<span
+								aria-hidden="true"
+								className="bg-primary/15 text-primary flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+							>
+								{account.institutionLogoUrl
+									? logo(account)
+									: getName(account).trim().charAt(0).toUpperCase()}
 							</span>
-							<strong>
+							<div className="min-w-0 flex-1">
+								<p className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">
+									<span className="truncate">{getName(account)}</span>
+									{isForeign(account) && (
+										<OwnerBadge access={account.access} ownerId={account.ownerId} />
+									)}
+								</p>
+								<p className="text-muted-foreground text-xs">
+									{accountTypeLabel(account.type)}
+								</p>
+							</div>
+							<strong className="z-money text-sm tabular-nums">
 								<PreferredMoneyAmount
 									currency={getDisplayCurrency(account)}
 									error={account.balance === null}
@@ -122,10 +147,21 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 						</div>
 					))}
 					{!loading && !ordered.length && (
-						<p className="text-muted-foreground text-sm">Nenhuma conta com saldo.</p>
+						<DashboardEmptyList
+							action={
+								accounts.length ? undefined : { label: "Adicionar conta", to: "/accounts" }
+							}
+							description={
+								accounts.length
+									? "Nenhuma conta tem saldo na data selecionada."
+									: "Adicione sua primeira conta para ver saldos e acompanhar seu patrimônio."
+							}
+							icon={LuLandmark}
+							title={accounts.length ? "Nenhuma conta com saldo" : "Nenhuma conta ainda"}
+						/>
 					)}
-				</CardContent>
-			</Card>
+				</div>
+			</DashboardListCard>
 			<Dialog onOpenChange={setOpen} open={open} url={{ parameter: "panel", value: "accounts" }}>
 				<DialogContent className="sm:max-w-lg">
 					<DialogHeader>

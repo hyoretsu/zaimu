@@ -2,8 +2,7 @@ import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-
-const compactDate = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short" });
+import { dashboardRowClass } from "./dashboard-motion";
 
 const forecastTypeLabels = {
 	CARD: "Gasto previsto",
@@ -33,7 +32,7 @@ export function DashboardForecastItem({
 		<OwnerBadge access={forecast.access} className="mt-1" ownerId={forecast.ownerId} />
 	) : null;
 	const stripe = ownerStripe(forecast);
-	const amountClassName = isIncome ? "text-emerald-600" : "text-rose-600";
+	const amountClassName = isIncome ? "text-emerald-500" : "text-rose-500";
 	if (variant === "detailed") {
 		return (
 			<article
@@ -62,20 +61,31 @@ export function DashboardForecastItem({
 						})}
 					</p>
 				</div>
-				<strong className={`text-right text-sm tabular-nums ${amountClassName}`}>{amount}</strong>
+				<strong className={`z-money text-right text-sm tabular-nums ${amountClassName}`}>
+					{amount}
+				</strong>
 			</article>
 		);
 	}
 	return (
-		<article className={`flex items-center justify-between gap-5 rounded-xl border p-3 ${stripe}`}>
-			<div className="min-w-0">
-				<p className="truncate font-medium">{name}</p>
+		<article className={`${dashboardRowClass} ${stripe}`}>
+			<time
+				className="bg-muted/50 flex size-11 shrink-0 flex-col items-center justify-center rounded-xl border leading-none"
+				dateTime={forecast.date}
+			>
+				<strong className="text-base tabular-nums">{forecast.date.slice(8, 10)}</strong>
+				<span className="text-muted-foreground mt-1 text-[0.625rem] font-semibold uppercase">
+					{new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(occurrence).replace(".", "")}
+				</span>
+			</time>
+			<div className="min-w-0 flex-1">
+				<p className="truncate text-sm font-semibold">{name}</p>
 				{badge}
-				<p className="text-muted-foreground text-xs">
-					{forecastTypeLabels[forecast.type]} · {compactDate.format(occurrence)}
-				</p>
+				<p className="text-muted-foreground text-xs">{forecastTypeLabels[forecast.type]}</p>
 			</div>
-			<strong className={`shrink-0 text-right tabular-nums ${amountClassName}`}>{amount}</strong>
+			<strong className={`z-money shrink-0 text-right text-sm tabular-nums ${amountClassName}`}>
+				{amount}
+			</strong>
 		</article>
 	);
 }

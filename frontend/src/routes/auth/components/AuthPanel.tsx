@@ -1,4 +1,4 @@
-import { catFace, catOutline } from "./cat-paths";
+import { catFace, catOutline } from "@/lib/cat-paths";
 
 /** Headline with the cat peeking in: from the corner of a column on desktop, from the screen edge on mobile. */
 export function AuthPanel({ compact = false }: { compact?: boolean }) {
