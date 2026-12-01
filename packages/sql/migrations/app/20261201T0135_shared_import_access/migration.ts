@@ -16,8 +16,9 @@ export default class M extends Migration<Start, End> {
     return [
       rawSql({
         id: 'sharing.importAccess',
+        invariantId: 'sharing.importAccess.v1',
         label: 'Let editors of a shared card write the import rows and item tags the card owns',
-        operationClass: 'additive',
+        operationClass: 'data',
         target: { id: 'postgres' },
         precheck: [],
         execute: [{ description: 'Replace the shared access resolver', sql: readFileSync(new URL('./access.sql', import.meta.url), 'utf8') }],
