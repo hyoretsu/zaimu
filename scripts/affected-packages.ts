@@ -54,6 +54,8 @@ const stdout = execFileSync(
 		env: (planAll
 			? process.env
 			: { ...process.env, TURBO_SCM_BASE: baseRef }) as unknown as NodeJS.ProcessEnv,
+		// The dry-run JSON of several tasks easily exceeds the 1 MB default.
+		maxBuffer: 512 * 1024 * 1024,
 	},
 );
 
