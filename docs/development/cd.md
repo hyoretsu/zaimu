@@ -1,12 +1,37 @@
 # Continuous delivery
 
-`.github/workflows/cd.yml` publishes GHCR images on pushes to the deployment
-branches and builds apps on version tags (`v1.2.3`) or manual dispatch (`platform`
-input; `target=none` skips images). Both use `.github/scripts/plan-cd.py` to emit explicit matrices.
-Library packages never become container targets. No workflow deploys containers
-to a server or runs database migrations; production migrations run on the server
-through the `migrate` service in `compose.production.yaml` (see
-[Migrations on deploy](#migrations-on-deploy)).
+## Release channels
+
+Everything merged to `main` is **beta**; only a version tag (`vX.Y.Z`) becomes **stable**.
+`.github/workflows/cd.yml` runs CI first and publishes only if it passes (CI is
+`.github/workflows/ci.yml`, called as a reusable workflow, so the checks run once per commit):
+
+| Channel | Trigger                                           | Images                                                                        | Apps                                                       | Google Play        |
+| ------- | ------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------ |
+| beta    | push to `main`, after CI                          | `beta` and `sha-<commit>`                                                     | rolling `beta` prerelease, version `X.Y.Z-beta.<run>`      | `beta` track       |
+| stable  | tag `vX.Y.Z` on a commit that went through `main` | the commit's `sha-<commit>` images retagged `stable` and `X.Y.Z` (no rebuild) | immutable `vX.Y.Z` release, rebuilt with the final version | `production` track |
+
+There is no `latest` tag. Library packages never become container targets. No workflow
+deploys containers to a server or runs database migrations: deploys are manual for now
+(Argo CD later) and production migrations run on the server through the `migrate` service
+in `compose.production.yaml` (see [Migrations on deploy](#migrations-on-deploy)).
+
+Releasing: bump `version` in `frontend/src-tauri/tauri.conf.json` to the version being released
+(it always holds the **upcoming** release, because beta builds are `<it>-beta.<run>` and sort
+below it), merge, wait for the main pipeline, then tag that commit `v<version>`. The tag run
+refuses commits without a complete `sha-<commit>` image set (they never passed CI on main) and
+never overwrites a version already published. Bump the version again right after releasing:
+until then beta app builds are skipped, because `X.Y.Z-beta.N` would sort below the released `X.Y.Z`.
+
+### Same API for both channels
+
+`VITE_API_URL` is inlined at build time, and a stable image is the very image main built, so beta
+and stable web/apps talk to the **same backend** and keep the backward-compatible migrations the
+next section requires. A separate staging backend would mean building per channel instead of
+retagging: define `VITE_API_URL` as a variable of GitHub environments `beta` and `production` and
+build the frontend image and apps once per environment (stable then rebuilds the frontend instead
+of retagging it), or serve the API URL at runtime (a `config.js` written by the container entrypoint)
+for the web image. Native apps always need a build per environment.
 
 ## Migrations on deploy
 
@@ -16,30 +41,37 @@ and `worker` services depend on it with `service_completed_successfully`, so the
 start only after migrations succeed; a failed migration aborts `docker compose up`
 and keeps the previous containers running. The command is whatever the SQL
 package's `migrate:deploy` script does, so the compose file does not depend on a
-specific migration tool. `BACKEND_IMAGE` overrides the backend image and defaults
-to the repository's `latest` image; pin it by digest for real deploys. Deploy with
+specific migration tool. `IMAGE_TAG` selects the channel (`stable` by default, `beta` for
+main builds); `BACKEND_IMAGE` and `FRONTEND_IMAGE` override the images, so pin them by digest
+for real deploys. Deploy with
 `docker compose -f compose.production.yaml pull && docker compose -f compose.production.yaml up -d`.
 
 Migrations run before the new backend starts, so the previous version briefly serves
 traffic against the new schema: keep migrations backward compatible (expand, then
 contract in a later release).
 
-## Images
+## CI gate and images
 
-Backend changes select API and worker; frontend changes select the web image.
-Turbo detects transitive dependents. Manual dispatch selects `all`, `backend`,
-`worker` or `frontend`. Builds run in parallel (maximum six), with separate layer
-caches per service/variant. All images receive a full `sha-<commit>` tag;
-only the repository default branch receives `latest`.
+CI (type-check, build, unit/integration/E2E tests of the affected packages) runs first on every
+main push. Backend and frontend are not built a second time by CI there, because their image builds
+compile them. Only then do images publish; any CI failure publishes nothing. CI computes the affected
+packages once, against the last successful CD run, and CD reuses that result.
 
-Workflow concurrency serializes publications per branch, without canceling a
-partially published run (that would leave `latest` and the registry cache half
+Backend changes select API and worker; frontend changes select the web image. Turbo detects
+transitive dependents. Manual dispatch (main only, after CI) selects `all`, `backend`, `worker` or
+`frontend`. Builds run in parallel (maximum six), with separate layer caches per service/variant.
+Built images receive `beta` and the full `sha-<commit>` tag. Services CI found unaffected are not
+rebuilt: the current `beta` image is also tagged `sha-<commit>`, so every commit that passed main
+has a complete image set and a tag can promote it.
+
+Workflow concurrency serializes publications per ref, without canceling a
+partially published run (that would leave `beta` and the registry cache half
 updated). GitHub keeps at most one running and one pending run per concurrency
-group; intermediate pending runs are replaced, so `detect` diffs against the last
-successful push run instead of the previous push and no replaced commit's changes
+group; intermediate pending runs are replaced, so CI diffs against the last successful
+push run instead of the previous push and no replaced commit's changes
 are lost. Pushes touching only docs, plans, observability or agent files skip the
 workflow (`paths-ignore`). Pin deployed images by digest (printed in the job
-summary), not `latest`.
+summary), not by tag.
 
 ## App builds and releases
 
@@ -49,22 +81,28 @@ Set `DATABASE_URL` for the existing SQL/codegen build pipeline. Dependency insta
 uses the root `packageManager` Bun version and `--frozen-lockfile --ignore-scripts`;
 the explicit build generates contracts. Docker stages use that same Bun version.
 Rust compiler is pinned in `cd.yml`; update deliberately with Cargo.lock.
-Third-party workflow actions are pinned to commit SHAs with version comments.
+Third-party workflow actions are pinned to commit SHAs with version comments. The first-party
+`hyoretsu/gh-actions` actions used by `ci.yml` track `@main`; pin them to a commit SHA once the
+action repository's changes are pushed.
 
-A push of `v<tauri version>` builds Windows (cross-compiled on Linux), Linux, macOS, Android and iOS in
-parallel (maximum five). Update the native Tauri version before creating the tag.
-Manual dispatch can build only desktop, Android or iOS without publishing.
-Publishing requires `platform=all`, `publish=true`, and selecting the matching
-existing version tag as the workflow ref. Google Play promotion is a separate manual workflow.
-A manual build on a branch only uploads Actions artifacts.
+- **Beta apps** build on a main push whose CI passed and affected the frontend. By default only
+  Windows, Linux and Android build, because macOS and iOS runners cost ten times a Linux one; set
+  repository variable `BETA_APP_PLATFORMS` (for example `all`, or `windows,linux,macos,android`) to
+  change it. They publish to one rolling prerelease named `beta`, recreated on every build, so
+  there is no release noise. Versions are `X.Y.Z-beta.<run number>`, injected into the Tauri config
+  overlay at build time; the file itself is untouched.
+- **Stable apps** build Windows (cross-compiled on Linux), Linux, macOS, Android and iOS in
+  parallel (maximum five) when a `vX.Y.Z` tag is pushed. `X.Y.Z` must equal the native version in
+  `tauri.conf.json`. Manual dispatch can build only desktop, Android or iOS and only uploads Actions
+  artifacts; publishing happens exclusively through tag pushes (re-run a failed tag run to retry).
+- Both channels wait for CI (beta) or for the verified main images (stable).
 
 Each build uploads installers, metadata and optional store bundle to Actions
 artifacts (14-day retention). One downstream job verifies every expected platform,
 variant, version and source SHA, then uploads all public assets to a draft release
 before publishing it. Assets include platform/variant prefixes, `builds.json` and
-`SHA256SUMS`. AABs stay in Actions artifacts for the store job. Published versions
-cannot be overwritten. A failed draft publication can be retried from the same
-tag; builds that fail never publish a partial release.
+`SHA256SUMS`. Published stable versions cannot be overwritten. A failed draft
+publication can be retried from the same tag; builds that fail never publish a partial release.
 
 Native desktop signing/notarization is not configured here. Windows/macOS
 installers may prompt users because they are unsigned.
@@ -92,25 +130,34 @@ platforms and only when `TAURI_UPDATER_PUBKEY` is set, so local and unsigned bui
 are unchanged. `cd.yml` does not use `tauri-action`, so `prepare-release.py`
 assembles the manifests itself: one `updater-<variant>.json` per variant (the
 default brand uses `updater-default.json`), listing each platform's signature and
-asset URL, uploaded to the version release with the installers. Installed apps poll
-`https://github.com/<owner>/<repo>/releases/latest/download/updater-<variant>.json`.
-All variants share one tag, so no rolling release is required; a per-variant file
-name keeps different brands apart. Only the repository's latest release is
-served, so prereleases (`v1.2.3-rc.1`) never update installed apps.
+asset URL, uploaded to the release with the installers.
+
+The channel is compiled into the app through its updater endpoints, so each app follows its own channel:
+
+| Build  | GitHub manifest                                   | CDN manifest                         |
+| ------ | ------------------------------------------------- | ------------------------------------ |
+| stable | `releases/latest/download/updater-<variant>.json` | `updates/<variant>/latest.json`      |
+| beta   | `releases/download/beta/updater-<variant>.json`   | `updates/<variant>/beta/latest.json` |
+
+A stable release also replaces the beta channel's manifests, so beta installs update to the
+stable build when it ships, and keep following betas afterwards (`X.Y.Z-beta.N` sorts below `X.Y.Z`
+and above the previous release). Only the repository's latest stable release is served to stable
+installs, so betas never update them.
 
 **Private repositories:** installed apps cannot read GitHub releases, so the release job can mirror
 payloads and manifests into the public media bucket. Set secrets `S3_ACCESS_KEY_ID` and
 `S3_SECRET_ACCESS_KEY` and variables `VITE_CDN_URL`, `S3_BUCKET`, `S3_ENDPOINT` and optionally
 `S3_PREFIX` (the same bucket the backend uses; the CDN serves the prefix root).
-`publish-updater-cdn.py` uploads `updates/<variant>/<version>/<payload>` and then
-`updates/<variant>/latest.json` (stable releases only; it skips with a notice when unconfigured).
+`publish-updater-cdn.py` uploads `updates/<variant>[/beta]/<version>/<payload>` and then the channel's
+`latest.json` (skipping with a notice when unconfigured). Beta payloads pile up with every main build:
+add a lifecycle rule expiring `updates/*/beta/` objects after a few weeks.
 When `VITE_CDN_URL` is set, `build-native.py` lists the CDN manifest first and the GitHub one second;
 the updater tries endpoints in order, so public repositories keep working without any bucket. The
 signature protects integrity, so a public bucket is safe.
 
 Without the CDN mirror, the repository (or the endpoint) must be reachable without authentication.
-The version in `frontend/src-tauri/tauri.conf.json` must increase on every release:
-the updater only offers strictly higher versions. The `desktop-updater` capability
+The shipped version must increase on every release: the updater only offers strictly higher versions.
+The `desktop-updater` capability
 (`frontend/src-tauri/capabilities/desktop-updater.json`) is desktop-only through
 `platforms`, because the updater and process plugins are not compiled on mobile.
 
@@ -125,12 +172,14 @@ GitHub bills Linux 1x, Windows 2x and macOS 10x. To spend the least:
 - **macOS and iOS stay on `macos-latest`.** `xtool` only builds SwiftPM iOS apps and
   neither it nor Tauri's bundler can produce a Tauri `.app`/`.dmg` or Xcode project off
   macOS, so there is no supported Linux path. Cost is limited instead by building only
-  the published bundle (`--bundles dmg`), Rust/Bun caches and tag-only triggers.
+  the published bundle (`--bundles dmg`), Rust/Bun caches, tag-only macOS/iOS builds by default
+  (`BETA_APP_PLATFORMS`) and frontend-only beta triggers.
 - Each build only bundles what is published; `CARGO_INCREMENTAL=0` keeps caches small.
 - Android also caches Gradle. CI cancels superseded PR runs (and build-only app
   dispatches; publishing runs are never cancelled), caches the Postgres/Valkey/RabbitMQ
   test images, installs dependencies while the images load, and only spawns the test
-  jobs that will run (`detect` plans the matrix).
+  jobs that will run (`detect` plans the matrix). Stable tags rerun nothing: images are
+  retagged and only the apps are rebuilt (their embedded version must change).
 - **Planning and bookkeeping jobs run on `ubuntu-slim`** (1 vCPU, 5 GB, unprivileged
   container, 15-minute limit, $0.002/min against $0.006 for `ubuntu-latest`; GitHub
   rounds each job up to a whole minute): `detect`, `plan`, `release`, `summary`,
@@ -147,7 +196,8 @@ GitHub bills Linux 1x, Windows 2x and macOS 10x. To spend the least:
 
 Release builds require `ANDROID_KEYSTORE_BASE64` (base64 PKCS#12),
 `ANDROID_KEYSTORE_PASSWORD` (store and key password), and `ANDROID_KEY_ALIAS`.
-Without these, manual build-only runs create debug APKs; releases fail preflight.
+Without these, manual build-only runs create debug APKs; every publishing run (beta or
+stable) fails preflight.
 Generated Android projects are initialized after applying branding. Signing files
 are temporary and removed with an `always()` step.
 
@@ -160,17 +210,17 @@ Update these together as Google Play target policy evolves.
 supplied through a Tauri config overlay. The offset exceeds the old epoch-minute
 scheme. Attempts 1-99 are supported. Preserve the workflow identity/run counter;
 if migrating from another numbering scheme, verify the next number exceeds Play's
-last uploaded version. Codes do not depend on Git commit timestamps.
+last uploaded version. Codes do not depend on Git commit timestamps, and every beta and
+stable build gets its own, higher one.
 
-To upload, run **CD - Google Play promotion** (`play.yml`), providing the published
-release tag, its successful **CD** run ID and an explicit track (`internal`,
-`alpha`, `beta` or `production`). Configure `PLAY_SERVICE_ACCOUNT_JSON` in GitHub
-environment `google-play-<track>` and add required reviewers for production.
-The job downloads the original AAB, verifies its bytes against `builds.json` from
-the public release and uses the built package identifier. No rebuild occurs.
-Uploads serialize across version tags, while variant uploads run in parallel.
-Artifacts expire after 14 days; promote before expiry. Retry failed promotion jobs
-with the same source run; do not rebuild an already published app version.
+Google Play is part of the same pipeline instead of a separate promotion: the `play` job
+runs after the GitHub release, downloads the signed AAB built **by that same run** (so no
+artifact can expire before use), verifies it against the build metadata and uploads it: beta
+builds to the `beta` track, stable builds to `production`. Enable it with repository variable
+`GOOGLE_PLAY_ENABLED=true` and configure `PLAY_SERVICE_ACCOUNT_JSON` in GitHub environments
+`google-play-beta` and `google-play-production`; add required reviewers to the production
+environment so a stable tag waits for approval before reaching users. Uploads serialize across
+runs. Retry failed upload jobs from the same run; never rebuild an already published version.
 
 ## iOS
 
@@ -184,12 +234,13 @@ For a device IPA set repository variable `IOS_SIGNING_ENABLED=true` and
 `IOS_CERTIFICATE_PASSWORD` and `IOS_MOBILE_PROVISION` (base64 App Store provisioning
 profile). The profile must match the app identifier and signing team. Tauri imports
 temporary signing material and exports with `app-store-connect`. The build number
-uses the same monotonic scheme as Android. IPA is attached to the GitHub release;
-App Store Connect upload is not configured.
+uses the same monotonic scheme as Android, and signed builds keep the plain `X.Y.Z`
+marketing version on every channel (App Store Connect rejects prerelease versions). IPA is
+attached to the GitHub release; App Store Connect/TestFlight upload is not configured.
 
 ## Local verification
 
-Validate workflows with `actionlint .github/workflows/cd.yml .github/workflows/play.yml`.
+Validate workflows with `actionlint .github/workflows/cd.yml .github/workflows/ci.yml`.
 Planner and artifact assembly use Python's standard library and can be exercised
 locally with temporary output/summary files and synthetic artifacts, without building
 or publishing. Cross-platform signing, Xcode, Android SDK and real registry/store

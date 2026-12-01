@@ -1,9 +1,15 @@
 name: CD
 
+# Release channels
+#   beta   every push to main, after CI passes: `beta` + `sha-<commit>` images, rolling `beta` GitHub
+#          prerelease with the app builds, Google Play `beta` track.
+#   stable a `vX.Y.Z` tag on a commit that already went through main: the verified `sha-<commit>` images are
+#          retagged `stable` + `X.Y.Z` (no rebuild), apps are rebuilt with the final version, Google Play
+#          `production` track.
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
     # A push touching only these paths cannot change an image: skip the run entirely.
     paths-ignore:
       - "**/*.md"
@@ -17,78 +23,67 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Images to publish
+        description: Images to publish as beta (main only, after CI)
         type: choice
         options: [none, all, backend, worker, frontend]
         default: all
       platform:
-        description: Platforms to build (publishing requires all)
+        description: Platforms to build as Actions artifacts (never published)
         type: choice
         options: [none, all, desktop, android, ios]
         default: none
-      publish:
-        description: Publish complete release (select its existing version tag as ref)
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 # Publishing runs are never cancelled, and neither are image publications: cancelling
-# one midway would leave the mutable `latest` tag and the registry cache half-updated.
+# one midway would leave the mutable `beta` tag and the registry cache half-updated.
 # Only build-only app dispatches without images are disposable, so a newer one supersedes
 # them; separate groups keep them from ever cancelling a publication. Pushes that arrive
-# meanwhile collapse into one pending run, and `detect` diffs against the last successful
+# meanwhile collapse into one pending run, and CI diffs against the last successful
 # run, so no commit's changes are skipped by the collapse.
 concurrency:
-  group: cd-${{ github.ref }}-${{ github.event_name == 'push' || inputs.publish || inputs.target != 'none' }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish && inputs.target == 'none' }}
+  group: cd-${{ github.ref }}-${{ github.event_name == 'push' || inputs.target != 'none' }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'none' }}
 
 jobs:
-  detect:
-    # Images are built from branch pushes and manual dispatches, never for version tags.
-    if: github.ref_type != 'tag' && inputs.target != 'none'
-    # Planning only: the 1-vCPU runner costs a third of ubuntu-latest.
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
+  # ---- CI gate: everything below that publishes needs this to pass first ----
+
+  ci:
+    name: CI
+    # Images and beta apps come only from main. Version tags are verified against main's results instead.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target != 'none')
     permissions:
       contents: read
       actions: read
+    uses: ./.github/workflows/ci.yml
+
+  # ---- Images ----
+
+  plan-images:
+    name: Image plan
+    needs: ci
+    if: needs.ci.result == 'success'
+    # Planning only: the 1-vCPU runner costs a third of ubuntu-latest.
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      retag: ${{ steps.plan.outputs.retag }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-bun
-        with:
-          ignore-scripts: "true"
-      # Diff against the last commit a run of this workflow completed for, not just the
-      # previous push: runs superseded while queued would otherwise lose their changes.
-      # No usable base (first run, rewritten history) plans every package.
-      - name: Compute affected packages
-        id: affected
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_BEFORE: ${{ github.event.before }}
-        run: |
-          base=$(gh run list --workflow "$GITHUB_WORKFLOW" --branch "$GITHUB_REF_NAME" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
-          base=${base:-$EVENT_BEFORE}
-          if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            base=
-          fi
-          echo "tasks=$(bun scripts/affected-packages.ts "$base" build)" >> "$GITHUB_OUTPUT"
+      # CI already computed the affected packages against the last successful run: reuse them.
       - name: Plan image matrix
         id: plan
         env:
-          TASKS: ${{ steps.affected.outputs.tasks }}
+          TASKS: ${{ needs.ci.outputs.tasks }}
           TARGET: ${{ inputs.target || 'affected' }}
         run: python .github/scripts/plan-cd.py
 
   images:
     name: Image / ${{ matrix.service }}${{ matrix.variant.suffix }}
-    needs: detect
-    if: needs.detect.result == 'success' && needs.detect.outputs.matrix != '[]'
+    needs: plan-images
+    if: needs.plan-images.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -98,7 +93,7 @@ jobs:
       fail-fast: false
       max-parallel: 6
       matrix:
-        include: ${{ fromJSON(needs.detect.outputs.matrix) }}
+        include: ${{ fromJSON(needs.plan-images.outputs.matrix) }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Validate production web URLs
@@ -113,7 +108,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}_${{ matrix.service }}${{ matrix.variant.suffix }}
           tags: |
-            type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+            type=raw,value=beta
             type=sha,format=long
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -146,14 +141,103 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository }}_${{ matrix.service }}${{ matrix.variant.suffix }}
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: printf 'Published `%s@%s` from `%s`\n' "$IMAGE" "$DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+        run: printf 'Published `%s@%s` as beta from `%s`\n' "$IMAGE" "$DIGEST" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
-  # ---- Native apps (version tags and manual dispatch) ----
+  # Services CI found unaffected are identical to the current `beta`: give them this commit's
+  # sha tag without building, so every commit that went through main has a complete image set.
+  retag-unchanged:
+    name: Image / ${{ matrix.service }}${{ matrix.variant.suffix }} (unchanged)
+    needs: plan-images
+    if: needs.plan-images.outputs.retag != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan-images.outputs.retag) }}
+    steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Reuse the current beta image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}_${{ matrix.service }}${{ matrix.variant.suffix }}
+        run: |
+          image="${IMAGE,,}"
+          if ! docker buildx imagetools inspect "$image:beta" >/dev/null 2>&1; then
+            echo "::error::No beta image for $image yet; run CD manually with target=all or $image's service."
+            exit 1
+          fi
+          docker buildx imagetools create --tag "$image:sha-$GITHUB_SHA" "$image:beta"
+          printf 'Tagged unchanged `%s` as `sha-%s`\n' "$image" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  # A version tag never rebuilds images: it promotes the exact images main already built and CI-verified.
+  promote:
+    name: Promote images to stable
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Plan images
+        id: plan
+        env:
+          TASKS: "{}"
+          TARGET: all
+        run: python .github/scripts/plan-cd.py
+      - name: Verify and promote the main images
+        env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+          REPOSITORY: ghcr.io/${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          images=$(jq -r --arg repo "${REPOSITORY,,}" '.[] | "\($repo)_\(.service)\(.variant.suffix)"' <<< "$MATRIX")
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null; }
+          # Verify everything before moving any tag: a partial promotion would mix versions.
+          for image in $images; do
+            if [ -z "$(digest "$image:sha-$GITHUB_SHA")" ]; then
+              echo "::error::$image:sha-$GITHUB_SHA does not exist. Tag a commit whose main pipeline passed, then re-run this workflow."
+              exit 1
+            fi
+            existing=$(digest "$image:$version" || true)
+            if [ -n "$existing" ] && [ "$existing" != "$(digest "$image:sha-$GITHUB_SHA")" ]; then
+              echo "::error::$image:$version already points at another build; published versions cannot be overwritten."
+              exit 1
+            fi
+          done
+          for image in $images; do
+            docker buildx imagetools create --tag "$image:stable" --tag "$image:$version" "$image:sha-$GITHUB_SHA"
+            printf 'Promoted `%s@%s` to `stable` and `%s`\n' "$image" "$(digest "$image:stable")" "$version" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  # ---- Native apps ----
 
   plan:
     name: App plan
-    # Native apps build only for version tags and manual dispatches that select a platform.
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.platform != 'none')
+    needs: [ci, promote]
+    # Apps build for: version tags (stable, after the image gate), main pushes whose CI passed and
+    # touched the frontend (beta), and manual platform dispatches (artifacts only).
+    if: >-
+      !cancelled() && !failure() && (
+        github.ref_type == 'tag' ||
+        (github.event_name == 'workflow_dispatch' && inputs.platform != 'none') ||
+        (github.event_name == 'push' && needs.ci.outputs.frontend == 'true')
+      )
     runs-on: ubuntu-slim
     timeout-minutes: 10
     env:
@@ -164,15 +248,22 @@ jobs:
       publish: ${{ steps.plan.outputs.publish }}
       tag: ${{ steps.plan.outputs.tag }}
       version: ${{ steps.plan.outputs.version }}
+      base: ${{ steps.plan.outputs.base }}
+      channel: ${{ steps.plan.outputs.channel }}
+      track: ${{ steps.plan.outputs.track }}
+      android: ${{ steps.plan.outputs.android }}
       name: ${{ steps.plan.outputs.name }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Plan platforms and validate release version
+      - name: Plan platforms and version
         id: plan
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CD_MODE: apps
+          CHANNEL: ${{ github.ref_type == 'tag' && 'stable' || 'beta' }}
           PLATFORM: ${{ inputs.platform || 'all' }}
-          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+          PUBLISH: ${{ github.event_name == 'push' }}
+          BETA_PLATFORMS: ${{ vars.BETA_APP_PLATFORMS }}
         run: python .github/scripts/plan-cd.py
       - name: Validate production web URLs
         run: python .github/scripts/validate-build-urls.py
@@ -190,8 +281,8 @@ jobs:
                   if not os.environ[key]:
                       raise SystemExit(f'{key} required for a signed Android release')
           PYTHON
-      - name: Reject an already published version
-        if: steps.plan.outputs.publish == 'true'
+      - name: Reject an already published stable version
+        if: steps.plan.outputs.publish == 'true' && steps.plan.outputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.plan.outputs.tag }}
@@ -208,6 +299,7 @@ jobs:
   native:
     name: App / ${{ matrix.platform }}${{ matrix.variant.suffix }}
     needs: plan
+    if: needs.plan.outputs.matrix != '[]'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     strategy:
@@ -229,6 +321,8 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/frontend/src-tauri/target
       PLATFORM: ${{ matrix.platform }}
       EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
+      BASE_VERSION: ${{ needs.plan.outputs.base }}
+      CHANNEL: ${{ needs.plan.outputs.channel }}
     defaults:
       run:
         shell: bash
@@ -320,7 +414,7 @@ jobs:
           rm -f frontend/src-tauri/gen/android/keystore.properties "$RUNNER_TEMP/release.p12"
 
   release:
-    name: Publish complete app release
+    name: Publish ${{ needs.plan.outputs.channel }} app release
     needs: [plan, native]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-slim
@@ -337,8 +431,11 @@ jobs:
         env:
           MATRIX: ${{ needs.plan.outputs.matrix }}
           EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: python .github/scripts/prepare-release.py
-      - name: Publish assets through a draft release
+      # Stable: an immutable `vX.Y.Z` release, published through a draft so it is all or nothing.
+      - name: Publish stable release through a draft
+        if: needs.plan.outputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.plan.outputs.tag }}
@@ -355,30 +452,91 @@ jobs:
             gh release delete-asset "$TAG" "$asset" --yes
           done < "$RUNNER_TEMP/old-assets"
           gh release upload "$TAG" release-assets/*
-          if [[ "$TAG" == *-* ]]; then
-            gh release edit "$TAG" --draft=false --prerelease --latest=false
-          else
-            gh release edit "$TAG" --draft=false --latest
+          gh release edit "$TAG" --draft=false --latest
+          # Beta installs graduate to the stable build: the beta channel's GitHub manifest serves it too.
+          if gh release view beta >/dev/null 2>&1; then
+            gh release upload beta release-assets/updater-*.json --clobber
           fi
           printf 'Published [%s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$TAG" "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
-      # Optional CDN mirror so installed apps can update from a private repository. Stable releases only,
-      # mirroring GitHub's "latest". Failure never undoes the release: apps fall back to the GitHub manifest.
+      # Beta: one rolling prerelease named `beta`, recreated for every main build.
+      - name: Publish rolling beta prerelease
+        if: needs.plan.outputs.channel == 'beta'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          TITLE: ${{ needs.plan.outputs.name }} beta
+        run: |
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "$TITLE" \
+            --notes "Beta build \`$VERSION\` from $GITHUB_SHA. Not a stable release."
+          gh release upload "$TAG" release-assets/*
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          printf 'Published [beta %s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$VERSION" "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+      # Optional CDN mirror so installed apps can update from a private repository. Failure never undoes the
+      # release: apps fall back to the GitHub manifest.
       - name: Mirror updater to CDN
-        if: ${{ !contains(needs.plan.outputs.tag, '-') }}
         continue-on-error: true
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           AWS_DEFAULT_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
           CDN_URL: ${{ vars.VITE_CDN_URL }}
+          CHANNEL: ${{ needs.plan.outputs.channel }}
           S3_BUCKET: ${{ vars.S3_BUCKET }}
           S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
           S3_PREFIX: ${{ vars.S3_PREFIX }}
         run: python .github/scripts/publish-updater-cdn.py
 
+  # The Play bundle comes from this same run and is uploaded right after the release: nothing to
+  # promote later, and no artifact can expire before it is used. Beta -> `beta` track, stable -> `production`
+  # (add required reviewers to the `google-play-production` environment to gate it).
+  play:
+    name: Google Play${{ matrix.variant.suffix }} / ${{ needs.plan.outputs.track }}
+    needs: [plan, release]
+    if: needs.plan.outputs.publish == 'true' && needs.plan.outputs.android != '[]' && vars.GOOGLE_PLAY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: google-play-${{ needs.plan.outputs.track }}
+    # Uploads serialize across tags and branches; a beta never races a stable upload.
+    concurrency:
+      group: google-play-${{ github.repository }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.android) }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app-android${{ matrix.variant.suffix }}
+          path: android
+      - name: Verify the signed store bundle
+        id: verify
+        env:
+          EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
+          EXPECTED_VARIANT: ${{ matrix.variant.slug }}
+        run: python .github/scripts/verify-play.py
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ steps.verify.outputs.identifier }}
+          releaseFiles: android/store/*.aab
+          track: ${{ needs.plan.outputs.track }}
+          status: completed
+      - name: Upload summary
+        env:
+          PACKAGE: ${{ steps.verify.outputs.identifier }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          TRACK: ${{ needs.plan.outputs.track }}
+          BUILD_NUMBER: ${{ steps.verify.outputs.build-number }}
+        run: printf 'Uploaded `%s` version `%s` (%s) to `%s`\n' "$PACKAGE" "$VERSION" "$BUILD_NUMBER" "$TRACK" >> "$GITHUB_STEP_SUMMARY"
+
   summary:
     name: App delivery summary
-    needs: [plan, native, release]
+    needs: [plan, native, release, play]
     if: always() && needs.plan.result != 'skipped'
     runs-on: ubuntu-slim
     timeout-minutes: 5
@@ -388,6 +546,8 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           BUILDS: ${{ needs.native.result }}
           RELEASE: ${{ needs.release.result }}
-          TAG: ${{ needs.plan.outputs.tag }}
+          PLAY: ${{ needs.play.result }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          CHANNEL: ${{ needs.plan.outputs.channel }}
         run: |
-          printf 'Commit: `%s`\n\nVersion: `%s`\n\nPlan: %s\n\nBuilds: %s\n\nPublication: %s\n' "$GITHUB_SHA" "$TAG" "$PLAN" "$BUILDS" "$RELEASE" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Commit: `%s`\n\nChannel: %s\n\nVersion: `%s`\n\nPlan: %s\n\nBuilds: %s\n\nPublication: %s\n\nGoogle Play: %s\n' "$GITHUB_SHA" "$CHANNEL" "$VERSION" "$PLAN" "$BUILDS" "$RELEASE" "$PLAY" >> "$GITHUB_STEP_SUMMARY"

@@ -118,7 +118,7 @@ full closing/due dates identify existing cycles. Month grouping is presentation 
 ## Continuous delivery
 
 See [CD configuration and release guide](development/cd.md) for image matrices,
-version-tagged native releases, iOS signing and explicit Google Play promotion.
+the beta (main) and stable (version tag) channels, iOS signing and Google Play tracks.
 Keep app publication downstream of all selected platform builds and preserve
 variant isolation in the template.
 

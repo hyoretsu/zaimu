@@ -27,8 +27,13 @@ def tauri(*args):
     run(bun, "run", "tauri", *args)
 
 config = json.loads((native / "tauri.conf.json").read_text(encoding="utf-8"))
-if config["version"] != os.environ["EXPECTED_VERSION"]:
-    raise ValueError("Prepared variant version differs from release version")
+# tauri.conf.json holds the upcoming MAJOR.MINOR.PATCH; the shipped version (`X.Y.Z-beta.N` on the
+# beta channel) is injected through the config overlay so the file never changes between channels.
+base_version = os.environ["BASE_VERSION"]
+version = os.environ["EXPECTED_VERSION"]
+channel = os.environ.get("CHANNEL", "stable")
+if config["version"] != base_version:
+    raise ValueError("Prepared variant version differs from the planned base version")
 # Source commit time is NOT unique or monotonic. A rerun also needs a new store code.
 attempt = int(os.environ["GITHUB_RUN_ATTEMPT"])
 if not 1 <= attempt <= 99:
@@ -37,9 +42,12 @@ if not 1 <= attempt <= 99:
 build_number = 100_000_000 + int(os.environ["GITHUB_RUN_NUMBER"]) * 100 + attempt
 if build_number > 2_100_000_000:
     raise ValueError("Android versionCode exceeds Google Play limit")
-override = {"build": {"beforeBuildCommand": ""}, "bundle": {
+override = {"build": {"beforeBuildCommand": ""}, "version": version, "bundle": {
     "android": {"versionCode": build_number},
     "iOS": {"bundleVersion": str(build_number)}}}
+if platform == "ios" and os.environ.get("IOS_SIGNING_ENABLED") == "true":
+    # App Store Connect rejects prerelease marketing versions; the build number tells betas apart.
+    override["version"] = base_version
 # In-app updates (desktop only). Enabled solely when the public key is configured, because
 # `createUpdaterArtifacts` fails the build without TAURI_SIGNING_PRIVATE_KEY.
 # Variants share one release and tag, so each variant reads its own manifest asset from the
@@ -52,11 +60,18 @@ if updater:
     repository = os.environ["GITHUB_REPOSITORY"]
     manifest = f"updater-{variant or 'default'}.json"
     override["bundle"]["createUpdaterArtifacts"] = True
+    # Each channel follows its own manifests: stable reads the repository's latest release, beta reads the
+    # rolling `beta` prerelease (which a stable release also feeds, so beta installs graduate to stable).
     # Tried in order: the CDN mirror (works for private repositories) first, then the GitHub release.
-    endpoints = [f"https://github.com/{repository}/releases/latest/download/{manifest}"]
+    if channel == "beta":
+        endpoints = [f"https://github.com/{repository}/releases/download/beta/{manifest}"]
+        cdn_path = f"updates/{variant or 'default'}/beta/latest.json"
+    else:
+        endpoints = [f"https://github.com/{repository}/releases/latest/download/{manifest}"]
+        cdn_path = f"updates/{variant or 'default'}/latest.json"
     cdn_url = os.environ.get("VITE_CDN_URL", "").strip().rstrip("/")
     if cdn_url:
-        endpoints.insert(0, f"{cdn_url}/updates/{variant or 'default'}/latest.json")
+        endpoints.insert(0, f"{cdn_url}/{cdn_path}")
     override["plugins"] = {"updater": {
         "endpoints": endpoints,
         "pubkey": updater_pubkey,
@@ -74,9 +89,9 @@ def collect(pattern, destination=public):
         # Prevent cross-platform or cross-variant name collisions in the release.
         # MSI adds a locale suffix; every file name carries the app version instead.
         base = file.name.replace("_en-US", "")
-        if config["version"] not in base:
+        if version not in base:
             stem, dot, ext = base.partition(".")
-            base = f"{stem}_{config['version']}{dot}{ext}"
+            base = f"{stem}_{version}{dot}{ext}"
         # GitHub rewrites unusual characters (spaces) in asset names; do it here so URLs are exact.
         name = re.sub(r"[^\w.+-]", ".", f"{platform}-{variant or 'default'}-{base}")
         dest = destination / name
@@ -186,7 +201,7 @@ elif platform == "ios":
         apps = [p for p in native.glob("gen/apple/build/**/*.app") if p.is_dir()]
         if not apps:
             raise ValueError("iOS simulator build produced no .app bundle")
-        archive = public / f"ios-{variant or 'default'}-simulator_{config['version']}.tar.gz"
+        archive = public / f"ios-{variant or 'default'}-simulator_{version}.tar.gz"
         with tarfile.open(archive, "w:gz") as tar:
             for app in apps:
                 tar.add(app, arcname=app.name)
@@ -226,16 +241,16 @@ else:
             raise ValueError("Updater payload missing next to its signature")
         # Merged into the per-variant manifest by prepare-release.py.
         (output / "updater.json").write_text(json.dumps({
-            "version": config["version"], "platform": updater_key,
+            "version": version, "platform": updater_key,
             "signature": signature, "asset": payload}), encoding="utf-8")
 
-metadata = {"platform": platform, "variant": variant, "version": config["version"],
+metadata = {"platform": platform, "variant": variant, "version": version, "channel": channel,
             "identifier": config["identifier"], "commit": os.environ["GITHUB_SHA"],
             "signed": signed, "buildNumber": build_number}
 metadata["storeSHA256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in (output / "store").glob("*.aab")}
 (output / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
 with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-    summary.write(f"Built {platform}/{variant or 'default'} `{config['version']}` from `{metadata['commit']}`.\n\n")
+    summary.write(f"Built {platform}/{variant or 'default'} `{version}` ({channel}) from `{metadata['commit']}`.\n\n")
     if platform == "ios":
         summary.write("Signed IPA.\n" if signed else "Unsigned ARM64 iOS Simulator bundle (not installable on devices).\n")

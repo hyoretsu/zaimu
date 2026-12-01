@@ -36,9 +36,10 @@ for item in matrix:
         manifest = manifests.setdefault(item["variant"]["slug"] or "default", {})
         manifest[fragment["platform"]] = {
             "signature": fragment["signature"],
-            "url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{fragment['version']}/{fragment['asset']}"}
+            "url": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['RELEASE_TAG']}/{fragment['asset']}"}
     records.append(metadata)
-# Installed apps read updater-<variant>.json from the repository's latest release.
+# Installed apps read updater-<variant>.json from the repository's latest release (stable) or from the
+# rolling `beta` prerelease (beta).
 for slug, platforms in manifests.items():
     (output / f"updater-{slug}.json").write_text(json.dumps({
         "version": os.environ["EXPECTED_VERSION"],

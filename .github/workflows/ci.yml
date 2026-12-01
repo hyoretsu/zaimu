@@ -2,14 +2,24 @@ name: CI
 
 on:
   pull_request:
+  # Called by cd.yml for every main push: the same checks gate publishing, so nothing is tested twice.
+  workflow_call:
+    outputs:
+      tasks:
+        description: Affected packages per task, diffed against the last successful CD run.
+        value: ${{ jobs.detect.outputs.tasks }}
+      frontend:
+        description: Whether the frontend (or something it depends on) is affected.
+        value: ${{ jobs.detect.outputs.frontend }}
 
 permissions:
   contents: read
 
-# A newer push supersedes any run still in progress for the same PR.
+# A newer push supersedes any run still in progress for the same PR. Called runs are serialized and
+# never cancelled by cd.yml's own concurrency group.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   detect:
@@ -17,39 +27,68 @@ jobs:
     # Planning only: the 1-vCPU runner costs a third of ubuntu-latest and is plenty here.
     runs-on: ubuntu-slim
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       tasks: ${{ steps.affected.outputs.tasks }}
       test-matrix: ${{ steps.test-matrix.outputs.matrix }}
+      build-packages: ${{ steps.test-matrix.outputs.build }}
+      frontend: ${{ steps.test-matrix.outputs.frontend }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          # Need the base commit present to diff the PR against it.
+          # Need the base commit present to diff against it.
           fetch-depth: 0
+
+      # Pushes diff against the last commit CD completed for, not just the previous push: runs superseded
+      # while queued would otherwise lose their changes. No usable base (first run, rewritten history)
+      # plans every package. `GITHUB_WORKFLOW` is the caller's name here, so the file is named explicitly.
+      - name: Resolve diff base
+        id: base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base=$PR_BASE
+          if [ -z "$base" ]; then
+            base=$(gh run list --workflow cd.yml --branch "$GITHUB_REF_NAME" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+            base=${base:-$EVENT_BEFORE}
+            if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              base=
+            fi
+          fi
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
 
       - name: Compute affected packages
         id: affected
         uses: hyoretsu/gh-actions/detect-affected@main
         with:
           tasks: check-types build test:unit test:integration test:e2e
-          base-sha: ${{ github.event.pull_request.base.sha }}
+          base-sha: ${{ steps.base.outputs.sha }}
 
       - name: Build test matrix
         id: test-matrix
         env:
           TASKS: ${{ steps.affected.outputs.tasks }}
+          EVENT: ${{ github.event_name }}
         run: |
-          node -e 'const tasks = JSON.parse(process.env.TASKS); const matrix = ["unit", "integration", "e2e"].flatMap(category => (tasks[`test:${category}`] ?? []).map(pkg => ({ package: pkg, category }))); require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\n`);'
+          node -e 'const tasks = JSON.parse(process.env.TASKS); const matrix = ["unit", "integration", "e2e"].flatMap(category => (tasks[`test:${category}`] ?? []).map(pkg => ({ package: pkg, category }))); const out = require("fs"); const built = tasks.build ?? []; const imaged = ["backend", "frontend"]; out.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nfrontend=${built.includes("frontend")}\nbuild=${JSON.stringify(process.env.EVENT === "pull_request" ? built : built.filter(pkg => !imaged.includes(pkg)))}\n`);'
 
+  # On main the Docker image builds of backend and frontend compile them anyway: building them here too
+  # would only spend the minutes twice.
   build:
     name: "${{ matrix.package }} / Build"
     needs: detect
+    if: needs.detect.outputs.build-packages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.detect.outputs.tasks)['build'] }}
+        package: ${{ fromJSON(needs.detect.outputs.build-packages) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -59,10 +98,11 @@ jobs:
         with:
           package: ${{ matrix.package }}
 
+  # Pull requests only: on main the beta app builds in cd.yml are the real Android build.
   android:
     name: "frontend / Android build"
     needs: detect
-    if: contains(fromJSON(needs.detect.outputs.tasks)['build'], 'frontend')
+    if: github.event_name == 'pull_request' && needs.detect.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
