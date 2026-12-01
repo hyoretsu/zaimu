@@ -17,7 +17,14 @@ const plainRow = /^\d{2}\/\d{2}\s.+\sR\$\s[\d.]+,\d{2}$/u;
 const rowLike = /^\S{2}\/\S{2}\s.+\s\S+,\S{2}$/u;
 const totalLine = /^Total R\$ ([\d.]+,\d{2})$/mu;
 
-const lines = (text: string) => text.split(lineSplit).map(line => line.trim());
+// PDF.js separates columns with tabs and runs of spaces while OCR uses single spaces; the alignment and
+// the row shapes compare whitespace one-to-one, so both are reduced to single spaces first.
+const squeeze = (text: string) => text.replace(/[^\S\r\n]+/gu, " ");
+
+const lines = (text: string) =>
+	squeeze(text)
+		.split(lineSplit)
+		.map(line => line.trim());
 
 /** True when the text still has transaction-like rows whose date or amount is not readable. */
 export function hasGarbledStatementRows(text: string) {
@@ -139,7 +146,7 @@ function decodeLine(line: string, map: ReadonlyMap<string, string>) {
 /** Rewrites the garbled rows of the extracted text; lines the extractor already read correctly stay as they are. */
 export function decodeMercadoPagoText(garbledText: string, ocrText: string) {
 	const map = learnGlyphMap(garbledText, ocrText);
-	return garbledText
+	return squeeze(garbledText)
 		.split(lineSplit)
 		.map(raw => {
 			const line = raw.trim();

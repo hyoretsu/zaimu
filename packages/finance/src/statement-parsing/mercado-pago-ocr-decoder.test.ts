@@ -84,6 +84,18 @@ describe("Mercado Pago PDFs with a broken character map", () => {
 		expect(map.get(cipher.get("y")!)).toBe("y");
 	});
 
+	test("decodes text whose columns PDF.js separated with tabs and extra spaces", () => {
+		const spaced = (line: string) => line.replace(/ (\S+ \S+)$/u, "  \t$1");
+		const tabbed = [
+			...header,
+			...plainRows.map(row => spaced(garbleRow(row))),
+			garbleRow(support),
+			garbleRow(total).replace(/^(\S+) /u, "$1 \t"),
+		];
+		const statement = parseCorruptedMercadoPagoStatement(tabbed.join("\n"), ocrText);
+		expect(statement.purchases).toHaveLength(plainRows.length);
+	});
+
 	test("leaves correctly extracted statements alone", () => {
 		expect(hasGarbledStatementRows([...header, ...plainRows, total].join("\n"))).toBe(false);
 	});
