@@ -130,18 +130,24 @@ export function learnGlyphMap(garbledText: string, ocrText: string) {
 	return map;
 }
 
-function decodeLine(line: string, map: ReadonlyMap<string, string>) {
+/** Without a placeholder an unknown glyph rejects the line; with one it is kept as that character. */
+function decodeLine(line: string, map: ReadonlyMap<string, string>, placeholder?: string) {
 	let decoded = "";
 	for (const char of line) {
 		if (/\s/u.test(char)) decoded += char;
 		else {
-			const plain = map.get(char);
+			const plain = map.get(char) ?? placeholder;
 			if (plain === undefined) return undefined;
 			decoded += plain;
 		}
 	}
 	return decoded;
 }
+
+// A glyph that only occurs in a merchant name the OCR misread cannot be learned. The row stays usable
+// when everything else (date, installments, amount) decodes: those are checked by the row shape and
+// the statement total, and the merchant keeps a "?" the user can fix while reviewing the import.
+const unknownGlyph = "?";
 
 /** Rewrites the garbled rows of the extracted text; lines the extractor already read correctly stay as they are. */
 export function decodeMercadoPagoText(garbledText: string, ocrText: string) {
@@ -157,7 +163,7 @@ export function decodeMercadoPagoText(garbledText: string, ocrText: string) {
 				return decodedTotal && totalLine.test(decodedTotal) ? decodedTotal : raw;
 			}
 			if (plainRow.test(line)) return raw;
-			const decoded = decodeLine(line, map);
+			const decoded = decodeLine(line, map, unknownGlyph);
 			if (decoded === undefined || !plainRow.test(decoded))
 				throw new StatementParseError(
 					"O PDF tem texto corrompido e uma compra não pôde ser decodificada com segurança",

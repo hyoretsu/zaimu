@@ -74,6 +74,17 @@ describe("Mercado Pago PDFs with a broken character map", () => {
 		);
 	});
 
+	test("keeps a row whose merchant has a glyph the OCR never showed, marking it with a question mark", () => {
+		const row = "11/11 Compra em KMART Parcela 3 de 12 R$ 32,14";
+		const rows = [...plainRows, row];
+		const sum = "Total R$ 742,83";
+		const statement = parseCorruptedMercadoPagoStatement(
+			[...header, ...rows.map(garbleRow), garbleRow(support), garbleRow(sum)].join("\n"),
+			[...header, ...plainRows, support, sum].join("\n"),
+		);
+		expect(statement.purchases.at(-1)).toMatchObject({ description: "?MART", installmentAmount: 32.14 });
+	});
+
 	test("learns a glyph that only appears in a row the OCR misread", () => {
 		const row = "11/11 DL *Alipay Alipay Bras Parcela 3 de 12 R$ 32,14";
 		const noisyRow = "ETA DL *Alipay Alipay Bras Parcela 3 de 12 R$ 32/14";
