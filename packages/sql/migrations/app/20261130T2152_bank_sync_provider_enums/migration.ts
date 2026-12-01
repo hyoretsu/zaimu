@@ -16,14 +16,14 @@ export default class M extends Migration<Start, End> {
         label: 'Rename TransactionImportProvider MEUPLUGGY to BANK_SYNC',
         operationClass: 'data', target: { id: 'postgres' }, precheck: [],
         execute: [{ description: 'Rename the enum value', sql: `ALTER TYPE public."TransactionImportProvider" RENAME VALUE 'MEUPLUGGY' TO 'BANK_SYNC'` }],
-        postcheck: [{ description: 'The enum exposes BANK_SYNC and no MEUPLUGGY', sql: `SELECT 'BANK_SYNC' = ANY(enum_range(NULL::public."TransactionImportProvider")::text[]) AND NOT 'MEUPLUGGY' = ANY(enum_range(NULL::public."TransactionImportProvider")::text[]) AS result` }],
+        postcheck: [{ description: 'The enum exposes BANK_SYNC and no MEUPLUGGY', sql: `SELECT EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = 'TransactionImportProvider' AND e.enumlabel = 'BANK_SYNC') AND NOT EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = 'TransactionImportProvider' AND e.enumlabel = 'MEUPLUGGY') AS result` }],
       }),
       rawSql({
         id: 'bankSync.renameCreditCardImportProviderValue',
         label: 'Rename CreditCardImportProvider MEUPLUGGY to BANK_SYNC',
         operationClass: 'data', target: { id: 'postgres' }, precheck: [],
         execute: [{ description: 'Rename the enum value', sql: `ALTER TYPE public."CreditCardImportProvider" RENAME VALUE 'MEUPLUGGY' TO 'BANK_SYNC'` }],
-        postcheck: [{ description: 'The enum exposes BANK_SYNC and no MEUPLUGGY', sql: `SELECT 'BANK_SYNC' = ANY(enum_range(NULL::public."CreditCardImportProvider")::text[]) AND NOT 'MEUPLUGGY' = ANY(enum_range(NULL::public."CreditCardImportProvider")::text[]) AS result` }],
+        postcheck: [{ description: 'The enum exposes BANK_SYNC and no MEUPLUGGY', sql: `SELECT EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = 'CreditCardImportProvider' AND e.enumlabel = 'BANK_SYNC') AND NOT EXISTS (SELECT 1 FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = 'CreditCardImportProvider' AND e.enumlabel = 'MEUPLUGGY') AS result` }],
       }),
     ];
   }
