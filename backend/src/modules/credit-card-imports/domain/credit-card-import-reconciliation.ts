@@ -62,6 +62,23 @@ export function matchesExistingCreditPurchase(
 	);
 }
 
+/** Marketplaces and payment processors name many unrelated merchants, so they never identify one. */
+const genericMerchantTokens = [
+	"google",
+	"store",
+	"parcela",
+	"parcelamento",
+	"compra",
+	"mercado",
+	"mercadolivre",
+	"mercadopago",
+	"pagseguro",
+	"paypal",
+	"picpay",
+];
+/** A refinanced total may add interest but never changes by an order of magnitude. */
+const refinancingTotalRatio = { max: 2, min: 0.9 };
+
 /** A changed plan can include interest; merchant similarity only suggests explicit review. */
 export function isPotentialPurchaseRefinancing(
 	item: ImportedPurchaseShape,
@@ -73,11 +90,7 @@ export function isPotentialPurchaseRefinancing(
 			.replace(/\p{M}/gu, "")
 			.toLocaleLowerCase("pt-BR")
 			.split(/[^a-z\d]+/u)
-			.filter(
-				token =>
-					token.length >= 5 &&
-					!["google", "store", "parcela", "parcelamento", "compra"].includes(token),
-			);
+			.filter(token => token.length >= 5 && !genericMerchantTokens.includes(token));
 	const importedTokens = merchantTokens(item.description, item.storeName);
 	const existingTokens = merchantTokens(candidate.description, candidate.storeName);
 	return (
@@ -85,6 +98,8 @@ export function isPotentialPurchaseRefinancing(
 		item.installments !== candidate.installments &&
 		Number(item.installmentAmount) > 0 &&
 		Number(candidate.totalAmount) > 0 &&
+		Number(item.totalAmount) / Number(candidate.totalAmount) >= refinancingTotalRatio.min &&
+		Number(item.totalAmount) / Number(candidate.totalAmount) <= refinancingTotalRatio.max &&
 		dateKey(candidate.purchaseDate) === dateKey(item.purchaseDate) &&
 		importedTokens.some(token =>
 			existingTokens.some(

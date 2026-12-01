@@ -192,6 +192,18 @@ describe("isPotentialPurchaseRefinancing", () => {
 		expect(isPotentialPurchaseRefinancing({ ...newPlan, description: "GOOGLE Youtube" }, source)).toBe(
 			false,
 		);
+		expect(
+			isPotentialPurchaseRefinancing(
+				{ ...newPlan, description: "MERCADOPAGO*AZ", installmentAmount: 17.49, totalAmount: 174.9 },
+				{
+					...source,
+					description: "Base de silicone Gocase",
+					storeName: "Mercado Livre",
+					totalAmount: 50.16,
+				},
+			),
+		).toBe(false);
+		expect(isPotentialPurchaseRefinancing({ ...newPlan, totalAmount: 799.68 }, source)).toBe(false);
 		expect(isPotentialPurchaseRefinancing({ ...newPlan, installmentAmount: -16.66 }, source)).toBe(false);
 		expect(isPotentialPurchaseRefinancing({ ...newPlan, installments: 1 }, source)).toBe(false);
 		expect(isPotentialPurchaseRefinancing({ ...newPlan, purchaseDate: "2026-01-19" }, source)).toBe(
