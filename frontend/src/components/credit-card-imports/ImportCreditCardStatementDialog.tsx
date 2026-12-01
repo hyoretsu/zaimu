@@ -128,7 +128,7 @@ export function ImportCreditCardStatementDialog({
 			});
 			if (failures.length) {
 				showToast(
-					`${result.results.length - failures.length} arquivo(s) importado(s). Tente novamente apenas os arquivos com erro.`,
+					`${result.results.length - failures.length} arquivo(s) importado(s). Tente novamente apenas os arquivos com erro.${failures[0]?.error ? ` ${failures[0].fileName}: ${failures[0].error}` : ""}`,
 					"negative",
 				);
 				return;
