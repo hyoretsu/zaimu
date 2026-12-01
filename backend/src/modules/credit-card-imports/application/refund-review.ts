@@ -1,3 +1,4 @@
+import { anticipableInstallmentNumbers, anticipateBookInstallments } from "@zaimu/finance/credit-book";
 import { distributePurchaseCents } from "@zaimu/finance/credit-purchase";
 import { isImportedAnticipationDiscount } from "@zaimu/finance/credit-refund";
 import {
@@ -143,9 +144,24 @@ function applyReview(
 			]),
 		];
 	}
+	const creditDate = data.refundDate ?? new Date(item.purchaseDate).toISOString().slice(0, 10);
+	if (data.anticipate) {
+		const installmentNumbers = anticipableInstallmentNumbers(book, p.id, creditDate);
+		if (!installmentNumbers.length)
+			throw new HttpException("A compra não possui parcelas futuras para antecipar", 400);
+		const { refund } = anticipateBookInstallments(book, p.id, {
+			anticipationDate: creditDate,
+			discount: Math.abs(Number(item.installmentAmount)),
+			installmentNumbers,
+		});
+		if (!refund) throw new HttpException("Informe o crédito da antecipação", 400);
+		refund.externalId = item.externalId;
+		refund.time = item.time ?? refund.time;
+		return;
+	}
 	const refund = approveImportedRefund(book, p.id, {
 		amount: Math.abs(Number(item.installmentAmount)),
-		creditDate: data.refundDate ?? new Date(item.purchaseDate).toISOString().slice(0, 10),
+		creditDate,
 		externalId: item.externalId,
 		policy: isImportedAnticipationDiscount(withoutImportedAnticipation(item.description))
 			? "KEEP_INSTALLMENTS"

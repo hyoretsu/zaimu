@@ -814,6 +814,27 @@ export function removeBookRefund(
 	replayCreditBook(book);
 }
 
+/** Open installments of a purchase that still belong to a statement after the anticipation date. */
+export function anticipableInstallmentNumbers(
+	book: CreditBook,
+	purchaseId: string,
+	anticipationDate: string,
+) {
+	assertDateKey(anticipationDate);
+	const target = ensureBookStatement(book, anticipationDate);
+	const plan = creditBookPlan(book);
+	const statements = new Map(plan.statements.map(statement => [statement.id, statement]));
+	return plan.installments
+		.filter(
+			row =>
+				row.purchaseId === purchaseId &&
+				!row.isSettled &&
+				(statements.get(row.statementId)?.statementDate ?? "") > target.statementDate,
+		)
+		.map(row => row.number)
+		.toSorted((a, b) => a - b);
+}
+
 /**
  * Prepay open installments: they move to the statement of the anticipation date and the
  * optional discount is a partial credit on that same date that never cancels installments.

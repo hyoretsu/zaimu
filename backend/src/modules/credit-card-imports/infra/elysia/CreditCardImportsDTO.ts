@@ -40,6 +40,7 @@ export const CreditCardImportItemReconcileDTO = t.Object({
 });
 
 export const RefundImportReviewDTO = t.Object({
+	anticipate: t.Optional(t.Boolean()),
 	policy: t.Optional(t.Union([t.Literal("KEEP_INSTALLMENTS"), t.Literal("CANCEL_FUTURE_INSTALLMENTS")])),
 	purchase: t.Optional(
 		t.Object({
