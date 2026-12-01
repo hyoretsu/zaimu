@@ -56,6 +56,13 @@ describe("crypto assets", () => {
 		expect(formatAsset("0.00001234", "BTC", { locale: "pt-BR" })).toBe("0,00001234 BTC");
 		expect(formatAsset("1234.5", "USDC", { locale: "en-US" })).toBe("1,234.5 USDC");
 		expect(formatAsset("-0.002", "ETH", { locale: "pt-BR" })).toBe("-0,002 ETH");
+		expect(formatAsset("0.004448087974745693", "ETH", { locale: "pt-BR", maxFractionDigits: 6 })).toBe(
+			"0,004448 ETH",
+		);
+		expect(formatAsset("0.0000001", "ETH", { locale: "pt-BR", maxFractionDigits: 6 })).toBe(
+			"<0,000001 ETH",
+		);
+		expect(formatAsset("1.9999999", "ETH", { locale: "pt-BR", maxFractionDigits: 6 })).toBe("2 ETH");
 		expect(formatAsset(10, "BRL", { locale: "pt-BR" })).toContain("10,00");
 	});
 });
