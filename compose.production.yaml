@@ -1,4 +1,6 @@
-x-backend-image: &backend-image ${BACKEND_IMAGE:-ghcr.io/hyoretsu/zaimu_backend:latest}
+# IMAGE_TAG selects the release channel: `stable` (version tags, default) or `beta` (every main build).
+# Pin BACKEND_IMAGE / FRONTEND_IMAGE by digest for real deploys.
+x-backend-image: &backend-image ${BACKEND_IMAGE:-ghcr.io/hyoretsu/zaimu_backend:${IMAGE_TAG:-stable}}
 x-after-migrate: &after-migrate
   depends_on:
     migrate:
@@ -28,7 +30,7 @@ services:
       caddy.reverse_proxy: "{{upstreams 3333}}"
 
   frontend:
-    image: ghcr.io/hyoretsu/zaimu_frontend:latest
+    image: ${FRONTEND_IMAGE:-ghcr.io/hyoretsu/zaimu_frontend:${IMAGE_TAG:-stable}}
     env_file: .env
     networks:
       - postgres
