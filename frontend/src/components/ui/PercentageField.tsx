@@ -1,4 +1,4 @@
-import type { ChangeEvent } from "react";
+import { type ChangeEvent, useLayoutEffect, useRef } from "react";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { Input } from "./Input";
 import { Label } from "./Label";
@@ -37,6 +37,17 @@ export function PercentageField({
 	const [local, setLocal] = useDebouncedInput(value, onValueChange);
 	const display =
 		local === "" || Number.isNaN(Number(local)) ? "" : `${percentageFormat.format(Number(local))}%`;
+	const inputRef = useRef<HTMLInputElement>(null);
+	// Like the money field, digits always enter from the right: keep the caret after the "%".
+	useLayoutEffect(() => {
+		const input = inputRef.current;
+		if (input && document.activeElement === input) {
+			input.setSelectionRange(display.length, display.length);
+		}
+	}, [display]);
+	const moveCaretToEnd = (input: HTMLInputElement) => {
+		window.requestAnimationFrame(() => input.setSelectionRange(input.value.length, input.value.length));
+	};
 	const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
 		const raw = event.currentTarget.value;
 		const digits = raw.replace(/\D/g, "");
@@ -63,10 +74,13 @@ export function PercentageField({
 				name={id}
 				onBlur={() => onValueChange(local)}
 				onChange={handleChange}
+				onClick={event => moveCaretToEnd(event.currentTarget)}
+				onFocus={event => moveCaretToEnd(event.currentTarget)}
 				onKeyDown={event => {
 					if (event.key === "Enter") onValueChange(local);
 				}}
 				placeholder={placeholder}
+				ref={inputRef}
 				required={required}
 				type="text"
 				value={display}
