@@ -147,9 +147,10 @@ not prove that the backend rolled back the operation.
 ## Authentication screens
 
 `backend/src/modules/auth/otp.ts` configures one-time codes (stored hashed). Every
-plugin route the product does not offer stays in `disabledOtpPaths`. The e-mail
-verification sender must not be set in `auth.ts`: it would take precedence over the
-code sender.
+plugin route the product does not offer stays in `disabledOtpPaths`. Do not enable
+`overrideDefaultEmailVerification`: e-mail change uses the same sender and needs a
+link, because a code is never sent to an address no user owns yet.
+`verification-delivery.ts` decides between code and link.
 
 `frontend/src/routes/auth` has its own flat split-screen style, always on a black page, in `components/auth.css`
 (scoped to `.zauth`, unlayered). Its taller inputs and buttons are an intentional

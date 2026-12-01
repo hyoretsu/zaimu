@@ -159,8 +159,20 @@ export const sendEmail = async ({ actionLabel, code, details, preview, subject, 
 	});
 };
 
+export const verificationUrl = (token: string) =>
+	`${publicWebUrl()}/auth/verify-email?token=${encodeURIComponent(token)}`;
+
 export const resetPasswordUrl = (token: string) =>
 	`${publicWebUrl()}/auth/reset-password?token=${encodeURIComponent(token)}`;
+
+export const sendVerificationEmail = (email: string, token: string) =>
+	sendEmail({
+		actionLabel: "Confirmar e-mail",
+		preview: "Confirme seu e-mail para proteger seus dados financeiros.",
+		subject: "Confirme seu e-mail",
+		to: email,
+		url: verificationUrl(token),
+	});
 
 export const sendVerificationCodeEmail = (email: string, code: string) =>
 	sendEmail({

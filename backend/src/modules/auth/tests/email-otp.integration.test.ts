@@ -17,13 +17,14 @@ let transport: { mockRestore(): void };
 let client = 0;
 
 /** Every request comes from a different client, so the per-client rate limit does not mask the rules. */
-const post = (path: string, body: object) =>
+const post = (path: string, body: object, cookie?: string) =>
 	storage.mutate(() =>
 		auth.handler(
 			new Request(`http://127.0.0.1:3333/api/auth${path}`, {
 				body: JSON.stringify(body),
 				headers: {
 					"content-type": "application/json",
+					...(cookie ? { cookie } : {}),
 					origin: "http://127.0.0.1:5173",
 					"x-forwarded-for": `10.0.${Math.floor(++client / 250)}.${client % 250}`,
 				},
@@ -113,6 +114,18 @@ describe("autenticação por código", () => {
 		const response = await post("/email-otp/request-password-reset", { email: "ninguem@example.com" });
 		expect(response.status).toBe(200);
 		expect(sent).toHaveLength(count);
+	});
+
+	test("trocar o e-mail da conta envia um link ao endereço novo", async () => {
+		const signIn = await post("/sign-in/email", { email, password: nextPassword });
+		const cookie = signIn.headers
+			.getSetCookie()
+			.map(value => value.split(";")[0])
+			.join("; ");
+		const newEmail = "otp-novo@example.com";
+		expect((await post("/change-email", { newEmail }, cookie)).status).toBe(200);
+		expect(sent.at(-1)?.to).toBe(newEmail);
+		expect(sent.at(-1)?.text).toContain("/auth/verify-email?token=");
 	});
 
 	test("login sem senha e troca de e-mail por código ficam desativados", async () => {

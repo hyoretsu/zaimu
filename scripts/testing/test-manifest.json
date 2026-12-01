@@ -107,6 +107,7 @@
 		"backend/src/modules/accounts/infra/elysia/FinancialAccountYieldsController.test.ts",
 		"backend/src/modules/auth/email.test.ts",
 		"backend/src/modules/auth/password.test.ts",
+		"backend/src/modules/auth/verification-delivery.test.ts",
 		"backend/src/modules/tags/application/tag-text.test.ts",
 		"backend/src/modules/tags/infra/elysia/TagsDTO.test.ts",
 		"backend/src/modules/credit-card-imports/domain/affected-import-months.test.ts",

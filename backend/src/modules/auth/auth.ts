@@ -1,12 +1,17 @@
 import { betterAuth } from "better-auth/minimal";
-import { sendPasswordResetEmail } from "./email";
+import { sendPasswordResetEmail, sendVerificationEmail } from "./email";
 import { disabledOtpPaths, otpPlugin } from "./otp";
 import { hashPassword, verifyPassword } from "./password";
 import { prismaNextAdapter } from "./prisma-next-adapter";
 import { authSecondaryStorage } from "./secondary-storage";
+import { verificationDelivery } from "./verification-delivery";
 
 const publicWebUrl = (process.env.PUBLIC_WEB_URL ?? "http://localhost:5173").replace(/\/$/, "");
 const apiUrl = (process.env.BETTER_AUTH_URL ?? "http://localhost:3333").replace(/\/$/, "");
+
+const sendVerificationCode = async (email: string): Promise<void> => {
+	await auth.api.sendVerificationOTP({ body: { email, type: "email-verification" } });
+};
 
 export const auth = betterAuth({
 	account: { modelName: "AuthAccount" },
@@ -38,6 +43,10 @@ export const auth = betterAuth({
 		expiresIn: 60 * 60 * 24,
 		sendOnSignIn: true,
 		sendOnSignUp: true,
+		sendVerificationEmail: ({ token, user }, request) =>
+			verificationDelivery(request) === "link"
+				? sendVerificationEmail(user.email, token)
+				: sendVerificationCode(user.email),
 	},
 	plugins: [otpPlugin],
 	rateLimit: {

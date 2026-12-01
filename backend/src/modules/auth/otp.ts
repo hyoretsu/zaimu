@@ -19,8 +19,6 @@ export const otpPlugin = emailOTP({
 	disableSignUp: true,
 	expiresIn: OTP_EXPIRES_IN_SECONDS,
 	otpLength: 6,
-	// Sign-up and unverified sign-in send a code instead of a link. Links already sent stay valid.
-	overrideDefaultEmailVerification: true,
 	sendVerificationOTP: async ({ email, otp, type }) => {
 		if (type === "email-verification") await sendVerificationCodeEmail(email, otp);
 		else if (type === "forget-password") await sendPasswordResetCodeEmail(email, otp);
