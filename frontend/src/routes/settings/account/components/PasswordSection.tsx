@@ -1,8 +1,8 @@
 import { type SyntheticEvent, useState } from "react";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { authClient, getAuthErrorMessage } from "@/lib/auth-client";
-import { PasswordField } from "@/routes/auth/components";
 import { showToast } from "@/stores";
 import { AccountSection } from "./AccountSection";
 

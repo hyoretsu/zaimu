@@ -14,9 +14,9 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/Dialog";
+import { PasswordField } from "@/components/ui/PasswordField";
 import { authClient, getAuthErrorMessage } from "@/lib/auth-client";
 import { dataService } from "@/lib/dataService";
-import { PasswordField } from "@/routes/auth/components";
 import { showToast, useAuthStore } from "@/stores";
 import { AccountSection } from "./AccountSection";
 
