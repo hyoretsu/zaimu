@@ -497,7 +497,7 @@ export function CreateFinancialAccountDialog({
 									const nextOffered = offeredAccountTypes(
 										institutions.find(item => item.id === choice.institutionId),
 									);
-									if (!account && !nextOffered.includes(type)) {
+									if (!account && !cardOnly && !nextOffered.includes(type)) {
 										const fallback = types.find(
 											item =>
 												item.value !== "CREDIT_CARD" &&
@@ -506,7 +506,15 @@ export function CreateFinancialAccountDialog({
 										if (fallback) setType(fallback.value);
 									}
 								}}
-								options={institutionChoiceOptions(institutions)}
+								options={institutionChoiceOptions(
+									cardOnly
+										? institutions.filter(
+												item =>
+													item.id === institutionId ||
+													offeredAccountTypes(item).includes("CREDIT_CARD"),
+											)
+										: institutions,
+								)}
 								placeholder="Selecione uma instituição"
 								required
 								searchable
