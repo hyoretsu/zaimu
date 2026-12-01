@@ -394,7 +394,7 @@ export function RefundImportReviewDialog({
 											value: "CANCEL_FUTURE_INSTALLMENTS",
 										},
 										{
-											label: "Antecipar parcelas futuras e creditar o desconto",
+											label: "Antecipar parcelas futuras e lançar o reembolso",
 											value: "ANTICIPATE_INSTALLMENTS",
 										},
 									]}

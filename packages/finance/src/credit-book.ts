@@ -842,7 +842,13 @@ export function anticipableInstallmentNumbers(
 export function anticipateBookInstallments(
 	book: CreditBook,
 	purchaseId: string,
-	input: { anticipationDate: string; discount?: number; installmentNumbers: number[] },
+	input: {
+		anticipationDate: string;
+		/** Imported refunds may exceed the anticipated amount: only the purchase total limits them. */
+		allowCreditAboveAnticipated?: boolean;
+		discount?: number;
+		installmentNumbers: number[];
+	},
 ) {
 	const purchase = bookPurchase(book, purchaseId);
 	assertDateKey(input.anticipationDate);
@@ -868,7 +874,7 @@ export function anticipateBookInstallments(
 			throw new RangeError(`A parcela ${number} já pertence à fatura da antecipação ou a uma anterior`);
 	}
 	const anticipatedCents = sumCents(numbers.map(n => purchase.installmentAmountsCents[n - 1]!));
-	if (discountCents >= anticipatedCents)
+	if (!input.allowCreditAboveAnticipated && discountCents >= anticipatedCents)
 		throw new RangeError("O desconto deve ser menor que o valor antecipado");
 	// Later forecasts are anchored on explicit dates, so freeze the others before moving.
 	const dates = purchase.installmentAmountsCents.map((_, index) =>

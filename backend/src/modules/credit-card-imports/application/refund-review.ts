@@ -150,6 +150,7 @@ function applyReview(
 		if (!installmentNumbers.length)
 			throw new HttpException("A compra não possui parcelas futuras para antecipar", 400);
 		const { refund } = anticipateBookInstallments(book, p.id, {
+			allowCreditAboveAnticipated: true,
 			anticipationDate: creditDate,
 			discount: Math.abs(Number(item.installmentAmount)),
 			installmentNumbers,
