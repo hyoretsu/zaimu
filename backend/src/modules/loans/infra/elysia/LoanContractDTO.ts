@@ -24,6 +24,7 @@ export const LoanContractTermsDTO = t.Object({
 		{ maxItems: 100 },
 	),
 	currency: t.String({ maxLength: 3, minLength: 3 }),
+	dayCount: t.Optional(t.Union([t.Literal("MONTHLY"), t.Literal("ACTUAL_30")])),
 	discount: t.Union([t.Literal("PRESENT_VALUE"), t.Literal("NO_DISCOUNT")]),
 	firstDueDate: DateOnly,
 	graceInterest: t.Union([t.Literal("PAY"), t.Literal("CAPITALIZE")]),
@@ -39,6 +40,7 @@ export const LoanContractTermsDTO = t.Object({
 	rate: FinancialRateRuleDTO,
 	startDate: DateOnly,
 	totalInstallments: t.Integer({ maximum: 1200, minimum: 1 }),
+	workingDueDate: t.Optional(t.Boolean()),
 });
 export type LoanContractTermsDTO = typeof LoanContractTermsDTO.static;
 const InstallmentDTO = t.Object({

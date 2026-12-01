@@ -3,6 +3,7 @@ import type { LoanContractTerms } from "@zaimu/finance/loan-contract";
 import { LuPlus } from "react-icons/lu";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
@@ -63,6 +64,26 @@ export function LoanContractFields({
 					required
 					value={value.amortization}
 				/>
+			</FormFieldRow>
+			<FormFieldRow>
+				<CustomSelect
+					label="Contagem dos juros"
+					onValueChange={v => set("dayCount", v as NonNullable<LoanContractTerms["dayCount"]>)}
+					options={[
+						{ label: "Mensal (meses cheios)", value: "MONTHLY" },
+						{ label: "Dias corridos (dias ÷ 30)", value: "ACTUAL_30" },
+					]}
+					placeholder="Ex: Mensal"
+					value={value.dayCount ?? "MONTHLY"}
+				/>
+				<CheckboxField
+					checkboxProps={{
+						checked: value.workingDueDate ?? false,
+						onCheckedChange: checked => set("workingDueDate", checked === true),
+					}}
+				>
+					Vencimento em fim de semana vai para a segunda
+				</CheckboxField>
 			</FormFieldRow>
 			<FormFieldRow>
 				<DateField
