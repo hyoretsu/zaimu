@@ -1,5 +1,7 @@
 import type { LoanContractBook } from "@zaimu/finance/loan-contract";
+import { deleteCreatorDebtEventForTransaction } from "~/modules/debts/application/debt-ledger";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
+import { replaceEntityTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
 import { queryRaw } from "~/shared/infra/sql";
 import { loadLoanBook } from "./loan-contracts";
@@ -24,8 +26,8 @@ async function loanChain(userId: string, loanId: string) {
 
 /**
  * Deletes a loan with its whole renegotiation/portability chain: contract, installments, history,
- * recurrence link and the managed debt event. Payment and credit transactions already posted to
- * accounts are ordinary movements and stay; receipts that debited an account directly stop doing so,
+ * recurrence link, the managed debt event and the disbursement credit the contract owns. Payment
+ * transactions already posted to accounts are ordinary movements and stay; receipts that debited an account directly stop doing so,
  * so the affected account yields are recalculated.
  */
 export async function deleteLoan(userId: string, loanId: string): Promise<{ deleted: string[] }> {
@@ -36,6 +38,27 @@ export async function deleteLoan(userId: string, loanId: string): Promise<{ dele
 		`DELETE FROM "DebtEvent" WHERE "id" IN (SELECT "debtEventId" FROM "Loan" WHERE "id"=ANY($1::text[]) AND "userId"=$2 AND "debtEventId" IS NOT NULL)`,
 		[ids, userId],
 	);
+	for (const book of chain) {
+		const transactionId = book.disbursementTransactionId;
+		if (!transactionId) continue;
+		await replaceEntityTags({
+			entityIds: [transactionId],
+			entityType: tagEntityType.transaction,
+			tags: [],
+			userId,
+		});
+		await deleteCreatorDebtEventForTransaction(transactionId, userId);
+		const [credit] = await queryRaw<{ destinationFinancialAccountId: string | null; date: Date }>(
+			'DELETE FROM "Transaction" WHERE "id"=$1 AND "userId"=$2 RETURNING "destinationFinancialAccountId","date"',
+			[transactionId, userId],
+		);
+		if (credit?.destinationFinancialAccountId)
+			await enqueueAccountYieldRecalculation(
+				credit.destinationFinancialAccountId,
+				new Date(credit.date),
+				`loan-delete:${book.loanId}`,
+			);
+	}
 	await queryRaw('DELETE FROM "Loan" WHERE "id"=ANY($1::text[]) AND "userId"=$2', [ids, userId]);
 	for (const book of chain) {
 		const startDate = book.versions[0]?.terms.startDate;
