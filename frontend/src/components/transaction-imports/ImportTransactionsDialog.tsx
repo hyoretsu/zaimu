@@ -44,6 +44,7 @@ export function ImportTransactionsDialog({
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [files, setFiles] = useState<File[]>([]);
+	const [fileErrors, setFileErrors] = useState<ReadonlyMap<File, string>>(new Map());
 	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [financialAccountId, setFinancialAccountId] = useState(defaultFinancialAccountId ?? "");
 	const [institutionId, setInstitutionId] = useState(defaultInstitutionId ?? "");
@@ -60,6 +61,7 @@ export function ImportTransactionsDialog({
 	useEffect(() => {
 		if (!open) return;
 		setFiles([]);
+		setFileErrors(new Map());
 		setFinancialAccountId(defaultFinancialAccountId ?? "");
 		setInstitutionId(defaultInstitutionId ?? "");
 	}, [defaultFinancialAccountId, defaultInstitutionId, open]);
@@ -116,6 +118,14 @@ export function ImportTransactionsDialog({
 		},
 		onSuccess: async (result, variables) => {
 			const failures = result.results.filter(item => !item.success);
+			setFileErrors(
+				new Map(
+					failures.flatMap(item => {
+						const file = variables.files[item.index];
+						return file && item.error ? [[file, item.error] as const] : [];
+					}),
+				),
+			);
 			setFiles(
 				variables.files.filter((file, index) =>
 					failures.some(item => item.index === index && item.fileName === file.name),
@@ -127,7 +137,7 @@ export function ImportTransactionsDialog({
 			});
 			if (failures.length) {
 				showToast(
-					`${result.results.length - failures.length} arquivo(s) importado(s). Tente novamente apenas os arquivos com erro.`,
+					`${result.results.length - failures.length} arquivo(s) importado(s), ${failures.length} com erro. Veja o motivo em cada arquivo da lista.`,
 					"negative",
 				);
 				return;
@@ -232,6 +242,7 @@ export function ImportTransactionsDialog({
 						)}
 						<StatementFilePicker
 							disabled={createImport.isPending}
+							errors={fileErrors}
 							files={files}
 							onFilesChange={value => {
 								setFiles(value);

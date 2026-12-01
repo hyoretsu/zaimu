@@ -11,7 +11,10 @@ export function StatementFilePicker({
 	label = "Extrato em PDF",
 	onFilesChange,
 	disabled = false,
+	errors,
 }: {
+	/** Why each file failed its last import, shown under the file. */
+	errors?: ReadonlyMap<File, string>;
 	files: File[];
 	inputId?: string;
 	label?: string;
@@ -70,17 +73,26 @@ export function StatementFilePicker({
 			</Label>
 			<ul className="grid gap-1">
 				{files.map((file, index) => (
-					<li className="flex min-w-0 items-center gap-2" key={`${file.name}-${index}`}>
-						<span className="min-w-0 flex-1 truncate">{file.name}</span>
-						<Button
-							aria-label={`Remover ${file.name}`}
-							disabled={disabled}
-							onClick={() => onFilesChange(files.filter((_, position) => position !== index))}
-							type="button"
-							variant="ghost"
-						>
-							Remover
-						</Button>
+					<li className="grid min-w-0 gap-1" key={`${file.name}-${index}`}>
+						<div className="flex min-w-0 items-center gap-2">
+							<span className="min-w-0 flex-1 truncate">{file.name}</span>
+							<Button
+								aria-label={`Remover ${file.name}`}
+								disabled={disabled}
+								onClick={() =>
+									onFilesChange(files.filter((_, position) => position !== index))
+								}
+								type="button"
+								variant="ghost"
+							>
+								Remover
+							</Button>
+						</div>
+						{errors?.get(file) && (
+							<p className="text-destructive text-xs" role="alert">
+								{errors.get(file)}
+							</p>
+						)}
 					</li>
 				))}
 			</ul>

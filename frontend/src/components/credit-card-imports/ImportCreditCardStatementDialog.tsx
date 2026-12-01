@@ -55,6 +55,7 @@ export function ImportCreditCardStatementDialog({
 		queryKey: [...queryKeys.creditCardStatements.list(identity!, creditCardId), "import-target"],
 	});
 	const [files, setFiles] = useState<File[]>([]);
+	const [fileErrors, setFileErrors] = useState<ReadonlyMap<File, string>>(new Map());
 	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [password, setPassword] = useState("");
 	const [pickedInstitutionId, setInstitutionId] = useState("");
@@ -89,6 +90,7 @@ export function ImportCreditCardStatementDialog({
 		setCreditCardId(defaultCardId ?? "");
 		setStatementId("new");
 		setFiles([]);
+		setFileErrors(new Map());
 		setPassword("");
 		setInstitutionId("");
 	}, [defaultCardId, open]);
@@ -117,6 +119,14 @@ export function ImportCreditCardStatementDialog({
 		onError: error => showToast(error.message, "negative"),
 		onSuccess: async result => {
 			const failures = result.results.filter(item => !item.success);
+			setFileErrors(
+				new Map(
+					failures.flatMap(item => {
+						const file = files[item.index];
+						return file && item.error ? [[file, item.error] as const] : [];
+					}),
+				),
+			);
 			setFiles(current =>
 				current.filter((file, index) =>
 					failures.some(item => item.index === index && item.fileName === file.name),
@@ -128,7 +138,7 @@ export function ImportCreditCardStatementDialog({
 			});
 			if (failures.length) {
 				showToast(
-					`${result.results.length - failures.length} arquivo(s) importado(s). Tente novamente apenas os arquivos com erro.${failures[0]?.error ? ` ${failures[0].fileName}: ${failures[0].error}` : ""}`,
+					`${result.results.length - failures.length} arquivo(s) importado(s), ${failures.length} com erro. Veja o motivo em cada arquivo da lista.`,
 					"negative",
 				);
 				return;
@@ -234,6 +244,7 @@ export function ImportCreditCardStatementDialog({
 						)}
 						<StatementFilePicker
 							disabled={createImport.isPending}
+							errors={fileErrors}
 							files={files}
 							inputId="credit-card-import-file"
 							label="Fatura em PDF"
