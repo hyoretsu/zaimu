@@ -173,20 +173,42 @@ export function decodeMercadoPagoText(garbledText: string, ocrText: string) {
 		.join("\n");
 }
 
-/** Decodes a corrupted statement and accepts it only if its purchases add up to the printed total. */
+const cardSectionStart = /Cartão\s+(?:Visa|Mastercard)/iu;
+const cardSectionEnd = /Parcele a fatura/iu;
+const cardRow = /^\d{2}\/\d{2}\s+(.+?)\s+R\$ ([\d.]+,\d{2})$/gmu;
+
+const cents = (amount: string) => Math.round(statementMoney(amount) * 100);
+
+/** Sum of the purchases listed under the cards, the figure the statement prints as each card's "Total". */
+function cardPurchasesCents(decoded: string) {
+	const start = decoded.search(cardSectionStart);
+	if (start < 0) return undefined;
+	const end = decoded.search(cardSectionEnd);
+	const section = decoded.slice(start, end < start ? undefined : end);
+	return [...section.matchAll(cardRow)]
+		.filter(match => !/^pagamento\b/iu.test(match[1]!))
+		.reduce((sum, match) => sum + cents(match[2]!), 0);
+}
+
+/**
+ * Decodes a corrupted statement and accepts it only if the decoded card purchases add up to a total the
+ * statement prints. The first "Total" is the amount to pay (after payments and credits), the one under the
+ * cards is the purchases' own sum; either proves every decoded digit. Installments the parser later groups
+ * (anticipated ones) do not reduce this sum, so the check runs on the decoded rows, not on the grouped result.
+ */
 export function parseCorruptedMercadoPagoStatement(
 	garbledText: string,
 	ocrText: string,
 ): ParsedCreditCardStatement {
 	const decoded = decodeMercadoPagoText(garbledText, ocrText);
-	const total = decoded.match(totalLine)?.[1];
-	if (!total) throw new StatementParseError("O PDF tem texto corrompido e o total da fatura não foi lido");
-	const statement = parseCreditCardStatementText(decoded, "MERCADO_PAGO");
-	const cents = statement.purchases.reduce(
-		(sum, purchase) => sum + Math.round(purchase.installmentAmount * 100),
-		0,
+	const printedTotals = [...decoded.matchAll(/^Total R\$ ([\d.]+,\d{2})$/gmu)].map(match =>
+		cents(match[1]!),
 	);
-	if (cents !== Math.round(statementMoney(total) * 100))
+	if (!printedTotals.length)
+		throw new StatementParseError("O PDF tem texto corrompido e o total da fatura não foi lido");
+	const statement = parseCreditCardStatementText(decoded, "MERCADO_PAGO");
+	const purchases = cardPurchasesCents(decoded);
+	if (purchases === undefined || !printedTotals.includes(purchases))
 		throw new StatementParseError(
 			"O PDF tem texto corrompido e as compras decodificadas não batem com o total da fatura",
 		);

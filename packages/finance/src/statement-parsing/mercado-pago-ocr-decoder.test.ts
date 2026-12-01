@@ -107,6 +107,34 @@ describe("Mercado Pago PDFs with a broken character map", () => {
 		expect(statement.purchases).toHaveLength(plainRows.length);
 	});
 
+	test("accepts a statement whose first total is the amount to pay after a payment", () => {
+		const payment = "16/01 Pagamento da fatura de janeiro/2025 R$ 110,69";
+		const topTotal = "Total R$ 600,00";
+		const garbled = [
+			"Total a pagar",
+			garbleRow(topTotal),
+			...header.slice(0, 3),
+			garbleRow(payment),
+			header[3]!,
+			...plainRows.map(garbleRow),
+			garbleRow(support),
+			garbleRow(total),
+		];
+		const ocr = [
+			"Total a pagar",
+			topTotal,
+			...header.slice(0, 3),
+			payment,
+			header[3]!,
+			...plainRows,
+			support,
+			total,
+		];
+		expect(parseCorruptedMercadoPagoStatement(garbled.join("\n"), ocr.join("\n")).purchases).toHaveLength(
+			plainRows.length,
+		);
+	});
+
 	test("leaves correctly extracted statements alone", () => {
 		expect(hasGarbledStatementRows([...header, ...plainRows, total].join("\n"))).toBe(false);
 	});
