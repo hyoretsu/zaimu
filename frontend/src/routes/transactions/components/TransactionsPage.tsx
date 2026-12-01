@@ -6,7 +6,6 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
-import { HiPlus } from "react-icons/hi2";
 import { LuArrowLeftRight, LuEye, LuFileUp } from "react-icons/lu";
 import { PendingNotices } from "@/components/pending-notices";
 import {
@@ -15,7 +14,7 @@ import {
 	TransferSuggestionsDialog,
 } from "@/components/transaction-imports";
 import { TransferSuggestionDecisionDialog } from "@/components/transaction-imports/TransferSuggestionDecisionDialog";
-import { CreateTransactionDialog, EditTransactionDialog, TransactionsList } from "@/components/transactions";
+import { EditTransactionDialog, TransactionsList } from "@/components/transactions";
 import { ActionNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -27,6 +26,7 @@ import { formatLocalTime } from "@/lib/date";
 import type { FinancialAccountYieldEntry } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { EditFinancialAccountYieldDialog } from "@/routes/accounts/components/EditFinancialAccountYieldDialog";
+import { DashboardQuickActions } from "@/routes/components/DashboardQuickActions";
 import { EditCreditPurchaseDialog } from "@/routes/credit-cards/components/EditCreditPurchaseDialog";
 import { RefundCreditPurchaseDialog } from "@/routes/credit-cards/components/RefundCreditPurchaseDialog";
 import {
@@ -69,7 +69,6 @@ function getInitialTransactionsPage(filters: TransactionFiltersValue): Transacti
 }
 
 export function TransactionsPage() {
-	const [isModalOpen, setIsModalOpen] = useState(false);
 	const [isImportOpen, setIsImportOpen] = useState(false);
 	const [reviewingImportId, setReviewingImportId] = useState<string | null>(null);
 	const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null);
@@ -381,19 +380,22 @@ export function TransactionsPage() {
 
 	return (
 		<PageContainer className="space-y-6">
-			<PageHeader
-				actions={[
-					{
-						icon: HiPlus,
-						label: "Adicionar",
-						onClick: () => setIsModalOpen(true),
-						variant: "default",
-					},
-					{ icon: LuFileUp, label: "Importar extrato", onClick: () => setIsImportOpen(true) },
-				]}
-				description="Acompanhe entradas, saídas, transferências e rendimentos."
-				title="Transações"
-			/>
+			<DashboardQuickActions>
+				{actions => (
+					<PageHeader
+						actions={[
+							...actions,
+							{
+								icon: LuFileUp,
+								label: "Importar extrato",
+								onClick: () => setIsImportOpen(true),
+							},
+						]}
+						description="Acompanhe entradas, saídas, transferências e rendimentos."
+						title="Transações"
+					/>
+				)}
+			</DashboardQuickActions>
 			<PendingNotices onReviewTransactionImport={setReviewingImportId} paymentSuggestions />
 			{!transferSuggestionsQuery.isPending && visibleTransferSuggestions.length > 0 ? (
 				<ActionNotice
@@ -498,7 +500,6 @@ export function TransactionsPage() {
 				yieldEntries={yieldEntries}
 			/>
 
-			<CreateTransactionDialog onOpenChange={setIsModalOpen} open={isModalOpen} />
 			<EditFinancialAccountYieldDialog
 				entry={editingYield}
 				onOpenChange={open => !open && setEditingYield(null)}
