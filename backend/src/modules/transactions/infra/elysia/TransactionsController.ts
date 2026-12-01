@@ -176,6 +176,33 @@ async function assertVisible(view: ViewContext, table: "FinancialAccount" | "Tra
 		throw new HttpException("Recurso não encontrado", 404);
 }
 
+async function isLoanDisbursement(transactionId: string) {
+	const [row] = await queryRaw<{ id: string }>(
+		`SELECT "id" FROM "Loan" WHERE "contractBook"->>'disbursementTransactionId'=$1 LIMIT 1`,
+		[transactionId],
+	);
+	return Boolean(row);
+}
+
+/** Fields of a loan's disbursement credit that the contract owns. */
+const loanControlledFields = [
+	"amount",
+	"bookingCurrency",
+	"currency",
+	"date",
+	"debtSplit",
+	"destinationAmount",
+	"destinationCurrency",
+	"destinationFinancialAccountId",
+	"fees",
+	"feeAmount",
+	"feeDescription",
+	"originFinancialAccountId",
+	"paymentAmount",
+	"paymentCreditCardId",
+	"type",
+] as const;
+
 async function refreshCardPayments(cardIds: string[]) {
 	await withTransaction(transaction => recalculateStatementPayments(transaction, cardIds));
 }
@@ -968,6 +995,14 @@ export const TransactionsController = new Elysia({
 				actor,
 				"Transação não encontrada",
 			);
+			if (await isLoanDisbursement(params.id)) {
+				const locked = loanControlledFields.filter(field => body[field] !== undefined);
+				if (locked.length)
+					throw new HttpException(
+						"O crédito de empréstimo é controlado pelo contrato e não pode ser alterado aqui",
+						409,
+					);
+			}
 			if (userId !== actor && body.matchDebtEventId)
 				throw new HttpException("Conciliações de dívida só podem ser feitas pelo dono", 403);
 			const inputTags = body.tags !== undefined ? normalizeTags(body.tags) : undefined;
@@ -1369,6 +1404,11 @@ export const TransactionsController = new Elysia({
 			if (!existing) {
 				throw new HttpException("Transaction not found", 404);
 			}
+			if (await isLoanDisbursement(params.id))
+				throw new HttpException(
+					"O crédito de empréstimo é controlado pelo contrato e não pode ser excluído",
+					409,
+				);
 
 			await replaceEntityTags({
 				entityIds: [params.id],
