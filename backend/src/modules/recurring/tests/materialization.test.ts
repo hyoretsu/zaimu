@@ -13,6 +13,9 @@ describe("atomic recurrence processing", () => {
 	beforeAll(async () => {
 		process.env.DATABASE_URL = url;
 		await client.connect();
+		await client.query(
+			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('BRL','FIAT','Brazilian real',2),('USD','FIAT','US dollar',2),('EUR','FIAT','Euro',2) ON CONFLICT DO NOTHING`,
+		);
 
 		await client.query(
 			`INSERT INTO "user" ("id","email","name") VALUES ('owner','owner@example.test','Owner'); WITH inserted_accounts AS (INSERT INTO "FinancialAccount" ("id","userId","name","type") VALUES ('a','owner','A','CHECKING'),('b','owner','B','SAVINGS'),('c','owner','Card','CREDIT_CARD') RETURNING "id") INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ('a','BRL',0),('b','BRL',0),('c','BRL',0); INSERT INTO "CreditCard" ("id","financialAccountId","creditLimit","statementDay","dueDay") VALUES ('card','c',1000,15,25);`,
@@ -179,9 +182,10 @@ describe("atomic recurrence processing", () => {
 		expect(await service.materializeRecurrence("owner", r.id)).toBe(0);
 		await service.saveRecurrence("owner", { amount: 25, isActive: true }, r.id);
 		expect(await service.materializeRecurrence("owner", r.id)).toBe(0);
+		// Income occurrences are standalone records, so they are found by what they copied from the recurrence.
 		expect(
 			(
-				await client.query('SELECT "amount" FROM "Transaction" WHERE "recurrenceId"=$1', [r.id])
+				await client.query('SELECT "amount" FROM "Transaction" WHERE "description"=$1', ["Catch up"])
 			).rows.map(row => Number(row.amount)),
 		).toEqual([20, 20, 20, 20]);
 		await expect(
@@ -244,8 +248,8 @@ describe("atomic recurrence processing", () => {
 		expect(
 			(
 				await client.query(
-					'SELECT * FROM "DebtSplitParticipant" p JOIN "DebtSplit" s ON s."id"=p."debtSplitId" JOIN "Transaction" t ON t."id"=s."transactionId" WHERE t."recurrenceId"=$1',
-					[receipt.id],
+					'SELECT * FROM "DebtSplitParticipant" p JOIN "DebtSplit" s ON s."id"=p."debtSplitId" JOIN "Transaction" t ON t."id"=s."transactionId" WHERE t."description"=$1',
+					["Debt receipt"],
 				)
 			).rows[0].debtPersonId,
 		).toBe("person");

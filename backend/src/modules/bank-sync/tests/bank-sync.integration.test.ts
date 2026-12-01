@@ -108,6 +108,9 @@ describe("bank sync local integration", () => {
 		({ processRecord } = await import("../application/process-record"));
 		({ startSync } = await import("../application/sync"));
 		({ disconnect } = await import("../application/configuration"));
+		await sql.executeRaw(
+			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('BRL','FIAT','Brazilian real',2),('USD','FIAT','US dollar',2),('EUR','FIAT','Euro',2) ON CONFLICT DO NOTHING`,
+		);
 		await sql.executeRaw(`INSERT INTO "user" ("id","email","name") VALUES ('owner','owner@example.test','Owner'),('other','other@example.test','Other');
    WITH inserted_accounts AS (INSERT INTO "FinancialAccount" ("id","userId","type") VALUES ('account','owner','CHECKING'),('other-account','other','CHECKING') RETURNING "id") INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ('account','BRL',0),('other-account','BRL',0);
    INSERT INTO "BankSyncConfig" ("userId") VALUES ('owner'),('other');

@@ -17,7 +17,10 @@ async function fixture(run: (client: Client) => Promise<void>) {
 	await client.connect();
 	try {
 		await client.query("BEGIN");
-		await installContractFixture(client, contract);
+		// The current ledger queries compare against a type added after this snapshot.
+		const snapshot = structuredClone(contract);
+		snapshot.storage.namespaces.public.entries.native_enum.FinancialAccountType.members.push("CRYPTO");
+		await installContractFixture(client, snapshot);
 		await client.query(`
 INSERT INTO "user" ("id","email","name") VALUES ('owner','owner@example.test','Owner'),('other','other@example.test','Other');
 INSERT INTO "FinancialAccount" ("id","userId","name","currency","balance","type") VALUES
@@ -41,6 +44,17 @@ INSERT INTO "LoanPayment" ("id","loanId","financialAccountId","currency","princi
 		await client.query("ROLLBACK");
 		await client.end();
 	}
+}
+
+/** The ledger queries are current; add what migrations after the wallet cutover introduced for them to read. */
+async function migrateToCurrentLedger(client: Client) {
+	await client.query(cutover);
+	await client.query(`
+ALTER TABLE "Transaction" ADD COLUMN "originNetworkId" varchar(36), ADD COLUMN "destinationNetworkId" varchar(36);
+ALTER TABLE "BalanceAdjustment" ADD COLUMN "networkId" varchar(36);
+CREATE TABLE "CryptoAccountHolding" ("financialAccountId" varchar(36),"assetCode" varchar(12),"networkId" varchar(36));
+ALTER TABLE "LoanPayment" ADD COLUMN "transactionId" varchar(36);
+`);
 }
 
 describe("multi-asset wallet migration and ledger", () => {
@@ -96,7 +110,7 @@ describe("multi-asset wallet migration and ledger", () => {
 		"keeps original, booked, card-payment and destination values in their own denominations",
 		() =>
 			fixture(async client => {
-				await client.query(cutover);
+				await migrateToCurrentLedger(client);
 				await client.query(
 					`INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode") VALUES ('reward','USD')`,
 				);
@@ -117,7 +131,7 @@ describe("multi-asset wallet migration and ledger", () => {
 		"preserves 18-place quantities, gas and independent checkpoints",
 		() =>
 			fixture(async client => {
-				await client.query(cutover);
+				await migrateToCurrentLedger(client);
 				await client.query(`
 INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('ETH','CRYPTO','Ether',18),('USDC','CRYPTO','USD Coin',6);
 INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode") VALUES ('a','ETH'),('a','USDC');
@@ -154,7 +168,7 @@ INSERT INTO "Transaction" ("id","userId","type","amount","currency","bookingCurr
 		"fiat yield replay preserves side identity for swaps, zero and signed historical values",
 		() =>
 			fixture(async client => {
-				await client.query(cutover);
+				await migrateToCurrentLedger(client);
 				await client.query(`INSERT INTO "Transaction" ("id","userId","type","amount","currency","bookingCurrency","destinationAmount","destinationCurrency","originFinancialAccountId","destinationFinancialAccountId","date") VALUES
  ('swap','owner','TRANSFER',2,'USD','USD',10,'BRL','a','a','2026-01-04'),
  ('signed','owner','TRANSFER',-3,'BRL','BRL',-0.6,'USD','a','a','2026-01-04'),
@@ -164,7 +178,11 @@ INSERT INTO "Transaction" ("id","userId","type","amount","currency","bookingCurr
 					destinationFinancialAccountId: "a",
 					originFinancialAccountId: null,
 				});
-				expect(rows.some(row => row.id === "swap:ORIGIN:a")).toBe(false);
+				// Every fiat holding earns yield, so the USD side of the swap is a movement of its own.
+				expect(rows.find(row => row.id === "swap:ORIGIN:a")).toMatchObject({
+					assetCode: "USD",
+					originFinancialAccountId: "a",
+				});
 				expect(rows.find(row => row.id === "signed:ORIGIN:a")).toMatchObject({
 					destinationFinancialAccountId: null,
 					originFinancialAccountId: "a",
@@ -183,7 +201,7 @@ INSERT INTO "Transaction" ("id","userId","type","amount","currency","bookingCurr
 		"cashback accrues only on complete snapshot periods and resumes after checkpoints",
 		() =>
 			fixture(async client => {
-				await client.query(cutover);
+				await migrateToCurrentLedger(client);
 				await client.query(`
 DELETE FROM "DetachedRewardCredit";
 UPDATE "RewardsAccount" SET "initialBalance"=0 WHERE "financialAccountId"='reward';
@@ -226,7 +244,7 @@ INSERT INTO "BalanceAdjustment" (id,"userId","financialAccountId","assetCode",ba
 		"crypto cashback refunds conserve minimal units cumulatively and checkpoints stay asset-local",
 		() =>
 			fixture(async client => {
-				await client.query(cutover);
+				await migrateToCurrentLedger(client);
 				await client.query(`
 INSERT INTO "Asset" (code,kind,name,decimals) VALUES ('ETH','CRYPTO','Ether',18);
 INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode") VALUES ('reward','ETH');
@@ -266,7 +284,7 @@ INSERT INTO "BalanceAdjustment" (id,"userId","financialAccountId","assetCode",ba
 		() =>
 			fixture(async client => {
 				await client.query("SAVEPOINT before_cutover");
-				await client.query(cutover);
+				await migrateToCurrentLedger(client);
 				await expect(client.query("SELECT 1/0")).rejects.toThrow("division by zero");
 				await client.query("ROLLBACK TO SAVEPOINT before_cutover");
 				expect(
