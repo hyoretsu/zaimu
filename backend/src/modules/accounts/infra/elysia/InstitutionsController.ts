@@ -590,10 +590,7 @@ export const InstitutionsController = new Elysia({ prefix: "/financial-instituti
 	.post(
 		"/notifications/read-all",
 		async ({ request }) => {
-			await queryRaw(
-				`UPDATE "AppNotification" SET "readAt"=NOW() WHERE "userId"=$1 AND "readAt" IS NULL`,
-				[await requireUserId(request)],
-			);
+			await queryRaw(`DELETE FROM "AppNotification" WHERE "userId"=$1`, [await requireUserId(request)]);
 			return { success: true };
 		},
 		{
@@ -604,7 +601,7 @@ export const InstitutionsController = new Elysia({ prefix: "/financial-instituti
 	.post(
 		"/notifications/:id/read",
 		async ({ params, request }) => {
-			await queryRaw(`UPDATE "AppNotification" SET "readAt"=NOW() WHERE "id"=$1 AND "userId"=$2`, [
+			await queryRaw(`DELETE FROM "AppNotification" WHERE "id"=$1 AND "userId"=$2`, [
 				params.id,
 				await requireUserId(request),
 			]);
