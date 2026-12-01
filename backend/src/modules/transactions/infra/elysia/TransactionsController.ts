@@ -231,8 +231,7 @@ export const TransactionsController = new Elysia({
 				requireEditableOwner("Transaction", params.id, actor, "Transação não encontrada"),
 				requireEditableOwner("Transaction", params.counterpartId, actor, "Transação não encontrada"),
 			]);
-			if (ownerId !== counterpartOwnerId)
-				throw new HttpException("Sugestão de transferência não encontrada", 404);
+			const crossOwner = ownerId !== counterpartOwnerId;
 			const transactions = await queryRows(
 				db.sql.public.Transaction.select(...transactionColumns)
 					.where((fields, functions) => functions.in(fields.id, [params.id, params.counterpartId]))
@@ -267,48 +266,78 @@ export const TransactionsController = new Elysia({
 			);
 			const retained = left.createdAt <= right.createdAt ? left : right;
 			const removed = retained.id === left.id ? right : left;
-			await withTransaction(async transaction => {
-				await transaction.executeStatement(
-					transaction.db.sql.public.TagAssignment.delete()
-						.where((fields, functions) =>
-							functions.and(
-								functions.eq(fields.entityType, tagEntityType.transaction),
-								functions.eq(fields.entityId, retained.id),
-							),
-						)
-						.build(),
-				);
-				await transaction.executeStatement(
-					transaction.db.sql.public.Transaction.delete()
-						.where((fields, functions) => functions.eq(fields.id, removed.id))
-						.build(),
-				);
-				await transaction.executeStatement(
-					transaction.db.sql.public.Transaction.update({
-						destinationFinancialAccountId: incomingAccountId,
-						originFinancialAccountId: outgoingAccountId,
-						paymentCreditCardId: null,
-						storeName: null,
-						type: "TRANSFER",
-						updatedAt: new Date(),
-					})
-						.where((fields, functions) => functions.eq(fields.id, retained.id))
-						.build(),
-				);
-				const removedReferences = references.filter(
-					reference => reference.transactionId === removed.id,
-				);
-				if (removedReferences.length)
+			// Across two people a transfer cannot be one row: each keeps a one-sided transfer on their own
+			// account that remembers the other person's account, so it survives losing access to it.
+			if (crossOwner) {
+				await withTransaction(async transaction => {
 					await transaction.executeStatement(
-						transaction.db.sql.public.TransactionExternalReference.insert(
-							removedReferences.map(reference => ({
-								externalId: reference.externalId,
-								financialAccountId: reference.financialAccountId,
-								transactionId: retained.id,
-							})),
-						).build(),
+						transaction.db.sql.public.Transaction.update({
+							counterpartFinancialAccountId: incomingAccountId,
+							destinationFinancialAccountId: null,
+							paymentCreditCardId: null,
+							storeName: null,
+							type: "TRANSFER",
+							updatedAt: new Date(),
+						})
+							.where((fields, functions) => functions.eq(fields.id, outgoing.id))
+							.build(),
 					);
-			});
+					await transaction.executeStatement(
+						transaction.db.sql.public.Transaction.update({
+							counterpartFinancialAccountId: outgoingAccountId,
+							originFinancialAccountId: null,
+							paymentCreditCardId: null,
+							storeName: null,
+							type: "TRANSFER",
+							updatedAt: new Date(),
+						})
+							.where((fields, functions) => functions.eq(fields.id, incoming.id))
+							.build(),
+					);
+				});
+			} else
+				await withTransaction(async transaction => {
+					await transaction.executeStatement(
+						transaction.db.sql.public.TagAssignment.delete()
+							.where((fields, functions) =>
+								functions.and(
+									functions.eq(fields.entityType, tagEntityType.transaction),
+									functions.eq(fields.entityId, retained.id),
+								),
+							)
+							.build(),
+					);
+					await transaction.executeStatement(
+						transaction.db.sql.public.Transaction.delete()
+							.where((fields, functions) => functions.eq(fields.id, removed.id))
+							.build(),
+					);
+					await transaction.executeStatement(
+						transaction.db.sql.public.Transaction.update({
+							destinationFinancialAccountId: incomingAccountId,
+							originFinancialAccountId: outgoingAccountId,
+							paymentCreditCardId: null,
+							storeName: null,
+							type: "TRANSFER",
+							updatedAt: new Date(),
+						})
+							.where((fields, functions) => functions.eq(fields.id, retained.id))
+							.build(),
+					);
+					const removedReferences = references.filter(
+						reference => reference.transactionId === removed.id,
+					);
+					if (removedReferences.length)
+						await transaction.executeStatement(
+							transaction.db.sql.public.TransactionExternalReference.insert(
+								removedReferences.map(reference => ({
+									externalId: reference.externalId,
+									financialAccountId: reference.financialAccountId,
+									transactionId: retained.id,
+								})),
+							).build(),
+						);
+				});
 			const changedCards = [
 				...new Set(
 					[left.paymentCreditCardId, right.paymentCreditCardId].filter((id): id is string =>
