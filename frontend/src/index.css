@@ -295,7 +295,7 @@
 	.divider {
 		@apply border-border border-t;
 	}
-	.list-item {
+	.list-row {
 		@apply hover:bg-muted/60 flex items-center gap-4 p-4 transition;
 	}
 	.scrollbar-themed {

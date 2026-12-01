@@ -283,7 +283,7 @@ export function AjustesPage() {
 						<div className="card overflow-hidden">
 							{group.items.map((item, idx) => (
 								<button
-									className={`list-item w-full ${
+									className={`list-row w-full ${
 										idx < group.items.length - 1 ? "border-border-light border-b" : ""
 									}`}
 									key={item.label}
