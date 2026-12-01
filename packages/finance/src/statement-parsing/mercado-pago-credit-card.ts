@@ -5,6 +5,8 @@ import { normalizeMercadoPagoText } from "./mercado-pago-text";
 import { statementMoney } from "./statement-money";
 
 const moneyToNumber = statementMoney;
+// Older layouts print "Compra em <loja>"; later ones print only the store, and installments are matched by description.
+const purchasePrefix = /^Compra em\s+/iu;
 // Interest, fines, taxes and fees are charges even when listed among the movements.
 const chargeLabel = /^(?:juros|multas?|iof|tarifas?|anuidade|encargos?|seguro)\b/iu;
 const dateKey = (day: number, month: number, year: number) =>
@@ -72,7 +74,7 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 		if (currentInstallment < 1 || installments < currentInstallment || installments > 48) continue;
 		purchases.push({
 			currentInstallment,
-			description: match[3]!.trim(),
+			description: match[3]!.trim().replace(purchasePrefix, ""),
 			installmentAmount,
 			installments,
 			purchaseDate: inferPurchaseDate(

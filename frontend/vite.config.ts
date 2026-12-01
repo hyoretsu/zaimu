@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { ocrAssetsPlugin } from "./vite.ocr-assets";
 
 const host = process.env.TAURI_DEV_HOST || "0.0.0.0";
 const port = Number(process.env.PORT || 5173);
@@ -70,6 +71,7 @@ export default defineConfig(({ command }) => ({
 		TanStackRouterVite({ autoCodeSplitting: true, routeFileIgnorePattern: "^components$" }),
 		react(),
 		tailwindcss(),
+		ocrAssetsPlugin(),
 	],
 	resolve: {
 		alias: {

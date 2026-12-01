@@ -208,6 +208,15 @@ and in file order, because each import reconciles against the previous ones. Par
 and must not import backend or browser APIs; the server PDF path (`parse-statement-pdf.ts`) only
 serves the queued `/credit-card-imports/batch` endpoint.
 
+Some Mercado Pago PDFs embed a wrong character map, so every extractor reads shuffled glyphs while
+the page renders correctly. When a Mercado Pago file yields unreadable transaction rows and does
+not parse, the frontend OCR-es the rendered pages (`tesseract.js`; worker, wasm core and Portuguese
+data are emitted under `ocr/` by `frontend/vite.ocr-assets.ts`, so it stays offline and on-device)
+and `mercado-pago-ocr-decoder.ts` uses the OCR only to learn that document's glyph map; the
+decoded text keeps the extractor's exact digits. The result is accepted only when the purchases add
+up to the printed statement total, otherwise the file is rejected. Statements that parse normally
+never run the OCR.
+
 PDF statement and invoice imports use dedicated multipart `/transaction-imports/batch` and
 `/credit-card-imports/batch` endpoints, not the JSON action queue. Each selected file
 is durably queued with its own outcome; workers bound processing concurrency and

@@ -3,5 +3,5 @@
 		"types": ["bun"]
 	},
 	"extends": "@hyoretsu/configs/ts",
-	"include": ["vite.config.ts"]
+	"include": ["vite.config.ts", "vite.ocr-assets.ts"]
 }

@@ -1,0 +1,146 @@
+import { parseCreditCardStatementText, type ParsedCreditCardStatement } from "./credit-card-statement-parser";
+import { statementMoney } from "./statement-money";
+import { StatementParseError } from "./statement-parse-error";
+
+/**
+ * Some Mercado Pago PDFs embed the regular font with a wrong character map, so every text extractor
+ * reads shuffled glyphs (`óarcela`, `$.` instead of `R$`, `30/04` as `P0/04`). The shuffle is a
+ * different permutation per document, but the rendered page is correct. The page is OCR-ed and used
+ * only as a teacher: lines both extractions produced vote for the character each glyph stands for,
+ * and the extracted text (whose digits are exact, unlike OCR digits) is decoded with that map. The
+ * result is accepted only when the decoded purchases add up to the printed statement total.
+ */
+
+const lineSplit = /\r?\n/u;
+const minimumLineLength = 6;
+const plainRow = /^\d{2}\/\d{2}\s.+\sR\$\s[\d.]+,\d{2}$/u;
+const rowLike = /^\S{2}\/\S{2}\s.+\s\S+,\S{2}$/u;
+const totalLine = /^Total R\$ ([\d.]+,\d{2})$/mu;
+
+const lines = (text: string) => text.split(lineSplit).map(line => line.trim());
+
+/** True when the text still has transaction-like rows whose date or amount is not readable. */
+export function hasGarbledStatementRows(text: string) {
+	return lines(text).some(line => rowLike.test(line) && !plainRow.test(line));
+}
+
+const sameSpacing = (garbled: string, ocr: string) =>
+	garbled.length === ocr.length &&
+	[...garbled].every((char, index) => /\s/u.test(char) === /\s/u.test(ocr[index]!));
+
+/**
+ * Pairs garbled lines with OCR lines in reading order (a monotone alignment, so repeated or similar
+ * rows cannot cross-match). A pair needs the same length and the same word gaps; unshuffled characters
+ * ("/", ",", some digits) break ties in favour of the closer line.
+ */
+function alignLines(garbled: string[], ocr: string[]) {
+	const score = (left: string, right: string) =>
+		sameSpacing(left, right)
+			? 1 + [...left].filter((char, index) => char === right[index]).length / left.length
+			: undefined;
+	const table = Array.from({ length: garbled.length + 1 }, () => new Array<number>(ocr.length + 1).fill(0));
+	for (let row = 1; row <= garbled.length; row++)
+		for (let column = 1; column <= ocr.length; column++) {
+			const paired = score(garbled[row - 1]!, ocr[column - 1]!);
+			table[row]![column] = Math.max(
+				table[row - 1]![column]!,
+				table[row]![column - 1]!,
+				paired === undefined ? 0 : table[row - 1]![column - 1]! + paired,
+			);
+		}
+	const pairs: [string, string][] = [];
+	for (let row = garbled.length, column = ocr.length; row > 0 && column > 0;) {
+		const paired = score(garbled[row - 1]!, ocr[column - 1]!);
+		if (paired !== undefined && table[row]![column] === table[row - 1]![column - 1]! + paired) {
+			pairs.push([garbled[row - 1]!, ocr[column - 1]!]);
+			row--;
+			column--;
+		} else if (table[row]![column] === table[row - 1]![column]) row--;
+		else column--;
+	}
+	return pairs;
+}
+
+/** Learns which character each garbled glyph stands for from the lines both extractions produced. */
+export function learnGlyphMap(garbledText: string, ocrText: string) {
+	const ocrLines = lines(ocrText).filter(line => line.length >= minimumLineLength);
+	const readable = new Set(ocrLines);
+	// Lines the extractor already read correctly (bold font) are also in the OCR text and teach nothing.
+	const garbledLines = lines(garbledText).filter(
+		line => line.length >= minimumLineLength && !readable.has(line),
+	);
+	const votes = new Map<string, Map<string, number>>();
+	for (const [line, reference] of alignLines(garbledLines, ocrLines))
+		[...line].forEach((glyph, index) => {
+			if (/\s/u.test(glyph)) return;
+			const counts = votes.get(glyph) ?? new Map<string, number>();
+			counts.set(reference[index]!, (counts.get(reference[index]!) ?? 0) + 1);
+			votes.set(glyph, counts);
+		});
+	const map = new Map<string, string>();
+	for (const [glyph, counts] of votes) {
+		const [first, second] = [...counts].sort((left, right) => right[1] - left[1]);
+		// A clear winner only; digits feed money, so they need two agreeing sightings.
+		if (!first || (second && second[1] * 2 > first[1])) continue;
+		if (/\d/u.test(first[0]) && first[1] < 2) continue;
+		map.set(glyph, first[0]);
+	}
+	return map;
+}
+
+function decodeLine(line: string, map: ReadonlyMap<string, string>) {
+	let decoded = "";
+	for (const char of line) {
+		if (/\s/u.test(char)) decoded += char;
+		else {
+			const plain = map.get(char);
+			if (plain === undefined) return undefined;
+			decoded += plain;
+		}
+	}
+	return decoded;
+}
+
+/** Rewrites the garbled rows of the extracted text; lines the extractor already read correctly stay as they are. */
+export function decodeMercadoPagoText(garbledText: string, ocrText: string) {
+	const map = learnGlyphMap(garbledText, ocrText);
+	return garbledText
+		.split(lineSplit)
+		.map(raw => {
+			const line = raw.trim();
+			if (!rowLike.test(line)) {
+				// The total may be set in the broken font too; take it only when it decodes to exactly its shape.
+				if (totalLine.test(line) || line.length < minimumLineLength) return raw;
+				const decodedTotal = decodeLine(line, map);
+				return decodedTotal && totalLine.test(decodedTotal) ? decodedTotal : raw;
+			}
+			if (plainRow.test(line)) return raw;
+			const decoded = decodeLine(line, map);
+			if (decoded === undefined || !plainRow.test(decoded))
+				throw new StatementParseError(
+					"O PDF tem texto corrompido e uma compra não pôde ser decodificada com segurança",
+				);
+			return decoded;
+		})
+		.join("\n");
+}
+
+/** Decodes a corrupted statement and accepts it only if its purchases add up to the printed total. */
+export function parseCorruptedMercadoPagoStatement(
+	garbledText: string,
+	ocrText: string,
+): ParsedCreditCardStatement {
+	const decoded = decodeMercadoPagoText(garbledText, ocrText);
+	const total = decoded.match(totalLine)?.[1];
+	if (!total) throw new StatementParseError("O PDF tem texto corrompido e o total da fatura não foi lido");
+	const statement = parseCreditCardStatementText(decoded, "MERCADO_PAGO");
+	const cents = statement.purchases.reduce(
+		(sum, purchase) => sum + Math.round(purchase.installmentAmount * 100),
+		0,
+	);
+	if (cents !== Math.round(statementMoney(total) * 100))
+		throw new StatementParseError(
+			"O PDF tem texto corrompido e as compras decodificadas não batem com o total da fatura",
+		);
+	return statement;
+}

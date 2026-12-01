@@ -12,12 +12,25 @@ function StatementParsingFixture() {
 					const output = document.getElementById("output")!;
 					output.textContent = "";
 					const settled = await Promise.allSettled(
-						runConcurrently(files, 3, file => parseStatementPdf(file, "NUBANK")),
+						runConcurrently(files, 3, file =>
+							parseStatementPdf(
+								file,
+								new URLSearchParams(location.search).get("provider") === "MERCADO_PAGO"
+									? "MERCADO_PAGO"
+									: "NUBANK",
+							),
+						),
 					);
 					output.textContent = JSON.stringify(
 						settled.map(item =>
 							item.status === "fulfilled"
-								? { dueDate: item.value.dueDate, purchases: item.value.purchases.length }
+								? {
+										amounts: item.value.purchases.map(
+											purchase => purchase.installmentAmount,
+										),
+										dueDate: item.value.dueDate,
+										purchases: item.value.purchases.length,
+									}
 								: { error: String(item.reason?.message ?? item.reason) },
 						),
 					);

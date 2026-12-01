@@ -3,8 +3,15 @@ import {
 	parseCreditCardStatementText,
 	type ParsedCreditCardStatement,
 } from "@zaimu/finance/statement-parsing/credit-card-statement-parser";
+import {
+	hasGarbledStatementRows,
+	parseCorruptedMercadoPagoStatement,
+} from "@zaimu/finance/statement-parsing/mercado-pago-ocr-decoder";
+import { normalizeMercadoPagoText } from "@zaimu/finance/statement-parsing/mercado-pago-text";
 import { StatementParseError } from "@zaimu/finance/statement-parsing/statement-parse-error";
+import type { PDFParse as PdfParser } from "pdf-parse";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { ocrStatementText } from "./ocr-statement-text";
 
 let parserModule: Promise<typeof import("pdf-parse")> | undefined;
 
@@ -20,6 +27,21 @@ function loadPdfParser() {
 			throw error;
 		});
 	return parserModule;
+}
+
+/**
+ * Some Mercado Pago PDFs embed a wrong character map, so the text layer is shuffled while the page
+ * renders fine. Those are read through the rendered page (on this device) and accepted only when the
+ * purchases add up to the statement total. Statements that parse normally never reach the OCR.
+ */
+async function parseWithOcrFallback(parser: PdfParser, text: string, provider: CreditCardImportProvider) {
+	try {
+		return parseCreditCardStatementText(text, provider);
+	} catch (error) {
+		if (provider !== "MERCADO_PAGO" || !hasGarbledStatementRows(normalizeMercadoPagoText(text)))
+			throw error;
+		return parseCorruptedMercadoPagoStatement(text, await ocrStatementText(parser));
+	}
 }
 
 /**
@@ -40,7 +62,7 @@ export async function parseStatementPdf(
 	const parser = new PDFParse({ data: bytes, password });
 	try {
 		const { text } = await parser.getText();
-		return parseCreditCardStatementText(text, provider);
+		return await parseWithOcrFallback(parser, text, provider);
 	} catch (error) {
 		if (error instanceof StatementParseError) throw error;
 		if (error instanceof Error && /password|senha/iu.test(error.message))
