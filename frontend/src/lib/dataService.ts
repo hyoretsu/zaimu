@@ -1102,7 +1102,7 @@ export const dataService = {
 		}> {
 			if (financialAccountId) {
 				const account = await dataService.accounts.getById(financialAccountId);
-				if (account?.type === "CREDIT_CARD")
+				if (account?.type === "CREDIT_CARD" || account?.type === "CRYPTO")
 					return { accountNames: [], hasMore: false, items: [], nextCursor: null };
 			}
 			if (!isGuestMode()) {

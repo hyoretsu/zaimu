@@ -1,6 +1,8 @@
-import { fetchCurrencySnapshot } from "@zaimu/finance/currency-provider";
+import { CurrencyProviderError, fetchCurrencySnapshot } from "@zaimu/finance/currency-provider";
 import { roundMoney } from "@zaimu/finance/money";
 import { businessNow } from "@zaimu/finance/time-zone";
+
+const businessToday = () => businessNow().toISOString().slice(0, 10);
 export type CurrencyRates = Record<string, number>;
 export interface CurrencyRateStore {
 	latest?: (baseCurrency: string) => Promise<{ date: string; rates: CurrencyRates } | null>;
@@ -43,7 +45,14 @@ export function createCurrencyExchangeService(
 	async function load(date: string, currency: string): Promise<CurrencyRates> {
 		const stored = await store.find(date, currency);
 		if (stored) return stored;
-		const snapshot = await download(() => fetchCurrencySnapshot(date, currency, fetcher));
+		let snapshot: Awaited<ReturnType<typeof fetchCurrencySnapshot>>;
+		try {
+			snapshot = await download(() => fetchCurrencySnapshot(date, currency, fetcher));
+		} catch (error) {
+			// The provider publishes each day's rates late: today's dated snapshot 404s until then.
+			if (!(error instanceof CurrencyProviderError) || !error.unavailable || date !== businessToday()) throw error;
+			snapshot = await download(() => fetchCurrencySnapshot("latest", currency, fetcher));
+		}
 		return store.save(snapshot.date, snapshot.baseCurrency, snapshot.rates);
 	}
 
