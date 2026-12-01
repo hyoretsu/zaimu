@@ -81,7 +81,7 @@ jobs:
   # On main the Docker image builds of backend and frontend compile them anyway: building them here too
   # would only spend the minutes twice.
   build:
-    name: "${{ matrix.package }} / Build"
+    name: "Build (${{ matrix.package }})"
     needs: detect
     if: needs.detect.outputs.build-packages != '[]'
     runs-on: ubuntu-latest
@@ -101,7 +101,7 @@ jobs:
 
   # Pull requests only: on main the beta app builds in apps.yml are the real Android build.
   android:
-    name: "frontend / Android build"
+    name: "Android build (frontend)"
     needs: detect
     if: github.event_name == 'pull_request' && needs.detect.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -117,7 +117,7 @@ jobs:
 
   # A job whose matrix is empty fails the whole run instead of being skipped, so each matrix job is guarded.
   check-types:
-    name: "${{ matrix.package }} / Type-check"
+    name: "Type-check (${{ matrix.package }})"
     needs: detect
     if: needs.detect.outputs.type-packages != '[]'
     runs-on: ubuntu-latest
@@ -137,7 +137,7 @@ jobs:
 
   tests:
     if: needs.detect.outputs.test-matrix != '[]'
-    name: "${{ matrix.package }} / ${{ matrix.category }} tests"
+    name: "Tests: ${{ matrix.category }} (${{ matrix.package }})"
     needs: detect
     runs-on: ubuntu-latest
     timeout-minutes: 30
