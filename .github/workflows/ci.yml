@@ -2,11 +2,11 @@ name: CI
 
 on:
   pull_request:
-  # Called by cd.yml for every main push: the same checks gate publishing, so nothing is tested twice.
+  # Called by beta.yml for every main push: the same checks gate publishing, so nothing is tested twice.
   workflow_call:
     outputs:
       tasks:
-        description: Affected packages per task, diffed against the last successful CD run.
+        description: Affected packages per task, diffed against the last successful beta run.
         value: ${{ jobs.detect.outputs.tasks }}
       frontend:
         description: Whether the frontend (or something it depends on) is affected.
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 # A newer push supersedes any run still in progress for the same PR. Called runs are serialized and
-# never cancelled by cd.yml's own concurrency group.
+# never cancelled by beta.yml's own concurrency group.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -42,7 +42,7 @@ jobs:
           # Need the base commit present to diff against it.
           fetch-depth: 0
 
-      # Pushes diff against the last commit CD completed for, not just the previous push: runs superseded
+      # Pushes diff against the last commit the beta pipeline completed for, not just the previous push: runs superseded
       # while queued would otherwise lose their changes. No usable base (first run, rewritten history)
       # plans every package. `GITHUB_WORKFLOW` is the caller's name here, so the file is named explicitly.
       - name: Resolve diff base
@@ -54,7 +54,7 @@ jobs:
         run: |
           base=$PR_BASE
           if [ -z "$base" ]; then
-            base=$(gh run list --workflow cd.yml --branch "$GITHUB_REF_NAME" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
+            base=$(gh run list --workflow beta.yml --branch "$GITHUB_REF_NAME" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
             base=${base:-$EVENT_BEFORE}
             if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
               base=
@@ -98,7 +98,7 @@ jobs:
         with:
           package: ${{ matrix.package }}
 
-  # Pull requests only: on main the beta app builds in cd.yml are the real Android build.
+  # Pull requests only: on main the beta app builds in apps.yml are the real Android build.
   android:
     name: "frontend / Android build"
     needs: detect

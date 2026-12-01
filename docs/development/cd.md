@@ -3,8 +3,16 @@
 ## Release channels
 
 Everything merged to `main` is **beta**; only a version tag (`vX.Y.Z`) becomes **stable**.
-`.github/workflows/cd.yml` runs CI first and publishes only if it passes (CI is
-`.github/workflows/ci.yml`, called as a reusable workflow, so the checks run once per commit):
+Delivery is split by trigger, so each run only contains what applies to it:
+
+| Workflow     | Trigger                                                    | Does                                                             |
+| ------------ | ---------------------------------------------------------- | ---------------------------------------------------------------- |
+| `ci.yml`     | pull request, or called by `beta.yml`                      | checks (type-check, build, tests of the affected packages)       |
+| `beta.yml`   | push to `main`                                             | CI, then beta images and beta apps                               |
+| `stable.yml` | tag `vX.Y.Z`                                               | verifies and promotes the main images, then stable apps          |
+| `apps.yml`   | called by the two above (`channel`, `platform`, `publish`) | plan, native builds, GitHub release, updater mirror, Google Play |
+
+`beta.yml` runs CI first and publishes only if it passes (CI is called as a reusable workflow, so the checks run once per commit):
 
 | Channel | Trigger                                           | Images                                                                        | Apps                                                       | Google Play        |
 | ------- | ------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------ |
@@ -80,7 +88,7 @@ It reaches both native/web builds and Turbo's frontend build cache key.
 Set `DATABASE_URL` for the existing SQL/codegen build pipeline. Dependency install
 uses the root `packageManager` Bun version and `--frozen-lockfile --ignore-scripts`;
 the explicit build generates contracts. Docker stages use that same Bun version.
-Rust compiler is pinned in `cd.yml`; update deliberately with Cargo.lock.
+Rust compiler is pinned in `apps.yml`; update deliberately with Cargo.lock.
 Third-party workflow actions are pinned to commit SHAs with version comments. The first-party
 `hyoretsu/gh-actions` actions used by `ci.yml` track `@main`; pin them to a commit SHA once the
 action repository's changes are pushed.
@@ -127,7 +135,7 @@ One-time setup (run locally; nothing leaves the machine automatically):
 How it works: `build-native.py` adds `plugins.updater` and
 `bundle.createUpdaterArtifacts` through its CI config overlay, only for desktop
 platforms and only when `TAURI_UPDATER_PUBKEY` is set, so local and unsigned builds
-are unchanged. `cd.yml` does not use `tauri-action`, so `prepare-release.py`
+are unchanged. `apps.yml` does not use `tauri-action`, so `prepare-release.py`
 assembles the manifests itself: one `updater-<variant>.json` per variant (the
 default brand uses `updater-default.json`), listing each platform's signature and
 asset URL, uploaded to the release with the installers.
@@ -201,7 +209,7 @@ stable) fails preflight.
 Generated Android projects are initialized after applying branding. Signing files
 are temporary and removed with an `always()` step.
 
-The pipeline sets compile/target SDK from `ANDROID_TARGET_SDK` in `cd.yml`
+The pipeline sets compile/target SDK from `ANDROID_TARGET_SDK` in `apps.yml`
 (currently 36) in the runner-generated Gradle file, including older tracked projects.
 Runner build also pins AGP 8.9.1 with Gradle 8.11.1, compatible with API 36.
 Update these together as Google Play target policy evolves.
@@ -240,7 +248,7 @@ attached to the GitHub release; App Store Connect/TestFlight upload is not confi
 
 ## Local verification
 
-Validate workflows with `actionlint .github/workflows/cd.yml .github/workflows/ci.yml`.
+Validate workflows with `actionlint .github/workflows/*.yml`.
 Planner and artifact assembly use Python's standard library and can be exercised
 locally with temporary output/summary files and synthetic artifacts, without building
 or publishing. Cross-platform signing, Xcode, Android SDK and real registry/store

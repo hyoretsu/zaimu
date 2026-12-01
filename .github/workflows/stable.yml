@@ -1,0 +1,77 @@
+name: CD - stable
+
+# A `vX.Y.Z` tag on a commit that already went through main: the verified `sha-<commit>` images are
+# retagged `stable` + `X.Y.Z` (no rebuild), apps are rebuilt with the final version and published as an
+# immutable release, and the bundle goes to the Google Play `production` track. A failed run is retried by
+# re-running it. Beta lives in beta.yml.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+# Never cancel a release midway.
+concurrency:
+  group: stable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Promote images to stable
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Plan images
+        id: plan
+        env:
+          TASKS: "{}"
+          TARGET: all
+        run: python .github/scripts/plan-cd.py
+      - name: Verify and promote the main images
+        env:
+          MATRIX: ${{ steps.plan.outputs.matrix }}
+          REPOSITORY: ghcr.io/${{ github.repository }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          images=$(jq -r --arg repo "${REPOSITORY,,}" '.[] | "\($repo)_\(.service)\(.variant.suffix)"' <<< "$MATRIX")
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null; }
+          # Verify everything before moving any tag: a partial promotion would mix versions.
+          for image in $images; do
+            if [ -z "$(digest "$image:sha-$GITHUB_SHA")" ]; then
+              echo "::error::$image:sha-$GITHUB_SHA does not exist. Tag a commit whose main pipeline passed, then re-run this workflow."
+              exit 1
+            fi
+            existing=$(digest "$image:$version" || true)
+            if [ -n "$existing" ] && [ "$existing" != "$(digest "$image:sha-$GITHUB_SHA")" ]; then
+              echo "::error::$image:$version already points at another build; published versions cannot be overwritten."
+              exit 1
+            fi
+          done
+          for image in $images; do
+            docker buildx imagetools create --tag "$image:stable" --tag "$image:$version" "$image:sha-$GITHUB_SHA"
+            printf 'Promoted `%s@%s` to `stable` and `%s`\n' "$image" "$(digest "$image:stable")" "$version" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  apps:
+    name: Stable apps
+    needs: promote
+    permissions:
+      contents: write
+      actions: read
+    uses: ./.github/workflows/apps.yml
+    secrets: inherit
+    with:
+      channel: stable
+      platform: all
+      publish: true
