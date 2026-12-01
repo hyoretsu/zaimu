@@ -8,6 +8,7 @@ import {
 	validateLoanTerms,
 } from "@zaimu/finance/loan-contract";
 import { useState } from "react";
+import { DebtPersonPicker } from "@/components/debts";
 import { CreateForField, ownerKey, rowsOwnedBy, useOwnerLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -124,11 +125,8 @@ export function LoanContractEditor({
 		queryFn: () => dataService.loans.getAll(),
 		queryKey: queryKeys.loans.list(identity!),
 	});
-	const debtPeople = useQuery({
-		enabled: payrollEnabled,
-		queryFn: () => dataService.debts.getLedger(),
-		queryKey: queryKeys.debts.ledger(identity!),
-	});
+	const bookOwnerId = book ? (loans.data?.find(row => row.id === book.loanId)?.ownerId ?? "") : "";
+	const debtOwnerId = book ? bookOwnerId : ownerId;
 	const currentDebtPersonId = book
 		? (loans.data?.find(row => row.id === book.loanId)?.debtPersonId ?? "")
 		: "";
@@ -268,6 +266,7 @@ export function LoanContractEditor({
 									kind="LOAN"
 									onValueChange={value => {
 										setOwnerId(value);
+										setDebtPersonChoice(undefined);
 										setDisbursementAccountId("");
 									}}
 									value={ownerId}
@@ -395,26 +394,15 @@ export function LoanContractEditor({
 									</div>
 								))}
 							{payrollEnabled &&
-								(debtPeople.isPending || (!!book && loans.isPending) ? (
+								(book && loans.isPending ? (
 									<Skeleton className="h-16" />
 								) : (
 									<div className="space-y-1">
-										<CustomSelect
+										<DebtPersonPicker
 											label="Dívida de (pessoa que paga este empréstimo)"
+											noneLabel="Sem vínculo com dívidas"
 											onValueChange={setDebtPersonChoice}
-											options={[
-												{
-													label: "Sem vínculo com dívidas",
-													special: true,
-													value: "",
-												},
-												...(debtPeople.data?.people ?? []).map(person => ({
-													label: person.name,
-													value: person.id,
-												})),
-											]}
-											placeholder="Ex: Maria"
-											searchable
+											ownerId={debtOwnerId || undefined}
 											value={debtPersonId}
 										/>
 										<p className="text-muted-foreground text-xs">

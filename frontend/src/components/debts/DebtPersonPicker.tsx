@@ -14,6 +14,8 @@ import { useDebtPeople } from "./use-debt-people";
 export function DebtPersonPicker({
 	disabled,
 	excludedIds = [],
+	label = "Pessoa",
+	noneLabel,
 	ownerId,
 	onValueChange,
 	required,
@@ -21,6 +23,9 @@ export function DebtPersonPicker({
 }: {
 	disabled?: boolean;
 	excludedIds?: string[];
+	label?: string;
+	/** When set, adds an option that clears the selection (value "") with this label. */
+	noneLabel?: string;
 	ownerId?: string;
 	onValueChange: (personId: string) => void;
 	required?: boolean;
@@ -66,7 +71,7 @@ export function DebtPersonPicker({
 	return (
 		<div className="grid max-w-full min-w-0 gap-2">
 			<p className="text-sm font-medium">
-				Pessoa {required ? <span className="text-destructive">*</span> : null}
+				{label} {required ? <span className="text-destructive">*</span> : null}
 			</p>
 			<Popover onOpenChange={setOpen} open={open}>
 				<PopoverTrigger asChild>
@@ -81,10 +86,12 @@ export function DebtPersonPicker({
 							<LuUserRound className="shrink-0" />
 							<span
 								className={
-									selected ? "min-w-0 truncate" : "text-muted-foreground min-w-0 truncate"
+									selected || (noneLabel && !value)
+										? "min-w-0 truncate"
+										: "text-muted-foreground min-w-0 truncate"
 								}
 							>
-								{selected?.name ?? "Selecione uma pessoa"}
+								{selected?.name ?? (noneLabel && !value ? noneLabel : "Selecione uma pessoa")}
 							</span>
 						</span>
 						<LuChevronDown className="text-muted-foreground shrink-0" />
@@ -129,6 +136,16 @@ export function DebtPersonPicker({
 							</div>
 						) : (
 							<div className="grid gap-1">
+								{noneLabel && (
+									<Button
+										className="cursor-pointer justify-start font-normal"
+										onClick={() => choose("")}
+										type="button"
+										variant={!value ? "secondary" : "outline"}
+									>
+										<span className="truncate">{noneLabel}</span>
+									</Button>
+								)}
 								{filtered.map(person => (
 									<Button
 										className="cursor-pointer justify-start font-normal"
