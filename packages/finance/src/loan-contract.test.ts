@@ -238,3 +238,25 @@ test("principal amortization respects accrued interest and cannot bypass payoff 
 	const full = simulateLoanOperation(book, { amount: 1000, date: "2026-01-01", mode: "REDUCE_TERM" });
 	expect(full.amount).toBe(simulateLoanOperation(book, { date: "2026-01-01", mode: "PAYOFF" }).amount);
 });
+
+test("first installment accounts for the real days between contract and first due date", () => {
+	const rows = buildContractSchedule({
+		amortization: "PRICE",
+		charges: [{ amount: 16.03, financed: true, name: "IOF", recurring: false }],
+		currency: "BRL",
+		discount: "PRESENT_VALUE",
+		firstDueDate: "2027-01-06",
+		graceInterest: "PAY",
+		graceMonths: 0,
+		lateFinePercent: 0,
+		lateMonthlyPercent: 0,
+		principalAmount: 600,
+		rate: { fixedRate: 3.75 },
+		startDate: "2026-11-27",
+		totalInstallments: 18,
+	});
+	const total = (row: (typeof rows)[number]) => row.principal + row.interest + row.charges;
+	expect(total(rows[0]!)).toBeCloseTo(48.27, 1);
+	expect(total(rows[1]!)).toBeCloseTo(48.27, 1);
+	expect(rows.reduce((sum, row) => sum + total(row), 0)).toBeCloseTo(868.86, 0);
+});

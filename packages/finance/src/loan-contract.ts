@@ -173,9 +173,18 @@ export function monthlyLoanRate(
 	from: string,
 	through: string,
 	reference?: LoanReference,
+	/** Fraction of a month the period spans; the first period is pro rata when the contract does not start exactly one month before. */
+	months = 1,
 ): number {
 	const quoted = terms.rate.indicator ? (reference?.(terms.rate, from, through) ?? null) : null;
-	return composedRateFactor(terms.rate, quoted, 1, terms.rate.fixedPeriod === "YEARLY" ? 1 / 12 : 1) - 1;
+	return (
+		composedRateFactor(
+			terms.rate,
+			quoted,
+			1,
+			(terms.rate.fixedPeriod === "YEARLY" ? 1 / 12 : 1) * months,
+		) - 1
+	);
 }
 export function buildContractSchedule(
 	terms: LoanContractTerms,
@@ -214,7 +223,18 @@ export function buildContractSchedule(
 		const dueDate = shiftMonths(terms.firstDueDate, index);
 		const previousDate = index ? shiftMonths(terms.firstDueDate, index - 1) : terms.startDate;
 		const rate = monthlyLoanRate(terms, previousDate, dueDate, reference);
-		let interest = Math.round(balance * rate);
+		// Days between contract and first due date drive the first period's interest (30-day months), as lenders do.
+		const firstRate =
+			index === 0 && previousDate !== shiftMonths(dueDate, -1)
+				? monthlyLoanRate(
+						terms,
+						previousDate,
+						dueDate,
+						reference,
+						civilDays(previousDate, dueDate) / 30,
+					)
+				: rate;
+		let interest = Math.round(balance * firstRate);
 		let principal = 0;
 		if (index < terms.graceMonths) {
 			if (terms.graceInterest === "CAPITALIZE") {
@@ -224,10 +244,10 @@ export function buildContractSchedule(
 			initialAmortizing = balance;
 		} else {
 			const left = terms.totalInstallments - index;
+			// Equal installments: the first period's extra (or missing) days are folded into the balance.
+			const base = index === 0 ? (balance * (1 + firstRate)) / (1 + rate) : balance;
 			const fixed =
-				rate === 0
-					? Math.round(balance / left)
-					: Math.round((balance * rate) / (1 - (1 + rate) ** -left));
+				rate === 0 ? Math.round(base / left) : Math.round((base * rate) / (1 - (1 + rate) ** -left));
 			principal =
 				index === terms.totalInstallments - 1
 					? balance
