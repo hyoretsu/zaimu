@@ -345,7 +345,7 @@ export function EditImportedCreditPurchaseDialog({
 								taxes: isStatementCharge ? [] : submittedTaxes,
 								...(taxPurchaseItemId && !isStatementCharge ? { taxPurchaseItemId } : {}),
 								debtSplit: isDebt && !isStatementCharge ? debtSplit : null,
-								...(description.trim() ? { description: description.trim() } : {}),
+								description: description.trim(),
 								installments: installmentCount,
 								isStatementCharge,
 								purchaseDate,

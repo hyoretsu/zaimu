@@ -295,11 +295,17 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 			)
 				throw new HttpException("Impostos devem ter nome e não podem exceder o total da compra", 400);
 			const tags = body.tags === undefined ? undefined : normalizeTags(body.tags);
-			if (body.description !== undefined && !body.description.trim())
+			const storeName =
+				body.storeName === undefined ? current.storeName : body.storeName?.trim() || null;
+			const requestedDescription =
+				body.description === undefined
+					? undefined
+					: body.description.trim() || storeName?.trim() || "";
+			if (requestedDescription === "")
 				throw new HttpException("Informe o estabelecimento ou a descrição da compra", 400);
 			const description = preserveFinancedOperation(
 				current.description,
-				body.description?.trim() ?? current.description,
+				requestedDescription ?? current.description,
 			);
 			const preservedDescription =
 				importedAnticipation(current.description) && body.description !== undefined
@@ -335,8 +341,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 						? { taxes: body.taxes.map(tax => ({ ...tax, name: tax.name.trim() })) }
 						: {}),
 					purchaseDate: body.purchaseDate ? body.purchaseDate : current.purchaseDate,
-					storeName:
-						body.storeName === undefined ? current.storeName : body.storeName?.trim() || null,
+					storeName,
 					...(body.time !== undefined && { time: body.time }),
 					totalAmount: String(totalAmount),
 					updatedAt: new Date(),
