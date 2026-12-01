@@ -150,7 +150,7 @@ BEGIN
  ELSIF entity='MonthlyBudget' THEN RETURN public.zaimu_budget_grant(viewer, record);
  ELSIF entity='Recurrence' THEN RETURN public.zaimu_recurrence_grant(viewer, record);
   ELSIF entity='TagAssignment' THEN
-  parent_table:=CASE record->>'entityType' WHEN 'TRANSACTION' THEN 'Transaction' WHEN 'CREDIT_PURCHASE' THEN 'CreditPurchaseRecord' WHEN 'RECURRING_PAYMENT' THEN 'Recurrence' WHEN 'RECURRENCE' THEN 'Recurrence' WHEN 'SUBSCRIPTION' THEN 'Recurrence' WHEN 'SALARY' THEN 'Recurrence' END;
+  parent_table:=CASE record->>'entityType' WHEN 'TRANSACTION' THEN 'Transaction' WHEN 'CREDIT_PURCHASE' THEN 'CreditPurchaseRecord' WHEN 'RECURRING_PAYMENT' THEN 'Recurrence' WHEN 'RECURRENCE' THEN 'Recurrence' WHEN 'SUBSCRIPTION' THEN 'Recurrence' WHEN 'SALARY' THEN 'Recurrence' WHEN 'CREDIT_CARD_IMPORT_ITEM' THEN 'CreditCardImportItem' END;
   IF parent_table IS NULL THEN RETURN NULL; END IF;
   EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE "id"=$1',parent_table) INTO parent_record USING record->>'entityId';
   RETURN public.zaimu_shared_access(viewer,parent_table,parent_record);
@@ -184,6 +184,8 @@ BEGIN
  ELSIF record ? 'transactionId' THEN parent_table:='Transaction'; parent_id:=record->>'transactionId';
  ELSIF record ? 'recurrenceId' THEN parent_table:='Recurrence'; parent_id:=record->>'recurrenceId';
  ELSIF record ? 'statementId' THEN parent_table:='CreditCardStatement'; parent_id:=record->>'statementId';
+ ELSIF record ? 'creditCardImportId' THEN parent_table:='CreditCardImport'; parent_id:=record->>'creditCardImportId';
+ ELSIF record ? 'transactionImportId' THEN parent_table:='TransactionImport'; parent_id:=record->>'transactionImportId';
  END IF;
  IF parent_id IS NULL THEN RETURN NULL; END IF;
  EXECUTE format('SELECT to_jsonb(row) FROM public.%I row WHERE "id"=$1',parent_table) INTO parent_record USING parent_id;

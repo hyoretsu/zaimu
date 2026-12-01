@@ -150,7 +150,7 @@ Rule evaluation for data sharing lives only in SQL (migration `20261118T2010_dat
 
 - Reads: resolve `requireViewContext(request)` (header `X-Zaimu-View`: `own` default, `all`, `user:<ownerId>`) and build owner predicates with `modules/sharing/application/shared-scope.ts`. Every fragment binds both the actor and the owners array; for the own view it collapses to the historical `"userId" = actor` predicate. Cache parameters go through `viewCacheParameters`. Root rows expose `ownerId` and `access` (`OWNER | EDIT | VIEW`), optional in contracts because own/guest data omits them.
 - Writes: resolve the owner with `requireEditableOwner` (existing rows) or `resolveCreateOwner` (new rows; root entities accept an optional `ownerId`) from `modules/auth/ownership.ts`, then run the existing logic with that owner. `zaimu.request_user` stays the actor, so the trigger is the final authority; its 42501 "Financial ownership changed" maps to HTTP 403.
-- Cache fencing and realtime events also reach users returned by `shareAffectedUserIds`. Sync, guest storage and imports stay own-only.
+- Cache fencing and realtime events also reach users returned by `shareAffectedUserIds`. Sync and guest storage stay own-only. Statement imports are stored under the card owner and an EDIT recipient may run them: `zaimu_shared_access` resolves import items (and their `CREDIT_CARD_IMPORT_ITEM` tags) through the import they belong to (migration `20261201T0135_shared_import_access`), so the trigger still authorizes every write.
 
 ## Adding a migration
 
