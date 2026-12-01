@@ -93,9 +93,9 @@ export function RefundImportReviewDialog({
 		String(initialData?.purchase?.totalAmount ?? Math.abs(item.totalAmount)),
 	);
 	const [tags, setTags] = useState<string[]>(initialData?.purchase?.tags ?? []);
-	const [policy, setPolicy] = useState<"KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS" | undefined>(
-		initialData?.policy,
-	);
+	const [policy, setPolicy] = useState<
+		"ANTICIPATE_INSTALLMENTS" | "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS" | undefined
+	>(initialData?.anticipate ? "ANTICIPATE_INSTALLMENTS" : initialData?.policy);
 	const identity = useCacheIdentity();
 	const sources = useQuery({
 		enabled: Boolean(identity),
@@ -241,7 +241,9 @@ export function RefundImportReviewDialog({
 						},
 					}),
 			refundDate,
-			...(policy && { policy }),
+			...(policy === "ANTICIPATE_INSTALLMENTS"
+				? { anticipate: true, policy: "KEEP_INSTALLMENTS" as const }
+				: policy && { policy }),
 		});
 	};
 	return (
@@ -390,6 +392,10 @@ export function RefundImportReviewDialog({
 										{
 											label: "Cancelar parcelas futuras e creditar a diferença",
 											value: "CANCEL_FUTURE_INSTALLMENTS",
+										},
+										{
+											label: "Antecipar parcelas futuras e creditar o desconto",
+											value: "ANTICIPATE_INSTALLMENTS",
 										},
 									]}
 									placeholder="Selecione quando necessário"
