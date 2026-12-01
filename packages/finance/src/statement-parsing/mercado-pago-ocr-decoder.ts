@@ -61,6 +61,40 @@ function alignLines(garbled: string[], ocr: string[]) {
 	return pairs;
 }
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+/**
+ * Letters that only occur in rows the OCR misread elsewhere (noise before the date, "/" for ",") never
+ * get a vote from the line alignment. The merchant name of such a row is still searched inside the OCR
+ * text with the unknown glyphs as wildcards; a glyph is taken only when every hit agrees on one non-digit.
+ */
+function learnFromDescriptions(garbledLines: string[], ocrLines: string[], map: Map<string, string>) {
+	for (const line of garbledLines) {
+		if (!rowLike.test(line)) continue;
+		// Date and "$4 amount" are dropped; the description ends where "Parcela" starts (when present).
+		const tokens = line.split(/\s+/u).slice(1, -2);
+		const parcela = tokens.indexOf("Parcela");
+		const description = (parcela === -1 ? tokens : tokens.slice(0, parcela)).join(" ");
+		const unknown = [...description].filter(char => !/\s/u.test(char) && !map.has(char));
+		if (unknown.length === 0) continue;
+		const pattern = [...description]
+			.map(char => (/\s/u.test(char) ? "\\s" : map.has(char) ? escapeRegExp(map.get(char)!) : "(.)"))
+			.join("");
+		const found = new Map<string, Set<string>>();
+		for (const ocrLine of ocrLines)
+			for (const match of ocrLine.matchAll(new RegExp(pattern, "gu")))
+				unknown.forEach((glyph, index) => {
+					const chars = found.get(glyph) ?? new Set<string>();
+					chars.add(match[index + 1]!);
+					found.set(glyph, chars);
+				});
+		for (const [glyph, chars] of found) {
+			const [only] = chars;
+			if (chars.size === 1 && !/\d/u.test(only!)) map.set(glyph, only!);
+		}
+	}
+}
+
 /** Learns which character each garbled glyph stands for from the lines both extractions produced. */
 export function learnGlyphMap(garbledText: string, ocrText: string) {
 	const ocrLines = lines(ocrText).filter(line => line.length >= minimumLineLength);
@@ -85,6 +119,7 @@ export function learnGlyphMap(garbledText: string, ocrText: string) {
 		if (/\d/u.test(first[0]) && first[1] < 2) continue;
 		map.set(glyph, first[0]);
 	}
+	learnFromDescriptions(garbledLines, ocrLines, map);
 	return map;
 }
 

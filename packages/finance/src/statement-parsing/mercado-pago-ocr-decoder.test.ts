@@ -74,6 +74,16 @@ describe("Mercado Pago PDFs with a broken character map", () => {
 		);
 	});
 
+	test("learns a glyph that only appears in a row the OCR misread", () => {
+		const row = "11/11 DL *Alipay Alipay Bras Parcela 3 de 12 R$ 32,14";
+		const noisyRow = "ETA DL *Alipay Alipay Bras Parcela 3 de 12 R$ 32/14";
+		const map = learnGlyphMap(
+			[...header, ...plainRows.map(garbleRow), garbleRow(row), garbleRow(support)].join("\n"),
+			[...header, ...plainRows, noisyRow, support].join("\n"),
+		);
+		expect(map.get(cipher.get("y")!)).toBe("y");
+	});
+
 	test("leaves correctly extracted statements alone", () => {
 		expect(hasGarbledStatementRows([...header, ...plainRows, total].join("\n"))).toBe(false);
 	});
