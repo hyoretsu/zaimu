@@ -26,6 +26,8 @@ export interface AuthState {
 	isSessionUnavailable: boolean;
 	login: (email: string, password: string) => Promise<boolean>;
 	logout: () => Promise<void>;
+	/** The last sign-in was refused because the address is still unconfirmed. */
+	needsEmailVerification: boolean;
 	register: (name: string, email: string, password: string) => Promise<boolean>;
 	user: AuthUser | null;
 }
@@ -113,7 +115,7 @@ export const useAuthStore = create<AuthState>()(
 			isSessionUnavailable: false,
 			login: async (email, password) => {
 				const version = ++identityVersion;
-				set({ error: null, isLoading: true, isRateLimited: false });
+				set({ error: null, isLoading: true, isRateLimited: false, needsEmailVerification: false });
 				let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
 				try {
 					result = await authClient.signIn.email({ email, password });
@@ -129,6 +131,7 @@ export const useAuthStore = create<AuthState>()(
 						error: error ? getAuthErrorMessage(error) : "Não foi possível entrar.",
 						isLoading: false,
 						isRateLimited: error?.status === 429,
+						needsEmailVerification: error?.code === "EMAIL_NOT_VERIFIED",
 					});
 					return false;
 				}
@@ -174,6 +177,7 @@ export const useAuthStore = create<AuthState>()(
 					user: null,
 				});
 			},
+			needsEmailVerification: false,
 			register: async (name, email, password) => {
 				set({ error: null, isLoading: true, isRateLimited: false });
 				let result: Awaited<ReturnType<typeof authClient.signUp.email>>;

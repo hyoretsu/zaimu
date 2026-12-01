@@ -1,74 +1,126 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { type SyntheticEvent, useState } from "react";
-import { LuArrowLeft, LuMail } from "react-icons/lu";
-import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import { authClient, publicWebUrl } from "@/lib/auth-client";
-import { AuthAlert, AuthShell } from "./components";
+import { authClient } from "@/lib/auth-client";
+import {
+	AuthAlert,
+	AuthLinkButton,
+	authRequestError,
+	AuthShell,
+	AuthSubmitButton,
+	EmailField,
+	isEmail,
+	NewPasswordForm,
+	OtpStep,
+} from "./components";
+
+type Step = "code" | "done" | "email" | "password";
 
 function ForgotPasswordPage() {
 	const [email, setEmail] = useDebouncedInput("", () => undefined);
+	const [step, setStep] = useState<Step>("email");
+	// Kept in memory only: the code must not reach the URL or storage.
+	const [code, setCode] = useState("");
+	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
-	const [sent, setSent] = useState(false);
+	const address = email.trim();
 
-	const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
+	// The server answers the same way whether or not the account exists.
+	const sendCode = () =>
+		authRequestError(() => authClient.emailOtp.requestPasswordReset({ email: address }));
+
+	const handleEmail = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
+		if (!isEmail(address)) return setError("Informe um e-mail válido.");
 		setLoading(true);
-		try {
-			await authClient.requestPasswordReset({
-				email: email.trim(),
-				redirectTo: `${publicWebUrl}/auth/reset-password`,
-			});
-		} catch {
-			// Keep the same response to avoid disclosing whether the account exists.
-		} finally {
-			setLoading(false);
-			setSent(true);
-		}
+		const problem = await sendCode();
+		setLoading(false);
+		setError(problem);
+		if (!problem) setStep("code");
 	};
+
+	const checkCode = async (otp: string) => {
+		const problem = await authRequestError(() =>
+			authClient.emailOtp.checkVerificationOtp({ email: address, otp, type: "forget-password" }),
+		);
+		if (problem) return problem;
+		setCode(otp);
+		setError(null);
+		setStep("password");
+		return null;
+	};
+
+	const savePassword = async (password: string) => {
+		setLoading(true);
+		setError(null);
+		const problem = await authRequestError(() =>
+			authClient.emailOtp.resetPassword({ email: address, otp: code, password }),
+		);
+		setLoading(false);
+		if (problem) return setError(problem);
+		setStep("done");
+	};
+
+	const backTo = (previous: Step) => ({
+		onClick: () => {
+			setError(null);
+			setStep(previous);
+		},
+	});
+
+	if (step === "code")
+		return (
+			<AuthShell
+				back={backTo("email")}
+				description={`Se existir uma conta para ${address}, enviamos um código de 6 dígitos. Ele expira em 10 minutos.`}
+				eyebrow="Verificação"
+				title="Digite o código"
+			>
+				<OtpStep initialError={error} onResend={sendCode} onSubmit={checkCode} />
+			</AuthShell>
+		);
+
+	if (step === "password")
+		return (
+			<AuthShell
+				back={backTo("code")}
+				description="Redefinir a senha encerra as outras sessões."
+				eyebrow="Quase lá"
+				title="Defina uma nova senha"
+			>
+				<NewPasswordForm error={error} loading={loading} onSubmit={savePassword} />
+			</AuthShell>
+		);
+
+	if (step === "done")
+		return (
+			<AuthShell
+				description="Todas as sessões anteriores foram revogadas. Entre novamente com a nova senha."
+				eyebrow="Tudo certo"
+				title="Senha alterada"
+			>
+				<AuthLinkButton label="Entrar com a nova senha" to="/auth" />
+			</AuthShell>
+		);
 
 	return (
 		<AuthShell
-			description="Enviaremos um link de uso único. A resposta é a mesma mesmo quando o endereço não está cadastrado."
+			back={{ to: "/auth" }}
+			description="Enviaremos um código de uso único. A resposta é a mesma mesmo quando o endereço não está cadastrado."
+			eyebrow="Recuperação de acesso"
 			title="Recupere sua senha"
 		>
-			{sent ? (
-				<div className="grid gap-5">
-					<AuthAlert
-						kind="success"
-						message="Se existir uma conta para esse e-mail, o link chegará em instantes."
-					/>
-					<Button asChild className="h-11" variant="outline">
-						<Link to="/auth">
-							<LuArrowLeft /> Voltar para entrar
-						</Link>
-					</Button>
-				</div>
-			) : (
-				<form className="grid gap-5" onSubmit={handleSubmit}>
-					<FormField
-						autoComplete="email"
-						id="email"
-						label="E-mail"
-						leading={<LuMail className="size-4" />}
-						name="email"
-						onChange={event => setEmail(event.currentTarget.value)}
-						placeholder="voce@exemplo.com"
-						required
-						type="email"
-						value={email}
-					/>
-					<Button className="h-11" disabled={loading} size="lg" type="submit">
-						{loading ? "Enviando…" : "Enviar link de recuperação"}
-					</Button>
-					<Button asChild className="h-11" variant="outline">
-						<Link to="/auth">
-							<LuArrowLeft /> Voltar
-						</Link>
-					</Button>
-				</form>
-			)}
+			{error && <AuthAlert message={error} />}
+			<form className="flex flex-col gap-3 lg:gap-3.5" noValidate onSubmit={handleEmail}>
+				<EmailField
+					onChange={value => {
+						setError(null);
+						setEmail(value);
+					}}
+					value={email}
+				/>
+				<AuthSubmitButton label="Enviar código" loading={loading} loadingLabel="Enviando…" />
+			</form>
 		</AuthShell>
 	);
 }
