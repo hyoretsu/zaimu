@@ -23,6 +23,8 @@ services:
     networks:
       - postgres
       - proxy
+      - rabbitmq
+      - redis
     restart: always
     labels:
       caddy: api.zaimu.me
@@ -47,10 +49,16 @@ services:
     env_file: .env
     networks:
       - postgres
+      - rabbitmq
+      - redis
     restart: always
 
 networks:
   postgres:
     external: true
   proxy:
+    external: true
+  rabbitmq:
+    external: true
+  redis:
     external: true
