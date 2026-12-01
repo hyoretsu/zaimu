@@ -50,7 +50,8 @@ export function createCurrencyExchangeService(
 			snapshot = await download(() => fetchCurrencySnapshot(date, currency, fetcher));
 		} catch (error) {
 			// The provider publishes each day's rates late: today's dated snapshot 404s until then.
-			if (!(error instanceof CurrencyProviderError) || !error.unavailable || date !== businessToday()) throw error;
+			if (!(error instanceof CurrencyProviderError) || !error.unavailable || date !== businessToday())
+				throw error;
 			snapshot = await download(() => fetchCurrencySnapshot("latest", currency, fetcher));
 		}
 		return store.save(snapshot.date, snapshot.baseCurrency, snapshot.rates);
