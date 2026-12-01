@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth/minimal";
-import { sendPasswordResetEmail, sendVerificationEmail } from "./email";
+import { sendPasswordResetEmail } from "./email";
+import { disabledOtpPaths, otpPlugin } from "./otp";
 import { hashPassword, verifyPassword } from "./password";
 import { prismaNextAdapter } from "./prisma-next-adapter";
 import { authSecondaryStorage } from "./secondary-storage";
@@ -18,6 +19,7 @@ export const auth = betterAuth({
 	basePath: "/api/auth",
 	baseURL: apiUrl,
 	database: prismaNextAdapter(),
+	disabledPaths: disabledOtpPaths,
 	emailAndPassword: {
 		autoSignIn: false,
 		enabled: true,
@@ -36,8 +38,8 @@ export const auth = betterAuth({
 		expiresIn: 60 * 60 * 24,
 		sendOnSignIn: true,
 		sendOnSignUp: true,
-		sendVerificationEmail: ({ token, user }) => sendVerificationEmail(user.email, token),
 	},
+	plugins: [otpPlugin],
 	rateLimit: {
 		// Read-only validation must remain available when Redis cannot fence refreshes.
 		customRules: {

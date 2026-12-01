@@ -4,6 +4,7 @@
 		"backend/src/shared/infra/observability/tests/pipeline.e2e.test.ts"
 	],
 	"backend:integration": [
+		"backend/src/modules/auth/tests/email-otp.integration.test.ts",
 		"backend/src/modules/transaction-imports/tests/import-file-leases.integration.test.ts",
 		"backend/src/modules/creditCards/tests/statement-owner.integration.test.ts",
 		"backend/src/modules/creditCards/tests/statement-reads.integration.test.ts",
