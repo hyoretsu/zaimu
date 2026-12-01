@@ -1,4 +1,3 @@
-import { formatAsset } from "@zaimu/finance/asset-amount";
 import { LuPencil, LuTrash2 } from "react-icons/lu";
 import { useNetworks } from "@/components/network-suggestions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
@@ -8,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip
 import { assetLabel } from "@/lib/account-assets";
 import type { BalanceAdjustment } from "@/lib/balance-adjustment";
 import { formatLocalDate } from "@/lib/date";
+import { formatAssetAmount } from "@/lib/format-currency";
 
 export function BalanceAdjustmentRow({
 	adjustment,
@@ -37,10 +37,10 @@ export function BalanceAdjustmentRow({
 					Saldo sem ajuste:{" "}
 					{adjustment.calculatedBalance == null
 						? "Indisponível"
-						: formatAsset(adjustment.calculatedBalance, adjustment.assetCode)}
+						: formatAssetAmount(adjustment.calculatedBalance, adjustment.assetCode)}
 				</p>
 				<p className="text-sm">
-					Saldo corrigido: {formatAsset(adjustment.balance, adjustment.assetCode)}
+					Saldo corrigido: {formatAssetAmount(adjustment.balance, adjustment.assetCode)}
 				</p>
 			</div>
 			<ActionGroup className="ml-auto shrink-0 gap-1">

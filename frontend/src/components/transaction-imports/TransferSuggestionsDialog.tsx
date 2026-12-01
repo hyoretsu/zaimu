@@ -82,6 +82,8 @@ export function TransferSuggestionsDialog({
 												{formatLocalDate(transaction.date)} ·{" "}
 												{createCurrencyFormatter(
 													transaction.bookingCurrency ?? "BRL",
+													undefined,
+													{ exact: true },
 												).format(Number(transaction.amount))}{" "}
 												· {formatLocalTime(transaction.time) ?? "Sem horário"}
 												{counterpart.time

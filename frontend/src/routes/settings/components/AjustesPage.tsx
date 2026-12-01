@@ -19,6 +19,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { dataService } from "@/lib/dataService";
 import { showToast, type ThemeMode, useAuthStore, useThemeStore } from "@/stores";
 import { CountrySettings } from "./CountrySettings";
+import { CryptoPrecisionSettings } from "./CryptoPrecisionSettings";
 import { CurrencySettings } from "./CurrencySettings";
 import { FinancialCoverageDialog } from "./FinancialCoverageDialog";
 import { InvoicePaymentSettings } from "./InvoicePaymentSettings";
@@ -208,6 +209,7 @@ export function AjustesPage() {
 				)}
 
 				<CurrencySettings />
+				<CryptoPrecisionSettings />
 				<CountrySettings />
 				<TimeZoneSettings />
 				<TimeFormatSettings />

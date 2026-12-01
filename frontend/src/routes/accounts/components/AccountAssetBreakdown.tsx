@@ -1,9 +1,9 @@
-import { formatAsset } from "@zaimu/finance/asset-amount";
 import { useState } from "react";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { useNetworks } from "@/components/network-suggestions";
 import { assetKey, networkName } from "@/lib/account-assets";
 import type { FinancialAccount } from "@/lib/api";
+import { formatAssetAmount } from "@/lib/format-currency";
 import { useCurrencyStore } from "@/stores/currency";
 
 const COLLAPSED_ASSET_COUNT = 3;
@@ -38,7 +38,7 @@ export function AccountAssetBreakdown({
 						<span
 							className={`min-w-0 break-words ${asset.balance.startsWith("-") ? "text-destructive" : "text-muted-foreground"}`}
 						>
-							{formatAsset(asset.balance, asset.assetCode)}
+							{formatAssetAmount(asset.balance, asset.assetCode)}
 							{asset.networkId && (
 								<span className="text-muted-foreground">
 									{" "}

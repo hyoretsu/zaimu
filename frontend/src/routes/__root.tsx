@@ -12,6 +12,7 @@ import { connectRealtimeInvalidation } from "@/lib/realtime";
 import { cachedTaxCatalog, fetchTaxCatalog } from "@/lib/tax-catalog";
 import { toast } from "@/lib/toast";
 import { useAuthStore, useThemeStore } from "@/stores";
+import { useCryptoDisplayPrecisionStore } from "@/stores/crypto-display-precision";
 import { AppStartupGate } from "./components/AppStartupGate";
 import { PublicCapableRouteSkeleton } from "./components/PublicCapableRouteSkeleton";
 import { YieldCalendarLifecycle } from "./components/YieldCalendarLifecycle";
@@ -24,6 +25,8 @@ function RootComponent() {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
+	// Amounts are formatted during render, so a precision change remounts the shell to refresh every one.
+	const cryptoPrecision = useCryptoDisplayPrecisionStore(state => state.precision);
 	const previousIdentity = useRef(identity);
 	useEffect(() => {
 		if (!identity?.startsWith("user:")) return;
@@ -159,7 +162,7 @@ function RootComponent() {
 			<CurrencyLifecycle />
 			<DesktopUpdateBanner />
 			<YieldCalendarLifecycle>
-				<AppShell key={identity}>
+				<AppShell key={`${identity}:${cryptoPrecision}`}>
 					<Outlet />
 				</AppShell>
 			</YieldCalendarLifecycle>

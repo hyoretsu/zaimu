@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { formatAsset } from "@zaimu/finance/asset-amount";
 import { LuArrowRight, LuHandshake } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -15,6 +14,7 @@ import {
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { compareDebtPersonNames } from "@/lib/debt-split";
+import { formatAssetAmount } from "@/lib/format-currency";
 
 const mobilePreviewLimit = 4;
 const desktopPreviewLimit = 5;
@@ -27,7 +27,7 @@ export function DashboardDebts({
 	currencyCode?: string;
 }) {
 	const displayAmount = (amount: number | null) =>
-		amount === null ? "Conversão indisponível" : formatAsset(amount, currencyCode);
+		amount === null ? "Conversão indisponível" : formatAssetAmount(amount, currencyCode);
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "debts";
 	const setOpen = (open: boolean) => setPanel(open ? "debts" : null);

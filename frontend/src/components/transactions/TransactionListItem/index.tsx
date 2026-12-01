@@ -50,7 +50,10 @@ export function TransactionListItem({
 }) {
 	const ownerStripe = useOwnerStripe();
 	const currencyCode = transaction.bookingCurrency ?? "BRL";
-	const formatCurrency = (value: number) => createCurrencyFormatter(currencyCode).format(value);
+	const formatCurrency = (value: number) =>
+		createCurrencyFormatter(currencyCode, undefined, { exact: transaction.type === "TRANSFER" }).format(
+			value,
+		);
 	const isCreditCardPurchase = transaction.source === "CREDIT_CARD";
 	const transferDirection =
 		transaction.type !== "TRANSFER" || !perspectiveAccountId

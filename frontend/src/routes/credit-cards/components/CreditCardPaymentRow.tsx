@@ -1,8 +1,8 @@
-import { formatAsset } from "@zaimu/finance/asset-amount";
 import { LuTrash2 } from "react-icons/lu";
 import { ItemActions } from "@/components/transactions/TransactionListItem/ItemActions";
 import type { Transaction } from "@/lib/api";
 import { formatLocalDate, formatLocalTime } from "@/lib/date";
+import { formatAssetAmount } from "@/lib/format-currency";
 
 export function CreditCardPaymentRow({
 	deleteDisabled,
@@ -26,7 +26,7 @@ export function CreditCardPaymentRow({
 			</div>
 			<div className="flex min-w-0 flex-col items-end justify-between gap-2">
 				<strong className="amount-positive">
-					{formatAsset(
+					{formatAssetAmount(
 						payment.destinationAmount ?? String(payment.amount).replace(/^-/, ""),
 						currencyCode,
 					)}

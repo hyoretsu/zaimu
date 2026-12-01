@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useCacheIdentity } from "@/lib/query-cache";
+import { useCryptoDisplayPrecisionStore } from "@/stores/crypto-display-precision";
 import { useCurrencyStore } from "@/stores/currency";
 export function CurrencyLifecycle() {
 	const owner = useCacheIdentity();
@@ -10,6 +11,7 @@ export function CurrencyLifecycle() {
 	useEffect(() => {
 		if (!owner) return;
 		void useCurrencyStore.getState().refresh();
+		void useCryptoDisplayPrecisionStore.getState().load();
 		const onVisible = () => {
 			if (document.visibilityState === "visible") void useCurrencyStore.getState().refreshLocation();
 		};
