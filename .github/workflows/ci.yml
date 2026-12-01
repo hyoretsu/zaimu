@@ -34,6 +34,7 @@ jobs:
       tasks: ${{ steps.affected.outputs.tasks }}
       test-matrix: ${{ steps.test-matrix.outputs.matrix }}
       build-packages: ${{ steps.test-matrix.outputs.build }}
+      type-packages: ${{ steps.test-matrix.outputs.types }}
       frontend: ${{ steps.test-matrix.outputs.frontend }}
     steps:
       - name: Checkout repository
@@ -75,7 +76,7 @@ jobs:
           TASKS: ${{ steps.affected.outputs.tasks }}
           EVENT: ${{ github.event_name }}
         run: |
-          node -e 'const tasks = JSON.parse(process.env.TASKS); const matrix = ["unit", "integration", "e2e"].flatMap(category => (tasks[`test:${category}`] ?? []).map(pkg => ({ package: pkg, category }))); const out = require("fs"); const built = tasks.build ?? []; const imaged = ["backend", "frontend"]; out.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nfrontend=${built.includes("frontend")}\nbuild=${JSON.stringify(process.env.EVENT === "pull_request" ? built : built.filter(pkg => !imaged.includes(pkg)))}\n`);'
+          node -e 'const tasks = JSON.parse(process.env.TASKS); const matrix = ["unit", "integration", "e2e"].flatMap(category => (tasks[`test:${category}`] ?? []).map(pkg => ({ package: pkg, category }))); const out = require("fs"); const built = tasks.build ?? []; const types = tasks["check-types"] ?? []; const imaged = ["backend", "frontend"]; out.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nfrontend=${built.includes("frontend")}\nbuild=${JSON.stringify(process.env.EVENT === "pull_request" ? built : built.filter(pkg => !imaged.includes(pkg)))}\n`);'
 
   # On main the Docker image builds of backend and frontend compile them anyway: building them here too
   # would only spend the minutes twice.
@@ -114,15 +115,17 @@ jobs:
         with:
           args: --debug --apk
 
+  # A job whose matrix is empty fails the whole run instead of being skipped, so each matrix job is guarded.
   check-types:
     name: "${{ matrix.package }} / Type-check"
     needs: detect
+    if: needs.detect.outputs.type-packages != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.detect.outputs.tasks)['check-types'] }}
+        package: ${{ fromJSON(needs.detect.outputs.type-packages) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
