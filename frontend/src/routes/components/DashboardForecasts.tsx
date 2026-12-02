@@ -10,13 +10,16 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
-import { dashboardRowClass } from "./dashboard-motion";
 import { DashboardEmptyList } from "./DashboardEmptyList";
 import { DashboardForecastItem } from "./DashboardForecastItem";
-import { DashboardListCard } from "./DashboardListCard";
+import {
+	dashboardListButtonClass,
+	DashboardListCard,
+	dashboardListRowClass,
+	DashboardListSkeleton,
+} from "./DashboardListCard";
 
 function nextMonthStart(now = new Date()) {
 	return new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -26,7 +29,12 @@ export function DashboardForecasts({
 	forecasts = [],
 	currencyCode = "BRL",
 	loading = false,
-}: Partial<Pick<Dashboard, "forecasts">> & { currencyCode?: string; loading?: boolean }) {
+	unavailable = false,
+}: Partial<Pick<Dashboard, "forecasts">> & {
+	currencyCode?: string;
+	loading?: boolean;
+	unavailable?: boolean;
+}) {
 	const [panel, setPanel] = useUrlModalSelection("panel");
 	const open = panel === "forecasts";
 	const setOpen = (open: boolean) => setPanel(open ? "forecasts" : null);
@@ -41,41 +49,50 @@ export function DashboardForecasts({
 		<>
 			<DashboardListCard
 				action={
-					<Button
-						className="cursor-pointer"
-						onClick={() => setOpen(true)}
-						size="sm"
-						variant="outline"
-					>
+					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
 						Ver todas
-					</Button>
+					</button>
 				}
 				description="Entradas e saídas previstas por data. Assinaturas do cartão compõem as faturas."
 				icon={LuCalendarClock}
-				index={8}
 				title="Previsões e faturas"
 			>
-				<div className="space-y-2">
+				<div className="flex flex-col gap-1.5">
 					{loading &&
-						[1, 2, 3].map(item => (
-							<div className={dashboardRowClass} key={item}>
-								<Skeleton className="size-11 shrink-0 rounded-xl" />
-								<div className="flex-1 space-y-1.5">
-									<Skeleton className="h-4 w-36 max-w-[60%]" />
-									<Skeleton className="h-3 w-24" />
+						[1, 2, 3, 4].map(item => (
+							<div className={dashboardListRowClass} key={item}>
+								<span className="size-11 shrink-0" />
+								<div className="min-w-0 flex-1">
+									<p className="m-0">
+										<DashboardListSkeleton width={130} />
+									</p>
+									<p className="mt-0.5 mb-0">
+										<DashboardListSkeleton height="0.7em" width={80} />
+									</p>
 								</div>
-								<Skeleton className="h-5 w-20" />
+								<DashboardListSkeleton width={70} />
 							</div>
 						))}
-					{forecasts.slice(0, 4).map(forecast => (
-						<DashboardForecastItem
-							currencyCode={currencyCode}
-							forecast={forecast}
-							key={forecast.id}
-							variant="compact"
+					{!loading &&
+						!unavailable &&
+						forecasts
+							.slice(0, 4)
+							.map(forecast => (
+								<DashboardForecastItem
+									currencyCode={currencyCode}
+									forecast={forecast}
+									key={forecast.id}
+									variant="compact"
+								/>
+							))}
+					{!loading && unavailable && (
+						<DashboardEmptyList
+							description="Previsões consolidadas aguardam cotações."
+							icon={LuCalendarClock}
+							title="Previsões indisponíveis"
 						/>
-					))}
-					{!loading && !forecasts.length && (
+					)}
+					{!loading && !unavailable && !forecasts.length && (
 						<DashboardEmptyList
 							description="Recorrências, faturas e parcelas aparecem aqui assim que forem cadastradas."
 							icon={LuCalendarClock}

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LuArrowRight, LuHandshake } from "react-icons/lu";
+import { LuArrowRight, LuHandshake, LuUsers } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import {
 	Dialog,
@@ -14,20 +14,30 @@ import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { compareDebtPersonNames } from "@/lib/debt-split";
 import { formatAssetAmount } from "@/lib/format-currency";
-import { dashboardRowClass } from "./dashboard-motion";
 import { DashboardEmptyList } from "./DashboardEmptyList";
-import { DashboardListCard } from "./DashboardListCard";
+import {
+	dashboardListButtonClass,
+	DashboardListCard,
+	dashboardListRowClass,
+	DashboardListSkeleton,
+	dashboardMoneyStyle,
+} from "./DashboardListCard";
 
 const mobilePreviewLimit = 4;
 const desktopPreviewLimit = 5;
 
+const emptyDebts: NonNullable<Dashboard["debts"]> = { iOwe: 0, net: 0, owedToMe: 0, people: [] };
+
 export function DashboardDebts({
-	debts,
+	debts: debtsProp,
 	currencyCode = "BRL",
+	loading = false,
 }: {
-	debts: NonNullable<Dashboard["debts"]>;
+	debts?: Dashboard["debts"];
 	currencyCode?: string;
+	loading?: boolean;
 }) {
+	const debts = debtsProp ?? emptyDebts;
 	const displayAmount = (amount: number | null) =>
 		amount === null ? "Conversão indisponível" : formatAssetAmount(amount, currencyCode);
 	const [panel, setPanel] = useUrlModalSelection("panel");
@@ -47,7 +57,7 @@ export function DashboardDebts({
 	const rows = (items: typeof people, isPreview = false) =>
 		items.map((person, index) => (
 			<div
-				className={`${dashboardRowClass} ${
+				className={`${dashboardListRowClass} ${
 					isPreview && index >= desktopPreviewLimit
 						? "hidden"
 						: isPreview && index >= mobilePreviewLimit
@@ -58,19 +68,24 @@ export function DashboardDebts({
 			>
 				<span
 					aria-hidden="true"
-					className={`flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
-						person.balance === null
-							? "bg-muted text-muted-foreground"
-							: person.balance >= 0
-								? "bg-emerald-500/15 text-emerald-500"
-								: "bg-rose-500/15 text-rose-500"
-					}`}
+					className="flex size-[38px] shrink-0 items-center justify-center rounded-full border border-[rgba(255,255,255,.1)] text-xs font-bold text-white"
+					style={{
+						background:
+							person.balance === null || person.balance >= 0
+								? "rgba(34,227,154,.16)"
+								: "rgba(255,77,109,.16)",
+					}}
 				>
-					{person.name.trim().charAt(0).toUpperCase()}
+					{person.name
+						.trim()
+						.split(/\s+/)
+						.map(word => word.charAt(0))
+						.join("")
+						.toUpperCase()}
 				</span>
 				<div className="min-w-0 flex-1">
-					<p className="truncate text-sm font-semibold">{person.name}</p>
-					<p className="text-muted-foreground text-xs">
+					<p className="m-0 truncate text-sm font-semibold text-[#f4f4f8]">{person.name}</p>
+					<p className="mt-0.5 mb-0 text-xs text-[#8b8b9e]">
 						{person.balance === null
 							? "Conversão indisponível"
 							: person.balance >= 0
@@ -79,7 +94,12 @@ export function DashboardDebts({
 					</p>
 				</div>
 				<strong
-					className={`z-money shrink-0 text-sm tabular-nums ${person.balance === null ? "text-muted-foreground" : person.balance >= 0 ? "text-emerald-500" : "text-rose-500"}`}
+					className="shrink-0 text-sm font-bold tabular-nums"
+					style={{
+						...dashboardMoneyStyle,
+						color:
+							person.balance === null ? "#8b8b9e" : person.balance >= 0 ? "#22e39a" : "#ff4d6d",
+					}}
 				>
 					{displayAmount(person.balance === null ? null : Math.abs(person.balance))}
 				</strong>
@@ -89,42 +109,70 @@ export function DashboardDebts({
 		<>
 			<DashboardListCard
 				action={
-					<Button
-						className="cursor-pointer"
-						onClick={() => setOpen(true)}
-						size="sm"
-						variant="outline"
-					>
+					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
 						Ver todas
-					</Button>
+					</button>
 				}
 				description="Acertos em aberto com outras pessoas"
 				icon={LuHandshake}
-				index={9}
 				title="Dívidas"
 			>
-				{people.length > 0 && (
+				{(loading || people.length > 0) && (
 					<div className="grid grid-cols-3 gap-2">
 						{[
-							{ label: "A receber", tone: "text-emerald-500", value: debts.owedToMe },
-							{ label: "A pagar", tone: "text-rose-500", value: debts.iOwe },
-							{ label: "Líquido", tone: "", value: debts.net },
+							{ color: "#22e39a", label: "A receber", value: debts.owedToMe },
+							{ color: "#ff4d6d", label: "A pagar", value: debts.iOwe },
+							{
+								color: "#f4f4f8",
+								label: debts.net < 0 ? "Líquido a pagar" : "Líquido a receber",
+								value: debts.net,
+							},
 						].map(item => (
-							<div className="bg-muted/30 min-w-0 rounded-xl border px-3 py-2" key={item.label}>
-								<p className="text-muted-foreground text-[0.7rem]">{item.label}</p>
-								<p className={`z-money truncate text-sm font-bold tabular-nums ${item.tone}`}>
-									{displayAmount(item.value === null ? null : Math.abs(item.value))}
+							<div
+								className="min-w-0 rounded-[14px] border border-[rgba(255,255,255,.06)] bg-[rgba(255,255,255,.03)] px-3 py-2.5"
+								key={item.label}
+							>
+								<p className="m-0 text-[11px] text-[#8b8b9e]">{item.label}</p>
+								<p
+									className="mt-1 mb-0 truncate text-[15px] font-bold tabular-nums"
+									style={{ ...dashboardMoneyStyle, color: item.color }}
+								>
+									{loading ? (
+										<DashboardListSkeleton width={60} />
+									) : (
+										displayAmount(item.value === null ? null : Math.abs(item.value))
+									)}
 								</p>
 							</div>
 						))}
 					</div>
 				)}
-				<div className="space-y-2">
-					{rows(people, true)}
-					{!people.length && (
+				<div className="flex flex-col gap-1.5">
+					{loading &&
+						[1, 2, 3].map(item => (
+							<div className={dashboardListRowClass} key={item}>
+								<DashboardListSkeleton
+									height={38}
+									radius="50%"
+									style={{ flexShrink: 0 }}
+									width={38}
+								/>
+								<div className="min-w-0 flex-1">
+									<p className="m-0">
+										<DashboardListSkeleton width={110} />
+									</p>
+									<p className="mt-0.5 mb-0">
+										<DashboardListSkeleton height="0.7em" width={60} />
+									</p>
+								</div>
+								<DashboardListSkeleton width={60} />
+							</div>
+						))}
+					{!loading && rows(people, true)}
+					{!loading && !people.length && (
 						<DashboardEmptyList
 							description="Divida despesas com outras pessoas e acompanhe quem deve a quem."
-							icon={LuHandshake}
+							icon={LuUsers}
 							title="Nenhuma dívida em aberto"
 						/>
 					)}

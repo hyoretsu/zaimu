@@ -1,211 +1,494 @@
-import { currencyLocale } from "@zaimu/finance/money";
-import { useEffect, useRef, useState } from "react";
-import {
-	Bar,
-	BarStack,
-	CartesianGrid,
-	ComposedChart,
-	Line,
-	ReferenceLine,
-	Tooltip,
-	XAxis,
-	YAxis,
-} from "recharts";
-import { ChartContainer } from "@/components/ui/chart";
-import { useChartAnimation } from "@/hooks/use-chart-animation";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { createCurrencyFormatter } from "@/lib/format-currency";
-import { DashboardReferenceRateNotice } from "../../DashboardReferenceRateNotice";
-import { chartConfig } from "./chart-config";
-import { chartScale } from "./chart-scale";
-import { FloatingDashboardTooltip } from "./FloatingDashboardTooltip";
-import type { DashboardChartKind, DashboardChartPeriod } from "./types";
-
-const balanceKeys = [
-	"accountBalance",
-	"endingBalance",
-	"fixedIncomeBalance",
-	"variableIncomeBalance",
-] as const;
-const incomeKeys = ["recurringIncome", "otherIncome"] as const;
-const expenseKeys = ["recurringCardExpenses", "cardExpenses", "recurringExpenses", "otherExpenses"] as const;
-const flowKeys = [
-	"recurringIncome",
-	"otherIncome",
-	"recurringExpenses",
-	"otherExpenses",
-	"cardExpenses",
-	"recurringCardExpenses",
-] as const;
+import { useState } from "react";
+import { chartColors, inOf, nice, outOf, skeletonBarHeights, smoothPath } from "./chart-math";
+import { ChartHoverTooltip } from "./ChartHoverTooltip";
+import type { ChartPoint, DashboardChartKind, FlowKey } from "./types";
 
 interface DashboardPeriodChartProps {
-	currencyCode?: string;
-	currentPeriod?: string;
-	data: DashboardChartPeriod[];
+	compact: (value: number) => string;
+	/** Index of the period that contains today, or -1. */
+	current: number;
+	empty: boolean;
+	/** Period count, used to size the loading skeleton. */
+	expected: number;
+	flow: FlowKey;
+	format: (value: number, sign?: boolean) => string;
+	hidden: boolean;
 	kind: DashboardChartKind;
+	loading: boolean;
+	mobile: boolean;
+	points: ChartPoint[];
 }
 
+const shimmer = {
+	animation: "zShim 1.5s ease-in-out infinite",
+	background:
+		"linear-gradient(90deg,rgba(255,255,255,.05) 25%,rgba(255,255,255,.13) 50%,rgba(255,255,255,.05) 75%)",
+	backgroundSize: "200% 100%",
+	display: "inline-block",
+	verticalAlign: "middle",
+} as const;
+
 export function DashboardPeriodChart({
-	currencyCode = "BRL",
-	currentPeriod,
-	data,
+	compact,
+	current,
+	empty,
+	expected,
+	flow,
+	format,
+	hidden,
 	kind,
+	loading,
+	mobile,
+	points,
 }: DashboardPeriodChartProps) {
-	const currency = createCurrencyFormatter(currencyCode);
-	const compactCurrency = new Intl.NumberFormat(currencyLocale(currencyCode), {
-		currency: currencyCode,
-		notation: "compact",
-		style: "currency",
-	});
-	const chartRef = useRef<HTMLDivElement>(null);
-	const [interacting, setInteracting] = useState(false);
-	useEffect(() => {
-		const dismissOutside = (event: PointerEvent) => {
-			if (event.target instanceof Node && !chartRef.current?.contains(event.target)) {
-				setInteracting(false);
-			}
-		};
-		document.addEventListener("pointerdown", dismissOutside, true);
-		return () => document.removeEventListener("pointerdown", dismissOutside, true);
-	}, []);
-	const animate = useChartAnimation();
-	const mobile = useMediaQuery("(max-width: 639px)");
+	const [hover, setHover] = useState<number | null>(null);
 	const balances = kind === "balances";
-	const title = balances ? "Patrimônio" : "Entradas e gastos";
-	const keys = balances ? balanceKeys : flowKeys;
-	const chartData = data.map(period => ({
-		...period,
-		cardExpenses: (period.cardExpenses ?? 0) - (period.recurringCardExpenses ?? 0),
-		otherExpenses:
-			period.expenses -
-			period.recurringExpenses -
-			(period.cardExpenses ?? 0) +
-			(period.recurringCardExpenses ?? 0),
-		otherIncome: period.income - period.recurringIncome,
-		recurringCardExpenses: period.recurringCardExpenses ?? 0,
-		recurringExpenses: period.recurringExpenses - (period.recurringCardExpenses ?? 0),
-	}));
-	const scaleValues = chartData.flatMap(period => {
-		if (balances) return balanceKeys.map(key => period[key]);
-		// Stacked bars need their cumulative extents, including mixed signs.
-		return [incomeKeys, expenseKeys].flatMap(stack => {
-			const values = stack.map(key => period[key] ?? 0);
-			return [
-				values.reduce((sum, value) => sum + Math.min(0, value), 0),
-				values.reduce((sum, value) => sum + Math.max(0, value), 0),
-			];
-		});
-	});
-	const scale = chartScale(scaleValues);
+	const n = points.length;
+	const noChart = loading || empty;
+	const H = mobile ? 200 : 280;
+	const xOf = (i: number) => ((i + 0.5) / n) * 1000;
+	const hv = noChart || hover === null || hover >= n ? null : hover;
+	const flowValue = (point: ChartPoint) => (flow === "in" ? inOf(point) : outOf(point));
+
+	const patMax = Math.max(0, ...points.map(point => point.patrimonio));
+	const patMin = Math.min(0, ...points.map(point => point.patrimonio));
+	const yMax = balances
+		? nice(patMax * 1.05)
+		: nice(Math.max(0, ...points.map(point => Math.max(inOf(point), outOf(point)))) * 1.08);
+	const yMin = balances && patMin < 0 ? -nice(-patMin * 1.05) : 0;
+	const yOf = (value: number) => 260 - ((value - yMin) / (yMax - yMin)) * 260;
+	const linePoints = points.map((point, i): [number, number] => [xOf(i), yOf(point.patrimonio)]);
+	const line = balances && !noChart && n > 0 ? smoothPath(linePoints) : "";
+	const area = line ? `${line} L${xOf(n - 1)},260 L${xOf(0)},260 Z` : "";
+	const flowMax = nice(Math.max(0, ...points.map(flowValue)) * 1.12);
+	const active = hv ?? (current >= 0 ? current : 0);
+	const every = mobile ? Math.ceil(n / 4) : n > 14 ? 2 : 1;
+	const yTicks = [4, 3, 2, 1, 0].map(i =>
+		loading ? null : empty ? "" : compact(yMin + ((yMax - yMin) * i) / 4),
+	);
+	const hoveredPoint = hv === null ? null : points[hv]!;
+
+	const previous = active > 0 ? points[active - 1] : undefined;
+	const activePoint = points[active];
+	const previousValue = previous ? flowValue(previous) : 0;
+	const delta = (() => {
+		if (balances || !previous || !activePoint || previousValue === 0) return null;
+		const percent = ((flowValue(activePoint) - previousValue) / previousValue) * 100;
+		const good = flow === "in" ? percent >= 0 : percent <= 0;
+		return {
+			good,
+			period: `${activePoint.label} vs ${previous.label}`,
+			text: `${percent >= 0 ? "↑ " : "↓ "}${Math.abs(percent).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
+		};
+	})();
+
 	return (
-		<section aria-label={title}>
-			<h3 className="mb-3 text-sm font-medium">{title}</h3>
+		<div style={{ display: "flex", gap: 10 }}>
 			<div
-				onFocus={() => setInteracting(true)}
-				onPointerDown={() => setInteracting(true)}
-				onPointerLeave={event => {
-					if (event.pointerType !== "touch") setInteracting(false);
+				style={{
+					color: "#75758a",
+					display: mobile || !balances || empty ? "none" : "flex",
+					filter: "var(--zb)",
+					flexDirection: "column",
+					flexShrink: 0,
+					fontSize: 11,
+					fontVariantNumeric: "tabular-nums",
+					height: H,
+					justifyContent: "space-between",
+					margin: "-7px 0 23px",
+					opacity: "var(--zo)",
+					textAlign: "right",
+					transition: "filter .55s cubic-bezier(.22,.8,.3,1),opacity .55s ease",
+					width: 64,
 				}}
-				onPointerMove={() => setInteracting(true)}
-				ref={chartRef}
-				style={{ touchAction: "none" }}
 			>
-				<ChartContainer className="h-64 w-full" config={chartConfig}>
-					<ComposedChart data={chartData} margin={{ top: currentPeriod ? 28 : 5 }}>
-						<CartesianGrid strokeDasharray="3 3" vertical={false} />
-						<XAxis dataKey="label" scale="band" tickLine={false} />
-						<YAxis
-							domain={scale.domain}
-							tickFormatter={value => (mobile ? compactCurrency : currency).format(value)}
-							ticks={scale.ticks}
-							width={mobile ? 72 : 110}
-						/>
-						{currentPeriod && (
-							<ReferenceLine
-								label={{
-									fill: "var(--color-foreground)",
-									fontSize: 11,
-									position: "top",
-									value: "Período atual",
-								}}
-								stroke="var(--color-foreground)"
-								strokeDasharray="4 4"
-								strokeOpacity={0.6}
-								x={currentPeriod}
-							/>
+				{yTicks.map((tick, i) => (
+					<span key={i}>
+						{tick === null ? (
+							<span style={{ ...shimmer, borderRadius: 8, height: "0.8em", width: 44 }} />
+						) : (
+							tick
 						)}
-						<Tooltip
-							active={interacting}
-							content={({ payload, coordinate }) => (
-								<FloatingDashboardTooltip
-									active={interacting}
-									chartRef={chartRef}
-									coordinate={coordinate}
-									currencyCode={currencyCode}
-									kind={kind}
-									period={data.find(
-										period => period.label === payload?.[0]?.payload?.label,
-									)}
+					</span>
+				))}
+			</div>
+			<div style={{ display: "flex", flex: 1, flexDirection: "column", gap: 8, minWidth: 0 }}>
+				<div
+					onMouseLeave={() => setHover(null)}
+					style={{ height: H, marginTop: 18, position: "relative" }}
+				>
+					{loading && (
+						<div
+							style={{
+								alignItems: "flex-end",
+								display: "flex",
+								gap: 10,
+								inset: 0,
+								padding: "0 6px",
+								position: "absolute",
+								zIndex: 2,
+							}}
+						>
+							{skeletonBarHeights
+								.slice(0, Math.max(4, loading ? expected : n))
+								.map((height, i) => (
+									<div
+										key={i}
+										style={{
+											...shimmer,
+											borderRadius: mobile ? 8 : 14,
+											flex: 1,
+											height: `${height}%`,
+										}}
+									/>
+								))}
+						</div>
+					)}
+					{empty && !loading && (
+						<div
+							style={{
+								alignItems: "center",
+								display: "flex",
+								flexDirection: "column",
+								gap: 10,
+								inset: 0,
+								justifyContent: "center",
+								padding: 20,
+								position: "absolute",
+								textAlign: "center",
+								zIndex: 2,
+							}}
+						>
+							<span
+								style={{
+									alignItems: "center",
+									background: "oklch(0.6 0.2 285 / .14)",
+									border: "1px solid oklch(0.7 0.18 285 / .3)",
+									borderRadius: 18,
+									color: "oklch(0.76 0.17 285)",
+									display: "flex",
+									height: 52,
+									justifyContent: "center",
+									width: 52,
+								}}
+							>
+								<svg
+									fill="none"
+									height="22"
+									stroke="currentColor"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth="2"
+									viewBox="0 0 24 24"
+									width="22"
+								>
+									<path d="M3 3v16a2 2 0 0 0 2 2h16" />
+									<path d="m19 9-5 5-4-4-3 3" />
+								</svg>
+							</span>
+							<p style={{ color: "#f4f4f8", fontSize: 15, fontWeight: 700, margin: 0 }}>
+								Sem dados ainda
+							</p>
+							<p style={{ color: "#8b8b9e", fontSize: 13, margin: 0 }}>
+								Registre sua primeira transação.
+							</p>
+						</div>
+					)}
+					<div
+						style={{
+							display: "flex",
+							flexDirection: "column",
+							inset: 0,
+							justifyContent: "space-between",
+							opacity: balances ? 1 : 0,
+							pointerEvents: "none",
+							position: "absolute",
+							transition: "opacity .3s",
+						}}
+					>
+						{yTicks.map((_, i) => (
+							<div
+								key={i}
+								style={{ borderTop: "1px dashed rgba(255,255,255,.14)", height: 0 }}
+							/>
+						))}
+					</div>
+					{current >= 0 && (
+						<div
+							style={{
+								borderLeft: "1px dashed rgba(255,255,255,.22)",
+								bottom: 0,
+								left: `${xOf(current) / 10}%`,
+								pointerEvents: "none",
+								position: "absolute",
+								top: 0,
+								width: 0,
+								zIndex: 1,
+							}}
+						>
+							<span
+								style={{
+									color: "#a3a3b4",
+									fontSize: 11,
+									fontWeight: 600,
+									left: "50%",
+									position: "absolute",
+									top: -4,
+									transform: "translate(-50%,-100%)",
+									whiteSpace: "nowrap",
+								}}
+							>
+								Hoje
+							</span>
+						</div>
+					)}
+
+					{balances && !noChart && n > 0 && (
+						<>
+							<svg
+								preserveAspectRatio="none"
+								style={{
+									height: "100%",
+									inset: 0,
+									overflow: "visible",
+									position: "absolute",
+									width: "100%",
+								}}
+								viewBox="0 0 1000 260"
+							>
+								<defs>
+									<pattern
+										height="9"
+										id="zHatch"
+										patternTransform="rotate(45)"
+										patternUnits="userSpaceOnUse"
+										width="9"
+									>
+										<line
+											stroke="#a78bfa"
+											strokeOpacity=".7"
+											strokeWidth="2"
+											x1="0"
+											x2="0"
+											y1="0"
+											y2="9"
+										/>
+									</pattern>
+									<linearGradient id="zPat" x1="0" x2="0" y1="0" y2="1">
+										<stop offset="0" stopColor="oklch(0.6 0.12 285)" stopOpacity=".22" />
+										<stop offset="1" stopColor="oklch(0.6 0.12 285)" stopOpacity="0" />
+									</linearGradient>
+								</defs>
+								<path
+									d={area}
+									fill="url(#zPat)"
+									style={{ animation: "zFade 1.2s .4s both" }}
+								/>
+								<path
+									d={area}
+									fill="url(#zHatch)"
+									style={{ animation: "zFade 1.2s .5s both" }}
+								/>
+								<path
+									d={line}
+									fill="none"
+									pathLength={1}
+									stroke="#c4b5fd"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									strokeWidth={3.5}
+									style={{
+										animation: "zDraw 1.4s cubic-bezier(.6,0,.2,1) forwards",
+										strokeDasharray: 1,
+										strokeDashoffset: 1,
+									}}
+									vectorEffect="non-scaling-stroke"
+								/>
+							</svg>
+							{hv !== null && (
+								<span
+									style={{
+										animation: "zPop .25s ease",
+										background: "#c4b5fd",
+										border: "2px solid #0b0b10",
+										borderRadius: 2,
+										height: 12,
+										left: `${xOf(hv) / 10}%`,
+										margin: "-6px 0 0 -6px",
+										pointerEvents: "none",
+										position: "absolute",
+										top: `${yOf(points[hv]!.patrimonio) / 2.6}%`,
+										width: 12,
+										zIndex: 2,
+									}}
 								/>
 							)}
+						</>
+					)}
+
+					{!balances && !noChart && (
+						<div style={{ display: "flex", inset: 0, position: "absolute" }}>
+							{points.map((point, i) => {
+								const on = i === active;
+								const value = flowValue(point);
+								return (
+									<div
+										key={point.startDate}
+										style={{
+											alignItems: "flex-end",
+											boxSizing: "border-box",
+											display: "flex",
+											flex: 1,
+											height: "100%",
+											padding: mobile ? "0 2px" : "0 4px",
+										}}
+									>
+										<div
+											style={{
+												animation: `zGrow .8s ${i * 0.04}s cubic-bezier(.22,1,.36,1) both`,
+												background: on
+													? "linear-gradient(180deg,oklch(0.74 0.16 285),oklch(0.5 0.22 285))"
+													: "rgba(255,255,255,.07)",
+												border: `1px solid ${on ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)"}`,
+												borderRadius: mobile ? 8 : 14,
+												boxShadow: on
+													? "inset 0 1px 0 rgba(255,255,255,.35)"
+													: "inset 0 1px 0 rgba(255,255,255,.05)",
+												display: "flex",
+												height: `${(Math.max(0, value) / flowMax) * 100}%`,
+												justifyContent: "center",
+												position: "relative",
+												transformOrigin: "bottom",
+												transition:
+													"height .6s cubic-bezier(.22,1,.36,1), background .35s, border-color .35s",
+												width: "100%",
+											}}
+										>
+											<span
+												style={{
+													color: on ? "#fff" : "#a3a3b4",
+													display: mobile && !on ? "none" : "block",
+													filter: "var(--zb)",
+													fontSize: 11,
+													fontWeight: 600,
+													marginTop: 8,
+													transition: "color .3s, filter .55s",
+													whiteSpace: "nowrap",
+												}}
+											>
+												{hidden ? "" : compact(value).replace(/^R\$\s?/, "")}
+											</span>
+										</div>
+									</div>
+								);
+							})}
+						</div>
+					)}
+
+					<div style={{ display: "flex", inset: 0, position: "absolute" }}>
+						{noChart
+							? null
+							: points.map((point, i) => (
+									<div
+										key={point.startDate}
+										onClick={() => setHover(i)}
+										onMouseEnter={() => setHover(i)}
+										style={{
+											background:
+												hv === i
+													? "linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.05))"
+													: "transparent",
+											cursor: "default",
+											flex: 1,
+											height: "100%",
+										}}
+									/>
+								))}
+					</div>
+
+					{hoveredPoint && hv !== null && (
+						<ChartHoverTooltip
+							format={format}
+							kind={kind}
+							left={xOf(hv) / 10}
+							mobile={mobile}
+							point={hoveredPoint}
+							suffix={
+								hv === current
+									? " · Atual"
+									: current >= 0 && hv > current
+										? " · Projeção"
+										: ""
+							}
 						/>
-						{balances ? (
-							balanceKeys.map(key => (
-								<Line
-									dataKey={key}
-									dot={false}
-									isAnimationActive={animate}
-									key={key}
-									stroke={`var(--color-${key})`}
-									strokeWidth={key === "endingBalance" ? 3 : 2}
-									type="monotone"
-								/>
-							))
-						) : (
-							<>
-								<BarStack radius={[4, 4, 0, 0]} stackId="income">
-									{incomeKeys.map(key => (
-										<Bar
-											dataKey={key}
-											fill={`var(--color-${key})`}
-											isAnimationActive={animate}
-											key={key}
-											stackId="income"
-										/>
-									))}
-								</BarStack>
-								<BarStack radius={[4, 4, 0, 0]} stackId="expenses">
-									{expenseKeys.map(key => (
-										<Bar
-											dataKey={key}
-											fill={`var(--color-${key})`}
-											isAnimationActive={animate}
-											key={key}
-											stackId="expenses"
-										/>
-									))}
-								</BarStack>
-							</>
-						)}
-					</ComposedChart>
-				</ChartContainer>
-			</div>
-			<ul
-				aria-label={`Legenda de ${title.toLowerCase()}`}
-				className="text-muted-foreground mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs"
-			>
-				{keys.map(key => (
-					<li className="flex items-center gap-2 whitespace-nowrap" key={key}>
+					)}
+				</div>
+				<div style={{ display: "flex" }}>
+					{points.map((point, i) => {
+						const on = !balances && i === active;
+						const isCurrent = i === current;
+						return (
+							<span
+								key={point.startDate}
+								style={{
+									background: on ? "oklch(0.55 0.2 285 / .18)" : "transparent",
+									border: `1px solid ${on ? "oklch(0.7 0.18 285 / .4)" : "transparent"}`,
+									borderRadius: 999,
+									color: on || isCurrent ? "#f4f4f8" : "#75758a",
+									flex: 1,
+									fontSize: 11,
+									fontWeight: on || isCurrent ? 700 : 500,
+									margin: "0 3px",
+									padding: "4px 0",
+									textAlign: "center",
+									transition: "background .3s, border-color .3s, color .3s",
+									visibility: on || i % every === 0 || isCurrent ? "visible" : "hidden",
+									whiteSpace: "nowrap",
+								}}
+							>
+								{point.label}
+							</span>
+						);
+					})}
+				</div>
+				{!balances && (
+					<div
+						style={{
+							alignItems: "center",
+							background: "rgba(255,255,255,.04)",
+							border: "1px solid rgba(255,255,255,.06)",
+							borderRadius: 14,
+							display: "flex",
+							gap: 10,
+							marginTop: 10,
+							padding: "10px 14px",
+						}}
+					>
 						<span
-							aria-hidden="true"
-							className={balances ? "h-0.5 w-4 rounded-full" : "size-2.5 rounded-[2px]"}
-							style={{ backgroundColor: chartConfig[key].color }}
-						/>
-						{chartConfig[key].label}
-					</li>
-				))}
-			</ul>
-			{balances && <DashboardReferenceRateNotice />}
-		</section>
+							style={
+								delta
+									? {
+											background: delta.good
+												? "rgba(34,227,154,.14)"
+												: "rgba(255,77,109,.14)",
+											border: `1px solid ${delta.good ? "rgba(34,227,154,.3)" : "rgba(255,77,109,.3)"}`,
+											borderRadius: 999,
+											color: delta.good ? chartColors.renda : chartColors.recorrentes,
+											fontSize: 12,
+											fontWeight: 700,
+											padding: "4px 10px",
+										}
+									: undefined
+							}
+						>
+							{delta ? delta.text : "—"}
+						</span>
+						<span style={{ color: "#a3a3b4", flex: 1, fontSize: 13 }}>
+							vs período anterior · {delta?.period ?? ""}
+						</span>
+					</div>
+				)}
+			</div>
+		</div>
 	);
 }

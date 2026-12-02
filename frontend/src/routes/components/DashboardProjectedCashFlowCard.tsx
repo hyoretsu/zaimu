@@ -1,8 +1,13 @@
 import { LuArrowDownLeft, LuArrowUpRight, LuCalendarClock } from "react-icons/lu";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-import { cn } from "@/lib/utils";
-import { dashboardStagger } from "./dashboard-motion";
+import {
+	dashboardColors,
+	dashboardGlassCard,
+	dashboardMoney,
+	useDashboardMobile,
+	useEntered,
+} from "./dashboard-motion";
+import { DashboardSkeleton } from "./DashboardSkeleton";
 
 interface DashboardProjectedCashFlowCardProps {
 	expenses?: number;
@@ -12,6 +17,27 @@ interface DashboardProjectedCashFlowCardProps {
 	net?: number;
 }
 
+const copy = {
+	expense: {
+		color: "#ff4d6d",
+		description: "Saídas superam entradas a partir de amanhã.",
+		pill: ["rgba(255,77,109,.14)", "rgba(255,77,109,.38)"],
+		resultLabel: "Gasto projetado",
+	},
+	gain: {
+		color: "#22e39a",
+		description: "Entradas superam saídas a partir de amanhã.",
+		pill: ["rgba(34,227,154,.14)", "rgba(34,227,154,.38)"],
+		resultLabel: "Saldo projetado",
+	},
+	neutral: {
+		color: "#a3a3b4",
+		description: "Entradas e saídas se equilibram a partir de amanhã.",
+		pill: ["rgba(255,255,255,.06)", "rgba(255,255,255,.12)"],
+		resultLabel: "Fluxo projetado",
+	},
+} as const;
+
 export function DashboardProjectedCashFlowCard({
 	expenses,
 	income,
@@ -19,111 +45,122 @@ export function DashboardProjectedCashFlowCard({
 	loading = false,
 	net = 0,
 }: DashboardProjectedCashFlowCardProps) {
+	const mobile = useDashboardMobile();
+	const entered = useEntered();
 	const currency = createCurrencyFormatter(currencyCode);
-	const projectionKind = net > 0 ? "gain" : net < 0 ? "expense" : "neutral";
-	const copy = {
-		expense: {
-			cardClassName: "bg-rose-500/5 ring-rose-500/30",
-			description: "Saídas superam entradas a partir de amanhã.",
-			pillClassName: "bg-rose-500/15 text-rose-500 ring-rose-500/35",
-			resultLabel: "Gasto projetado",
-			valueClassName: "text-rose-500",
-		},
-		gain: {
-			cardClassName: "bg-emerald-500/5 ring-emerald-500/30",
-			description: "Entradas superam saídas a partir de amanhã.",
-			pillClassName: "bg-emerald-500/15 text-emerald-500 ring-emerald-500/35",
-			resultLabel: "Saldo projetado",
-			valueClassName: "text-emerald-500",
-		},
-		neutral: {
-			cardClassName: "bg-muted/30 ring-foreground/10",
-			description: "Entradas e saídas se equilibram a partir de amanhã.",
-			pillClassName: "bg-muted text-muted-foreground ring-foreground/10",
-			resultLabel: "Fluxo projetado",
-			valueClassName: "text-muted-foreground",
-		},
-	}[projectionKind];
-	const totalFlow = (income ?? 0) + (expenses ?? 0);
-	const incomeShare = totalFlow > 0 ? ((income ?? 0) / totalFlow) * 100 : 50;
-	const money = (value: number, className: string) =>
-		loading ? (
-			<Skeleton aria-hidden="true" className="h-7 w-32 max-w-full" />
-		) : (
-			<span className={cn("z-money truncate text-xl font-bold tracking-tight tabular-nums", className)}>
-				{currency.format(value)}
-			</span>
-		);
+	// The loading state mirrors the design's sample: an expense-leaning projection.
+	const kind = loading ? "expense" : net > 0 ? "gain" : net < 0 ? "expense" : "neutral";
+	const text = copy[kind];
+	const pIn = loading ? 1200 : (income ?? 0);
+	const pOut = loading ? 2845.1 : (expenses ?? 0);
+	const description =
+		!loading && pIn + pOut === 0 ? "Sem previsões cadastradas para este mês." : text.description;
+	const money = (value: number, color: string) => (
+		<span
+			style={{
+				...dashboardMoney,
+				color,
+				fontSize: 22,
+				fontVariantNumeric: "tabular-nums",
+				fontWeight: 700,
+				letterSpacing: "-0.02em",
+				lineHeight: 1.3,
+			}}
+		>
+			{loading ? <DashboardSkeleton width={94} /> : currency.format(value)}
+		</span>
+	);
 	return (
 		<section
 			aria-label="Fluxo projetado até fim do mês"
-			className={cn(
-				"dash-rise flex min-w-0 flex-col gap-4 rounded-3xl p-4 ring-1 sm:p-5",
-				loading ? "bg-card ring-foreground/10" : copy.cardClassName,
-			)}
-			style={dashboardStagger(4)}
+			style={dashboardGlassCard(mobile, { animationDelay: ".3s" })}
 		>
 			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="flex min-w-0 items-start gap-3">
-					<span className="bg-primary/15 text-primary ring-primary/30 flex size-9 shrink-0 items-center justify-center rounded-xl ring-1">
-						<LuCalendarClock aria-hidden="true" className="size-4.5" />
-					</span>
-					<div className="min-w-0">
-						<h2 className="text-[0.95rem] font-bold">Projeção até fim do mês</h2>
-						{loading ? (
-							<Skeleton className="mt-1.5 h-4 w-56 max-w-full" />
-						) : (
-							<p className="text-muted-foreground mt-0.5 text-xs">{copy.description}</p>
-						)}
-					</div>
-				</div>
-				{!loading && (
+				<div className="flex items-start gap-3">
 					<span
-						className={cn(
-							"rounded-full px-3 py-1 text-xs font-semibold ring-1",
-							copy.pillClassName,
-						)}
+						className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+						style={{
+							background: "oklch(0.6 0.2 285 / .2)",
+							border: "1px solid oklch(0.7 0.18 285 / .38)",
+							color: dashboardColors.accent,
+						}}
 					>
-						{copy.resultLabel}
+						<LuCalendarClock aria-hidden="true" size={18} />
 					</span>
-				)}
-			</div>
-			<div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-				<div className="flex min-w-0 flex-col gap-1.5">
-					<span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-						<LuArrowDownLeft aria-hidden="true" className="size-3.5" /> Entradas previstas
-					</span>
-					{money(income ?? 0, "text-emerald-500")}
-				</div>
-				<div className="flex min-w-0 flex-col gap-1.5">
-					<span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-						<LuArrowUpRight aria-hidden="true" className="size-3.5" /> Saídas previstas
-					</span>
-					{money(expenses ?? 0, "text-rose-500")}
-				</div>
-				<div className="flex min-w-0 flex-col gap-1.5">
-					<span className="text-muted-foreground text-xs">{copy.resultLabel}</span>
-					{money(Math.abs(net), copy.valueClassName)}
-				</div>
-			</div>
-			<div className="flex flex-col gap-1.5">
-				{loading ? (
-					<Skeleton className="h-2 w-full rounded-full" />
-				) : totalFlow === 0 ? (
-					<div className="bg-muted h-2 rounded-full" />
-				) : (
-					<div className="flex h-2 gap-[3px] overflow-hidden rounded-full">
-						<div
-							className="dash-grow h-full rounded-full bg-emerald-500"
-							style={{ ...dashboardStagger(5), width: `${incomeShare}%` }}
-						/>
-						<div
-							className="dash-grow h-full flex-1 rounded-full bg-rose-500"
-							style={dashboardStagger(5)}
-						/>
+					<div className="flex flex-col gap-[3px]">
+						<h2 className="m-0 text-[15px] font-bold" style={{ color: dashboardColors.text }}>
+							Projeção até fim do mês
+						</h2>
+						<p className="m-0 text-[13px]" style={{ color: dashboardColors.muted }}>
+							{loading ? <DashboardSkeleton height="0.75em" width={220} /> : description}
+						</p>
 					</div>
-				)}
-				<div className="text-muted-foreground flex justify-between text-[0.7rem]">
+				</div>
+				<span
+					className="rounded-full px-3 py-1.5 text-[12px] font-bold"
+					style={{
+						background: text.pill[0],
+						border: `1px solid ${text.pill[1]}`,
+						color: text.color,
+					}}
+				>
+					{text.resultLabel}
+				</span>
+			</div>
+			<div
+				style={{
+					display: "grid",
+					gap: mobile ? 14 : 16,
+					gridTemplateColumns: mobile ? "1fr 1fr" : "repeat(3,minmax(0,1fr))",
+				}}
+			>
+				<div className="flex flex-col gap-1.5">
+					<span
+						className="flex items-center gap-1.5 text-[12px]"
+						style={{ color: dashboardColors.muted }}
+					>
+						<LuArrowDownLeft aria-hidden="true" size={14} strokeWidth={2.2} />
+						Entradas previstas
+					</span>
+					{money(pIn, "#22e39a")}
+				</div>
+				<div className="flex flex-col gap-1.5">
+					<span
+						className="flex items-center gap-1.5 text-[12px]"
+						style={{ color: dashboardColors.muted }}
+					>
+						<LuArrowUpRight aria-hidden="true" size={14} strokeWidth={2.2} />
+						Saídas previstas
+					</span>
+					{money(pOut, "#ff4d6d")}
+				</div>
+				<div className="flex flex-col gap-1.5">
+					<span className="text-[12px]" style={{ color: dashboardColors.muted }}>
+						{text.resultLabel}
+					</span>
+					{money(Math.abs(loading ? pIn - pOut : net), dashboardColors.text)}
+				</div>
+			</div>
+			<div className="flex flex-col gap-2">
+				<div className="flex h-2 gap-[3px] overflow-hidden rounded-full">
+					<div
+						style={{
+							background: "#22e39a",
+							borderRadius: 99,
+							flex: `${pIn * (entered ? 1 : 0) + 0.0001} 1 0`,
+							transition: "flex .9s cubic-bezier(.22,.8,.3,1)",
+						}}
+					/>
+					<div
+						style={{
+							background: "#ff4d6d",
+							borderRadius: 99,
+							flex: `${pOut * (entered ? 1 : 0) + 0.0001} 1 0`,
+							transition: "flex .9s cubic-bezier(.22,.8,.3,1)",
+						}}
+					/>
+				</div>
+				<div className="flex justify-between text-[11px]" style={{ color: dashboardColors.dim }}>
 					<span>Entradas</span>
 					<span>Saídas</span>
 				</div>

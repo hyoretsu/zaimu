@@ -14,14 +14,18 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { getFinancialAccountSummaryName } from "@/lib/financial-account";
-import { dashboardRowClass } from "./dashboard-motion";
 import { DashboardEmptyList } from "./DashboardEmptyList";
-import { DashboardListCard } from "./DashboardListCard";
+import {
+	dashboardListButtonClass,
+	DashboardListCard,
+	dashboardListRowClass,
+	DashboardListSkeleton,
+	dashboardMoneyStyle,
+} from "./DashboardListCard";
 
 const accountTypeLabel = (type: Dashboard["accounts"][number]["type"]) =>
 	type === "SAVINGS"
@@ -37,7 +41,7 @@ const accountTypeLabel = (type: Dashboard["accounts"][number]["type"]) =>
 						: "Conta corrente";
 
 const mobilePreviewLimit = 4;
-const desktopPreviewLimit = 9;
+const desktopPreviewLimit = 6;
 
 // A single account balance is not a multi-currency total, so it stays in the account's own
 // currency; crypto assets cannot be a consolidation target and fall back to the preferred one.
@@ -61,13 +65,6 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 			name: account.name,
 			type: account.type,
 		});
-	const logo = (account: Dashboard["accounts"][number]) => (
-		<InstitutionLogo
-			className="text-muted-foreground size-5 shrink-0"
-			fallback={account.institutionName ? LuLandmark : LuWallet}
-			logoUrl={account.institutionLogoUrl}
-		/>
-	);
 	const ordered = accounts
 		.filter(account => account.balance !== 0)
 		.toSorted((left, right) => {
@@ -79,73 +76,97 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 		<>
 			<DashboardListCard
 				action={
-					<Button
-						className="cursor-pointer"
-						onClick={() => setOpen(true)}
-						size="sm"
-						variant="outline"
-					>
-						Ver todas <LuArrowRight />
-					</Button>
+					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
+						Ver todas <LuArrowRight aria-hidden="true" size={14} />
+					</button>
 				}
 				description={`Saldos em ${formatLocalDate(endDate)}`}
 				icon={LuLandmark}
-				index={6}
 				title="Contas"
 			>
-				<div className="space-y-2">
+				<div className="flex flex-col gap-1.5">
 					{loading &&
-						[1, 2, 3].map(item => (
-							<div className={dashboardRowClass} key={item}>
-								<Skeleton className="size-9 shrink-0 rounded-xl" />
-								<div className="flex-1 space-y-1.5">
-									<Skeleton className="h-4 w-32 max-w-[60%]" />
-									<Skeleton className="h-3 w-20" />
+						[1, 2, 3, 4].map(item => (
+							<div className={dashboardListRowClass} key={item}>
+								<DashboardListSkeleton
+									height={38}
+									radius={12}
+									style={{ flexShrink: 0 }}
+									width={38}
+								/>
+								<div className="min-w-0 flex-1">
+									<p className="m-0">
+										<DashboardListSkeleton width={110} />
+									</p>
+									<p className="mt-0.5 mb-0">
+										<DashboardListSkeleton height="0.7em" width={70} />
+									</p>
 								</div>
-								<Skeleton className="h-5 w-24" />
+								<DashboardListSkeleton width={84} />
 							</div>
 						))}
-					{ordered.map((account, index) => (
-						<div
-							className={`${dashboardRowClass} ${
-								index >= desktopPreviewLimit
-									? "hidden"
-									: index >= mobilePreviewLimit
-										? "hidden lg:flex"
-										: ""
-							} ${ownerStripe(account)}`}
-							key={account.id}
-						>
-							<span
-								aria-hidden="true"
-								className="bg-primary/15 text-primary flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold"
+					{!loading &&
+						ordered.map((account, index) => (
+							<div
+								className={`${dashboardListRowClass} ${
+									index >= desktopPreviewLimit
+										? "hidden"
+										: index >= mobilePreviewLimit
+											? "hidden lg:flex"
+											: ""
+								} ${ownerStripe(account)}`}
+								key={account.id}
 							>
-								{account.institutionLogoUrl
-									? logo(account)
-									: getName(account).trim().charAt(0).toUpperCase()}
-							</span>
-							<div className="min-w-0 flex-1">
-								<p className="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold">
-									<span className="truncate">{getName(account)}</span>
-									{isForeign(account) && (
-										<OwnerBadge access={account.access} ownerId={account.ownerId} />
+								<span
+									aria-hidden="true"
+									className="flex size-[38px] shrink-0 items-center justify-center rounded-xl border border-[rgba(255,255,255,.1)] text-sm font-bold text-white"
+									style={{
+										background:
+											account.type === "SAVINGS"
+												? "rgba(255,210,63,.22)"
+												: account.type === "INVESTMENT"
+													? "rgba(167,139,250,.24)"
+													: "rgba(56,189,248,.22)",
+									}}
+								>
+									{account.institutionLogoUrl ? (
+										<InstitutionLogo
+											className="size-5 shrink-0"
+											fallback={account.institutionName ? LuLandmark : LuWallet}
+											logoUrl={account.institutionLogoUrl}
+										/>
+									) : (
+										getName(account).trim().charAt(0).toUpperCase()
 									)}
-								</p>
-								<p className="text-muted-foreground text-xs">
-									{accountTypeLabel(account.type)}
-								</p>
+								</span>
+								<div className="min-w-0 flex-1">
+									<p className="m-0 flex min-w-0 items-center gap-2 text-sm font-semibold text-[#f4f4f8]">
+										<span className="truncate">{getName(account)}</span>
+										{isForeign(account) && (
+											<OwnerBadge access={account.access} ownerId={account.ownerId} />
+										)}
+									</p>
+									<p className="mt-0.5 mb-0 text-xs text-[#8b8b9e]">
+										{accountTypeLabel(account.type)}
+									</p>
+								</div>
+								<strong
+									className="text-sm font-bold text-[#f4f4f8] tabular-nums"
+									style={dashboardMoneyStyle}
+								>
+									<PreferredMoneyAmount
+										currency={getDisplayCurrency(account)}
+										error={account.balance === null}
+										values={[
+											{
+												amount: account.balance ?? 0,
+												currency: account.currency ?? "BRL",
+											},
+										]}
+									/>
+								</strong>
 							</div>
-							<strong className="z-money text-sm tabular-nums">
-								<PreferredMoneyAmount
-									currency={getDisplayCurrency(account)}
-									error={account.balance === null}
-									values={[
-										{ amount: account.balance ?? 0, currency: account.currency ?? "BRL" },
-									]}
-								/>
-							</strong>
-						</div>
-					))}
+						))}
 					{!loading && !ordered.length && (
 						<DashboardEmptyList
 							action={
@@ -184,7 +205,6 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 									>
 										<div className="min-w-0">
 											<p className="flex flex-wrap items-center gap-2 font-medium">
-												{logo(account)}
 												{getName(account)}
 												{isForeign(account) && (
 													<OwnerBadge

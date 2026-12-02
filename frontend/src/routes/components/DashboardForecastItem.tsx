@@ -2,7 +2,7 @@ import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import type { Dashboard } from "@/lib/api";
 import { formatLocalDate } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-import { dashboardRowClass } from "./dashboard-motion";
+import { dashboardListRowClass, dashboardMoneyStyle } from "./DashboardListCard";
 
 const forecastTypeLabels = {
 	CARD: "Gasto previsto",
@@ -68,22 +68,25 @@ export function DashboardForecastItem({
 		);
 	}
 	return (
-		<article className={`${dashboardRowClass} ${stripe}`}>
+		<article className={`${dashboardListRowClass} ${stripe}`}>
 			<time
-				className="bg-muted/50 flex size-11 shrink-0 flex-col items-center justify-center rounded-xl border leading-none"
+				className="flex size-11 shrink-0 flex-col items-center justify-center rounded-[13px] border border-[rgba(255,255,255,.08)] bg-[rgba(255,255,255,.05)] leading-none"
 				dateTime={forecast.date}
 			>
-				<strong className="text-base tabular-nums">{forecast.date.slice(8, 10)}</strong>
-				<span className="text-muted-foreground mt-1 text-[0.625rem] font-semibold uppercase">
+				<strong className="text-base text-[#f4f4f8]">{forecast.date.slice(8, 10)}</strong>
+				<span className="mt-[3px] text-[10px] font-semibold text-[#8b8b9e] uppercase">
 					{new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(occurrence).replace(".", "")}
 				</span>
 			</time>
 			<div className="min-w-0 flex-1">
-				<p className="truncate text-sm font-semibold">{name}</p>
+				<p className="m-0 truncate text-sm font-semibold text-[#f4f4f8]">{name}</p>
 				{badge}
-				<p className="text-muted-foreground text-xs">{forecastTypeLabels[forecast.type]}</p>
+				<p className="mt-0.5 mb-0 text-xs text-[#8b8b9e]">{forecastTypeLabels[forecast.type]}</p>
 			</div>
-			<strong className={`z-money shrink-0 text-right text-sm tabular-nums ${amountClassName}`}>
+			<strong
+				className="shrink-0 text-right text-sm font-bold tabular-nums"
+				style={{ ...dashboardMoneyStyle, color: isIncome ? "#22e39a" : "#ff4d6d" }}
+			>
 				{amount}
 			</strong>
 		</article>
