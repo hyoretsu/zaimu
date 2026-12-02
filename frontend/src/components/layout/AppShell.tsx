@@ -33,7 +33,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 			<AppSidebar />
 			<main
 				className="relative z-[1] h-full min-w-0 overflow-x-hidden overflow-y-auto"
-				style={{ scrollbarColor: "rgba(255,255,255,.18) transparent", scrollbarWidth: "thin" }}
+				style={{
+					scrollbarColor: "rgba(255,255,255,.18) transparent",
+					scrollbarGutter: "stable",
+					scrollbarWidth: "thin",
+				}}
 			>
 				{children}
 			</main>

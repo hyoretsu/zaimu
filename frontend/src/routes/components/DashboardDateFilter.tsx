@@ -50,7 +50,7 @@ export function DashboardDateFilter({ mobile = false, onChange, value }: Dashboa
 		>
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute rounded-[10px] bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,.12)]"
+				className="pointer-events-none absolute rounded-xl bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,.12)]"
 				style={{
 					height: 36,
 					left: `calc(4px + ${index} * (100% - 8px) / 4)`,
@@ -62,7 +62,7 @@ export function DashboardDateFilter({ mobile = false, onChange, value }: Dashboa
 			{order.map(period => (
 				<button
 					aria-selected={active === period}
-					className="relative z-[1] h-9 min-w-0 cursor-pointer overflow-hidden rounded-[10px] border-0 bg-transparent font-semibold text-ellipsis whitespace-nowrap transition-all duration-250"
+					className="relative z-[1] h-9 min-w-0 cursor-pointer overflow-hidden rounded-xl border-0 bg-transparent font-semibold text-ellipsis whitespace-nowrap transition-all duration-250"
 					key={period}
 					onClick={() => {
 						if (period === "custom") {

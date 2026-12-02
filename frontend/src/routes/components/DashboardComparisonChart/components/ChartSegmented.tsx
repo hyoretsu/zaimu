@@ -33,7 +33,7 @@ export function ChartSegmented<T extends string>({ items, onChange, style, value
 				aria-hidden="true"
 				style={{
 					background: "rgba(255,255,255,.1)",
-					borderRadius: 10,
+					borderRadius: 12,
 					boxShadow: "inset 0 1px 0 rgba(255,255,255,.12)",
 					height: 34,
 					left: `calc(4px + ${index} * (100% - 8px) / ${items.length})`,
@@ -55,7 +55,7 @@ export function ChartSegmented<T extends string>({ items, onChange, style, value
 						style={{
 							background: "transparent",
 							border: 0,
-							borderRadius: 10,
+							borderRadius: 12,
 							color: active ? "#fff" : "#a3a3b4",
 							cursor: "pointer",
 							font: "inherit",
