@@ -1,5 +1,6 @@
 import type { PlannerResult } from "@zaimu/finance/loan-planner";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useChartAnimation } from "@/hooks/use-chart-animation";
 import { formatCurrency } from "./loan-format";
 export function LoanPlannerChart({
 	baseline,
@@ -10,6 +11,7 @@ export function LoanPlannerChart({
 	result: PlannerResult;
 	currency: string;
 }) {
+	const animate = useChartAnimation();
 	const data = result.months.map((row, index) => ({
 		baseline: baseline.months[index]?.balance,
 		minimum: row.minimumBalance,
@@ -34,9 +36,27 @@ export function LoanPlannerChart({
 					/>
 					<Tooltip formatter={v => formatCurrency(Number(v), currency)} />
 					<Legend />
-					<Line dataKey="baseline" dot={false} name="Manter cronograma" stroke="#64748b" />
-					<Line dataKey="scenario" dot={false} name="Cenário" stroke="#2563eb" />
-					<Line dataKey="minimum" dot={false} name="Menor saldo diário" stroke="#dc2626" />
+					<Line
+						dataKey="baseline"
+						dot={false}
+						isAnimationActive={animate}
+						name="Manter cronograma"
+						stroke="#64748b"
+					/>
+					<Line
+						dataKey="scenario"
+						dot={false}
+						isAnimationActive={animate}
+						name="Cenário"
+						stroke="#2563eb"
+					/>
+					<Line
+						dataKey="minimum"
+						dot={false}
+						isAnimationActive={animate}
+						name="Menor saldo diário"
+						stroke="#dc2626"
+					/>
 				</LineChart>
 			</ResponsiveContainer>
 		</div>

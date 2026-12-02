@@ -12,6 +12,7 @@ import {
 	YAxis,
 } from "recharts";
 import { ChartContainer } from "@/components/ui/chart";
+import { useChartAnimation } from "@/hooks/use-chart-animation";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { DashboardReferenceRateNotice } from "../../DashboardReferenceRateNotice";
@@ -67,6 +68,7 @@ export function DashboardPeriodChart({
 		document.addEventListener("pointerdown", dismissOutside, true);
 		return () => document.removeEventListener("pointerdown", dismissOutside, true);
 	}, []);
+	const animate = useChartAnimation();
 	const mobile = useMediaQuery("(max-width: 639px)");
 	const balances = kind === "balances";
 	const title = balances ? "Patrimônio" : "Entradas e gastos";
@@ -152,6 +154,7 @@ export function DashboardPeriodChart({
 								<Line
 									dataKey={key}
 									dot={false}
+									isAnimationActive={animate}
 									key={key}
 									stroke={`var(--color-${key})`}
 									strokeWidth={key === "endingBalance" ? 3 : 2}
@@ -165,6 +168,7 @@ export function DashboardPeriodChart({
 										<Bar
 											dataKey={key}
 											fill={`var(--color-${key})`}
+											isAnimationActive={animate}
 											key={key}
 											stackId="income"
 										/>
@@ -175,6 +179,7 @@ export function DashboardPeriodChart({
 										<Bar
 											dataKey={key}
 											fill={`var(--color-${key})`}
+											isAnimationActive={animate}
 											key={key}
 											stackId="expenses"
 										/>

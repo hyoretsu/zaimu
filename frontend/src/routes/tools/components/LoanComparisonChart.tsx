@@ -1,5 +1,6 @@
 import type { ComparisonResult } from "@zaimu/finance/loan-comparison";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useChartAnimation } from "@/hooks/use-chart-animation";
 import { formatComparisonMoney } from "./comparison-format";
 
 const colors = ["#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#64748b"];
@@ -12,6 +13,7 @@ export function LoanComparisonChart({
 	names: Record<string, string>;
 	results: ComparisonResult[];
 }) {
+	const animate = useChartAnimation();
 	const rows = results.filter(row => row.status === "OK");
 	const months = [...new Set(rows.flatMap(row => row.flows.map(flow => flow.date.slice(0, 7))))].sort();
 	const data = months.map(month => {
@@ -46,6 +48,7 @@ export function LoanComparisonChart({
 						<Line
 							dataKey={row.id}
 							dot={false}
+							isAnimationActive={animate}
 							key={row.id}
 							name={names[row.id] || "Oferta"}
 							stroke={colors[index % colors.length]}

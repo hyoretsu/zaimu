@@ -209,67 +209,69 @@ test("React commits and component renders on transactions and dashboard (guest, 
 
 	const results: unknown[] = [];
 
-	// Transactions.
-	await page.goto("/transactions");
-	await expect(page.getByRole("heading", { exact: true, name: "Transações" })).toBeVisible();
-	await expect(page.locator(".animate-pulse")).toHaveCount(0);
-	await page.waitForTimeout(800);
-	await shot("transactions-initial");
-	await measure(
-		page,
-		"transactions: scroll loads more pages",
-		async () => {
-			for (let step = 0; step < 6; step++) {
-				await page.mouse.move(600, 500);
-				await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-				await page.mouse.wheel(0, 4000);
-				await page.waitForTimeout(500);
-			}
-		},
-		results,
-	);
-	await page.evaluate(() => window.scrollTo(0, 0));
-	await shot("transactions-after-scroll");
-	await measure(
-		page,
-		"transactions: open and close create dialog",
-		async () => {
-			for (let round = 0; round < 3; round++) {
-				await page.getByRole("button", { name: "Ações da tela" }).click();
-				await page.getByRole("button", { exact: true, name: "Adicionar" }).click();
-				await expect(page.getByRole("dialog")).toBeVisible();
-				await page.getByRole("button", { exact: true, name: "Fechar" }).click();
-				await expect(page.getByRole("dialog")).toHaveCount(0);
-			}
-		},
-		results,
-	);
-	await measure(
-		page,
-		"transactions: type search (12 characters)",
-		async () => {
-			await page.getByLabel("Pesquisar transações").click();
-			await page.keyboard.type("Compra perfil", { delay: 60 });
-			await page.waitForTimeout(800);
-		},
-		results,
-	);
-	await page.getByLabel("Pesquisar transações").fill("");
-	await page.waitForTimeout(800);
-	await measure(
-		page,
-		"transactions: change period",
-		async () => {
-			await page.getByRole("button", { name: "Todas as datas" }).click();
-			await page.getByRole("button", { name: "Mês anterior" }).click();
-			await page.getByRole("button", { name: "Mês anterior" }).click();
-			await page.getByRole("button", { name: /^10 de agosto/ }).click();
-			await page.getByRole("button", { name: /^25 de agosto/ }).click();
-			await page.getByRole("button", { name: "Aplicar" }).click();
-			await page.waitForTimeout(800);
-		},
-		results,
-	);
+	// Transactions (RENDER_PROFILE_ONLY=dashboard skips them).
+	if (process.env.RENDER_PROFILE_ONLY !== "dashboard") {
+		await page.goto("/transactions");
+		await expect(page.getByRole("heading", { exact: true, name: "Transações" })).toBeVisible();
+		await expect(page.locator(".animate-pulse")).toHaveCount(0);
+		await page.waitForTimeout(800);
+		await shot("transactions-initial");
+		await measure(
+			page,
+			"transactions: scroll loads more pages",
+			async () => {
+				for (let step = 0; step < 6; step++) {
+					await page.mouse.move(600, 500);
+					await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+					await page.mouse.wheel(0, 4000);
+					await page.waitForTimeout(500);
+				}
+			},
+			results,
+		);
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await shot("transactions-after-scroll");
+		await measure(
+			page,
+			"transactions: open and close create dialog",
+			async () => {
+				for (let round = 0; round < 3; round++) {
+					await page.getByRole("button", { name: "Ações da tela" }).click();
+					await page.getByRole("button", { exact: true, name: "Adicionar" }).click();
+					await expect(page.getByRole("dialog")).toBeVisible();
+					await page.getByRole("button", { exact: true, name: "Fechar" }).click();
+					await expect(page.getByRole("dialog")).toHaveCount(0);
+				}
+			},
+			results,
+		);
+		await measure(
+			page,
+			"transactions: type search (12 characters)",
+			async () => {
+				await page.getByLabel("Pesquisar transações").click();
+				await page.keyboard.type("Compra perfil", { delay: 60 });
+				await page.waitForTimeout(800);
+			},
+			results,
+		);
+		await page.getByLabel("Pesquisar transações").fill("");
+		await page.waitForTimeout(800);
+		await measure(
+			page,
+			"transactions: change period",
+			async () => {
+				await page.getByRole("button", { name: "Todas as datas" }).click();
+				await page.getByRole("button", { name: "Mês anterior" }).click();
+				await page.getByRole("button", { name: "Mês anterior" }).click();
+				await page.getByRole("button", { name: /^10 de agosto/ }).click();
+				await page.getByRole("button", { name: /^25 de agosto/ }).click();
+				await page.getByRole("button", { name: "Aplicar" }).click();
+				await page.waitForTimeout(800);
+			},
+			results,
+		);
+	}
 
 	// Dashboard.
 	await page.goto("/");
@@ -279,6 +281,15 @@ test("React commits and component renders on transactions and dashboard (guest, 
 	await expect(page.locator(".animate-pulse")).toHaveCount(0);
 	await page.waitForTimeout(800);
 	await shot("dashboard");
+	if (screenshots) {
+		await page
+			.locator("main section[aria-label='Patrimônio'], main section[aria-label='Entradas e gastos']")
+			.first()
+			.scrollIntoViewIfNeeded();
+		await page.waitForTimeout(2000);
+		await shot("dashboard-chart");
+		await page.evaluate(() => document.querySelector("main")?.scrollTo?.(0, 0));
+	}
 	await measure(
 		page,
 		"dashboard: idle 2 s",
