@@ -143,6 +143,13 @@ function applyReview(
 				...p.installmentAmountsCents.slice(start).map((_, index) => start + index + 1),
 			]),
 		];
+		// Rows already booked for the purchase must follow the amounts the bank actually charged.
+		for (const row of book.installments.filter(item => item.purchaseId === p.id)) {
+			const amountCents = p.installmentAmountsCents[row.number - 1];
+			if (amountCents === undefined) continue;
+			row.amountCents = amountCents;
+			row.hasImportedAmount = p.installmentImportedNumbers.includes(row.number);
+		}
 	}
 	const creditDate = data.refundDate ?? new Date(item.purchaseDate).toISOString().slice(0, 10);
 	if (data.anticipate) {
