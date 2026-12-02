@@ -457,3 +457,119 @@
 		animation-iteration-count: 1 !important;
 	}
 }
+
+/* Zaimu dashboard design: value hiding and shared keyframes */
+:root {
+	--zb: blur(0);
+	--zbh: blur(0);
+	--zo: 1;
+}
+:root[data-hide-values="true"] {
+	--zb: blur(6.5px);
+	--zbh: blur(14px);
+	--zo: 1;
+}
+@keyframes zShim {
+	0% {
+		background-position: 150% 0;
+	}
+	100% {
+		background-position: -50% 0;
+	}
+}
+@keyframes zIn {
+	from {
+		opacity: 0;
+		filter: blur(6px);
+		transform: translateY(16px);
+	}
+	to {
+		opacity: 1;
+		filter: blur(0);
+		transform: none;
+	}
+}
+@keyframes zDrift1 {
+	0%,
+	100% {
+		transform: translate(0, 0) scale(1);
+	}
+	50% {
+		transform: translate(60px, 40px) scale(1.12);
+	}
+}
+@keyframes zDrift2 {
+	0%,
+	100% {
+		transform: translate(0, 0) scale(1);
+	}
+	50% {
+		transform: translate(-50px, 30px) scale(0.92);
+	}
+}
+@keyframes zDraw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes zGrow {
+	from {
+		transform: scaleY(0);
+	}
+	to {
+		transform: scaleY(1);
+	}
+}
+@keyframes zFade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes zPop {
+	0% {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	70% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+@keyframes zSheen {
+	0%,
+	70% {
+		left: -60%;
+	}
+	100% {
+		left: 130%;
+	}
+}
+@keyframes zPulse {
+	0% {
+		opacity: 0.6;
+		transform: scale(1);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(2.4);
+	}
+}
+.z-shell-nav:hover {
+	color: #fff;
+}
+.z-shell-btn:hover {
+	color: #fff;
+	background: rgba(255, 255, 255, 0.08);
+}
+.z-shell-icon:hover {
+	background: rgba(255, 255, 255, 0.06);
+}

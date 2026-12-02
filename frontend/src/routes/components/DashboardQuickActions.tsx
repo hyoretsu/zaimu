@@ -9,7 +9,16 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
 import { CreatePurchaseDialog } from "../credit-cards/components";
 
-export function DashboardQuickActions({ children }: { children: (actions: PageAction[]) => ReactNode }) {
+export interface DashboardQuickActionHandlers {
+	openPurchase: () => void;
+	openTransaction: () => void;
+}
+
+export function DashboardQuickActions({
+	children,
+}: {
+	children: (actions: PageAction[] & DashboardQuickActionHandlers) => ReactNode;
+}) {
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const pathname = useLocation().pathname;
@@ -43,17 +52,31 @@ export function DashboardQuickActions({ children }: { children: (actions: PageAc
 
 	return (
 		<>
-			{children([
-				{
-					icon: LuPlus,
-					label: "Nova transação",
-					onClick: () => setTransactionOpen(true),
-					variant: "default",
-				},
-				...(cards.isPending || cards.isError || cards.data?.length
-					? [{ icon: LuCreditCard, label: "Nova compra", onClick: () => setPurchaseOpen(true) }]
-					: []),
-			])}
+			{children(
+				Object.assign(
+					[
+						{
+							icon: LuPlus,
+							label: "Nova transação",
+							onClick: () => setTransactionOpen(true),
+							variant: "default",
+						},
+						...(cards.isPending || cards.isError || cards.data?.length
+							? [
+									{
+										icon: LuCreditCard,
+										label: "Nova compra",
+										onClick: () => setPurchaseOpen(true),
+									},
+								]
+							: []),
+					] as PageAction[],
+					{
+						openPurchase: () => setPurchaseOpen(true),
+						openTransaction: () => setTransactionOpen(true),
+					},
+				),
+			)}
 			<CreateTransactionDialog onOpenChange={setTransactionOpen} open={transactionOpen} />
 			<CreatePurchaseDialog
 				cards={cards.data ?? []}

@@ -4,6 +4,7 @@ import { Activity, type ComponentType, lazy, Suspense, useEffect, useState } fro
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useCacheIdentity } from "@/lib/query-cache";
+import { useAuthStore } from "@/stores";
 import {
 	createMobileTabRoutes,
 	type MobileScreenPath,
@@ -15,6 +16,8 @@ import {
 } from "./mobile-tabs";
 import { MobileNavigation } from "./MobileNavigation";
 import { MobileScreenSkeleton } from "./MobileScreenSkeleton";
+import { ShellBackdrop, shellFont } from "./ShellBackdrop";
+import { userFirstName, userInitials } from "./user-display";
 
 const AdminPage = lazy(() =>
 	import("@/routes/admin/components/AdminPage").then(module => ({ default: module.AdminPage })),
@@ -125,6 +128,7 @@ export function MobileAppShell() {
 		);
 	}, [pathname, search]);
 	const queryClient = useQueryClient();
+	const { isGuestMode, user } = useAuthStore();
 	const identity = useCacheIdentity();
 	const currentRoute = resolveMobileRoute(pathname) ?? {
 		screenPath: "/" as const,
@@ -165,7 +169,11 @@ export function MobileAppShell() {
 	}, [currentRoute.tabId, pathname]);
 
 	return (
-		<div className="bg-background h-dvh overflow-hidden">
+		<div
+			className="dark relative h-dvh overflow-hidden"
+			style={{ background: "#050507", color: "#f4f4f8", fontFamily: shellFont }}
+		>
+			<ShellBackdrop />
 			{mobileTabIds.map(tabId => {
 				if (!(visitedTabs.has(tabId) || tabId === currentRoute.tabId)) return null;
 				const screenPath = renderedRoutes[tabId];
@@ -180,7 +188,67 @@ export function MobileAppShell() {
 							className="mobile-tab-scroll-area h-dvh w-full max-w-full min-w-0"
 							key={`${screenPath}:${refreshVersions[tabId]}`}
 						>
-							<main className="min-h-dvh w-full max-w-full min-w-0 pb-[calc(var(--mobile-navigation-height)+5.5rem)]">
+							<main className="relative z-[1] min-h-dvh w-full max-w-full min-w-0 pb-[110px]">
+								{tabId === "overview" && screenPath === "/" && (
+									<div
+										style={{
+											alignItems: "center",
+											animation: "zIn .6s cubic-bezier(.22,.8,.3,1) both",
+											display: "flex",
+											gap: 12,
+											padding: "calc(env(safe-area-inset-top) + 58px) 14px 0",
+										}}
+									>
+										<img
+											alt=""
+											src="/zaimu-icon.svg"
+											style={{ borderRadius: 11, height: 38, width: 38 }}
+										/>
+										<div style={{ flex: 1, minWidth: 0 }}>
+											<p
+												style={{
+													color: "oklch(0.76 0.17 285)",
+													fontSize: 11,
+													fontWeight: 700,
+													letterSpacing: ".12em",
+													margin: 0,
+													textTransform: "uppercase",
+												}}
+											>
+												{isGuestMode ? "Olá" : `Olá, ${userFirstName(user?.name)}`}
+											</p>
+											<p
+												style={{
+													color: "#f4f4f8",
+													fontSize: 20,
+													fontWeight: 700,
+													letterSpacing: "-0.02em",
+													margin: 0,
+												}}
+											>
+												Visão geral
+											</p>
+										</div>
+										<NotificationCenter className="size-11 shrink-0 rounded-[14px] border-white/10 bg-white/5 p-0 text-[#e4e4ee] backdrop-blur-lg hover:bg-white/10 hover:text-[#e4e4ee]" />
+										<div
+											style={{
+												alignItems: "center",
+												background: "oklch(0.55 0.21 285)",
+												border: "1px solid rgba(255,255,255,.18)",
+												borderRadius: 14,
+												color: "#fff",
+												display: "flex",
+												fontSize: 14,
+												fontWeight: 700,
+												height: 44,
+												justifyContent: "center",
+												width: 44,
+											}}
+										>
+											{isGuestMode ? "CV" : userInitials(user?.name)}
+										</div>
+									</div>
+								)}
 								<Suspense fallback={<MobileScreenSkeleton />}>
 									<Screen />
 								</Suspense>
@@ -189,7 +257,9 @@ export function MobileAppShell() {
 					</Activity>
 				);
 			})}
-			<NotificationCenter className="bg-card/95 fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-3 z-30 backdrop-blur-xl" />
+			{!(currentRoute.tabId === "overview" && currentRoute.screenPath === "/") && (
+				<NotificationCenter className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-3 z-30 rounded-[14px] border-white/10 bg-[rgba(20,20,28,.62)] text-[#e4e4ee] backdrop-blur-xl hover:bg-white/10 hover:text-[#e4e4ee]" />
+			)}
 			<MobileNavigation
 				activeTab={currentRoute.tabId}
 				onReselect={refreshTab}
