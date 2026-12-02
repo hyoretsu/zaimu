@@ -616,3 +616,7 @@ Rascunho fica neste navegador. Link compartilhável inclui apenas ofertas digita
 ## Ações no escopo da importação
 
 Revisões de extrato e fatura permitem editar os itens e associar os vínculos compatíveis com seu domínio. Compras comuns de fatura e movimentos de extrato compatíveis podem ser aprovados e associados a uma recorrência em uma única operação explícita. Falha no vínculo desfaz a aprovação e mantém o item pendente; não há criação ou aprovação parcial. Duplicatas precisam ser resolvidas antes. Reembolsos, encargos, antecipações e reparcelamentos não representam compras recorrentes comuns. A revisão permite vincular reembolsos e reparcelamentos importados, mas não oferece criação manual dessas operações.
+
+## Autenticação por código
+
+Cadastro e recuperação de senha usam um código de 6 dígitos enviado por e-mail. O código expira em 10 minutos, aceita no máximo 3 tentativas e funciona uma única vez; pedir outro invalida o anterior. Entrar com e-mail não confirmado envia um novo código e leva à confirmação. A recuperação responde da mesma forma para e-mail cadastrado ou não. Redefinir a senha encerra as outras sessões. Links de confirmação e redefinição já enviados continuam válidos até expirar. Não há login sem senha nem troca de e-mail por código: a troca de e-mail na conta continua confirmada por link.

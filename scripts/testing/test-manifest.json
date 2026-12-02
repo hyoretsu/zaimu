@@ -4,6 +4,7 @@
 		"backend/src/shared/infra/observability/tests/pipeline.e2e.test.ts"
 	],
 	"backend:integration": [
+		"backend/src/modules/auth/tests/email-otp.integration.test.ts",
 		"backend/src/modules/transaction-imports/tests/import-file-leases.integration.test.ts",
 		"backend/src/modules/creditCards/tests/statement-owner.integration.test.ts",
 		"backend/src/modules/creditCards/tests/statement-reads.integration.test.ts",
@@ -106,6 +107,7 @@
 		"backend/src/modules/accounts/infra/elysia/FinancialAccountYieldsController.test.ts",
 		"backend/src/modules/auth/email.test.ts",
 		"backend/src/modules/auth/password.test.ts",
+		"backend/src/modules/auth/verification-delivery.test.ts",
 		"backend/src/modules/tags/application/tag-text.test.ts",
 		"backend/src/modules/tags/infra/elysia/TagsDTO.test.ts",
 		"backend/src/modules/credit-card-imports/domain/affected-import-months.test.ts",

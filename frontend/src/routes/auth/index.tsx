@@ -1,12 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type SyntheticEvent, useState } from "react";
-import { LuArrowRight, LuMail, LuSmartphone } from "react-icons/lu";
+import { LuLock, LuSmartphone } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
-import { FormField } from "@/components/ui/FormField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { dataService } from "@/lib/dataService";
 import { useAuthStore } from "@/stores";
-import { AuthAlert, AuthShell, PasswordField } from "./components";
+import {
+	AuthAlert,
+	AuthPrompt,
+	AuthShell,
+	AuthSubmitButton,
+	BootOverlay,
+	EmailField,
+	isEmail,
+	PasswordField,
+} from "./components";
 
 function LoginPage() {
 	const navigate = useNavigate();
@@ -14,75 +22,83 @@ function LoginPage() {
 	const { clearError, enableGuestMode, error, isLoading, login } = useAuthStore();
 	const [email, setEmail] = useDebouncedInput("", clearError);
 	const [password, setPassword] = useState("");
+	const [invalid, setInvalid] = useState<string | null>(null);
+	const [boot, setBoot] = useState<"guest" | "login" | null>(null);
+	const message = invalid ?? error;
 
 	const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!(await login(email.trim(), password))) return;
+		const problem = !isEmail(email) ? "Informe um e-mail válido." : password ? null : "Digite sua senha.";
+		setInvalid(problem);
+		if (problem) return;
+		if (!(await login(email.trim(), password))) {
+			// The server has just sent a fresh code to this unconfirmed address.
+			if (useAuthStore.getState().needsEmailVerification)
+				await navigate({ search: { sent: email.trim() }, to: "/auth/verify-email" });
+			return;
+		}
 		void dataService.sync.syncAll();
-		await navigate(transfer ? { search: { transfer }, to: "/" } : { to: "/" });
+		setBoot("login");
 	};
 
-	const continueAsGuest = async () => {
+	const continueAsGuest = () => {
 		enableGuestMode();
-		await navigate({ to: "/" });
+		setBoot("guest");
+	};
+
+	const enterApp = () => {
+		void navigate(boot === "login" && transfer ? { search: { transfer }, to: "/" } : { to: "/" });
 	};
 
 	return (
 		<AuthShell
-			description="Acesse seu painel com segurança ou continue usando seus dados locais."
-			title="Que bom ter você de volta"
+			eyebrow="Bem-vindo de volta"
+			overlay={boot && <BootOverlay kind={boot} onDone={enterApp} />}
+			title="Entre para ver suas finanças"
 		>
-			<form className="grid gap-5" onSubmit={handleSubmit}>
-				{error && <AuthAlert message={error} />}
-				<FormField
-					autoComplete="email"
-					id="email"
-					label="E-mail"
-					leading={<LuMail className="size-4" />}
-					name="email"
-					onChange={event => setEmail(event.currentTarget.value)}
-					placeholder="voce@exemplo.com"
-					required
-					type="email"
+			{message && <AuthAlert message={message} />}
+			<form className="flex flex-col gap-3 lg:gap-3.5" noValidate onSubmit={handleSubmit}>
+				<EmailField
+					onChange={value => {
+						setInvalid(null);
+						setEmail(value);
+					}}
 					value={email}
 				/>
 				<PasswordField
 					autoComplete="current-password"
 					id="password"
 					label="Senha"
-					onChange={setPassword}
+					labelAction={
+						<Link className="zauth-link leading-none" to="/auth/forgot-password">
+							Esqueci minha senha
+						</Link>
+					}
+					onChange={value => {
+						setInvalid(null);
+						setPassword(value);
+					}}
 					placeholder="Digite sua senha"
 					value={password}
 				/>
-				<div className="flex justify-end">
-					<Link
-						className="text-primary text-sm font-semibold hover:underline"
-						to="/auth/forgot-password"
-					>
-						Esqueci minha senha
-					</Link>
-				</div>
-				<Button className="h-11 w-full" disabled={isLoading} size="lg" type="submit">
-					{isLoading ? "Entrando…" : "Entrar"} <LuArrowRight />
-				</Button>
+				<AuthSubmitButton
+					label="Entrar"
+					loading={isLoading || boot === "login"}
+					loadingLabel="Entrando…"
+				/>
 			</form>
-			<div className="text-muted-foreground my-6 flex items-center gap-3 text-xs">
-				<span className="bg-border h-px flex-1" /> ou <span className="bg-border h-px flex-1" />
+			<div className="grid gap-3.5">
+				<div className="flex items-center gap-3 text-xs text-(--za-faint)">
+					<span className="h-px flex-1 bg-(--za-line)" /> ou{" "}
+					<span className="h-px flex-1 bg-(--za-line)" />
+				</div>
+				<Button className="zauth-button" onClick={continueAsGuest} type="button" variant="outline">
+					<LuSmartphone /> Continuar como convidado
+				</Button>
 			</div>
-			<Button
-				className="h-11 w-full"
-				onClick={continueAsGuest}
-				size="lg"
-				type="button"
-				variant="outline"
-			>
-				<LuSmartphone /> Continuar como convidado
-			</Button>
-			<p className="text-muted-foreground mt-6 text-center text-sm">
-				Ainda não tem conta?{" "}
-				<Link className="text-primary font-semibold hover:underline" to="/auth/register">
-					Criar conta
-				</Link>
+			<AuthPrompt label="Criar conta" question="Ainda não tem conta?" to="/auth/register" />
+			<p className="flex items-center justify-center gap-2 text-xs text-(--za-faint)">
+				<LuLock className="size-3.5" /> Sessão segura e dados isolados
 			</p>
 		</AuthShell>
 	);

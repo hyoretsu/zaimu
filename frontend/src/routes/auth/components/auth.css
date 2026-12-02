@@ -1,0 +1,344 @@
+/* Auth screens: flat split layout. Unlayered on purpose, so these win over utilities. */
+/* Always on a black page, whatever the app theme; `dark` on the root brings the matching tokens. */
+.zauth {
+	--za-page: #000;
+	--za-ink: #f8f8fb;
+	--za-muted: #b0b0bd;
+	--za-faint: #8d8d9b;
+	--za-accent: var(--primary);
+	--za-line: rgb(255 255 255 / 0.14);
+	--za-input: #101014;
+	--za-action: #f2f2f5;
+	--za-action-ink: #14152b;
+	--za-panel: var(--za-page);
+	--za-panel-ink: #f2f2f5;
+	--za-panel-copy: #a9a9bb;
+	position: relative;
+	height: 100dvh;
+	overflow: hidden;
+	color: var(--za-ink);
+	color-scheme: dark;
+	background: var(--za-page);
+}
+
+.zauth-scroll > [data-slot="scroll-area-viewport"] > div {
+	display: block !important;
+}
+
+.zauth-panel {
+	overflow: hidden;
+	color: var(--za-panel-ink);
+	background: var(--za-panel);
+}
+.zauth-headline {
+	max-width: 11em;
+	font-size: clamp(2.5rem, 3.4vw, 4.75rem);
+	font-weight: 700;
+	line-height: 1.02;
+	letter-spacing: -0.045em;
+	text-wrap: balance;
+}
+.zauth-highlight {
+	color: transparent;
+	white-space: nowrap;
+	background: linear-gradient(95deg, #ffd866, #c9bcff 55%, #8e92e5);
+	background-clip: text;
+}
+.zauth-linework {
+	position: absolute;
+	right: -22%;
+	bottom: -12%;
+	width: 85%;
+	pointer-events: none;
+	stroke: rgb(255 255 255 / 0.13);
+	stroke-width: 2.5px;
+	transform: rotate(-14deg);
+}
+
+/* Mobile: no card. Only the screen edge crops the cat, so nothing outlines the block. */
+.zauth-panel.zauth-panel-compact {
+	overflow: visible;
+	overflow-x: clip;
+}
+.zauth-panel-compact .zauth-headline {
+	font-size: 1.5rem;
+	letter-spacing: -0.035em;
+}
+.zauth-panel-compact .zauth-linework {
+	top: 50%;
+	right: -20%;
+	bottom: auto;
+	width: 56%;
+	stroke: rgb(255 255 255 / 0.2);
+	stroke-width: 1.5px;
+	transform: translateY(-50%) rotate(-14deg);
+}
+
+/* Entrance: each block of the form rises in turn. */
+.zauth-stack > * {
+	animation: zauth-in 0.45s cubic-bezier(0.22, 0.8, 0.3, 1) backwards;
+}
+.zauth-stack > :nth-child(2) {
+	animation-delay: 45ms;
+}
+.zauth-stack > :nth-child(3) {
+	animation-delay: 90ms;
+}
+.zauth-stack > :nth-child(n + 4) {
+	animation-delay: 135ms;
+}
+
+.zauth-eyebrow {
+	font-size: 0.6875rem;
+	font-weight: 600;
+	color: var(--za-faint);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+.zauth-title {
+	font-size: 1.5rem;
+	font-weight: 700;
+	line-height: 1.15;
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+.zauth-description {
+	font-size: 0.875rem;
+	line-height: 1.5;
+	color: var(--za-muted);
+	text-wrap: pretty;
+}
+@media (min-width: 64rem) {
+	.zauth-title {
+		font-size: 1.875rem;
+	}
+	.zauth-description {
+		font-size: 0.9375rem;
+	}
+}
+
+.zauth-back[data-slot="button"] {
+	gap: 6px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--za-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+.zauth-link {
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--za-ink);
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklab, var(--za-ink) 30%, transparent);
+	text-underline-offset: 5px;
+}
+.zauth-link:hover {
+	text-decoration-color: var(--za-ink);
+}
+
+.zauth-pop {
+	animation: zauth-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.zauth-shake {
+	animation: zauth-shake 0.45s ease;
+}
+
+.zauth-field input[data-slot="input"] {
+	height: 46px;
+	padding-left: 1rem;
+	font-size: 0.9375rem;
+	color: var(--za-ink);
+	background: var(--za-input);
+	border: 1px solid var(--za-line);
+	border-radius: 12px;
+	transition:
+		border-color 0.2s,
+		box-shadow 0.2s;
+}
+.zauth-field input[data-slot="input"]::placeholder {
+	color: var(--za-faint);
+}
+.zauth-field input[data-slot="input"]:focus {
+	outline: none;
+	border-color: var(--za-accent);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--za-accent) 16%, transparent);
+}
+.zauth-valid {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	color: var(--za-accent);
+	pointer-events: none;
+	background: color-mix(in oklab, var(--za-accent) 14%, transparent);
+	border-radius: 50%;
+}
+
+.zauth-segment {
+	height: 4px;
+	background: var(--za-line);
+	border-radius: 99px;
+	transition: background 0.3s ease;
+}
+.zauth-segment[data-level="1"] {
+	background: oklch(0.65 0.17 25);
+}
+.zauth-segment[data-level="2"] {
+	background: oklch(0.75 0.14 75);
+}
+.zauth-segment[data-level="3"],
+.zauth-segment[data-level="4"] {
+	background: var(--za-accent);
+}
+
+.zauth-button[data-slot="button"] {
+	gap: 10px;
+	width: 100%;
+	height: 48px;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	border-radius: 12px;
+}
+.zauth-button[data-variant="default"] {
+	color: var(--za-action-ink);
+	background: var(--za-action);
+}
+.zauth-button[data-variant="default"]:hover {
+	background: color-mix(in oklab, var(--za-action) 88%, var(--za-accent));
+}
+.zauth-button[data-variant="outline"] {
+	color: var(--za-ink);
+	background: transparent;
+	border: 1px solid var(--za-line);
+}
+.zauth-button[data-variant="outline"]:hover {
+	border-color: var(--za-ink);
+}
+.zauth-bars {
+	display: flex;
+	gap: 3px;
+	align-items: flex-end;
+	height: 16px;
+}
+.zauth-bars > span {
+	width: 3px;
+	height: 100%;
+	background: currentColor;
+	border-radius: 2px;
+	transform-origin: bottom;
+	animation: zauth-bar 0.9s ease-in-out infinite;
+}
+.zauth-bars > :nth-child(2) {
+	animation-delay: 0.15s;
+}
+.zauth-bars > :nth-child(3) {
+	animation-delay: 0.3s;
+}
+.zauth-bars > :nth-child(4) {
+	animation-delay: 0.45s;
+}
+
+.zauth-otp input[data-slot="input"] {
+	width: 100%;
+	min-width: 0;
+	height: 54px;
+	padding: 0;
+	font-size: 1.375rem;
+	font-weight: 700;
+	color: var(--za-ink);
+	text-align: center;
+	caret-color: var(--za-accent);
+	background: var(--za-input);
+	border: 1px solid var(--za-line);
+	border-radius: 12px;
+}
+.zauth-otp input[data-slot="input"]:focus {
+	outline: none;
+	border-color: var(--za-accent);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--za-accent) 16%, transparent);
+}
+.zauth-otp input[data-slot="input"][aria-invalid="true"] {
+	border-color: rgb(200 62 62 / 0.55);
+}
+
+.zauth-boot {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: color-mix(in oklab, var(--za-page) 60%, transparent);
+	backdrop-filter: blur(28px) saturate(1.4);
+	animation: zauth-fade 0.5s ease both;
+}
+.zauth-boot-line {
+	stroke-dasharray: 320;
+	stroke-dashoffset: 320;
+	animation: zauth-draw 2.6s cubic-bezier(0.6, 0, 0.2, 1) infinite;
+}
+
+@keyframes zauth-in {
+	from {
+		opacity: 0;
+		filter: blur(6px);
+		transform: translateY(14px);
+	}
+}
+@keyframes zauth-bar {
+	0%,
+	100% {
+		transform: scaleY(0.35);
+	}
+	50% {
+		transform: scaleY(1);
+	}
+}
+@keyframes zauth-draw {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+@keyframes zauth-fade {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes zauth-shake {
+	20% {
+		transform: translateX(-6px);
+	}
+	40% {
+		transform: translateX(5px);
+	}
+	60% {
+		transform: translateX(-3px);
+	}
+	80% {
+		transform: translateX(2px);
+	}
+}
+@keyframes zauth-pop {
+	0% {
+		opacity: 0;
+		transform: scale(0.4);
+	}
+	70% {
+		opacity: 1;
+		transform: scale(1.12);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.zauth *,
+	.zauth *::before,
+	.zauth *::after {
+		transition: none !important;
+		animation: none !important;
+	}
+	.zauth-boot-line {
+		stroke-dashoffset: 0;
+	}
+}

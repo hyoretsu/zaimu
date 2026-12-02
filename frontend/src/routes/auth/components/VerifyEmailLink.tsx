@@ -1,0 +1,68 @@
+import { useEffect, useState } from "react";
+import { LuExternalLink } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { authClient } from "@/lib/auth-client";
+import { AuthAlert } from "./AuthAlert";
+import { AuthLinkButton } from "./AuthLinkButton";
+import { AuthShell } from "./AuthShell";
+import { LoadingBars } from "./LoadingBars";
+
+const content = {
+	error: {
+		description: "Este link é inválido, expirou ou já foi utilizado.",
+		title: "Não foi possível confirmar",
+	},
+	loading: { description: "Validando seu link de uso único…", title: "Confirmando e-mail" },
+	success: {
+		description: "Seu endereço foi confirmado. Agora você já pode entrar com segurança.",
+		title: "E-mail confirmado",
+	},
+};
+
+/** Landing page of confirmation links already sent by e-mail; new sign-ups use a code instead. */
+export function VerifyEmailLink({ token }: { token: string }) {
+	const [status, setStatus] = useState<keyof typeof content>("loading");
+
+	useEffect(() => {
+		const controller = new AbortController();
+		void authClient.verifyEmail({ fetchOptions: { signal: controller.signal }, query: { token } }).then(
+			({ error }) => {
+				if (!controller.signal.aborted) setStatus(error ? "error" : "success");
+			},
+			() => {
+				if (!controller.signal.aborted) setStatus("error");
+			},
+		);
+		return () => controller.abort();
+	}, [token]);
+
+	const openApp = () => {
+		window.location.href = `zaimu://auth/verify-email?token=${encodeURIComponent(token)}`;
+	};
+
+	return (
+		<AuthShell
+			description={content[status].description}
+			eyebrow="Verificação"
+			title={content[status].title}
+		>
+			{status === "loading" && (
+				<div className="text-primary flex justify-center">
+					<LoadingBars />
+				</div>
+			)}
+			{status === "success" && <AuthLinkButton label="Entrar" to="/auth" />}
+			{status === "error" && (
+				<>
+					<AuthAlert message="Peça um código e tente novamente." />
+					<AuthLinkButton label="Receber um código" to="/auth/verify-email" />
+				</>
+			)}
+			{status !== "loading" && (
+				<Button className="zauth-button" onClick={openApp} type="button" variant="outline">
+					<LuExternalLink /> Abrir no aplicativo
+				</Button>
+			)}
+		</AuthShell>
+	);
+}

@@ -1,39 +1,35 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { type SyntheticEvent, useState } from "react";
-import { LuExternalLink, LuKeyRound } from "react-icons/lu";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { LuExternalLink } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { authClient } from "@/lib/auth-client";
-import { AuthAlert, AuthShell, PasswordField } from "./components";
+import { AuthAlert, AuthLinkButton, AuthShell, NewPasswordForm } from "./components";
 
 export interface ResetSearch {
 	token?: string;
 }
 
+/** Landing page of reset links already sent by e-mail; new requests use a code instead. */
 function ResetPasswordPage() {
 	const { token } = Route.useSearch();
-	const [password, setPassword] = useState("");
-	const [confirmation, setConfirmation] = useState("");
-	const [status, setStatus] = useState<"error" | "idle" | "loading" | "success">(token ? "idle" : "error");
-	const [message, setMessage] = useState(token ? "" : "Link inválido ou expirado.");
+	const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
+	const [error, setError] = useState<string | null>(null);
 
-	const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
-		event.preventDefault();
+	const savePassword = async (newPassword: string) => {
 		if (!token) return;
-		if (password.length < 8) return setMessage("A senha precisa ter pelo menos 8 caracteres.");
-		if (password !== confirmation) return setMessage("As senhas não coincidem.");
-		setMessage("");
+		setError(null);
 		setStatus("loading");
 		try {
-			const { error } = await authClient.resetPassword({ newPassword: password, token });
-			if (error) {
-				setMessage("Este link é inválido, expirou ou já foi utilizado.");
-				setStatus("error");
+			const result = await authClient.resetPassword({ newPassword, token });
+			if (result.error) {
+				setError("Este link é inválido, expirou ou já foi utilizado.");
+				setStatus("idle");
 				return;
 			}
 			setStatus("success");
 		} catch {
-			setMessage("Não foi possível conectar. Verifique sua conexão e tente novamente.");
-			setStatus("error");
+			setError("Não foi possível conectar. Verifique sua conexão e tente novamente.");
+			setStatus("idle");
 		}
 	};
 
@@ -41,54 +37,36 @@ function ResetPasswordPage() {
 		window.location.href = `zaimu://auth/reset-password?token=${encodeURIComponent(token ?? "")}`;
 	};
 
+	if (status === "success")
+		return (
+			<AuthShell
+				description="Todas as sessões anteriores foram revogadas. Entre novamente com a nova senha."
+				eyebrow="Tudo certo"
+				title="Senha alterada"
+			>
+				<AuthLinkButton label="Entrar com a nova senha" to="/auth" />
+			</AuthShell>
+		);
+
 	return (
 		<AuthShell
+			back={{ to: "/auth" }}
 			description="O link funciona no navegador e no aplicativo. Redefinir a senha encerra as outras sessões."
+			eyebrow="Recuperação de acesso"
 			title="Defina uma nova senha"
 		>
-			{status === "success" ? (
-				<div className="grid gap-5">
-					<AuthAlert kind="success" message="Senha alterada. Todas as sessões anteriores foram revogadas." />
-					<Button asChild className="h-11">
-						<Link to="/auth">
-							<LuKeyRound /> Entrar com a nova senha
-						</Link>
+			{token ? (
+				<>
+					<NewPasswordForm error={error} loading={status === "loading"} onSubmit={savePassword} />
+					<Button className="zauth-button" onClick={openApp} type="button" variant="outline">
+						<LuExternalLink /> Abrir no aplicativo
 					</Button>
-				</div>
+				</>
 			) : (
-				<form className="grid gap-5" onSubmit={handleSubmit}>
-					{message && <AuthAlert message={message} />}
-					<PasswordField
-						autoComplete="new-password"
-						description="Use pelo menos 8 caracteres."
-						id="password"
-						label="Nova senha"
-						onChange={setPassword}
-						placeholder="Crie uma senha segura"
-						value={password}
-					/>
-					<PasswordField
-						autoComplete="new-password"
-						id="password-confirmation"
-						label="Confirmar nova senha"
-						onChange={setConfirmation}
-						placeholder="Digite a senha novamente"
-						value={confirmation}
-					/>
-					<Button className="h-11" disabled={!token || status === "loading"} size="lg" type="submit">
-						{status === "loading" ? "Salvando…" : "Salvar nova senha"}
-					</Button>
-					{token && (
-						<Button className="h-11" onClick={openApp} type="button" variant="outline">
-							<LuExternalLink /> Abrir no aplicativo
-						</Button>
-					)}
-					{!token && (
-						<Button asChild className="h-11" variant="outline">
-							<Link to="/auth/forgot-password">Solicitar novo link</Link>
-						</Button>
-					)}
-				</form>
+				<>
+					<AuthAlert message="Link inválido ou expirado." />
+					<AuthLinkButton label="Receber um código" to="/auth/forgot-password" />
+				</>
 			)}
 		</AuthShell>
 	);

@@ -144,6 +144,19 @@ default. Explicit per-request deadlines and cancellation remain supported. Never
 automatically retry mutations after transport failures: a missing response does
 not prove that the backend rolled back the operation.
 
+## Authentication screens
+
+`backend/src/modules/auth/otp.ts` configures one-time codes (stored hashed). Every
+plugin route the product does not offer stays in `disabledOtpPaths`. Do not enable
+`overrideDefaultEmailVerification`: e-mail change uses the same sender and needs a
+link, because a code is never sent to an address no user owns yet.
+`verification-delivery.ts` decides between code and link.
+
+`frontend/src/routes/auth` has its own flat split-screen style, always on a black page, in `components/auth.css`
+(scoped to `.zauth`, unlayered). Its taller inputs and buttons are an intentional
+exception to `inputControlClassName`; do not reuse them elsewhere. Motion respects
+`prefers-reduced-motion`. A password reset code stays in memory, never in the URL.
+
 ## Data sharing scope
 
 Rule evaluation for data sharing lives only in SQL (migration `20261118T2010_data_sharing/sharing.sql`): `zaimu_shared_accounts|loans|budgets|recurrences|tags(viewer)` list visible rows (`zaimu_shared_tags` yields `(ownerId, tag, canEdit)` pairs matched by exact tag text), `zaimu_shared_access(viewer, table, row)` returns NULL (hidden), false (view) or true (edit), and `zaimu_ownership_guard` calls `zaimu_shared_write_allowed` so a write on another user's row needs an EDIT rule covering the row before and after the change. Never reimplement rule matching in TypeScript.

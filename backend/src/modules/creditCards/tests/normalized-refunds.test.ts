@@ -43,6 +43,7 @@ describe("normalized refund transactions", () => {
 		await client.connect();
 		await client.query(`
  BEGIN;
+		 INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('BRL','FIAT','Brazilian real',2),('USD','FIAT','US dollar',2),('EUR','FIAT','Euro',2) ON CONFLICT DO NOTHING;
 		 INSERT INTO "user" ("id", "email", "name") VALUES ('normalized-test-user', 'normalized@example.test', 'Teste');
 		 INSERT INTO "FinancialInstitution" ("id", "userId", "name", "normalizedName")
 		 VALUES ('normalized-test-bank', 'normalized-test-user', 'Banco', 'banco');

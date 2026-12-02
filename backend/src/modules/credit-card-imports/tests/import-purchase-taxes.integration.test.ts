@@ -175,6 +175,8 @@ test("tax changes only the matching installment of an existing purchase", async 
 				totalAmount: 90,
 			}).id,
 	);
+	// The previous test consumed the batch's last item, which approved it.
+	await client.query(`UPDATE "CreditCardImport" SET "status"='PENDING' WHERE "id"='approved-tax-batch'`);
 	await client.query(
 		`INSERT INTO "CreditCardImportItem" ("id", "creditCardImportId", "externalId", "purchaseDate", "description", "totalAmount", "installmentAmount", "isStatementCharge", "metadataMissing") VALUES ('installment-tax-source', 'approved-tax-batch', 'installment-tax-iof', '2026-06-08', 'IOF', 2, 2, true, '[]'::json)`,
 	);

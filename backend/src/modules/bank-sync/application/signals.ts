@@ -16,7 +16,7 @@ interface Owner {
 /** Webhook ids are hints: the owner comes from our own tables, never from the payload. */
 export async function resolveOwner(provider: string, resourceId: string): Promise<Owner | null> {
 	const [row] = await queryRaw<{ id: string; userId: string; externalId: string }>(
-		`SELECT "id", "userId", "externalId" FROM "BankSyncConnection" WHERE "provider"=$1 AND ("externalId"=$2 OR "remoteAccounts" @> $3::jsonb) ORDER BY ("externalId"=$2) DESC LIMIT 1`,
+		`SELECT "id", "userId", "externalId" FROM "BankSyncConnection" WHERE "provider"=$1 AND ("externalId"=$2 OR "remoteAccounts"::jsonb @> $3::jsonb) ORDER BY ("externalId"=$2) DESC LIMIT 1`,
 		[provider, resourceId, JSON.stringify([{ id: resourceId }])],
 	);
 	return row

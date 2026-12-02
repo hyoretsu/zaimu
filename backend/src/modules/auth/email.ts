@@ -9,6 +9,8 @@ export interface EmailDetails {
 interface AuthEmail {
 	/** Button and fallback link; omitted when the message already carries everything the reader needs. */
 	actionLabel?: string;
+	/** One-time code, shown large for the reader to type. */
+	code?: string;
 	details?: EmailDetails;
 	preview: string;
 	subject: string;
@@ -50,6 +52,9 @@ const detailsHtml = ({ items = [], itemsHeading, lines = [] }: EmailDetails) =>
 			: ""
 	}`;
 
+const codeHtml = (code: string) =>
+	`<p style="margin:28px 0 0;padding:18px;background:#F4F3FF;border:1px solid #E4E2F4;border-radius:14px;color:#4F53B7;font-size:34px;font-weight:800;letter-spacing:.32em;text-align:center">${escapeHtml(code)}</p>`;
+
 const actionHtml = (actionLabel: string, url: string) => {
 	const safeUrl = escapeHtml(url);
 	return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:28px">
@@ -65,7 +70,14 @@ const actionHtml = (actionLabel: string, url: string) => {
 										</div>`;
 };
 
-export const authEmailHtml = ({ actionLabel, details, preview, subject, url }: Omit<AuthEmail, "to">) => {
+export const authEmailHtml = ({
+	actionLabel,
+	code,
+	details,
+	preview,
+	subject,
+	url,
+}: Omit<AuthEmail, "to">) => {
 	const appUrl = escapeHtml(publicWebUrl());
 	const bannerUrl = `${appUrl}/brand/zaimu-email-banner.png`;
 	const safePreview = escapeHtml(preview);
@@ -98,6 +110,7 @@ export const authEmailHtml = ({ actionLabel, details, preview, subject, url }: O
 									<td style="border-top:1px solid #ECEAF7;padding:32px">
 										<h1 style="margin:0 0 12px;color:#242424;font-size:28px;line-height:1.25;font-weight:800">${safeSubject}</h1>
 										<p style="margin:0;color:#57546B;font-size:16px;line-height:1.65">${safePreview}</p>
+										${code ? codeHtml(code) : ""}
 										${details ? detailsHtml(details) : ""}
 										${actionLabel && url ? actionHtml(actionLabel, url) : ""}
 									</td>
@@ -116,15 +129,16 @@ export const authEmailHtml = ({ actionLabel, details, preview, subject, url }: O
 		</html>`;
 };
 
-export const sendEmail = async ({ actionLabel, details, preview, subject, to, url }: AuthEmail) => {
+export const sendEmail = async ({ actionLabel, code, details, preview, subject, to, url }: AuthEmail) => {
 	const from = process.env.SMTP_FROM ?? "Zaimu <nao-responda@zaimu.app>";
 	await createTransport().sendMail({
 		from,
-		html: authEmailHtml({ actionLabel, details, preview, subject, url }),
+		html: authEmailHtml({ actionLabel, code, details, preview, subject, url }),
 		subject,
 		text: [
 			subject,
 			preview,
+			code ? `Código: ${code}` : "",
 			...(details?.lines ?? []),
 			details?.items?.length
 				? [
@@ -154,10 +168,27 @@ export const resetPasswordUrl = (token: string) =>
 export const sendVerificationEmail = (email: string, token: string) =>
 	sendEmail({
 		actionLabel: "Confirmar e-mail",
-		preview: "Confirme seu e-mail para proteger seus dados financeiros e concluir a criação da conta.",
+		preview: "Confirme seu e-mail para proteger seus dados financeiros.",
 		subject: "Confirme seu e-mail",
 		to: email,
 		url: verificationUrl(token),
+	});
+
+export const sendVerificationCodeEmail = (email: string, code: string) =>
+	sendEmail({
+		code,
+		preview: "Digite o código abaixo no Zaimu para confirmar seu e-mail. Ele expira em 10 minutos.",
+		subject: "Confirme seu e-mail",
+		to: email,
+	});
+
+export const sendPasswordResetCodeEmail = (email: string, code: string) =>
+	sendEmail({
+		code,
+		preview:
+			"Digite o código abaixo no Zaimu para redefinir sua senha. Ele expira em 10 minutos. Ignore esta mensagem caso não tenha sido você.",
+		subject: "Redefina sua senha",
+		to: email,
 	});
 
 export const sendPasswordResetEmail = (email: string, token: string) =>

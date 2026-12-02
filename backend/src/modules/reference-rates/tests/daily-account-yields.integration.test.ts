@@ -107,7 +107,8 @@ describe("daily yield recovery", () => {
 		expect(downloads).toBe(2);
 		expect(saved.map(row => row.date)).toEqual(["2026-10-05", "2026-10-06"]);
 		expect(saved[0]!.amount).toBe("52.500000000000000000");
-		expect(saved[1]!.amount).toBe("52.530000000000000000");
+		// 105% CDI over 100052.50 is 52.527...: whole cents are credited and the fraction carries forward.
+		expect(saved[1]!.amount).toBe("52.520000000000000000");
 		await handleReferenceRateFetchCommand(next, async () => []);
 		expect(await queryRaw(`SELECT * FROM "ReferenceRate"`)).toHaveLength(2);
 	});

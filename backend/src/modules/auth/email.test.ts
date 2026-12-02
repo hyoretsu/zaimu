@@ -34,4 +34,15 @@ describe("identidade dos e-mails de autenticação", () => {
 		expect(html).toContain("token=a&amp;source=email");
 		expect(html).toContain("Seu dinheiro, sem ruído.");
 	});
+
+	test("destaca o código de uso único sem incluir link de ação", () => {
+		const html = authEmailHtml({
+			code: "048213",
+			preview: "Digite o código.",
+			subject: "Confirme seu e-mail",
+		});
+
+		expect(html).toContain(">048213</p>");
+		expect(html).not.toContain("Se o botão não funcionar");
+	});
 });
