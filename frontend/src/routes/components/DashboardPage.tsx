@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth } from "date-fns";
-import { useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 import { LuTrendingUp } from "react-icons/lu";
 import { CreditCardImportReviewDialog } from "@/components/credit-card-imports";
 import { HistoryCollectionObserver, TravelCurrencyBanner } from "@/components/currency";
@@ -34,6 +34,8 @@ import { DashboardProjectedCashFlowCard } from "./DashboardProjectedCashFlowCard
 import { DashboardQuickActions } from "./DashboardQuickActions";
 import { DashboardViewSelect } from "./DashboardViewSelect";
 
+type GettingStartedSteps = ComponentProps<typeof DashboardGettingStarted>["steps"];
+
 export function DashboardPage() {
 	const mobile = useDashboardMobile();
 	const user = useAuthStore((state: AuthState) => state.user);
@@ -55,6 +57,7 @@ export function DashboardPage() {
 		: dateRange;
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
 	const currencyReady = useCurrencyStore(state => !state.loading && state.owner === identity);
+	const lastGettingStarted = useRef<GettingStartedSteps | null>(null);
 	const dashboardQuery = useQuery({
 		enabled: identity !== null && currencyReady,
 		queryFn: () => dataService.dashboard.get(dashboardRange),
@@ -78,6 +81,26 @@ export function DashboardPage() {
 				/>
 			</PageContainer>
 		);
+	const gettingStartedSteps = (dashboard: NonNullable<typeof dashboardQuery.data>): GettingStartedSteps => [
+		{
+			description: "Conta corrente, poupança ou investimento",
+			done: dashboard.accounts.length > 0,
+			title: "Adicionar uma conta",
+			to: "/accounts" as const,
+		},
+		{
+			description: "Uma entrada ou um gasto de hoje",
+			done: (dashboard.period?.income ?? 0) + (dashboard.period?.expenses ?? 0) > 0,
+			title: "Registrar uma transação",
+			to: "/transactions" as const,
+		},
+		{
+			description: "Para acompanhar limite e faturas",
+			done: dashboard.creditCards.length > 0,
+			title: "Cadastrar um cartão",
+			to: "/credit-cards" as const,
+		},
+	];
 	const dashboard = dashboardQuery.data;
 	const currencyCode = dashboard?.currency ?? effectiveCurrency;
 	const currency = createCurrencyFormatter(currencyCode);
@@ -91,6 +114,10 @@ export function DashboardPage() {
 		dashboard.creditCards.length === 0 &&
 		(dashboard.period?.income ?? 0) + (dashboard.period?.expenses ?? 0) === 0;
 	const projectedCashFlow = dashboard?.projectedCashFlowUntilMonthEnd;
+	// Keep the onboarding card mounted while a period change refetches, so the page does not jump.
+	if (!loading)
+		lastGettingStarted.current = dashboard && isNewAccount ? gettingStartedSteps(dashboard) : null;
+	const gettingStarted = lastGettingStarted.current;
 	const showTop = loading || (dashboard?.period && dashboard.balanceBreakdown);
 	const unavailableNotice = (text: string) => (
 		<div
@@ -215,30 +242,7 @@ export function DashboardPage() {
 					</>
 				)}
 			</DashboardQuickActions>
-			{!loading && dashboard && isNewAccount && (
-				<DashboardGettingStarted
-					steps={[
-						{
-							description: "Conta corrente, poupança ou investimento",
-							done: dashboard.accounts.length > 0,
-							title: "Adicionar uma conta",
-							to: "/accounts",
-						},
-						{
-							description: "Uma entrada ou um gasto de hoje",
-							done: (dashboard.period?.income ?? 0) + (dashboard.period?.expenses ?? 0) > 0,
-							title: "Registrar uma transação",
-							to: "/transactions",
-						},
-						{
-							description: "Para acompanhar limite e faturas",
-							done: dashboard.creditCards.length > 0,
-							title: "Cadastrar um cartão",
-							to: "/credit-cards",
-						},
-					]}
-				/>
-			)}
+			{gettingStarted && <DashboardGettingStarted steps={gettingStarted} />}
 			{dashboard?.consolidation?.histories.map(history => (
 				<HistoryCollectionObserver collectionId={history.collectionId} key={history.collectionId} />
 			))}
