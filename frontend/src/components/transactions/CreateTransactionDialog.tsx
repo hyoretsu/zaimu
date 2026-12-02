@@ -41,6 +41,7 @@ import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { describeSides, isCryptoAccount, networkPayload, normalizeSides, sidesError } from "./crypto-sides";
+import { SwapAccountsButton } from "./SwapAccountsButton";
 import { TransactionDetailsFields } from "./TransactionDetailsFields";
 
 function validAssetAmount(value: string, code: string) {
@@ -723,6 +724,24 @@ export function CreateTransactionDialog({
 										required
 										searchable
 										value={primaryAccountId}
+									/>
+								)}
+							{draft.type === "TRANSFER" &&
+								account === undefined &&
+								draft.originFinancialAccountId &&
+								draft.destinationFinancialAccountId && (
+									<SwapAccountsButton
+										onSwap={() =>
+											setDraft(current => ({
+												...current,
+												destinationFinancialAccountId:
+													current.originFinancialAccountId,
+												destinationNetworkId: current.originNetworkId,
+												originFinancialAccountId:
+													current.destinationFinancialAccountId,
+												originNetworkId: current.destinationNetworkId,
+											}))
+										}
 									/>
 								)}
 							{draft.type === "TRANSFER" &&

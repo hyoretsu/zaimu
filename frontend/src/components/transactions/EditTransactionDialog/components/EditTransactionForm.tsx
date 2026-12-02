@@ -43,6 +43,7 @@ import {
 	normalizeSides,
 	sidesError,
 } from "../../crypto-sides";
+import { SwapAccountsButton } from "../../SwapAccountsButton";
 import { TransactionDetailsFields } from "../../TransactionDetailsFields";
 
 function validAssetAmount(value: string, code: string) {
@@ -568,6 +569,29 @@ export function EditTransactionForm({
 									required
 									searchable
 									value={primaryAccountId}
+								/>
+							) : null}
+							{draft.type === "TRANSFER" &&
+							!account &&
+							!isLoanCredit &&
+							draft.originFinancialAccountId &&
+							draft.destinationFinancialAccountId ? (
+								<SwapAccountsButton
+									onSwap={() =>
+										setDraft(current =>
+											current
+												? {
+														...current,
+														destinationFinancialAccountId:
+															current.originFinancialAccountId,
+														destinationNetworkId: current.originNetworkId,
+														originFinancialAccountId:
+															current.destinationFinancialAccountId,
+														originNetworkId: current.destinationNetworkId,
+													}
+												: current,
+										)
+									}
 								/>
 							) : null}
 							{draft.type === "TRANSFER" &&
