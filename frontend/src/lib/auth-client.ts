@@ -13,8 +13,4 @@ export const authClient = createAuthClient({
 	plugins: [emailOTPClient()],
 });
 
-export const getAuthErrorMessage = (error: { message?: string; status?: number; statusText?: string }) => {
-	if (error.status === 429) return "Muitas tentativas. Aguarde um instante e tente novamente.";
-	if (error.status === 403) return "Confirme seu e-mail antes de entrar.";
-	return error.message || error.statusText || "Não foi possível concluir. Tente novamente.";
-};
+export { getAuthErrorMessage } from "./auth-errors";
