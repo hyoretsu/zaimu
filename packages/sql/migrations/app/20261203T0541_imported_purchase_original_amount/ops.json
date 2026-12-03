@@ -1,0 +1,62 @@
+[
+  {
+    "id": "column.public.CreditCardImportItem.originalAmount",
+    "label": "Add column \"originalAmount\" to \"CreditCardImportItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "originalAmount",
+        "table": "CreditCardImportItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"originalAmount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "originalAmount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"originalAmount\" on \"CreditCardImportItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"originalAmount\"",
+        "sql": "ALTER TABLE \"public\".\"CreditCardImportItem\" ADD COLUMN \"originalAmount\" numeric(20,6)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"originalAmount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "originalAmount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"originalAmount\" on \"CreditCardImportItem\""
+        }
+      },
+      {
+        "description": "verify column \"originalAmount\" has type \"numeric(20,6)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "originalAmount",
+          "numeric(20,6)"
+        ]
+      }
+    ]
+  }
+]

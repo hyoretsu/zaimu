@@ -1812,6 +1812,7 @@ namespace public {
     description        VarChar(500)
     storeName          VarChar(200)?
     totalAmount        Numeric(20, 6)
+    originalAmount     Numeric(20, 6)?
     installments       SmallInt        @default(1)
     currentInstallment SmallInt        @default(1)
     installmentAmount  Numeric(20, 6)

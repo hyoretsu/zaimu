@@ -227,6 +227,8 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					"purchaseDate",
 					"storeName",
 					"totalAmount",
+					"currency",
+					"originalAmount",
 				)
 					.where((fields, functions) =>
 						functions.and(
@@ -294,6 +296,20 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					totalAmount
 			)
 				throw new HttpException("Impostos devem ter nome e não podem exceder o total da compra", 400);
+			const [cardRow] = await queryRaw<{ currency: string }>(
+				`SELECT "currency" FROM "CreditCard" WHERE "id"=$1`,
+				[creditCardImport.creditCardId],
+			);
+			const cardCurrency = cardRow?.currency ?? "BRL";
+			const nextCurrency = body.currency?.toUpperCase() ?? current.currency;
+			const nextOriginalAmount =
+				body.originalAmount === undefined
+					? current.originalAmount === null
+						? null
+						: Number(current.originalAmount)
+					: body.originalAmount;
+			if (nextOriginalAmount !== null && nextCurrency === cardCurrency)
+				throw new HttpException("Valor original só se aplica a outra moeda", 400);
 			const tags = body.tags === undefined ? undefined : normalizeTags(body.tags);
 			const storeName =
 				body.storeName === undefined ? current.storeName : body.storeName?.trim() || null;
@@ -313,6 +329,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					: description;
 			await executeStatement(
 				db.sql.public.CreditCardImportItem.update({
+					currency: nextCurrency,
 					description:
 						body.description === undefined
 							? current.description
@@ -337,6 +354,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					isSelected: body.isSelected ?? current.isSelected,
 					isStatementCharge,
 					metadataMissing: missing,
+					originalAmount: nextOriginalAmount === null ? null : String(nextOriginalAmount),
 					...(body.taxes !== undefined
 						? { taxes: body.taxes.map(tax => ({ ...tax, name: tax.name.trim() })) }
 						: {}),

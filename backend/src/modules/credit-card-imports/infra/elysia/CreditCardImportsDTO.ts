@@ -7,12 +7,14 @@ export const ImportedPurchaseTaxDTO = t.Object({
 	name: t.String({ maxLength: 100, minLength: 1 }),
 });
 export const CreditCardImportItemUpdateDTO = t.Object({
+	currency: t.Optional(t.String({ maxLength: 3, minLength: 3 })),
 	debtSplit: t.Optional(t.Nullable(DebtSplitInputDTO)),
 	description: t.Optional(t.String({ maxLength: 500 })),
 	dueDate: t.Optional(t.String({ format: "date" })),
 	installments: t.Optional(t.Number({ maximum: 48, minimum: 1 })),
 	isSelected: t.Optional(t.Boolean()),
 	isStatementCharge: t.Optional(t.Boolean()),
+	originalAmount: t.Optional(t.Nullable(t.Number({ exclusiveMinimum: 0 }))),
 	purchaseDate: t.Optional(t.String()),
 	statementDate: t.Optional(t.String({ format: "date" })),
 	storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),

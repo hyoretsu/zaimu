@@ -489,6 +489,7 @@ export type CreditCardImportPurchaseDuplicateReturn = typeof CreditCardImportPur
 
 export const CreditCardImportItemReturn = t.Object({
 	createdAt: t.String(),
+	currency: t.Optional(t.String()),
 	currentInstallment: t.Number(),
 	debtSplit: t.Optional(
 		t.Union([
@@ -550,6 +551,7 @@ export const CreditCardImportItemReturn = t.Object({
 	isSelected: t.Boolean(),
 	isStatementCharge: t.Optional(t.Boolean()),
 	metadataMissing: t.Optional(t.Array(t.String())),
+	originalAmount: t.Optional(t.Nullable(t.Number())),
 	purchaseDate: t.String(),
 	reconciledCreditPurchaseId: t.Optional(t.Union([t.Null(), t.String()])),
 	refundReview: t.Optional(t.Nullable(RefundImportReviewDTO)),

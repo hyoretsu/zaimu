@@ -35,6 +35,9 @@ import { importedPurchaseTotalCents } from "../domain/imported-purchase-total";
 import { rememberImportIdentities, rememberImportIdentity } from "./import-identities";
 
 interface ImportedPurchaseInput {
+	/** Reviewed foreign currency and amount; ignored unless the amount is set and the currency differs from the card's. */
+	currency?: string;
+	originalAmount?: null | number | string;
 	taxes?: ImportedPurchaseTax[];
 	taxSourceExternalIds?: string[];
 	id?: string;
@@ -368,14 +371,21 @@ async function materializePurchaseInBook(
 					[input.id],
 				)
 		: [];
+	const reviewedOriginal = Number(input.originalAmount ?? 0);
 	const originalMoney =
-		source && Number(source.originalAmount) > 0
+		reviewedOriginal > 0 && input.currency && input.currency !== (book.card.currency ?? "BRL")
 			? {
-					currency: source.currency,
-					exchangeRate: input.totalAmount / Number(source.originalAmount),
-					originalAmount: Number(source.originalAmount),
+					currency: input.currency,
+					exchangeRate: input.totalAmount / reviewedOriginal,
+					originalAmount: reviewedOriginal,
 				}
-			: {};
+			: source && Number(source.originalAmount) > 0
+				? {
+						currency: source.currency,
+						exchangeRate: input.totalAmount / Number(source.originalAmount),
+						originalAmount: Number(source.originalAmount),
+					}
+				: {};
 	const p =
 		existing ??
 		newBookPurchase(
