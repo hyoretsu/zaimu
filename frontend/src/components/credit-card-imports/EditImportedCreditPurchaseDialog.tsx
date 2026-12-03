@@ -2,7 +2,7 @@ import { withoutImportedAnticipation } from "@zaimu/finance/imported-anticipatio
 import { roundMoney } from "@zaimu/finance/money";
 import { useEffect, useRef, useState } from "react";
 import { PurchaseFormLayout } from "@/components/credit-card-purchases";
-import { FinancialFeeFields } from "@/components/currency";
+import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import { StorePicker } from "@/components/stores";
@@ -65,6 +65,8 @@ export function EditImportedCreditPurchaseDialog({
 	const [time, setTime] = useState("");
 	const [statementDate, setStatementDate] = useState("");
 	const [dueDate, setDueDate] = useState("");
+	const [purchaseCurrency, setPurchaseCurrency] = useState(currencyCode);
+	const [originalAmount, setOriginalAmount] = useState("");
 	useEffect(() => {
 		if (!item || !open) return;
 		setDescription(
@@ -98,10 +100,14 @@ export function EditImportedCreditPurchaseDialog({
 		setTime(initialData?.time ?? item.time ?? "");
 		setStatementDate(initialData?.statementDate ?? "");
 		setDueDate(initialData?.dueDate ?? "");
+		setPurchaseCurrency(initialData?.currency ?? item.currency ?? currencyCode);
+		const initialOriginal = initialData?.originalAmount ?? item.originalAmount;
+		setOriginalAmount(initialOriginal ? String(initialOriginal) : "");
 	}, [currencyCode, initialData, item, open, setDescription, setInstallments]);
 	if (!item) return null;
 	const installmentCount = isStatementCharge ? 1 : Number.parseInt(installments, 10);
 	const taxesTotal = isStatementCharge ? 0 : taxes.reduce((sum, tax) => sum + tax.amount, 0);
+	const isForeignCurrency = purchaseCurrency !== currencyCode;
 	const grossAmount = roundMoney(Number(totalAmount) + taxesTotal, currencyCode);
 	const isValid =
 		(!item.metadataMissing?.includes("calendar") || Boolean(statementDate && dueDate)) &&
@@ -151,6 +157,15 @@ export function EditImportedCreditPurchaseDialog({
 								>
 									Encargos da fatura (juros, multa ou tarifas)
 								</CheckboxField>
+							}
+							currency={
+								<CurrencySelect
+									onValueChange={nextCurrency => {
+										setPurchaseCurrency(nextCurrency);
+										if (nextCurrency === currencyCode) setOriginalAmount("");
+									}}
+									value={purchaseCurrency}
+								/>
 							}
 							date={
 								<DateField
@@ -267,6 +282,18 @@ export function EditImportedCreditPurchaseDialog({
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
 							tags={<TagPicker onValueChange={setTags} value={tags} />}
+							targetAmount={
+								isForeignCurrency ? (
+									<MoneyField
+										currencyCode={purchaseCurrency}
+										id="imported-purchase-original-amount"
+										label={`Valor em ${purchaseCurrency}`}
+										onValueChange={setOriginalAmount}
+										rawValueName="imported-purchase-raw-original-amount"
+										value={originalAmount}
+									/>
+								) : null
+							}
 							taxes={
 								!isStatementCharge &&
 								item.installments === 1 &&
@@ -341,7 +368,16 @@ export function EditImportedCreditPurchaseDialog({
 										: submittedTaxes.reduce((sum, tax) => sum + tax.amount, 0)),
 								currencyCode,
 							);
+							const submittedOriginal = isForeignCurrency
+								? Number(
+										fieldsRef.current?.querySelector<HTMLInputElement>(
+											'input[name="imported-purchase-raw-original-amount"]',
+										)?.value ?? originalAmount,
+									)
+								: 0;
 							onSubmit({
+								currency: purchaseCurrency,
+								originalAmount: submittedOriginal > 0 ? submittedOriginal : null,
 								taxes: isStatementCharge ? [] : submittedTaxes,
 								...(taxPurchaseItemId && !isStatementCharge ? { taxPurchaseItemId } : {}),
 								debtSplit: isDebt && !isStatementCharge ? debtSplit : null,

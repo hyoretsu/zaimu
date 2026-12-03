@@ -1520,10 +1520,12 @@ export const dataService = {
 				Partial<
 					Pick<
 						CreditCardImportItem,
+						| "currency"
 						| "description"
 						| "installments"
 						| "isSelected"
 						| "isStatementCharge"
+						| "originalAmount"
 						| "purchaseDate"
 						| "storeName"
 						| "tags"
