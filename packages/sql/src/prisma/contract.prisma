@@ -1736,6 +1736,7 @@ namespace public {
     originFinancialAccountId      VarChar(36)?
     destinationFinancialAccountId VarChar(36)?
     counterpartFinancialAccountId VarChar(36)?
+    counterpartTransactionId      VarChar(36)?
     createdAt                     TimestampJsDate(3)             @default(now())
     updatedAt                     TimestampJsDate(3)             @default(now())
     transactionHistories          TransactionHistory[]
@@ -1757,6 +1758,7 @@ namespace public {
     @@index([userId, date, createdAt, id], map: "Transaction_userId_date_createdAt_id_idx")
     @@index([userId, originFinancialAccountId, date, id], map: "Transaction_userId_origin_date_id_idx")
     @@index([userId, destinationFinancialAccountId, date, id], map: "Transaction_userId_destination_date_id_idx")
+    @@index([counterpartTransactionId], map: "Transaction_counterpartTransactionId_idx")
     @@map("Transaction")
   }
 
