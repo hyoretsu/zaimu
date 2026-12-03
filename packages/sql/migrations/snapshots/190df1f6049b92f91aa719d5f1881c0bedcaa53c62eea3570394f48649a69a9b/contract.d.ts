@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'a952afa6433835e16a5e791d4cccdaa4d71b4baf3b1acca45371c5ac06d41371'>;
+  StorageHashBase<'190df1f6049b92f91aa719d5f1881c0bedcaa53c62eea3570394f48649a69a9b'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -2095,6 +2095,7 @@ export namespace Models {
     fees: FieldOutputTypes['public']['Transaction']['fees'];
     id: FieldOutputTypes['public']['Transaction']['id'];
     isHidden: FieldOutputTypes['public']['Transaction']['isHidden'];
+    linkedByUserId: FieldOutputTypes['public']['Transaction']['linkedByUserId'];
     originFinancialAccountId: FieldOutputTypes['public']['Transaction']['originFinancialAccountId'];
     originNetworkId: FieldOutputTypes['public']['Transaction']['originNetworkId'];
     originalAmount: FieldOutputTypes['public']['Transaction']['originalAmount'];
@@ -12237,6 +12238,13 @@ type ContractBase = Omit<
                     readonly kind: 'literal';
                     readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
+                  readonly many: false;
+                };
+                readonly linkedByUserId: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 36 };
                   readonly many: false;
                 };
                 readonly originFinancialAccountId: {
@@ -24851,6 +24859,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
+              readonly linkedByUserId: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 36 };
+                };
+              };
               readonly originFinancialAccountId: {
                 readonly nullable: true;
                 readonly type: {
@@ -25149,6 +25165,7 @@ type ContractBase = Omit<
                 readonly fees: { readonly column: 'fees' };
                 readonly id: { readonly column: 'id' };
                 readonly isHidden: { readonly column: 'isHidden' };
+                readonly linkedByUserId: { readonly column: 'linkedByUserId' };
                 readonly originFinancialAccountId: { readonly column: 'originFinancialAccountId' };
                 readonly originNetworkId: { readonly column: 'originNetworkId' };
                 readonly originalAmount: { readonly column: 'originalAmount' };
