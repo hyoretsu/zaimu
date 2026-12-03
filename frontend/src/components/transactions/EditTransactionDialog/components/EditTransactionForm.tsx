@@ -17,6 +17,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { useAccountNicknames } from "@/hooks/use-account-nicknames";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useLoanDisbursementIds } from "@/hooks/use-loan-disbursement-ids";
 import type { DebtSplitInput, FinancialAccount, FinancialFee, Transaction } from "@/lib/api";
@@ -103,6 +104,7 @@ export function EditTransactionForm({
 	const [description, setDescription] = useDebouncedInput(transaction?.description ?? "", () => undefined);
 	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const ownerLabel = useOwnerLabel();
+	const nicknames = useAccountNicknames();
 	// A loan's disbursement credit is controlled by the contract: only descriptive fields are editable.
 	const isLoanCredit = useLoanDisbursementIds().has(transaction?.id ?? "");
 	const accountsQuery = useQuery({
@@ -250,7 +252,7 @@ export function EditTransactionForm({
 		.toSorted(compareFinancialAccountsByOptionLabel);
 	// A linked one-sided transfer shows the other person where the missing account would be, read-only.
 	const linkedSide =
-		draft.type === "TRANSFER" && transaction.counterpartTransactionId
+		draft.type === "TRANSFER" && transaction.counterpartFinancialAccountId
 			? !draft.originFinancialAccountId
 				? "origin"
 				: !draft.destinationFinancialAccountId
@@ -259,7 +261,11 @@ export function EditTransactionForm({
 			: null;
 	const counterpartOption = {
 		label:
-			[transaction.counterpartOwnerName, transaction.counterpartAccountName]
+			[
+				transaction.counterpartOwnerName,
+				nicknames.get(transaction.counterpartFinancialAccountId ?? "") ||
+					transaction.counterpartAccountName,
+			]
 				.filter(Boolean)
 				.join(" — ") || "Outra pessoa",
 		value: counterpartOptionValue,

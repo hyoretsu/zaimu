@@ -8,6 +8,7 @@ import { getDebtSplitReturns } from "~/modules/debts/application/debt-splits";
 import {
 	accessSql,
 	accountScopeSql,
+	linkedTwinHiddenSql,
 	movementScopeSql,
 	type ScopeParams,
 } from "~/modules/sharing/application/shared-scope";
@@ -244,7 +245,7 @@ WITH combined AS (
   LEFT JOIN "FinancialAccount" payment_account ON payment_account."id" = payment_card."financialAccountId"
   LEFT JOIN "FinancialInstitution" payment_institution ON payment_institution."id" = payment_account."institutionId"
   LEFT JOIN "DebtSplit" debt_split ON debt_split."transactionId" = t."id" AND debt_split."userId" = t."userId"
-  WHERE ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}
+  WHERE ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}${linkedTwinHiddenSql(view, "t", scopeParams)}
 
   UNION ALL
 
@@ -343,7 +344,7 @@ export async function listTransactionsPage(
 		const candidates = `WITH candidates AS MATERIALIZED (
 			SELECT * FROM (
 				SELECT t."id", t."date", t."createdAt", 0 AS "sourceRank"
-				FROM "Transaction" t WHERE ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}
+				FROM "Transaction" t WHERE ${movementScopeSql(view, "t", scopeParams, "TRANSACTION")}${linkedTwinHiddenSql(view, "t", scopeParams)}
 				AND ($2::date IS NULL OR t."date">=$2) AND ($3::date IS NULL OR t."date"<=$3)
 				AND ($4::text IS NULL OR t."type"::text=$4)
 				AND ($6::text IS NULL OR t."originFinancialAccountId"=$6 OR t."destinationFinancialAccountId"=$6)

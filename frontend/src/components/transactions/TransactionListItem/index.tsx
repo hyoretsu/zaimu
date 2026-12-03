@@ -4,6 +4,7 @@ import { MoneyFees } from "@/components/currency";
 import { NetworkName } from "@/components/network-suggestions";
 import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
+import { useAccountNicknames } from "@/hooks/use-account-nicknames";
 import type { Transaction } from "@/lib/api";
 import { formatDebtSplitBadge } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
@@ -49,6 +50,7 @@ export function TransactionListItem({
 	transaction: Transaction;
 }) {
 	const ownerStripe = useOwnerStripe();
+	const nicknames = useAccountNicknames();
 	const currencyCode = transaction.bookingCurrency ?? "BRL";
 	const formatCurrency = (value: number) =>
 		createCurrencyFormatter(currencyCode, undefined, { exact: transaction.type === "TRANSFER" }).format(
@@ -86,11 +88,16 @@ export function TransactionListItem({
 	// The other side of a transfer that crossed to another person is shown as that person, with their account
 	// name after a dash when the viewer can see it.
 	const counterpartPersonName = transaction.counterpartOwnerName || "Outra pessoa";
+	// The user's private nickname for that account wins over the owner's name for it.
+	const counterpartAccountLabel =
+		(transaction.counterpartFinancialAccountId
+			? nicknames.get(transaction.counterpartFinancialAccountId)
+			: undefined) || transaction.counterpartAccountName;
 	const counterpart: TransactionBadgeAccount | undefined = transaction.counterpartFinancialAccountId
 		? {
 				id: transaction.counterpartFinancialAccountId,
-				name: transaction.counterpartAccountName
-					? `${counterpartPersonName} — ${transaction.counterpartAccountName}`
+				name: counterpartAccountLabel
+					? `${counterpartPersonName} — ${counterpartAccountLabel}`
 					: counterpartPersonName,
 				person: {
 					image: transaction.counterpartOwnerImage ?? undefined,
