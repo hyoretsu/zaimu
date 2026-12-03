@@ -130,15 +130,26 @@ export function EditImportedCreditPurchaseDialog({
 					<div className="grid gap-5" ref={fieldsRef}>
 						<PurchaseFormLayout
 							amount={
-								<MoneyField
-									currencyCode={currencyCode}
-									id="imported-purchase-total"
-									label="Valor total"
-									onValueChange={setTotalAmount}
-									rawValueName="imported-purchase-raw-total"
-									required
-									value={totalAmount}
-								/>
+								isForeignCurrency ? (
+									<MoneyField
+										currencyCode={purchaseCurrency}
+										id="imported-purchase-original-amount"
+										label="Valor total"
+										onValueChange={setOriginalAmount}
+										rawValueName="imported-purchase-raw-original-amount"
+										value={originalAmount}
+									/>
+								) : (
+									<MoneyField
+										currencyCode={currencyCode}
+										id="imported-purchase-total"
+										label="Valor total"
+										onValueChange={setTotalAmount}
+										rawValueName="imported-purchase-raw-total"
+										required
+										value={totalAmount}
+									/>
+								)
 							}
 							charge={
 								<CheckboxField
@@ -161,8 +172,10 @@ export function EditImportedCreditPurchaseDialog({
 							currency={
 								<CurrencySelect
 									onValueChange={nextCurrency => {
+										// Each amount stays with its own currency: the charged amount keeps the card's
+										// currency, and the amount in the purchase currency starts empty.
 										setPurchaseCurrency(nextCurrency);
-										if (nextCurrency === currencyCode) setOriginalAmount("");
+										setOriginalAmount("");
 									}}
 									value={purchaseCurrency}
 								/>
@@ -284,14 +297,20 @@ export function EditImportedCreditPurchaseDialog({
 							tags={<TagPicker onValueChange={setTags} value={tags} />}
 							targetAmount={
 								isForeignCurrency ? (
-									<MoneyField
-										currencyCode={purchaseCurrency}
-										id="imported-purchase-original-amount"
-										label={`Valor em ${purchaseCurrency}`}
-										onValueChange={setOriginalAmount}
-										rawValueName="imported-purchase-raw-original-amount"
-										value={originalAmount}
-									/>
+									<div className="space-y-2">
+										<MoneyField
+											currencyCode={currencyCode}
+											id="imported-purchase-total"
+											label={`Valor convertido (${currencyCode})`}
+											onValueChange={setTotalAmount}
+											rawValueName="imported-purchase-raw-total"
+											required
+											value={totalAmount}
+										/>
+										<p className="text-muted-foreground text-xs">
+											Valor cobrado na fatura, em {currencyCode}.
+										</p>
+									</div>
 								) : null
 							}
 							taxes={
