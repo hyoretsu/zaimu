@@ -1,0 +1,9 @@
+{
+  "from": "7a768887a7bdd10c5b83a642019a6683531dbecddbaa87c631415839e50c3cd7",
+  "to": "7a768887a7bdd10c5b83a642019a6683531dbecddbaa87c631415839e50c3cd7",
+  "providedInvariants": [
+    "transfers.linkLegacyPairs.v1"
+  ],
+  "createdAt": "2026-12-03T05:31:56.201Z",
+  "migrationHash": "c27be6874208d8d1c770a43c2c07e9ff2ae692cbc6abd396966ed5d5ada1be4b"
+}

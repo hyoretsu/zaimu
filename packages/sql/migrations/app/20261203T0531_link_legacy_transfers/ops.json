@@ -1,0 +1,19 @@
+[
+  {
+    "id": "transfers.linkLegacyPairs",
+    "invariantId": "transfers.linkLegacyPairs.v1",
+    "label": "Link the two one-sided rows of transfers between people accepted before rows were linked",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Link each unambiguous pair of one-sided transfers by accounts, date and time",
+        "sql": "DO $$\nBEGIN\n  PERFORM set_config('zaimu.account_transfer', 'on', true);\n  WITH pairs AS (\n    SELECT a.\"id\" AS \"aId\", b.\"id\" AS \"bId\",\n           count(*) OVER (PARTITION BY a.\"id\") AS \"aCount\",\n           count(*) OVER (PARTITION BY b.\"id\") AS \"bCount\"\n    FROM \"Transaction\" a\n    JOIN \"Transaction\" b\n      ON a.\"id\" < b.\"id\"\n     AND a.\"userId\" <> b.\"userId\"\n     AND a.\"type\" = 'TRANSFER' AND b.\"type\" = 'TRANSFER'\n     AND a.\"counterpartTransactionId\" IS NULL AND b.\"counterpartTransactionId\" IS NULL\n     AND a.\"originFinancialAccountId\" IS NOT NULL AND a.\"destinationFinancialAccountId\" IS NULL\n     AND b.\"destinationFinancialAccountId\" IS NOT NULL AND b.\"originFinancialAccountId\" IS NULL\n     AND a.\"originFinancialAccountId\" = b.\"counterpartFinancialAccountId\"\n     AND b.\"destinationFinancialAccountId\" = a.\"counterpartFinancialAccountId\"\n     AND a.\"date\" = b.\"date\"\n     AND a.\"time\" IS NOT DISTINCT FROM b.\"time\"\n    UNION ALL\n    SELECT b.\"id\", a.\"id\",\n           count(*) OVER (PARTITION BY b.\"id\"),\n           count(*) OVER (PARTITION BY a.\"id\")\n    FROM \"Transaction\" a\n    JOIN \"Transaction\" b\n      ON a.\"id\" > b.\"id\"\n     AND a.\"userId\" <> b.\"userId\"\n     AND a.\"type\" = 'TRANSFER' AND b.\"type\" = 'TRANSFER'\n     AND a.\"counterpartTransactionId\" IS NULL AND b.\"counterpartTransactionId\" IS NULL\n     AND a.\"originFinancialAccountId\" IS NOT NULL AND a.\"destinationFinancialAccountId\" IS NULL\n     AND b.\"destinationFinancialAccountId\" IS NOT NULL AND b.\"originFinancialAccountId\" IS NULL\n     AND a.\"originFinancialAccountId\" = b.\"counterpartFinancialAccountId\"\n     AND b.\"destinationFinancialAccountId\" = a.\"counterpartFinancialAccountId\"\n     AND a.\"date\" = b.\"date\"\n     AND a.\"time\" IS NOT DISTINCT FROM b.\"time\"\n  ), unique_pairs AS (\n    SELECT \"aId\", \"bId\" FROM pairs WHERE \"aCount\" = 1 AND \"bCount\" = 1\n  ), links AS (\n    SELECT \"aId\" AS \"id\", \"bId\" AS \"other\" FROM unique_pairs\n    UNION ALL\n    SELECT \"bId\", \"aId\" FROM unique_pairs\n  )\n  UPDATE \"Transaction\" t SET \"counterpartTransactionId\" = links.\"other\"\n  FROM links WHERE t.\"id\" = links.\"id\";\nEND $$;\n"
+      }
+    ],
+    "postcheck": []
+  }
+]

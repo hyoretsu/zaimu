@@ -1737,6 +1737,7 @@ namespace public {
     destinationFinancialAccountId VarChar(36)?
     counterpartFinancialAccountId VarChar(36)?
     counterpartTransactionId      VarChar(36)?
+    linkedByUserId                VarChar(36)?
     createdAt                     TimestampJsDate(3)             @default(now())
     updatedAt                     TimestampJsDate(3)             @default(now())
     transactionHistories          TransactionHistory[]
