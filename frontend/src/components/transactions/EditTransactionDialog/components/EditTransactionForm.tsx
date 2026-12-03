@@ -46,6 +46,9 @@ import {
 import { SwapAccountsButton } from "../../SwapAccountsButton";
 import { TransactionDetailsFields } from "../../TransactionDetailsFields";
 
+/** Select value of the read-only entry that stands for the other person's side of a linked transfer. */
+const counterpartOptionValue = "__counterpart__";
+
 function validAssetAmount(value: string, code: string) {
 	try {
 		return decimalToUnits(value, code) > 0n;
@@ -241,13 +244,26 @@ export function EditTransactionForm({
 	const sidesMessage = sidesError(draft, originAccount, destinationAccount);
 	const originIsCrypto = sides.originCrypto;
 	const writableAccounts = writableRows(accountsQuery.data ?? []);
-	const selectedOrigin = accountsQuery.data?.find(item => item.id === draft.originFinancialAccountId);
-	const balanceDestinationAccounts = sameOwnerRows(
-		writableAccounts
-			.filter(account => account.type !== "CREDIT_CARD")
-			.toSorted(compareFinancialAccountsByOptionLabel),
-		draft.type === "TRANSFER" ? selectedOrigin : undefined,
-	);
+	// A transfer may span accounts of two people: the backend keeps it as two linked rows, one per ledger.
+	const balanceDestinationAccounts = writableAccounts
+		.filter(account => account.type !== "CREDIT_CARD")
+		.toSorted(compareFinancialAccountsByOptionLabel);
+	// A linked one-sided transfer shows the other person where the missing account would be, read-only.
+	const linkedSide =
+		draft.type === "TRANSFER" && transaction.counterpartTransactionId
+			? !draft.originFinancialAccountId
+				? "origin"
+				: !draft.destinationFinancialAccountId
+					? "destination"
+					: null
+			: null;
+	const counterpartOption = {
+		label:
+			[transaction.counterpartOwnerName, transaction.counterpartAccountName]
+				.filter(Boolean)
+				.join(" — ") || "Outra pessoa",
+		value: counterpartOptionValue,
+	};
 	const pointsConversion = getPointsConversion({
 		destination: accountsQuery.data?.find(item => item.id === draft.destinationFinancialAccountId),
 		hasCard: Boolean(draft.paymentCreditCardId),
@@ -259,20 +275,15 @@ export function EditTransactionForm({
 	const incomeDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	const sourceAccounts = sameOwnerRows(
-		getTransactionSourceAccounts(writableAccounts)
-			.filter(account => !draft.paymentCreditCardId || !isCryptoAccount(account))
-			.filter(
-				account =>
-					draft.type !== "TRANSFER" ||
-					account.id !== draft.destinationFinancialAccountId ||
-					isCryptoAccount(account),
-			)
-			.toSorted(compareFinancialAccountsByOptionLabel),
-		draft.type === "TRANSFER"
-			? accountsQuery.data?.find(item => item.id === draft.destinationFinancialAccountId)
-			: undefined,
-	);
+	const sourceAccounts = getTransactionSourceAccounts(writableAccounts)
+		.filter(account => !draft.paymentCreditCardId || !isCryptoAccount(account))
+		.filter(
+			account =>
+				draft.type !== "TRANSFER" ||
+				account.id !== draft.destinationFinancialAccountId ||
+				isCryptoAccount(account),
+		)
+		.toSorted(compareFinancialAccountsByOptionLabel);
 	const primaryAccounts = draft.type === "INCOME" ? incomeDestinationAccounts : sourceAccounts;
 	const primaryAccountId =
 		draft.type === "INCOME" ? draft.destinationFinancialAccountId : draft.originFinancialAccountId;
@@ -520,10 +531,15 @@ export function EditTransactionForm({
 									) : null}
 								</div>
 							) : null}
-							{accountsQuery.isPending || primaryAccountOptions.length > 0 ? (
+							{accountsQuery.isPending ||
+							primaryAccountOptions.length > 0 ||
+							linkedSide === "origin" ? (
 								<CustomSelect
 									disabled={
-										accountsQuery.isPending || accountsQuery.isError || isLoanCredit
+										accountsQuery.isPending ||
+										accountsQuery.isError ||
+										isLoanCredit ||
+										linkedSide === "origin"
 									}
 									label={draft.type === "INCOME" ? "Conta de destino" : "Conta de origem"}
 									onValueChange={accountId => {
@@ -564,11 +580,15 @@ export function EditTransactionForm({
 												: current,
 										);
 									}}
-									options={primaryAccountOptions}
+									options={
+										linkedSide === "origin" ? [counterpartOption] : primaryAccountOptions
+									}
 									placeholder="Selecione a conta"
 									required
 									searchable
-									value={primaryAccountId}
+									value={
+										linkedSide === "origin" ? counterpartOptionValue : primaryAccountId
+									}
 								/>
 							) : null}
 							{draft.type === "TRANSFER" &&
@@ -597,9 +617,14 @@ export function EditTransactionForm({
 							{draft.type === "TRANSFER" &&
 							(accountsQuery.isPending ||
 								balanceDestinationAccounts.length > 0 ||
-								draft.destinationFinancialAccountId) ? (
+								draft.destinationFinancialAccountId ||
+								linkedSide === "destination") ? (
 								<CustomSelect
-									disabled={accountsQuery.isPending || accountsQuery.isError}
+									disabled={
+										accountsQuery.isPending ||
+										accountsQuery.isError ||
+										linkedSide === "destination"
+									}
 									label="Conta de destino"
 									onValueChange={destinationFinancialAccountId =>
 										setDraft(current =>
@@ -616,36 +641,49 @@ export function EditTransactionForm({
 												: current,
 										)
 									}
-									options={[
-										...balanceDestinationAccounts
-											.filter(
-												account =>
-													account.id !== draft.originFinancialAccountId ||
-													isCryptoAccount(account),
-											)
-											.map(account => ({
-												label: ownerLabel(
-													getFinancialAccountOptionLabel(account),
-													account,
-												),
-												value: account.id,
-											})),
-										...(draft.destinationFinancialAccountId &&
-										!balanceDestinationAccounts.some(
-											account => account.id === draft.destinationFinancialAccountId,
-										)
-											? [
-													{
-														label: transaction.destinationName || "Conta atual",
-														value: draft.destinationFinancialAccountId,
-													},
+									options={
+										linkedSide === "destination"
+											? [counterpartOption]
+											: [
+													...balanceDestinationAccounts
+														.filter(
+															account =>
+																account.id !==
+																	draft.originFinancialAccountId ||
+																isCryptoAccount(account),
+														)
+														.map(account => ({
+															label: ownerLabel(
+																getFinancialAccountOptionLabel(account),
+																account,
+															),
+															value: account.id,
+														})),
+													...(draft.destinationFinancialAccountId &&
+													!balanceDestinationAccounts.some(
+														account =>
+															account.id ===
+															draft.destinationFinancialAccountId,
+													)
+														? [
+																{
+																	label:
+																		transaction.destinationName ||
+																		"Conta atual",
+																	value: draft.destinationFinancialAccountId,
+																},
+															]
+														: []),
 												]
-											: []),
-									]}
+									}
 									placeholder="Selecione o destino"
 									required
 									searchable
-									value={draft.destinationFinancialAccountId}
+									value={
+										linkedSide === "destination"
+											? counterpartOptionValue
+											: draft.destinationFinancialAccountId
+									}
 								/>
 							) : null}
 							{sidesMessage && (originIsCrypto || sides.destinationCrypto) ? (
@@ -697,7 +735,7 @@ export function EditTransactionForm({
 								fee =>
 									!fee.name.trim() || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(fee.amount)),
 							) ||
-							!primaryAccountId ||
+							(!primaryAccountId && linkedSide !== "origin") ||
 							sidesMessage !== null ||
 							(isDebt && isCryptoAsset(draft.currency)) ||
 							(isDebt &&
@@ -707,7 +745,9 @@ export function EditTransactionForm({
 									debtSplit,
 									transaction.bookingCurrency ?? "BRL",
 								)) ||
-							(draft.type === "TRANSFER" && !draft.destinationFinancialAccountId) ||
+							(draft.type === "TRANSFER" &&
+								!draft.destinationFinancialAccountId &&
+								linkedSide !== "destination") ||
 							update.isPending
 						}
 						onClick={event => {

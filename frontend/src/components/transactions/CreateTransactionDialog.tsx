@@ -185,7 +185,7 @@ export function CreateTransactionDialog({
 	const transferOriginAccount = writableAccounts.find(
 		item => item.id === (account?.id ?? draft.originFinancialAccountId),
 	);
-	// Transfers may target accounts other people shared with the user; those become an expense plus an income.
+	// Transfers may span accounts other people shared with the user; the backend stores them as two linked rows.
 	const transferDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
@@ -321,58 +321,6 @@ export function CreateTransactionDialog({
 					isHidden: draft.isHidden,
 					time: draft.time || null,
 				});
-			}
-			const sharedDestination = accountsQuery.data?.find(
-				item => item.id === destinationFinancialAccountId,
-			);
-			const sharedOrigin = accountsQuery.data?.find(item => item.id === originFinancialAccountId);
-			// A transfer never spans owners: record the outflow on one side and the inflow on the other.
-			if (
-				draft.type === "TRANSFER" &&
-				sharedDestination &&
-				sharedOrigin &&
-				ownerKey(sharedDestination) !== ownerKey(sharedOrigin)
-			) {
-				const common = {
-					date: draft.date,
-					description: description.trim() || undefined,
-					fees: [] as FinancialFee[],
-					isHidden: draft.isHidden,
-					tags: draft.tags,
-					time: draft.time || null,
-				};
-				const incomeCurrency = draft.destinationCurrency || draft.currency;
-				const incomeAmount =
-					draft.destinationAmount && incomeCurrency !== draft.currency
-						? isCryptoAsset(incomeCurrency)
-							? draft.destinationAmount
-							: Number(draft.destinationAmount)
-						: amount;
-				const expense = await dataService.transactions.create({
-					...common,
-					amount,
-					bookingCurrency: primaryCurrency(sharedOrigin) ?? draft.currency,
-					currency: draft.currency,
-					fees: draft.fees,
-					originFinancialAccountId,
-					originNetworkId: draft.originNetworkId || null,
-					type: "EXPENSE",
-				});
-				try {
-					const income = await dataService.transactions.create({
-						...common,
-						amount: incomeAmount,
-						bookingCurrency: primaryCurrency(sharedDestination) ?? incomeCurrency,
-						currency: incomeCurrency,
-						destinationFinancialAccountId,
-						destinationNetworkId: draft.destinationNetworkId || null,
-						type: "INCOME",
-					});
-					return finish(income);
-				} catch (error) {
-					await dataService.transactions.delete(expense.id).catch(() => undefined);
-					throw error;
-				}
 			}
 			const transaction = await dataService.transactions.create({
 				amount,
@@ -785,9 +733,9 @@ export function CreateTransactionDialog({
 							) : null}
 							{sharedTransferOwner ? (
 								<p className="text-muted-foreground text-xs">
-									{sharedTransferOwner} é outra pessoa: será registrada uma saída na conta
-									de origem e uma entrada na conta de destino, cada uma no extrato do seu
-									dono.
+									{sharedTransferOwner} é outra pessoa: a transferência fica vinculada nos
+									dois extratos, com a saída na conta de origem e a entrada na conta de
+									destino, e uma edição aparece para os dois.
 								</p>
 							) : null}
 						</div>
