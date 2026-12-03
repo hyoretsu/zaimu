@@ -38,7 +38,7 @@ jobs:
       frontend: ${{ steps.test-matrix.outputs.frontend }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # Need the base commit present to diff against it.
           fetch-depth: 0
@@ -92,7 +92,7 @@ jobs:
         package: ${{ fromJSON(needs.detect.outputs.build-packages) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Build
         uses: hyoretsu/gh-actions/build@main
@@ -108,7 +108,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Build Android app (debug, unsigned)
         uses: hyoretsu/gh-actions/tauri-android-build@main
@@ -128,7 +128,7 @@ jobs:
         package: ${{ fromJSON(needs.detect.outputs.type-packages) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Check types
         uses: hyoretsu/gh-actions/check-types@main
@@ -147,7 +147,7 @@ jobs:
         include: ${{ fromJSON(needs.detect.outputs.test-matrix) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Bun
         uses: ./.github/actions/setup-bun
