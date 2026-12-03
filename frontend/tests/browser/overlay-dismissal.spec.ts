@@ -71,7 +71,9 @@ test("conditionally mounted purchase editor stays open under StrictMode and clos
 		.click();
 	const editor = page.getByRole("dialog", { exact: true, name: "Edit purchase" });
 	await expect(editor).toBeVisible();
-	await expect(page.getByRole("dialog", { exact: true, includeHidden: true, name: "Invoice" })).toBeVisible();
+	await expect(
+		page.getByRole("dialog", { exact: true, includeHidden: true, name: "Invoice" }),
+	).toBeVisible();
 	await page.getByRole("button", { exact: true, name: "Navigate" }).click({ force: true });
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await page.getByRole("button", { exact: true, name: "Navigate" }).click();
@@ -153,7 +155,9 @@ for (const width of [390, 1280]) {
 			() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
 		);
 		expect(await position()).toEqual(before);
-		expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe("hidden");
+		expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe(
+			"hidden",
+		);
 		const scrolled = before;
 		const viewport = page.locator('[data-slot="dialog-body"] [data-slot="scroll-area-viewport"]');
 		await viewport.hover();
@@ -242,4 +246,50 @@ test("fixed category selector supports keyboard navigation and typeahead", async
 	await page.keyboard.press("Escape");
 	await expect(page.getByRole("listbox")).toHaveCount(0);
 	await expect(page.getByRole("dialog", { exact: true, name: "Edit purchase" })).toBeVisible();
+});
+
+test("clicking outside the dialog closes its open floating menu with it", async ({ page }) => {
+	await page.getByRole("button", { name: "Open invoice" }).click();
+	const dialog = page.getByRole("dialog", { exact: true, name: "Invoice" });
+	await dialog.getByRole("button", { exact: true, name: "Ações da tela" }).click();
+	await expect(page.getByRole("button", { exact: true, name: "Editar fatura" })).toBeVisible();
+	await page.mouse.click(2, 2);
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByRole("button", { exact: true, name: "Editar fatura" })).toHaveCount(0);
+});
+
+test.describe("touch outside click", () => {
+	test.use({ hasTouch: true });
+	test("tapping outside the dialog closes its open floating menu with it", async ({ page }) => {
+		await page.getByRole("button", { name: "Open invoice" }).tap();
+		const dialog = page.getByRole("dialog", { exact: true, name: "Invoice" });
+		await dialog.getByRole("button", { exact: true, name: "Ações da tela" }).tap();
+		await expect(page.getByRole("button", { exact: true, name: "Editar fatura" })).toBeVisible();
+		await page.touchscreen.tap(2, 2);
+		await expect(dialog).toHaveCount(0);
+		await expect(page.getByRole("button", { exact: true, name: "Editar fatura" })).toHaveCount(0);
+	});
+});
+
+test("url-backed dialog: outside click closes the floating menu with it", async ({ page }) => {
+	await page.setViewportSize({ height: 800, width: 1280 });
+	await page.getByRole("button", { name: "Open url invoice" }).click();
+	const dialog = page.getByRole("dialog", { exact: true, name: "Url invoice" });
+	await dialog.getByRole("button", { exact: true, name: "Ações da tela" }).click();
+	await expect(page.getByRole("button", { exact: true, name: "Editar fatura" })).toBeVisible();
+	await page.mouse.click(1100, 400);
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByRole("button", { exact: true, name: "Editar fatura" })).toHaveCount(0);
+});
+
+test("real statement details: outside click closes the floating menu", async ({ page }) => {
+	await page.setViewportSize({ height: 800, width: 1280 });
+	await page.goto("/tests/browser/fixtures/real-statement.html");
+	await page.getByRole("button", { name: "Open real" }).click();
+	const dialog = page.getByRole("dialog", { exact: true, name: "Real" });
+	await dialog.getByRole("button", { exact: true, name: "Ações da tela" }).click();
+	await expect(page.getByRole("dialog", { name: "Ações da tela" })).toBeVisible();
+	await page.mouse.click(20, 400);
+	await expect(dialog).toHaveCount(0);
+	await expect(page.getByRole("dialog", { name: "Ações da tela" })).toHaveCount(0);
 });
