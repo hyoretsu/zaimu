@@ -57,6 +57,7 @@
 		"backend/src/modules/transactions/tests/crypto-networks.integration.test.ts",
 		"backend/src/modules/transactions/tests/shared-transactions.integration.test.ts",
 		"backend/src/modules/transactions/tests/shared-writes.integration.test.ts",
+		"backend/src/modules/transactions/tests/cross-owner-transfer.integration.test.ts",
 		"backend/src/modules/loans/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/monthly-budgets/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/recurring/tests/associate-coverage.integration.test.ts",

@@ -57,6 +57,7 @@ interface TransactionSummaryRow {
 	destinationName: null | string;
 	counterpartAccountName: null | string;
 	counterpartFinancialAccountId: null | string;
+	counterpartTransactionId: null | string;
 	counterpartOwnerId: null | string;
 	counterpartOwnerImage: null | string;
 	counterpartOwnerName: null | string;
@@ -193,7 +194,7 @@ WITH combined AS (
     destination_rewards."kind"::text AS "destinationAccountRewardsKind",
     ${originName} AS "originName",
     ${destinationName} AS "destinationName",
-    t."counterpartFinancialAccountId",
+    t."counterpartFinancialAccountId", t."counterpartTransactionId",
     ${nullable("counterpart", `COALESCE(counterpart."name", counterpart."institutionAlias", counterpart_institution."name")`)} AS "counterpartAccountName",
     counterpart."userId" AS "counterpartOwnerId",
     counterpart_owner."name" AS "counterpartOwnerName",
@@ -258,7 +259,7 @@ WITH combined AS (
     NULL::text AS "originAccountRewardsKind", NULL::text AS "destinationAccountRewardsKind",
     ${purchaseAccountName} AS "originName",
     NULL::text AS "destinationName",
-    NULL::text AS "counterpartFinancialAccountId", NULL::text AS "counterpartAccountName", NULL::text AS "counterpartOwnerId",
+    NULL::text AS "counterpartFinancialAccountId", NULL::text AS "counterpartTransactionId", NULL::text AS "counterpartAccountName", NULL::text AS "counterpartOwnerId",
     NULL::text AS "counterpartOwnerName", NULL::text AS "counterpartOwnerImage",
     purchase."recurrenceId", NULL::text AS "paymentCreditCardId",
     statement."statementDate" AS "creditCardStatementDate", card."id" AS "creditCardId",

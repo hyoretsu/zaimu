@@ -46,6 +46,14 @@ import {
 } from "~/modules/tags/application/tag-assignments";
 import { TagList, TagText } from "~/modules/tags/infra/elysia/TagsDTO";
 import { areTransferSuggestionTimesCompatible } from "~/modules/transaction-imports/domain/transfer-suggestions";
+import {
+	copyTransactionTags,
+	counterpartRowOf,
+	crossOwnerTransferOwners,
+	editableCounterpart,
+	mirrorTransferEdit,
+	splitTransferRows,
+} from "~/modules/transactions/application/cross-owner-transfer";
 import { listTransactionsPage } from "~/modules/transactions/application/list-transactions-page";
 import {
 	resolveAssetKind,
@@ -97,6 +105,8 @@ const transactionColumns = [
 	"storeName",
 	"isHidden",
 	"type",
+	"counterpartFinancialAccountId",
+	"counterpartTransactionId",
 	"paymentCreditCardId",
 	"recurrenceId",
 	"recurrenceOccurrenceDate",
@@ -273,6 +283,7 @@ export const TransactionsController = new Elysia({
 					await transaction.executeStatement(
 						transaction.db.sql.public.Transaction.update({
 							counterpartFinancialAccountId: incomingAccountId,
+							counterpartTransactionId: incoming.id,
 							destinationFinancialAccountId: null,
 							paymentCreditCardId: null,
 							storeName: null,
@@ -285,6 +296,7 @@ export const TransactionsController = new Elysia({
 					await transaction.executeStatement(
 						transaction.db.sql.public.Transaction.update({
 							counterpartFinancialAccountId: outgoingAccountId,
+							counterpartTransactionId: outgoing.id,
 							originFinancialAccountId: null,
 							paymentCreditCardId: null,
 							storeName: null,
@@ -712,11 +724,32 @@ export const TransactionsController = new Elysia({
 		async ({ body, request }) => {
 			const actor = await requireUserId(request);
 			// The owner follows the accounts, card and recurrence the transaction points at.
-			const userId = await resolveCreateOwner(actor, {
-				accountIds: [body.originFinancialAccountId, body.destinationFinancialAccountId],
-				creditCardId: body.paymentCreditCardId,
-				recurrenceId: body.recurrenceId,
-			});
+			// A transfer between two people is stored as two linked one-sided rows, one per owner.
+			const crossOwners =
+				body.type === "TRANSFER" &&
+				body.originFinancialAccountId &&
+				body.destinationFinancialAccountId
+					? await crossOwnerTransferOwners(
+							actor,
+							body.originFinancialAccountId,
+							body.destinationFinancialAccountId,
+						)
+					: null;
+			if (
+				crossOwners &&
+				(body.paymentCreditCardId || body.recurrenceId || body.debtSplit || body.matchDebtEventId)
+			)
+				throw new HttpException(
+					"Transferências entre pessoas não aceitam cartão, recorrência nem rateio de dívida",
+					400,
+				);
+			const userId = crossOwners
+				? crossOwners.originOwnerId
+				: await resolveCreateOwner(actor, {
+						accountIds: [body.originFinancialAccountId, body.destinationFinancialAccountId],
+						creditCardId: body.paymentCreditCardId,
+						recurrenceId: body.recurrenceId,
+					});
 			if (userId !== actor && body.matchDebtEventId)
 				throw new HttpException("Conciliações de dívida só podem ser feitas pelo dono", 403);
 			if (body.paymentCreditCardId) {
@@ -876,8 +909,17 @@ export const TransactionsController = new Elysia({
 			});
 			await declareFiatFeeAssets(originFinancialAccountId, money.fees);
 			await lockPaymentResources(body.paymentCreditCardId, originFinancialAccountId);
-			let transaction = await findExistingOccurrence();
-			let wasCreated = false;
+			let transaction = crossOwners
+				? await createSharedTransfer({
+						actor,
+						body,
+						crossOwners,
+						money,
+						networks,
+						sides,
+					})
+				: await findExistingOccurrence();
+			let wasCreated = Boolean(crossOwners && transaction);
 			if (!transaction) {
 				try {
 					transaction = await queryFirst(
@@ -1058,6 +1100,55 @@ export const TransactionsController = new Elysia({
 				body.originFinancialAccountId ?? existing.originFinancialAccountId,
 			);
 			const transactionType = body.type ?? existing.type;
+			// Picking an account of another person turns the transfer into two linked one-sided rows: this row
+			// keeps its owner's side and the other person's side is created after the update.
+			let foreignSide: { accountId: string; ownerId: string; role: "destination" | "origin" } | null =
+				null;
+			if (transactionType === "TRANSFER") {
+				const requestedOrigin =
+					body.originFinancialAccountId !== undefined
+						? body.originFinancialAccountId
+						: existing.originFinancialAccountId;
+				const requestedDestination =
+					body.destinationFinancialAccountId !== undefined
+						? body.destinationFinancialAccountId
+						: existing.destinationFinancialAccountId;
+				const crossOwners =
+					requestedOrigin && requestedDestination
+						? await crossOwnerTransferOwners(actor, requestedOrigin, requestedDestination)
+						: null;
+				if (crossOwners && requestedOrigin && requestedDestination) {
+					if (crossOwners.originOwnerId !== userId && crossOwners.destinationOwnerId !== userId)
+						throw new HttpException("A transferência não pode mudar de dono", 400);
+					if (existing.counterpartTransactionId)
+						throw new HttpException("Esta transferência já está vinculada a outra pessoa", 400);
+					if (
+						existing.paymentCreditCardId ||
+						body.paymentCreditCardId ||
+						existing.recurrenceId ||
+						body.debtSplit ||
+						body.matchDebtEventId
+					)
+						throw new HttpException(
+							"Transferências entre pessoas não aceitam cartão, recorrência nem rateio de dívida",
+							400,
+						);
+					foreignSide =
+						crossOwners.originOwnerId === userId
+							? {
+									accountId: requestedDestination,
+									ownerId: crossOwners.destinationOwnerId,
+									role: "destination",
+								}
+							: {
+									accountId: requestedOrigin,
+									ownerId: crossOwners.originOwnerId,
+									role: "origin",
+								};
+					if (foreignSide.role === "origin") body.originFinancialAccountId = null;
+					else body.destinationFinancialAccountId = null;
+				}
+			}
 			const originFinancialAccountId =
 				body.originFinancialAccountId !== undefined
 					? body.originFinancialAccountId
@@ -1346,6 +1437,52 @@ export const TransactionsController = new Elysia({
 					userId,
 				});
 			}
+			const linkedAccountIds: string[] = [];
+			if (foreignSide) {
+				const ownAccountId =
+					foreignSide.role === "origin"
+						? transaction.destinationFinancialAccountId
+						: transaction.originFinancialAccountId;
+				const counterpartRow = counterpartRowOf(
+					transaction,
+					{ ...foreignSide, networkId: null },
+					ownAccountId!,
+				);
+				await withTransaction(async scoped => {
+					await scoped.executeStatement(
+						scoped.db.sql.public.Transaction.insert([counterpartRow]).build(),
+					);
+					await scoped.executeStatement(
+						scoped.db.sql.public.Transaction.update({
+							counterpartFinancialAccountId: foreignSide.accountId,
+							counterpartTransactionId: counterpartRow.id,
+						})
+							.where((f, fn) => fn.eq(f.id, transaction.id))
+							.build(),
+					);
+				});
+				Object.assign(transaction, {
+					counterpartFinancialAccountId: foreignSide.accountId,
+					counterpartTransactionId: counterpartRow.id,
+				});
+				await copyTransactionTags(
+					foreignSide.ownerId,
+					counterpartRow.id,
+					inputTags ??
+						(await getTagsByEntity(tagEntityType.transaction, [transaction.id])).get(
+							transaction.id,
+						) ??
+						[],
+				);
+				linkedAccountIds.push(foreignSide.accountId);
+			} else if (transaction.counterpartTransactionId) {
+				const mirrored = await mirrorTransferEdit(actor, transaction);
+				for (const accountId of [
+					mirrored?.originFinancialAccountId,
+					mirrored?.destinationFinancialAccountId,
+				])
+					if (accountId) linkedAccountIds.push(accountId);
+			}
 			const recalculationDate =
 				new Date(existing.date) < new Date(transaction.date) ? existing.date : transaction.date;
 			for (const accountId of new Set(
@@ -1354,6 +1491,7 @@ export const TransactionsController = new Elysia({
 					existing.destinationFinancialAccountId,
 					transaction.originFinancialAccountId,
 					transaction.destinationFinancialAccountId,
+					...linkedAccountIds,
 				].filter((id): id is string => Boolean(id)),
 			))
 				await enqueueAccountYieldRecalculation(
@@ -1439,18 +1577,35 @@ export const TransactionsController = new Elysia({
 					409,
 				);
 
-			await replaceEntityTags({
-				entityIds: [params.id],
-				entityType: tagEntityType.transaction,
-				tags: [],
-				userId,
-			});
-			await deleteCreatorDebtEventForTransaction(params.id, userId);
-			await executeStatement(
-				db.sql.public.Transaction.delete()
-					.where((f, fn) => fn.eq(f.id, params.id))
-					.build(),
-			);
+			// The other person's side goes away with this one while the actor can still edit it.
+			const counterpart = await editableCounterpart(actor, existing.counterpartTransactionId);
+			for (const [id, owner] of [
+				[params.id, userId],
+				...(counterpart ? [[counterpart.id, counterpart.ownerId]] : []),
+			] as const) {
+				await replaceEntityTags({
+					entityIds: [id],
+					entityType: tagEntityType.transaction,
+					tags: [],
+					userId: owner,
+				});
+				await deleteCreatorDebtEventForTransaction(id, owner);
+				await executeStatement(
+					db.sql.public.Transaction.delete()
+						.where((f, fn) => fn.eq(f.id, id))
+						.build(),
+				);
+			}
+			for (const accountId of [
+				counterpart?.originFinancialAccountId,
+				counterpart?.destinationFinancialAccountId,
+			])
+				if (accountId)
+					await enqueueAccountYieldRecalculation(
+						accountId,
+						new Date(existing.date),
+						`transaction-delete:${counterpart?.id}`,
+					);
 			if (existing.paymentCreditCardId) await refreshCardPayments([existing.paymentCreditCardId]);
 			for (const accountId of [
 				existing.originFinancialAccountId,
@@ -1471,6 +1626,72 @@ export const TransactionsController = new Elysia({
 			}),
 		},
 	);
+
+/** Inserts the two linked one-sided rows of a transfer between two owners and returns the origin side's row. */
+async function createSharedTransfer(input: {
+	actor: string;
+	body: {
+		date: string;
+		description?: null | string;
+		destinationFinancialAccountId?: string;
+		isHidden?: boolean;
+		originFinancialAccountId?: string;
+		tags?: readonly string[];
+		time?: null | string;
+	};
+	crossOwners: { destinationOwnerId: string; originOwnerId: string };
+	money: Awaited<ReturnType<typeof resolveAssetFinancialMoney>>;
+	networks: { destinationNetworkId: null | string; originNetworkId: null | string };
+	sides: Awaited<ReturnType<typeof resolveSides>>;
+}) {
+	const { body, crossOwners, money, networks, sides } = input;
+	const split = splitTransferRows({
+		amount: money.amount,
+		bookingCurrency: money.bookingCurrency,
+		conversionSource: sides.conversionSource,
+		currency: money.currency,
+		date: body.date,
+		description: body.description,
+		destination: {
+			accountId: body.destinationFinancialAccountId!,
+			networkId: networks.destinationNetworkId,
+			ownerId: crossOwners.destinationOwnerId,
+		},
+		destinationAmount: sides.destinationAmount,
+		destinationCurrency: sides.destinationCurrency,
+		exchangeRate: money.exchangeRate,
+		fees: money.fees,
+		isHidden: body.isHidden,
+		origin: {
+			accountId: body.originFinancialAccountId!,
+			networkId: networks.originNetworkId,
+			ownerId: crossOwners.originOwnerId,
+		},
+		originalAmount: money.originalAmount,
+		time: resolveTransactionTime(body.time),
+	});
+	await withTransaction(async transaction => {
+		await transaction.executeStatement(
+			transaction.db.sql.public.Transaction.insert([split.originRow]).build(),
+		);
+		await transaction.executeStatement(
+			transaction.db.sql.public.Transaction.insert([split.destinationRow]).build(),
+		);
+	});
+	const tags = normalizeTags(body.tags);
+	await copyTransactionTags(crossOwners.destinationOwnerId, split.destinationRow.id, tags);
+	await enqueueAccountYieldRecalculation(
+		body.destinationFinancialAccountId!,
+		new Date(body.date),
+		`transaction:${split.destinationRow.id}`,
+	);
+	return queryFirst(
+		db.sql.public.Transaction.select(...transactionColumns)
+			.where((fields, functions) => functions.eq(fields.id, split.originRow.id))
+			.limit(1)
+			.build(),
+	);
+}
 
 /** Fiat fees in another currency than the booked one are declared lazily on the (non-crypto) origin account. */
 async function declareFiatFeeAssets(
