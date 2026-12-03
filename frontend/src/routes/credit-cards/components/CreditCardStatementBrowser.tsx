@@ -128,17 +128,17 @@ export function CreditCardStatementBrowser({
 					</DialogDescription>
 				</DialogHeader>
 				{statements.isPending ? (
-					<div className="h-32 min-h-0 min-w-0 pt-2 pr-3">
-						<div className="h-full overflow-hidden border-b">
-							<div className="flex w-max gap-2 px-1 pt-1 pb-4">
+					<div className="min-h-0 min-w-0 pt-2 pr-3">
+						<div className="overflow-hidden border-b">
+							<div className="flex w-max gap-2 px-1 pt-1 pb-3">
 								{[1, 2, 3, 4, 5, 6, 7].map(item => (
-									<Skeleton className="h-24 w-40 shrink-0 rounded-xl" key={item} />
+									<Skeleton className="h-20 w-36 shrink-0 rounded-xl" key={item} />
 								))}
 							</div>
 						</div>
 					</div>
 				) : !statements.isError && selectedStatement ? (
-					<div className="h-32 min-h-0 min-w-0 pt-2 pr-3">
+					<div className="min-h-0 min-w-0 pt-2 pr-3">
 						<CreditCardStatementTabs
 							canLoadPrevious={getLocalMonthKey(visibleStatements[0]!.dueDate) > firstMonth}
 							currencyCode={card.currency ?? "BRL"}

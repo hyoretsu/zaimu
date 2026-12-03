@@ -120,15 +120,15 @@ export function CreditCardStatementTabs({
 
 	return (
 		<div
-			className="h-full min-w-0"
+			className="min-w-0"
 			onKeyDownCapture={captureScrollAnchor}
 			onPointerDownCapture={captureScrollAnchor}
 			ref={scrollAreaRef}
 		>
-			<ScrollArea className="h-full min-h-0 border-b [overflow-anchor:none]" horizontalScrollbar>
+			<ScrollArea className="min-h-0 border-b [overflow-anchor:none]" horizontalScrollbar>
 				<TabsList
 					aria-label="Faturas"
-					className="!h-auto w-max min-w-full !flex-row gap-2 bg-transparent px-1 pt-1 pb-4"
+					className="!h-auto w-max min-w-full !flex-row gap-2 bg-transparent px-1 pt-1 pb-3"
 				>
 					{statements.map(statement => {
 						const selected = statement.id === selectedId;
