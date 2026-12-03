@@ -17,7 +17,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { useAccountNicknames } from "@/hooks/use-account-nicknames";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useLoanDisbursementIds } from "@/hooks/use-loan-disbursement-ids";
 import type { DebtSplitInput, FinancialAccount, FinancialFee, Transaction } from "@/lib/api";
@@ -36,6 +35,7 @@ import { applyRecurrenceLink, type RecurrenceLinkChange } from "@/lib/recurrence
 import { getUpdatedStoreName } from "@/lib/store-name";
 import { toast } from "@/lib/toast";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
+import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import {
 	describeSides,
@@ -46,9 +46,6 @@ import {
 } from "../../crypto-sides";
 import { SwapAccountsButton } from "../../SwapAccountsButton";
 import { TransactionDetailsFields } from "../../TransactionDetailsFields";
-
-/** Select value of the read-only entry that stands for the other person's side of a linked transfer. */
-const counterpartOptionValue = "__counterpart__";
 
 function validAssetAmount(value: string, code: string) {
 	try {
@@ -104,7 +101,7 @@ export function EditTransactionForm({
 	const [description, setDescription] = useDebouncedInput(transaction?.description ?? "", () => undefined);
 	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const ownerLabel = useOwnerLabel();
-	const nicknames = useAccountNicknames();
+	const currentUserId = useAuthStore(state => state.user?.id);
 	// A loan's disbursement credit is controlled by the contract: only descriptive fields are editable.
 	const isLoanCredit = useLoanDisbursementIds().has(transaction?.id ?? "");
 	const accountsQuery = useQuery({
@@ -250,26 +247,32 @@ export function EditTransactionForm({
 	const balanceDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	// A linked one-sided transfer shows the other person where the missing account would be, read-only.
+	// A linked one-sided transfer keeps the other person's side. Only the person who linked it may point it at
+	// another account; everyone else sees that side read-only.
+	const partnerId = transaction.counterpartFinancialAccountId ?? "";
 	const linkedSide =
-		draft.type === "TRANSFER" && transaction.counterpartFinancialAccountId
+		draft.type === "TRANSFER" && partnerId
 			? !draft.originFinancialAccountId
 				? "origin"
 				: !draft.destinationFinancialAccountId
 					? "destination"
 					: null
 			: null;
-	const counterpartOption = {
-		label:
-			[
-				transaction.counterpartOwnerName,
-				nicknames.get(transaction.counterpartFinancialAccountId ?? "") ||
-					transaction.counterpartAccountName,
-			]
-				.filter(Boolean)
-				.join(" — ") || "Outra pessoa",
-		value: counterpartOptionValue,
+	const canRelink = !transaction.linkedByUserId || transaction.linkedByUserId === currentUserId;
+	const lockedSide = canRelink ? null : linkedSide;
+	const partnerAccount = accountsQuery.data?.find(item => item.id === partnerId);
+	const partnerOption = {
+		label: partnerAccount
+			? ownerLabel(getFinancialAccountOptionLabel(partnerAccount), partnerAccount)
+			: transaction.counterpartOwnerName || "Outra pessoa",
+		value: partnerId,
 	};
+	const withPartnerIfLinked = <T extends { value: string }>(options: T[]) =>
+		linkedSide === "destination" ? withPartner(options) : options;
+	const withPartner = <T extends { value: string }>(options: T[]) =>
+		partnerId && !options.some(option => option.value === partnerId)
+			? [...options, partnerOption as unknown as T]
+			: options;
 	const pointsConversion = getPointsConversion({
 		destination: accountsQuery.data?.find(item => item.id === draft.destinationFinancialAccountId),
 		hasCard: Boolean(draft.paymentCreditCardId),
@@ -545,7 +548,7 @@ export function EditTransactionForm({
 										accountsQuery.isPending ||
 										accountsQuery.isError ||
 										isLoanCredit ||
-										linkedSide === "origin"
+										lockedSide === "origin"
 									}
 									label={draft.type === "INCOME" ? "Conta de destino" : "Conta de origem"}
 									onValueChange={accountId => {
@@ -587,13 +590,19 @@ export function EditTransactionForm({
 										);
 									}}
 									options={
-										linkedSide === "origin" ? [counterpartOption] : primaryAccountOptions
+										lockedSide === "origin"
+											? [partnerOption]
+											: linkedSide === "origin"
+												? withPartner(primaryAccountOptions)
+												: primaryAccountOptions
 									}
 									placeholder="Selecione a conta"
 									required
 									searchable
 									value={
-										linkedSide === "origin" ? counterpartOptionValue : primaryAccountId
+										linkedSide === "origin"
+											? primaryAccountId || partnerId
+											: primaryAccountId
 									}
 								/>
 							) : null}
@@ -624,12 +633,12 @@ export function EditTransactionForm({
 							(accountsQuery.isPending ||
 								balanceDestinationAccounts.length > 0 ||
 								draft.destinationFinancialAccountId ||
-								linkedSide === "destination") ? (
+								lockedSide === "destination") ? (
 								<CustomSelect
 									disabled={
 										accountsQuery.isPending ||
 										accountsQuery.isError ||
-										linkedSide === "destination"
+										lockedSide === "destination"
 									}
 									label="Conta de destino"
 									onValueChange={destinationFinancialAccountId =>
@@ -648,9 +657,9 @@ export function EditTransactionForm({
 										)
 									}
 									options={
-										linkedSide === "destination"
-											? [counterpartOption]
-											: [
+										lockedSide === "destination"
+											? [partnerOption]
+											: withPartnerIfLinked([
 													...balanceDestinationAccounts
 														.filter(
 															account =>
@@ -680,14 +689,14 @@ export function EditTransactionForm({
 																},
 															]
 														: []),
-												]
+												])
 									}
 									placeholder="Selecione o destino"
 									required
 									searchable
 									value={
 										linkedSide === "destination"
-											? counterpartOptionValue
+											? draft.destinationFinancialAccountId || partnerId
 											: draft.destinationFinancialAccountId
 									}
 								/>
@@ -741,7 +750,7 @@ export function EditTransactionForm({
 								fee =>
 									!fee.name.trim() || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(fee.amount)),
 							) ||
-							(!primaryAccountId && linkedSide !== "origin") ||
+							(!primaryAccountId && !partnerId) ||
 							sidesMessage !== null ||
 							(isDebt && isCryptoAsset(draft.currency)) ||
 							(isDebt &&
@@ -753,7 +762,7 @@ export function EditTransactionForm({
 								)) ||
 							(draft.type === "TRANSFER" &&
 								!draft.destinationFinancialAccountId &&
-								linkedSide !== "destination") ||
+								!partnerId) ||
 							update.isPending
 						}
 						onClick={event => {

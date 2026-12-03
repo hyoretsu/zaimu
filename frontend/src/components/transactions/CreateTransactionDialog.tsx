@@ -4,7 +4,7 @@ import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
 import { RecurrenceLinkField } from "@/components/recurrences";
-import { isForeign, ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import { ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -17,7 +17,6 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
-import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { primaryCurrency } from "@/lib/account-assets";
@@ -132,7 +131,6 @@ export function CreateTransactionDialog({
 		});
 	}, [account?.id, open]);
 	const ownerLabel = useOwnerLabel();
-	const incomingShares = useIncomingShares();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && open,
 		queryFn: () => dataService.accounts.getAll(),
@@ -182,9 +180,6 @@ export function CreateTransactionDialog({
 		.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS")
 		.filter(account => !isCryptoAccount(account))
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	const transferOriginAccount = writableAccounts.find(
-		item => item.id === (account?.id ?? draft.originFinancialAccountId),
-	);
 	// Transfers may span accounts other people shared with the user; the backend stores them as two linked rows.
 	const transferDestinationAccounts = writableAccounts
 		.filter(account => account.type !== "CREDIT_CARD")
@@ -202,22 +197,6 @@ export function CreateTransactionDialog({
 				isCryptoAccount(account),
 		)
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	const transferDestination = writableAccounts.find(
-		item => item.id === draft.destinationFinancialAccountId,
-	);
-	const sharedTransferOwner =
-		draft.type === "TRANSFER" &&
-		transferOriginAccount &&
-		transferDestination &&
-		ownerKey(transferOriginAccount) !== ownerKey(transferDestination)
-			? (incomingShares.find(
-					share =>
-						share.ownerId ===
-						ownerKey(
-							isForeign(transferDestination) ? transferDestination : transferOriginAccount,
-						),
-				)?.ownerName ?? "Outra pessoa")
-			: undefined;
 	const primaryAccounts =
 		draft.type === "INCOME"
 			? incomeDestinationAccounts
@@ -729,13 +708,6 @@ export function CreateTransactionDialog({
 							{sidesMessage && (originIsCrypto || sides.destinationCrypto) ? (
 								<p className="text-muted-foreground text-xs" role="status">
 									{sidesMessage}
-								</p>
-							) : null}
-							{sharedTransferOwner ? (
-								<p className="text-muted-foreground text-xs">
-									{sharedTransferOwner} é outra pessoa: a transferência fica vinculada nos
-									dois extratos, com a saída na conta de origem e a entrada na conta de
-									destino, e uma edição aparece para os dois.
 								</p>
 							) : null}
 						</div>

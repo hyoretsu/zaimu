@@ -82,28 +82,41 @@ export function TransactionListItem({
 				? "text-rose-600"
 				: "text-primary";
 	const isCreditCard = transaction.source === "CREDIT_CARD";
-	const originName = transaction.originName || transaction.sourceName;
+	const originName =
+		(transaction.originFinancialAccountId
+			? nicknames.get(transaction.originFinancialAccountId)
+			: undefined) ||
+		transaction.originName ||
+		transaction.sourceName;
 	const destinationName =
-		transaction.destinationName || (transaction.type === "INCOME" ? transaction.sourceName : undefined);
-	// The other side of a transfer that crossed to another person is shown as that person, with their account
-	// name after a dash when the viewer can see it.
+		(transaction.destinationFinancialAccountId
+			? nicknames.get(transaction.destinationFinancialAccountId)
+			: undefined) ||
+		transaction.destinationName ||
+		(transaction.type === "INCOME" ? transaction.sourceName : undefined);
+	// The other side of a transfer that crossed to another person is an ordinary account badge while the viewer
+	// can still see that account (the viewer's own nickname wins); once access ends only the person remains.
 	const counterpartPersonName = transaction.counterpartOwnerName || "Outra pessoa";
-	// The user's private nickname for that account wins over the owner's name for it.
 	const counterpartAccountLabel =
 		(transaction.counterpartFinancialAccountId
 			? nicknames.get(transaction.counterpartFinancialAccountId)
 			: undefined) || transaction.counterpartAccountName;
 	const counterpart: TransactionBadgeAccount | undefined = transaction.counterpartFinancialAccountId
-		? {
-				id: transaction.counterpartFinancialAccountId,
-				name: counterpartAccountLabel
-					? `${counterpartPersonName} — ${counterpartAccountLabel}`
-					: counterpartPersonName,
-				person: {
-					image: transaction.counterpartOwnerImage ?? undefined,
+		? counterpartAccountLabel
+			? {
+					id: transaction.counterpartFinancialAccountId,
+					name: counterpartAccountLabel,
+					type: (transaction.counterpartAccountType ?? undefined) as
+						TransactionBadgeAccount["type"] | undefined,
+				}
+			: {
+					id: transaction.counterpartFinancialAccountId,
 					name: counterpartPersonName,
-				},
-			}
+					person: {
+						image: transaction.counterpartOwnerImage ?? undefined,
+						name: counterpartPersonName,
+					},
+				}
 		: undefined;
 	const otherPerson = (id: string): TransactionBadgeAccount => ({
 		id,

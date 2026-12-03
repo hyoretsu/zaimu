@@ -727,7 +727,8 @@ export function getFinancialAccountTitle(account: FinancialAccountLabel) {
 }
 
 export function getFinancialAccountOptionLabel(account: FinancialAccountLabel) {
-	if (account.nickname?.trim()) return account.nickname.trim();
+	if (account.nickname?.trim())
+		return `${financialAccountOptionPrefixes[account.type]} ${account.nickname.trim()}`;
 	const displayName = getFinancialAccountDisplayName(account);
 	return displayName === financialAccountTypeLabels[account.type]
 		? displayName
