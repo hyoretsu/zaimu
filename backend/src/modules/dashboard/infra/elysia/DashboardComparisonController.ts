@@ -6,32 +6,19 @@ import { DashboardComparisonQuery, PeriodReturn } from "~/modules/dashboard/appl
 import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
 import { ComputeBusyError, ComputeTimeoutError, offload } from "~/shared/infra/compute/offload";
+import { comparisonStandby, createComparisonWorker } from "../workers/comparison-standby";
 import type { ComparisonJob } from "../workers/comparison.worker";
 
 export const DashboardComparisonReturn = t.Array(PeriodReturn);
 export type DashboardComparisonReturn = typeof DashboardComparisonReturn.static;
 
-// The bundle emits the worker next to main.js (see the `build` script); source runs load the .ts file.
 const ComparisonUnavailableReturn = t.Object({ message: t.String() });
 
-const comparisonWorkerUrl = import.meta.url.endsWith(".ts")
-	? new URL("../workers/comparison.worker.ts", import.meta.url)
-	: new URL("./modules/dashboard/infra/workers/comparison.worker.js", import.meta.url);
+// Pre-loaded workers take the job when idle; otherwise (or when disabled) a disposable worker is spawned.
 const compareInWorker = (job: ComparisonJob) =>
-	offload<ComparisonJob, DashboardComparisonReturn>(
-		() =>
-			new Worker(comparisonWorkerUrl, {
-				env: Object.fromEntries(
-					Object.entries(process.env).filter(
-						(entry): entry is [string, string] => typeof entry[1] === "string",
-					),
-				),
-				preload: import.meta.url.endsWith(".ts")
-					? [new URL("../../../../../scripts/otel-preload.ts", import.meta.url).pathname]
-					: undefined,
-			}),
-		job,
-	);
+	offload<ComparisonJob, DashboardComparisonReturn>(() => createComparisonWorker(false), job, {
+		standby: comparisonStandby,
+	});
 
 export const DashboardComparisonController = new Elysia().get(
 	"/comparison",

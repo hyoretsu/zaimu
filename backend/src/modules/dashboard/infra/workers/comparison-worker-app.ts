@@ -13,12 +13,16 @@ export interface ComparisonJob {
 	view?: ViewContext;
 }
 
-serveWorker(async ({ businessTimestamp, currency, query, userId, view }: ComparisonJob) => {
-	const timestamp = new Date(businessTimestamp);
-	const restore = installBusinessClock(() => timestamp);
-	try {
-		return await getDashboardComparison(userId, query, undefined, currency, view);
-	} finally {
-		restore();
-	}
-}, shutdown);
+serveWorker(
+	async ({ businessTimestamp, currency, query, userId, view }: ComparisonJob) => {
+		const timestamp = new Date(businessTimestamp);
+		const restore = installBusinessClock(() => timestamp);
+		try {
+			return await getDashboardComparison(userId, query, undefined, currency, view);
+		} finally {
+			restore();
+		}
+	},
+	shutdown,
+	{ standby: process.env.ZAIMU_COMPUTE_STANDBY === "1" },
+);

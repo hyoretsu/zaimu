@@ -1,6 +1,12 @@
 import { availableParallelism } from "node:os";
 import { propagation, ROOT_CONTEXT } from "@opentelemetry/api";
 import { captureContext, enabled, operation } from "@zaimu/observability";
+import {
+	standbyReadyType,
+	standbyShutdownType,
+	standbyStoppedType,
+	type StandbyWorkerPool,
+} from "./standby-worker";
 
 export class ComputeBusyError extends Error {
 	constructor() {
@@ -22,6 +28,9 @@ export type WorkerReply<Output> =
 
 interface WorkerRequest<Input> {
 	type: "zaimu.compute";
+	/** Correlation id and flag set by standby pools; their replies echo the id and never defer telemetry. */
+	id?: number;
+	standby?: true;
 	input: Input;
 	telemetryContext: { traceparent: string };
 }
@@ -36,6 +45,8 @@ export interface OffloadOptions {
 	/** How long a call may wait for a free worker slot before being rejected as busy. */
 	queueMs?: number;
 	timeoutMs?: number;
+	/** Pre-loaded workers tried first; a job they cannot take runs in a disposable worker as before. */
+	standby?: StandbyWorkerPool;
 }
 
 let running = 0;
@@ -83,6 +94,7 @@ export async function offload<Input, Output>(
 		),
 		queueMs = Number(process.env.HEAVY_COMPUTE_QUEUE_MS ?? 5_000),
 		timeoutMs = Number(process.env.HEAVY_COMPUTE_TIMEOUT_MS ?? 90_000),
+		standby,
 	}: OffloadOptions = {},
 ): Promise<Output> {
 	await acquire(maxConcurrent, queueMs);
@@ -98,6 +110,14 @@ export async function offload<Input, Output>(
 		worker?.terminate();
 	};
 	try {
+		if (standby) {
+			const carrier = enabled() ? captureContext() : {};
+			const result = await standby.run<Input, Output>(input, {
+				timeoutMs,
+				traceparent: carrier.traceparent,
+			});
+			if (result.used) return result.value;
+		}
 		worker = create();
 		return await new Promise<Output>((resolve, reject) => {
 			const timer = setTimeout(() => reject(new ComputeTimeoutError(timeoutMs)), timeoutMs);
@@ -143,10 +163,34 @@ export async function offload<Input, Output>(
 export function serveWorker<Input, Output>(
 	handler: (input: Input) => Promise<Output>,
 	afterReply?: () => Promise<void>,
+	{ standby = false }: { standby?: boolean } = {},
 ) {
 	const scope = globalThis as unknown as Worker;
+	// A standby worker stays alive between jobs: it flushes telemetry only when asked to shut down.
+	if (standby) scope.postMessage({ type: standbyReadyType });
+	let queue: Promise<void> = Promise.resolve();
 	scope.onmessage = /* @otel-ignore */ async (event: MessageEvent<Input | WorkerRequest<Input>>) => {
 		const message = event.data;
+		if (standby) {
+			const control = message as { type?: string } | null;
+			if (control?.type === standbyShutdownType) {
+				await queue.catch(() => undefined);
+				try {
+					await afterReply?.();
+				} catch {
+					// Export failures never block shutdown.
+				}
+				scope.postMessage({ type: standbyStoppedType });
+				return;
+			}
+			// Jobs on one worker never overlap, so business clock and context cannot leak between them.
+			const run = queue.then(() => handle(message));
+			queue = run.catch(() => undefined);
+			return run;
+		}
+		return handle(message);
+	};
+	/* @otel-ignore */ async function handle(message: Input | WorkerRequest<Input>) {
 		const wrapped =
 			typeof message === "object" &&
 			message !== null &&
@@ -162,15 +206,18 @@ export function serveWorker<Input, Output>(
 			ROOT_CONTEXT,
 			typeof traceparent === "string" ? { traceparent } : {},
 		);
-		const telemetryPending = enabled() && afterReply ? { telemetryPending: true as const } : {};
+		const telemetryPending =
+			!standby && enabled() && afterReply ? { telemetryPending: true as const } : {};
+		const id = standby && wrapped ? { id: (message as WorkerRequest<Input>).id } : {};
 		try {
 			const result = await operation("compute.process", () => handler(input), {}, parent);
-			scope.postMessage({ ok: true, result, ...telemetryPending } satisfies WorkerReply<Output>);
+			scope.postMessage({ ok: true, result, ...id, ...telemetryPending } satisfies WorkerReply<Output>);
 		} catch (error) {
 			const failure = error instanceof Error ? error : new Error(String(error));
 			scope.postMessage({
 				error: { message: failure.message, name: failure.name },
 				ok: false,
+				...id,
 				...telemetryPending,
 			} satisfies WorkerReply<Output>);
 		} finally {
@@ -184,5 +231,5 @@ export function serveWorker<Input, Output>(
 				}
 			}
 		}
-	};
+	}
 }
