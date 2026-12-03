@@ -96,3 +96,12 @@ mostra o nome da pessoa; excluir remove os dois quando permitido.
 ## Fora de escopo
 
 Backfill de pares já aceitos sem vínculo; espelhar tags/visibilidade (ficam por dono); transferir titularidade.
+
+## Status
+
+Código completo (SQL, backend, frontend, docs). Pendente de validação pelos desenvolvedores:
+
+- Aplicar a migration `20261203T0347_transaction_counterpart_link` (não aplicada em nenhum banco compartilhado).
+- Conferir visualmente o diálogo de edição (desktop e mobile) e o fluxo de criar/editar/excluir entre duas contas reais compartilhadas.
+- Divisão ao editar exige a mesma moeda nas duas contas (a edição não converte valores entre moedas); criação usa os valores de cada lado.
+- Transferências já aceitas antes do vínculo continuam sem espelhamento (fora de escopo: backfill).
