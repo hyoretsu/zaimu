@@ -762,6 +762,7 @@ export const TransactionReturn = t.Object({
 		t.Union([t.Null(), t.Literal("MANUAL"), t.Literal("DAILY"), t.Literal("POINTS")]),
 	),
 	counterpartAccountName: t.Optional(t.Union([t.Null(), t.String()])),
+	counterpartAccountType: t.Optional(t.Union([t.Null(), t.String()])),
 	counterpartFinancialAccountId: t.Optional(t.Union([t.Null(), t.String()])),
 	counterpartOwnerId: t.Optional(t.Union([t.Null(), t.String()])),
 	counterpartOwnerImage: t.Optional(t.Union([t.Null(), t.String()])),
@@ -864,6 +865,7 @@ export const TransactionReturn = t.Object({
 	isHidden: t.Optional(t.Boolean()),
 	isRefund: t.Optional(t.Boolean()),
 	isSynced: t.Optional(t.Boolean()),
+	linkedByUserId: t.Optional(t.Union([t.Null(), t.String()])),
 	originAccountRewardsKind: t.Optional(t.Union([t.Null(), t.Literal("CASHBACK"), t.Literal("POINTS")])),
 	originAccountType: t.Optional(
 		t.Union([

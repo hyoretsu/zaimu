@@ -73,9 +73,12 @@ describe("transfers between people", () => {
 			date: "2026-02-01",
 			destination: { accountId: "cot-mine", ownerId: editor },
 			fees: [],
+			linkedByUserId: editor,
 			origin: { accountId: "cot-shared", ownerId: owner },
 			originalAmount: "100",
 		});
+		expect(originRow.linkedByUserId).toBe(editor);
+		expect(destinationRow.linkedByUserId).toBe(editor);
 		expect(originRow.counterpartTransactionId).toBe(destinationRow.id);
 		expect(destinationRow.counterpartTransactionId).toBe(originRow.id);
 		expect(originRow.counterpartFinancialAccountId).toBe("cot-mine");

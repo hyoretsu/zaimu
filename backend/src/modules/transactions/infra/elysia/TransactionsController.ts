@@ -107,6 +107,7 @@ const transactionColumns = [
 	"type",
 	"counterpartFinancialAccountId",
 	"counterpartTransactionId",
+	"linkedByUserId",
 	"paymentCreditCardId",
 	"recurrenceId",
 	"recurrenceOccurrenceDate",
@@ -285,6 +286,7 @@ export const TransactionsController = new Elysia({
 							counterpartFinancialAccountId: incomingAccountId,
 							counterpartTransactionId: incoming.id,
 							destinationFinancialAccountId: null,
+							linkedByUserId: actor,
 							paymentCreditCardId: null,
 							storeName: null,
 							type: "TRANSFER",
@@ -297,6 +299,7 @@ export const TransactionsController = new Elysia({
 						transaction.db.sql.public.Transaction.update({
 							counterpartFinancialAccountId: outgoingAccountId,
 							counterpartTransactionId: outgoing.id,
+							linkedByUserId: actor,
 							originFinancialAccountId: null,
 							paymentCreditCardId: null,
 							storeName: null,
@@ -1100,6 +1103,27 @@ export const TransactionsController = new Elysia({
 				body.originFinancialAccountId ?? existing.originFinancialAccountId,
 			);
 			const transactionType = body.type ?? existing.type;
+			// A transfer already linked to another person keeps its other side; only the person who linked it may
+			// point it at a different account.
+			let relinked = false;
+			if (
+				transactionType === "TRANSFER" &&
+				existing.counterpartFinancialAccountId &&
+				(!existing.originFinancialAccountId || !existing.destinationFinancialAccountId)
+			) {
+				const missingKey = existing.originFinancialAccountId
+					? "destinationFinancialAccountId"
+					: "originFinancialAccountId";
+				if (body[missingKey] === existing.counterpartFinancialAccountId) delete body[missingKey];
+				else if (body[missingKey]) {
+					if (existing.linkedByUserId && existing.linkedByUserId !== actor)
+						throw new HttpException(
+							"Somente quem criou a transferência pode trocar as contas dela",
+							403,
+						);
+					relinked = true;
+				}
+			}
 			// Picking an account of another person turns the transfer into two linked one-sided rows: this row
 			// keeps its owner's side and the other person's side is created after the update.
 			let foreignSide: { accountId: string; ownerId: string; role: "destination" | "origin" } | null =
@@ -1120,8 +1144,6 @@ export const TransactionsController = new Elysia({
 				if (crossOwners && requestedOrigin && requestedDestination) {
 					if (crossOwners.originOwnerId !== userId && crossOwners.destinationOwnerId !== userId)
 						throw new HttpException("A transferência não pode mudar de dono", 400);
-					if (existing.counterpartTransactionId)
-						throw new HttpException("Esta transferência já está vinculada a outra pessoa", 400);
 					if (
 						existing.paymentCreditCardId ||
 						body.paymentCreditCardId ||
@@ -1355,8 +1377,30 @@ export const TransactionsController = new Elysia({
 			if (historyEntries.length > 0) {
 				await executeStatement(db.sql.public.TransactionHistory.insert(historyEntries).build());
 			}
+			if (relinked) {
+				// The old other side goes away: the new accounts either make it one row again or get a fresh one.
+				const previous = await editableCounterpart(actor, existing.counterpartTransactionId);
+				if (previous) {
+					await replaceEntityTags({
+						entityIds: [previous.id],
+						entityType: tagEntityType.transaction,
+						tags: [],
+						userId: previous.ownerId,
+					});
+					await executeStatement(
+						db.sql.public.Transaction.delete()
+							.where((f, fn) => fn.eq(f.id, previous.id))
+							.build(),
+					);
+				}
+			}
 			const transaction = await queryFirst(
 				db.sql.public.Transaction.update({
+					...(relinked && {
+						counterpartFinancialAccountId: null,
+						counterpartTransactionId: null,
+						linkedByUserId: null,
+					}),
 					...(sides && {
 						conversionSource: sides.conversionSource,
 						destinationAmount: nullableNumeric<38, 18>(sides.destinationAmount),
@@ -1447,6 +1491,7 @@ export const TransactionsController = new Elysia({
 					transaction,
 					{ ...foreignSide, networkId: null },
 					ownAccountId!,
+					actor,
 				);
 				await withTransaction(async scoped => {
 					await scoped.executeStatement(
@@ -1456,6 +1501,7 @@ export const TransactionsController = new Elysia({
 						scoped.db.sql.public.Transaction.update({
 							counterpartFinancialAccountId: foreignSide.accountId,
 							counterpartTransactionId: counterpartRow.id,
+							linkedByUserId: actor,
 						})
 							.where((f, fn) => fn.eq(f.id, transaction.id))
 							.build(),
@@ -1662,6 +1708,7 @@ async function createSharedTransfer(input: {
 		exchangeRate: money.exchangeRate,
 		fees: money.fees,
 		isHidden: body.isHidden,
+		linkedByUserId: input.actor,
 		origin: {
 			accountId: body.originFinancialAccountId!,
 			networkId: networks.originNetworkId,

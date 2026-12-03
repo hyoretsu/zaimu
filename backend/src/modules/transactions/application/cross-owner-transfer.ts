@@ -49,6 +49,7 @@ export interface SplitTransferInput {
 	exchangeRate?: Numeric | null;
 	fees: readonly object[];
 	isHidden?: boolean;
+	linkedByUserId: string;
 	origin: { accountId: string; networkId?: string | null; ownerId: string };
 	originalAmount: Numeric;
 	time?: string | null;
@@ -63,6 +64,7 @@ export function splitTransferRows(input: SplitTransferInput) {
 		date: day(input.date),
 		description: input.description ?? undefined,
 		isHidden: input.isHidden ?? false,
+		linkedByUserId: input.linkedByUserId,
 		time: input.time ?? null,
 		type: "TRANSFER" as const,
 	};
@@ -115,6 +117,7 @@ export function counterpartRowOf(
 	},
 	side: { accountId: string; networkId?: string | null; ownerId: string; role: "destination" | "origin" },
 	ownAccountId: string,
+	linkedByUserId: string,
 ) {
 	const amount = String(row.amount);
 	return {
@@ -129,6 +132,7 @@ export function counterpartRowOf(
 		fees: [] as never,
 		id: crypto.randomUUID(),
 		isHidden: row.isHidden ?? false,
+		linkedByUserId,
 		originalAmount: numeric<38, 18>(amount),
 		time: row.time ?? null,
 		type: "TRANSFER" as const,

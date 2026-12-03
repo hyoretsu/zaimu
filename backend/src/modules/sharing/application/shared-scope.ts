@@ -82,12 +82,12 @@ export const movementScopeSql = (
 
 /**
  * A transfer between two people is two linked rows kept in sync. When both are in the viewer's scope only one is
- * listed: the viewer's own row, otherwise the one with the lower id. Returns an `AND ...` fragment (empty when the
- * view has no other people's data).
+ * listed: the other person's row (the owner of the shared data), never the viewer's own copy; between two other
+ * people, the one with the lower id. Returns an `AND ...` fragment (empty when the view has no shared data).
  */
 export const linkedTwinHiddenSql = (view: ViewContext, alias: string, params: ScopeParams) =>
 	view.includeShared
-		? ` AND NOT EXISTS (SELECT 1 FROM "Transaction" twin WHERE twin."id"=${alias}."counterpartTransactionId" AND ${movementScopeSql(view, "twin", params)} AND (twin."userId"=${params.actor} OR (${alias}."userId"<>${params.actor} AND twin."id"<${alias}."id")))`
+		? ` AND NOT EXISTS (SELECT 1 FROM "Transaction" twin WHERE twin."id"=${alias}."counterpartTransactionId" AND ${movementScopeSql(view, "twin", params)} AND (${alias}."userId"=${params.actor} OR (twin."userId"<>${params.actor} AND twin."id"<${alias}."id")))`
 		: "";
 
 /**
