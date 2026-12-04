@@ -3,7 +3,7 @@ import { businessNow } from "@zaimu/finance/time-zone";
 import { addDays, startOfDay } from "date-fns";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import { buildComparisonPeriods, dateKey, resolveDashboardRange } from "./dashboard-calculations";
-import { dashboardCurrencyContext } from "./dashboard-currency-context";
+import { type DashboardCurrencyContext, dashboardCurrencyContext } from "./dashboard-currency-context";
 import type { DashboardComparisonQuery } from "./dashboard-dtos";
 import { dashboardFinancialContext } from "./dashboard-financial-context";
 import { loadDashboardData } from "./load-dashboard-data";
@@ -14,6 +14,8 @@ export async function getDashboardComparison(
 	load = loadDashboardData,
 	currency?: string,
 	view: ViewContext = ownView(userId),
+	/** Receives the currency context so callers can judge how long the result stays valid. */
+	onCurrencyContext?: (money: DashboardCurrencyContext) => void,
 ) {
 	const today = startOfDay(businessNow());
 	const range = resolveDashboardRange(query.startDate, query.endDate, today);
@@ -52,6 +54,7 @@ export async function getDashboardComparison(
 				dateKey(comparisonEnd),
 			)
 		: undefined;
+	if (money) onCurrencyContext?.(money);
 	const { balanceAt, balanceBreakdownAt, comparisonTransactions } = dashboardFinancialContext(
 		loaded,
 		range,

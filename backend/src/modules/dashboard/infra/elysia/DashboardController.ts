@@ -25,6 +25,11 @@ import {
 import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
 import { distributedCache } from "~/shared/infra/cache";
 import {
+	dashboardCacheDay,
+	dashboardCacheFreshness,
+	dashboardInputsSettled,
+} from "../../application/dashboard-cache-freshness";
+import {
 	DashboardConversionUnavailable,
 	dashboardCurrencyContext,
 } from "../../application/dashboard-currency-context";
@@ -45,13 +50,20 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 			const view = await requireViewContext(request);
 			const userId = view.actorId;
 			const locationCurrency = request.headers.get("X-Currency");
+			// One reading of the business clock feeds both the key and the calculation, so they never disagree.
+			const now = businessNow();
+			let settled = false;
 			const cached = await distributedCache.remember(
 				userId,
 				"dashboard",
-				viewCacheParameters(view, { ...query, locationCurrency, view: "currency-context-v3" }),
+				viewCacheParameters(view, {
+					...query,
+					businessDay: dashboardCacheDay(now),
+					locationCurrency,
+					view: "currency-context-v4",
+				}),
 				async () => {
 					const consolidatedCurrency = await defaultCurrency(userId, locationCurrency);
-					const now = businessNow();
 					const today = startOfDay(now);
 					const range = resolveDashboardRange(query.startDate, query.endDate, now);
 					const comparisonEnd = new Date(
@@ -114,6 +126,15 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 						publishedDates: money.publishedDates,
 						unavailable: false,
 					};
+					settled = dashboardInputsSettled(
+						{
+							forecastAvailable: money.forecastAvailable,
+							historyStates: consolidation.histories.map(history => history.state),
+							publishedDates: money.publishedDates,
+							unavailable: Boolean(assetConversionError),
+						},
+						now,
+					);
 					try {
 						if (assetConversionError) throw assetConversionError;
 						const { cards, recurrences, loanPayments: payments } = loaded;
@@ -305,6 +326,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 						};
 					} catch (error) {
 						if (!(error instanceof DashboardConversionUnavailable)) throw error;
+						settled = false;
 						return {
 							...nativeDashboardBooks(loaded, today),
 							balanceBreakdown: null,
@@ -318,6 +340,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 						};
 					}
 				},
+				dashboardCacheFreshness(() => settled),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
