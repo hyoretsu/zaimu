@@ -9,6 +9,12 @@ const moneyToNumber = statementMoney;
 const purchasePrefix = /^Compra em\s+/iu;
 // Interest, fines, taxes and fees are charges even when listed among the movements.
 const chargeLabel = /^(?:juros|multas?|iof|tarifas?|anuidade|encargos?|seguro)\b/iu;
+// Credits are labelled; they must stay credits even when the printed total also discounts a partial payment,
+// which makes the signed sum disagree with the total and disables the inference below.
+export const isMercadoPagoCreditLabel = (description: string) =>
+	/^(?:cr[eé]dito(?:\s+(?:concedido|devolvido))?|revers[aã]o|estorno|devolu[cç][aã]o)\b/iu.test(
+		description.trim(),
+	);
 const dateKey = (day: number, month: number, year: number) =>
 	`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
@@ -66,9 +72,10 @@ export function parseMercadoPagoCreditCardStatementText(text: string): CreditCar
 		if (/^pagamento\b/iu.test(match[3]!.trim())) continue;
 		// Every non-payment, non-charge movement listed before the card purchases is a credit.
 		const isMovementCredit = match.index < cardsOffset && !chargeLabel.test(match[3]!.trim());
-		const installmentAmount = isMovementCredit
-			? -Math.abs(moneyToNumber(match[6]!))
-			: moneyToNumber(match[6]!);
+		const installmentAmount =
+			isMovementCredit || isMercadoPagoCreditLabel(match[3]!)
+				? -Math.abs(moneyToNumber(match[6]!))
+				: moneyToNumber(match[6]!);
 		const currentInstallment = Number(match[4] ?? 1);
 		const installments = Number(match[5] ?? 1);
 		if (currentInstallment < 1 || installments < currentInstallment || installments > 48) continue;

@@ -1,4 +1,5 @@
 import { parseCreditCardStatementText, type ParsedCreditCardStatement } from "./credit-card-statement-parser";
+import { isMercadoPagoCreditLabel } from "./mercado-pago-credit-card";
 import { statementMoney } from "./statement-money";
 import { StatementParseError } from "./statement-parse-error";
 
@@ -29,6 +30,14 @@ const lines = (text: string) =>
 /** True when the text still has transaction-like rows whose date or amount is not readable. */
 export function hasGarbledStatementRows(text: string) {
 	return lines(text).some(line => rowLike.test(line) && !plainRow.test(line));
+}
+
+/**
+ * True when a transaction-like row has a date made of anything but digits. The regular parser may still "succeed" on
+ * such a statement, silently keeping only the rows it can read, so this is the signal to go to the OCR first.
+ */
+export function hasGarbledStatementDates(text: string) {
+	return lines(text).some(line => rowLike.test(line) && !/^\d{2}\/\d{2}\s/u.test(line));
 }
 
 const sameSpacing = (garbled: string, ocr: string) =>
@@ -179,15 +188,36 @@ const cardRow = /^\d{2}\/\d{2}\s+(.+?)\s+R\$ ([\d.]+,\d{2})$/gmu;
 
 const cents = (amount: string) => Math.round(statementMoney(amount) * 100);
 
-/** Sum of the purchases listed under the cards, the figure the statement prints as each card's "Total". */
-function cardPurchasesCents(decoded: string) {
+const paymentLabel = /^pagamento\b/iu;
+
+/**
+ * Net of the card rows (credits count negative), and the payments listed on the statement. The printed
+ * "Total" is the net minus the payments made toward this same invoice, so it may match with any of them removed.
+ */
+function cardRowsCents(decoded: string) {
 	const start = decoded.search(cardSectionStart);
 	if (start < 0) return undefined;
 	const end = decoded.search(cardSectionEnd);
 	const section = decoded.slice(start, end < start ? undefined : end);
-	return [...section.matchAll(cardRow)]
-		.filter(match => !/^pagamento\b/iu.test(match[1]!))
-		.reduce((sum, match) => sum + cents(match[2]!), 0);
+	const payments = [...decoded.slice(0, start).matchAll(cardRow)]
+		.filter(match => paymentLabel.test(match[1]!))
+		.map(match => cents(match[2]!));
+	const net = [...section.matchAll(cardRow)]
+		.filter(match => !paymentLabel.test(match[1]!))
+		.reduce((sum, match) => sum + (isMercadoPagoCreditLabel(match[1]!) ? -1 : 1) * cents(match[2]!), 0);
+	return { net, payments };
+}
+
+const maximumPayments = 8;
+
+/** True when the net matches a printed total, optionally after removing some of the invoice's payments. */
+function matchesPrintedTotal(rows: NonNullable<ReturnType<typeof cardRowsCents>>, printedTotals: number[]) {
+	const payments = rows.payments.slice(0, maximumPayments);
+	for (let mask = 0; mask < 1 << payments.length; mask++) {
+		const paid = payments.reduce((sum, value, index) => sum + (mask & (1 << index) ? value : 0), 0);
+		if (printedTotals.includes(rows.net - paid)) return true;
+	}
+	return false;
 }
 
 /**
@@ -207,8 +237,8 @@ export function parseCorruptedMercadoPagoStatement(
 	if (!printedTotals.length)
 		throw new StatementParseError("O PDF tem texto corrompido e o total da fatura não foi lido");
 	const statement = parseCreditCardStatementText(decoded, "MERCADO_PAGO");
-	const purchases = cardPurchasesCents(decoded);
-	if (purchases === undefined || !printedTotals.includes(purchases))
+	const rows = cardRowsCents(decoded);
+	if (rows === undefined || !matchesPrintedTotal(rows, printedTotals))
 		throw new StatementParseError(
 			"O PDF tem texto corrompido e as compras decodificadas não batem com o total da fatura",
 		);

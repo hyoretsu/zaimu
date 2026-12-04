@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	hasGarbledStatementDates,
 	hasGarbledStatementRows,
 	learnGlyphMap,
 	parseCorruptedMercadoPagoStatement,
@@ -33,6 +34,12 @@ describe("Mercado Pago PDFs with a broken character map", () => {
 	test("detects rows the extractor could not read", () => {
 		expect(hasGarbledStatementRows(garbledText)).toBe(true);
 		expect(hasGarbledStatementRows(ocrText)).toBe(false);
+	});
+
+	test("flags unreadable dates but not signed amounts on readable rows", () => {
+		expect(hasGarbledStatementDates(garbledText)).toBe(true);
+		expect(hasGarbledStatementDates(ocrText)).toBe(false);
+		expect(hasGarbledStatementDates("09/01 Estorno R$ -5,00")).toBe(false);
 	});
 
 	test("learns the glyph map from OCR and decodes exactly, even with an OCR slip in a digit", () => {
@@ -137,5 +144,26 @@ describe("Mercado Pago PDFs with a broken character map", () => {
 
 	test("leaves correctly extracted statements alone", () => {
 		expect(hasGarbledStatementRows([...header, ...plainRows, total].join("\n"))).toBe(false);
+	});
+
+	test("accepts a total that also discounts a partial payment, with credits counted as credits", () => {
+		const payment = "12/01 Pagamento da fatura de janeiro/2025 R$ 30,00";
+		const credits = [
+			"23/12 Crédito concedido R$ 33,31",
+			"26/12 Reversão de IOF por compras fora do país R$ 1,46",
+		];
+		const rows = [...plainRows, ...credits];
+		// 119,54 + 41,89 + 491,11 + 41,89 + 3,50 + 12,76 = 710,69; minus credits 34,77 and the payment 30,00.
+		const printed = "Total R$ 645,92";
+		const garbled = [payment, ...header, ...rows.map(garbleRow), garbleRow(support), garbleRow(printed)];
+		const statement = parseCorruptedMercadoPagoStatement(
+			garbled.join("\n"),
+			[payment, ...header, ...rows, support, printed].join("\n"),
+		);
+		expect(
+			statement.purchases
+				.filter(purchase => purchase.installmentAmount < 0)
+				.map(purchase => purchase.description),
+		).toEqual(["Crédito concedido", "Reversão de IOF por compras fora do país"]);
 	});
 });
