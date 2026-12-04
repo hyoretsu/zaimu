@@ -77,12 +77,20 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 			const cached = await distributedCache.remember(
 				userId,
 				"imports:pending",
-				{ domain: "credit-card-imports" },
+				{ domain: "credit-card-imports", format: 2 },
 				() =>
 					queryRaw<
-						{ id: string; fileName: string; pendingItemCount: number } & Record<string, unknown>
+						{
+							creditCardId: string;
+							fileName: string;
+							id: string;
+							pendingItemCount: number;
+							statementDate: string;
+						} & Record<string, unknown>
 					>(
-						`SELECT import."id", import."fileName", count(item."id")::integer AS "pendingItemCount"
+						`SELECT import."id", import."fileName", import."creditCardId",
+				to_char(import."statementDate", 'YYYY-MM-DD') AS "statementDate",
+				count(item."id")::integer AS "pendingItemCount"
 			 FROM "CreditCardImport" import
 			 LEFT JOIN "CreditCardImportItem" item ON item."creditCardImportId" = import."id"
 			 JOIN "CreditCard" card ON card."id" = import."creditCardId"

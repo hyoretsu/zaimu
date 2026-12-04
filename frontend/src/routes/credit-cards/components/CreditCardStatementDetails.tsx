@@ -45,6 +45,7 @@ import { ManageCreditPurchaseRefundsDialog } from "./ManageCreditPurchaseRefunds
 import { RefinanceCreditPurchaseDialog } from "./RefinanceCreditPurchaseDialog";
 import { RefundCreditPurchaseDialog } from "./RefundCreditPurchaseDialog";
 import type { StatementActionRecovery } from "./statement-action-recovery";
+import { StatementImportsNotice } from "./StatementImportsNotice";
 
 export function CreditCardStatementDetails({
 	card,
@@ -261,6 +262,13 @@ export function CreditCardStatementDetails({
 		<TabsContent className="relative flex min-h-0 min-w-0 flex-col overflow-hidden" value={statement.id}>
 			<DialogBody className="flex-1">
 				<div className="grid gap-3 pr-3 pb-24">
+					{readOnly ? null : (
+						<StatementImportsNotice
+							cardId={card.id}
+							onReview={setReviewingImportId}
+							statementDate={statement.statementDate}
+						/>
+					)}
 					<header className="bg-muted/30 grid gap-3 rounded-xl border p-4">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<h3

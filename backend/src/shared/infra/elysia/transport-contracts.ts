@@ -608,9 +608,11 @@ export const CreditCardImportCreateResultReturn = t.Object({
 export type CreditCardImportCreateResultReturn = typeof CreditCardImportCreateResultReturn.static;
 
 export const CreditCardImportSummaryReturn = t.Object({
+	creditCardId: t.String(),
 	fileName: t.String(),
 	id: t.String(),
 	pendingItemCount: t.Number(),
+	statementDate: t.String(),
 });
 export type CreditCardImportSummaryReturn = typeof CreditCardImportSummaryReturn.static;
 
