@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import { t } from "elysia";
 import { type CreditReadRow, readCreditEntries } from "~/modules/creditCards/application/credit-entry-reader";
 import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
-import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application/debt-splits";
+import { copySplitToImportItem } from "~/modules/debts/application/debt-splits";
 import {
 	getTagsByEntity,
 	replaceEntityTags,
@@ -337,13 +337,13 @@ export async function createParsedCreditCardImport(
 					tags: existingTags.get(original.id) ?? [],
 					userId,
 				});
-				await replaceDebtSplit({
+				await copySplitToImportItem({
 					amount: Number(
 						importedAnticipation(item.description) ? original.totalAmount : item.totalAmount,
 					),
-					split: (await getDebtSplitInput({ creditPurchaseId: original.id })) ?? null,
-					target: { creditCardImportItemId: item.id },
-					userId,
+					fallbackUserId: userId,
+					fromCreditPurchaseId: original.id,
+					itemId: item.id,
 				});
 			}
 			return { creditCardImport: await getImportReturn(userId, creditCardImport.id), ignoredCount };

@@ -22,10 +22,9 @@ import {
 } from "~/modules/creditCards/application/statement-payments";
 import { linkPurchaseToDebt, syncPurchaseDebtEvent } from "~/modules/debts/application/debt-ledger";
 import {
-	getDebtSplitInput,
+	copySplitToImportItem,
 	getDebtSplitInputs,
 	getDebtSplitReturns,
-	replaceDebtSplit,
 } from "~/modules/debts/application/debt-splits";
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import {
@@ -274,11 +273,11 @@ async function reconcileUniquePurchases(userId: string, importId: string, credit
 				tags: tags.get(original.id) ?? [],
 				userId,
 			});
-			await replaceDebtSplit({
+			await copySplitToImportItem({
 				amount: Number(values.totalAmount ?? item.totalAmount),
-				split: (await getDebtSplitInput({ creditPurchaseId: original.id })) ?? null,
-				target: { creditCardImportItemId: itemId },
-				userId,
+				fallbackUserId: userId,
+				fromCreditPurchaseId: original.id,
+				itemId,
 			});
 		}
 	});

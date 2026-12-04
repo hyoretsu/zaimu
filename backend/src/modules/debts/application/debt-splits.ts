@@ -469,6 +469,29 @@ export async function getDebtSplitReturns(
 	return results;
 }
 
+/**
+ * Copies the split of a purchase onto an import item. Participants belong to whoever created the
+ * source split (possibly an editor of a shared card, not the card owner), so the copy is stored
+ * under that same user instead of the caller.
+ */
+export async function copySplitToImportItem(input: {
+	amount: number;
+	fallbackUserId: string;
+	fromCreditPurchaseId: string;
+	itemId: string;
+}) {
+	const source = await findSplit({ creditPurchaseId: input.fromCreditPurchaseId });
+	const split = source
+		? await getDebtSplitInput({ creditPurchaseId: input.fromCreditPurchaseId }, source.userId)
+		: undefined;
+	return replaceDebtSplit({
+		amount: input.amount,
+		split: split ?? null,
+		target: { creditCardImportItemId: input.itemId },
+		userId: source?.userId ?? input.fallbackUserId,
+	});
+}
+
 export async function copyDebtSplit(input: {
 	amount: number;
 	from: DebtSplitTarget;
