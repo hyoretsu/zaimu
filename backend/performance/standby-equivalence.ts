@@ -4,8 +4,8 @@ import {
 	PERFORMANCE_REFERENCE_TIMESTAMP,
 } from "./clock";
 /**
- * Proves the standby comparison worker returns the same JSON as the per-job spawn path (and, optionally, as the
- * in-process `profile-comparison.ts --dump` file) for the same 160 results: 20 users x 4 query shapes x BRL/USD.
+ * Proves the standby comparison worker returns the same `periods` as the per-job spawn path (and, optionally, as the
+ * in-process `profile-comparison.ts --dump` file, which holds `periods` only) for the same 160 results: 20 users x 4 query shapes x BRL/USD.
  * Users are submitted interleaved on one standby worker, so any state leaking between jobs would show up.
  *
  *   bun performance/standby-equivalence.ts [users] [dump.json]
@@ -74,8 +74,13 @@ for (const [key, job] of jobs) {
 const standbyMs = performance.now() - started;
 await comparisonStandby.stop();
 
-const serializedSpawn = JSON.stringify(spawned);
-const serializedStandby = JSON.stringify(standby);
+// Workers answer `{ inputs, periods }` (cache freshness state + response body); only `periods` is the response.
+const periodsOf = (results: Record<string, unknown>) =>
+	Object.fromEntries(
+		Object.entries(results).map(([key, value]) => [key, (value as { periods: unknown }).periods]),
+	);
+const serializedSpawn = JSON.stringify(periodsOf(spawned));
+const serializedStandby = JSON.stringify(periodsOf(standby));
 console.log(
 	JSON.stringify({
 		bootMs: Math.round(bootMs),
