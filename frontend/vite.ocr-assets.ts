@@ -1,34 +1,26 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
 const require = createRequire(import.meta.url);
-const tesseract = dirname(require.resolve("tesseract.js/package.json"));
-const core = dirname(
-	createRequire(join(tesseract, "package.json")).resolve("tesseract.js-core/package.json"),
-);
-const language = dirname(require.resolve("@tesseract.js-data/por/package.json"));
+const runtime = dirname(require.resolve("onnxruntime-web"));
+const models = join(dirname(fileURLToPath(import.meta.url)), "ocr-models");
 
 /** Files the OCR fallback loads at runtime, under fixed names so the app works offline (no CDN). */
 const assets: Record<string, { file: string; type: string }> = {
-	"ocr/core/tesseract-core-lstm.wasm.js": {
-		file: join(core, "tesseract-core-lstm.wasm.js"),
+	"ocr/ort/ort-wasm-simd-threaded.mjs": {
+		file: join(runtime, "ort-wasm-simd-threaded.mjs"),
 		type: "text/javascript",
 	},
-	"ocr/core/tesseract-core-relaxedsimd-lstm.wasm.js": {
-		file: join(core, "tesseract-core-relaxedsimd-lstm.wasm.js"),
-		type: "text/javascript",
+	"ocr/ort/ort-wasm-simd-threaded.wasm": {
+		file: join(runtime, "ort-wasm-simd-threaded.wasm"),
+		type: "application/wasm",
 	},
-	"ocr/core/tesseract-core-simd-lstm.wasm.js": {
-		file: join(core, "tesseract-core-simd-lstm.wasm.js"),
-		type: "text/javascript",
-	},
-	"ocr/lang/por.traineddata.gz": {
-		file: join(language, "4.0.0_best_int/por.traineddata.gz"),
-		type: "application/octet-stream",
-	},
-	"ocr/worker.min.js": { file: join(tesseract, "dist/worker.min.js"), type: "text/javascript" },
+	"ocr/paddle/det.onnx": { file: join(models, "det.onnx"), type: "application/octet-stream" },
+	"ocr/paddle/dict.txt": { file: join(models, "dict.txt"), type: "text/plain; charset=utf-8" },
+	"ocr/paddle/rec.onnx": { file: join(models, "rec.onnx"), type: "application/octet-stream" },
 };
 
 export const ocrAssetsPlugin = (): Plugin => ({

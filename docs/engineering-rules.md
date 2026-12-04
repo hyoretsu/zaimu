@@ -222,10 +222,12 @@ and must not import backend or browser APIs; the server PDF path (`parse-stateme
 serves the queued `/credit-card-imports/batch` endpoint.
 
 Some Mercado Pago PDFs embed a wrong character map, so every extractor reads shuffled glyphs while
-the page renders correctly. When a Mercado Pago file yields unreadable transaction rows and does
-not parse, the frontend OCR-es the rendered pages (`tesseract.js`; worker, wasm core and Portuguese
-data are emitted under `ocr/` by `frontend/vite.ocr-assets.ts`, so it stays offline and on-device)
-and `mercado-pago-ocr-decoder.ts` uses the OCR only to learn that document's glyph map; the
+the page renders correctly. When a Mercado Pago file has transaction rows with unreadable dates
+(the regular parser may still "succeed" by keeping only the readable rows) or does not parse, the
+frontend OCR-es the pages that have unreadable rows with PaddleOCR (`onnxruntime-web`; the PP-OCRv3
+detector, PP-OCRv5 latin recogniser, dictionary and wasm runtime are emitted under `ocr/` by
+`frontend/vite.ocr-assets.ts` from `frontend/ocr-models/`, so it stays offline and on-device;
+`frontend/src/lib/statement-parsing/paddle-ocr/` rebuilds one text line per table row) and `mercado-pago-ocr-decoder.ts` uses the OCR only to learn that document's glyph map; the
 decoded text keeps the extractor's exact digits. The result is accepted only when the purchases add
 up to the printed statement total, otherwise the file is rejected. Statements that parse normally
 never run the OCR.
