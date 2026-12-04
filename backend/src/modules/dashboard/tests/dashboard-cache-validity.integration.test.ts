@@ -244,6 +244,7 @@ test("an unsettled exchange rate or history keeps the 60 s validity", async () =
 	expect(dashboardInputsSettled(settled, now)).toBeTrue();
 	expect(dashboardInputsSettled({ ...settled, publishedDates: { USD: "2026-03-09" } }, now)).toBeFalse();
 	expect(dashboardInputsSettled({ ...settled, historyStates: ["RUNNING"] }, now)).toBeFalse();
+	expect(dashboardInputsSettled({ ...settled, historyStates: ["COMPLETED_WITH_GAPS"] }, now)).toBeFalse();
 	expect(dashboardInputsSettled({ ...settled, forecastAvailable: false }, now)).toBeFalse();
 	expect(dashboardInputsSettled({ ...settled, unavailable: true }, now)).toBeFalse();
 	await queryRaw("SELECT 1");

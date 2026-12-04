@@ -19,7 +19,8 @@ export interface DashboardInputState {
 	unavailable?: boolean;
 }
 
-const settledHistoryStates = new Set(["COMPLETED", "COMPLETED_WITH_GAPS"]);
+// COMPLETED_WITH_GAPS may include failed units that the worker retries without invalidating the cache.
+const settledHistoryStates = new Set(["COMPLETED"]);
 
 /**
  * True when nothing the calculation read can change before the next invalidation event or the

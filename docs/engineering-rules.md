@@ -316,6 +316,8 @@ it, otherwise the cached entry outlives the data. Pick the mechanism by who is a
 
 `dashboard-invalidation-contract.integration.test.ts` walks every mutating route registered in `server.ts` and fails
 when one neither invalidates `dashboard`, retires everything, nor appears in its explicit, justified exception list.
+
+Cache validity is 60 s (`CACHE_MAX_AGE_MS`) unless a caller opts in through the last argument of `DistributedCache.remember`/`read` (`{ maxAgeMs, freshnessFor }`). Only `GET /dashboard/` and `GET /dashboard/comparison` do: their entries stay valid until a `dashboard` invalidation or the business day changes (`dashboardCacheDay(businessNow())` is part of the key, read once and shared with the calculation), bounded by the safety deadline `CACHE_EVENT_BOUNDED_MAX_AGE_MS` (milliseconds, default 24 h, invalid values fall back to 24 h). `freshnessFor` returns to 60 s for results whose inputs move without an event (see `dashboard-cache-freshness.ts`). Any new input read by these calculations that changes without a user write must invalidate the `dashboard` namespace or be added to that check.
 Import batches are the exception: after each file the worker publishes `importBatch` (with the `batchId` as `aggregateId`) straight to the user channel, and `waitForImportBatch` re-reads the batch on that push and after every stream reconnect, keeping only a 20 s poll as a safety net.
 
 ## Assets and quotes
