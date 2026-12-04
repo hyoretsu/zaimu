@@ -265,6 +265,7 @@ export function CreditCardStatementDetails({
 					{readOnly ? null : (
 						<StatementImportsNotice
 							cardId={card.id}
+							dueDate={statement.dueDate}
 							onReview={setReviewingImportId}
 							statementDate={statement.statementDate}
 						/>

@@ -609,6 +609,7 @@ export type CreditCardImportCreateResultReturn = typeof CreditCardImportCreateRe
 
 export const CreditCardImportSummaryReturn = t.Object({
 	creditCardId: t.String(),
+	dueDate: t.String(),
 	fileName: t.String(),
 	id: t.String(),
 	pendingItemCount: t.Number(),

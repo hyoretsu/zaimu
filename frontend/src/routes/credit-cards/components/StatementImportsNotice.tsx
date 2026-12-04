@@ -8,10 +8,12 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 export function StatementImportsNotice({
 	cardId,
 	onReview,
+	dueDate,
 	statementDate,
 }: {
 	cardId: string;
 	onReview: (importId: string) => void;
+	dueDate: string;
 	statementDate: string;
 }) {
 	const identity = useCacheIdentity();
@@ -21,7 +23,9 @@ export function StatementImportsNotice({
 		queryKey: queryKeys.creditCardImports.pending(identity!),
 	});
 	const matching = imports.data?.filter(
-		item => item.creditCardId === cardId && item.statementDate === statementDate.slice(0, 10),
+		item =>
+			item.creditCardId === cardId &&
+			(item.statementDate === statementDate.slice(0, 10) || item.dueDate === dueDate.slice(0, 10)),
 	);
 	if (!matching?.length) return null;
 	return (
