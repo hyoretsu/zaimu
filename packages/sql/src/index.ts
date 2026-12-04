@@ -2,9 +2,7 @@ import { observePool, operation as traceOperation, startDependency } from "@zaim
 import "dotenv/config";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ResultType } from "@prisma/orm-postgres/components/runtime";
-import type { SqlOrmPlan } from "@prisma/orm-postgres/relational-core";
-import { param } from "@prisma/orm-postgres/relational-core/expression";
-import postgres from "@prisma/orm-postgres/runtime";
+import postgres, { param } from "@prisma/orm-postgres/runtime";
 import { contractFromJson } from "@prisma/orm-postgres/static";
 import { getQueryMetrics, startOperation, startQuery } from "./query-metrics";
 
@@ -225,8 +223,15 @@ export const withRawTransaction = async <Result>(
 export const contract = contractFromJson<Contract>(contractJson);
 export const db = postgres({ contract, pg: transactionalPool });
 
-type QueryPlan = SqlOrmPlan<unknown>;
+type QueryPlan = Parameters<ReturnType<typeof db.runtime>["query"]>[0];
+type StatementResult = ReturnType<ReturnType<typeof db.runtime>["execute"]>;
 type StatementPlan = Parameters<ReturnType<typeof db.runtime>["execute"]>[0];
+interface ExecutorApi {
+	db: ExecutorClient;
+	executeStatement: (plan: StatementPlan) => StatementResult;
+	queryFirst: <Plan extends QueryPlan>(plan: Plan) => Promise<NormalizeDatabaseValue<ResultType<Plan>>>;
+	queryRows: <Plan extends QueryPlan>(plan: Plan) => Promise<NormalizeDatabaseValue<ResultType<Plan>>[]>;
+}
 type ExecutorClient = Pick<typeof db, "sql"> & Pick<ReturnType<typeof db.runtime>, "query" | "execute">;
 interface PlanSource {
 	alias?: string;
@@ -329,9 +334,9 @@ const normalizeCodecColumns = <Row>(plan: QueryPlan, rows: Row[]) => {
 	});
 };
 
-const createExecutor = (client: ExecutorClient) => {
+const createExecutor = (client: ExecutorClient): ExecutorApi => {
 	const queryRows = async <Plan extends QueryPlan>(plan: Plan) => {
-		const rows = await client.query<ResultType<Plan>>(plan as unknown as SqlOrmPlan<ResultType<Plan>>);
+		const rows = await client.query<ResultType<Plan>>(plan as never);
 		return normalizeCodecColumns(plan, rows) as NormalizeDatabaseValue<ResultType<Plan>>[];
 	};
 	return {

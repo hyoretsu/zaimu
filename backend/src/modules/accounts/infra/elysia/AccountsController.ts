@@ -1090,7 +1090,10 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 									name === null
 										? functions.raw`${fields.name} IS NULL`.returns("pg/bool@1")
 										: functions.eq(fields.name, name),
-									functions.eq(fields.type, existing.type),
+									functions.eq(
+										fields.type,
+										existing.type as typeof FinancialAccountType.static,
+									),
 									institution
 										? functions.eq(fields.institutionId, institution.id)
 										: functions.raw`${fields.institutionId} IS NULL`.returns("pg/bool@1"),
