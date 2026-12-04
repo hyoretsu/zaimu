@@ -372,20 +372,23 @@ async function materializePurchaseInBook(
 				)
 		: [];
 	const reviewedOriginal = Number(input.originalAmount ?? 0);
-	const originalMoney =
+	const reviewedMoney =
 		reviewedOriginal > 0 && input.currency && input.currency !== (book.card.currency ?? "BRL")
 			? {
 					currency: input.currency,
 					exchangeRate: input.totalAmount / reviewedOriginal,
 					originalAmount: reviewedOriginal,
 				}
-			: source && Number(source.originalAmount) > 0
-				? {
-						currency: source.currency,
-						exchangeRate: input.totalAmount / Number(source.originalAmount),
-						originalAmount: Number(source.originalAmount),
-					}
-				: {};
+			: undefined;
+	const originalMoney =
+		reviewedMoney ??
+		(source && Number(source.originalAmount) > 0
+			? {
+					currency: source.currency,
+					exchangeRate: input.totalAmount / Number(source.originalAmount),
+					originalAmount: Number(source.originalAmount),
+				}
+			: {});
 	const p =
 		existing ??
 		newBookPurchase(
@@ -425,6 +428,8 @@ async function materializePurchaseInBook(
 				}
 			: {
 					debtSplitRule: input.debtSplitRule === undefined ? p.debtSplitRule : input.debtSplitRule,
+					// A reviewed currency must also reach purchases that already exist (e.g. synced ones).
+					...(existing ? reviewedMoney : {}),
 					...(input.taxes?.length
 						? {
 								...(!source

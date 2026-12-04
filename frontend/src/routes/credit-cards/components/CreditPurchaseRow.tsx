@@ -207,7 +207,6 @@ export function CreditPurchaseRow({
 					<OriginalMoneyDetails
 						bookingCurrency={currencyCode}
 						currency={purchase.currency}
-						fees={purchase.fees}
 						originalAmount={purchase.originalAmount}
 					/>
 					{purchase.feeAmount && purchase.feeDescription ? (
