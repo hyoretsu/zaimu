@@ -36,6 +36,15 @@ export const mobileTabRoots = {
 	transactions: "/transactions",
 } as const satisfies MobileTabRoutes;
 
+/** Query-cache domains (second segment after the identity) owned by each tab's set of screens. */
+export const mobileTabCacheDomains = {
+	accounts: ["accounts", "account-yield-holidays", "account-yields", "balance-adjustments"],
+	creditCards: ["credit-card-imports", "credit-card-statements", "credit-cards"],
+	more: ["budgets", "debts", "loans", "recurring"],
+	overview: ["dashboard"],
+	transactions: ["stores", "tags", "transaction-imports", "transactions"],
+} as const satisfies Record<MobileTabId, readonly string[]>;
+
 const tabByScreen = {
 	"/": "overview",
 	"/accounts": "accounts",

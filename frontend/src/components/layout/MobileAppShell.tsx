@@ -7,6 +7,7 @@ import { useCacheIdentity } from "@/lib/query-cache";
 import {
 	createMobileTabRoutes,
 	type MobileScreenPath,
+	mobileTabCacheDomains,
 	type MobileTabId,
 	mobileTabIds,
 	resolveMobileRoute,
@@ -143,7 +144,13 @@ export function MobileAppShell() {
 	const renderedRoutes = updateMobileTabRoute(tabRoutes, pathname);
 
 	const refreshTab = (tabId: MobileTabId, staysOnScreen: boolean) => {
-		if (identity) queryClient.removeQueries({ queryKey: ["identity", identity] });
+		if (identity) {
+			const domains: readonly unknown[] = mobileTabCacheDomains[tabId];
+			queryClient.removeQueries({
+				predicate: ({ queryKey }) => domains.includes(queryKey[2]),
+				queryKey: ["identity", identity],
+			});
+		}
 		if (staysOnScreen) {
 			setRefreshVersions(versions => ({ ...versions, [tabId]: versions[tabId] + 1 }));
 		}
