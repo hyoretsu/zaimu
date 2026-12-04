@@ -92,6 +92,11 @@ export function createDialogHistory(history: RouterHistory, preserveScroll?: () 
 				if (url && urls.background !== currentHref) {
 					history.replace(urls.background, { ...history.location.state, [stateKey]: parentStack });
 					history.flush();
+				} else if (parentStack.length !== stack(history).length) {
+					// Drop ids of modals that no longer exist (e.g. open before a reload), otherwise
+					// closing this modal lands on them and Back keeps unwinding out of the page.
+					history.replace(currentHref, { ...history.location.state, [stateKey]: parentStack });
+					history.flush();
 				}
 				dialogs.set(id, { close, href: urls.foreground, version: 0 });
 				history.push(urls.foreground, {

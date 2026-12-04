@@ -200,3 +200,15 @@ test("browser-style queued history flushes the clean background before pushing m
 	history.back();
 	expect(history.location.href).toBe("/accounts");
 });
+
+test("closing a modal after a reload does not skip past the stale dialog entry", async () => {
+	const history = createMemoryHistory({ initialEntries: ["/before", "/cards"] });
+	// Entry left behind by a modal that was open when the page reloaded.
+	history.replace("/cards", { zaimuDialogStack: [":stale:"] });
+	const dialogs = createDialogHistory(history);
+	dialogs.retain("modal", () => {});
+	dialogs.release("modal");
+	await Promise.resolve();
+	expect(history.location.pathname).toBe("/cards");
+	expect((history.location.state as { zaimuDialogStack?: string[] }).zaimuDialogStack ?? []).toEqual([]);
+});
