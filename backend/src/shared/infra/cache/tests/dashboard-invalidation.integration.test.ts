@@ -281,10 +281,11 @@ test("a read that started before the global invalidation cannot repopulate the c
 	expect(await distributedCache.read(owner, "dashboard", { startDate: "inflight" })).toBeUndefined();
 });
 
-test("a recent exchange snapshot that was missing retires every cache; backfills and repeats do not", async () => {
+test("a missing exchange snapshot of any date retires every cache; repeats do not", async () => {
 	const today = new Date().toISOString().slice(0, 10);
 	await currencyRateStore.save("2001-02-03", "USD", { BRL: 5 });
-	expect(await outbox()).toEqual([]);
+	expect((await outbox()).map(event => event.payload.reason)).toEqual(["currency-rate:USD"]);
+	await queryRaw(`DELETE FROM "OutboxEvent"`);
 	await currencyRateStore.save(today, "USD", { BRL: 5.5 });
 	expect((await outbox()).map(event => event.payload.reason)).toEqual(["currency-rate:USD"]);
 	await queryRaw(`DELETE FROM "OutboxEvent"`);
@@ -311,7 +312,7 @@ test("a new asset quote retires every cache once; the same quote again does not"
 	await assetQuoteStore.save(quote, "coinbase");
 	expect(await outbox()).toEqual([]);
 	await assetQuoteStore.save({ ...quote, date: "2001-02-03" }, "coinbase");
-	expect(await outbox()).toEqual([]);
+	expect((await outbox()).map(event => event.payload.reason)).toEqual(["asset-quote:TST"]);
 });
 
 test("completing a currency history unit publishes a durable global invalidation in the same commit", async () => {

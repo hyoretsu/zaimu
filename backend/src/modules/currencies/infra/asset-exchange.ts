@@ -10,9 +10,6 @@ import { createCoinbaseAssetQuoteProvider } from "../application/coinbase-quotes
 import { currencyRateDate } from "../application/currency-exchange";
 import { getCurrencyRate } from "./currency-exchange";
 
-/** Quotes within this many days of today can still move a cached dashboard; older backfills cannot. */
-const RECENT_QUOTE_DAYS = 2;
-
 export const assetQuoteStore: AssetQuoteStore = {
 	async find(date, assetCode, currency, provider) {
 		const [quote] = await queryRaw<AssetQuote & Record<string, unknown>>(
@@ -37,11 +34,9 @@ export const assetQuoteStore: AssetQuoteStore = {
 		const stored = await this.find(quote.date, quote.assetCode, quote.quoteCurrency, provider);
 		if (!stored) throw new Error("Não foi possível armazenar cotação do ativo.");
 		// Dashboards cached without this quote (conversion unavailable, or an older quote) go stale for
-		// every holder of the asset, which a request cannot enumerate: retire the cache. Historical
-		// backfills never change a stored result, so they do not.
-		const recentFrom = new Date(Date.now() - RECENT_QUOTE_DAYS * 86_400_000).toISOString().slice(0, 10);
-		if (inserted.length > 0 && quote.date >= recentFrom)
-			await appendGlobalCacheInvalidation(`asset-quote:${quote.assetCode}`);
+		// every holder of the asset, which a request cannot enumerate: retire the cache.
+		// Any date counts: a request that failed for an old date is cached as "unavailable" until this lands.
+		if (inserted.length > 0) await appendGlobalCacheInvalidation(`asset-quote:${quote.assetCode}`);
 		return stored;
 	},
 };

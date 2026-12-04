@@ -27,13 +27,12 @@ export const currencyRateStore: CurrencyRateStore = {
 		const [record] = await queryRaw<{ fresh: boolean; rates: CurrencyRates }>(
 			`INSERT INTO "CurrencyRateSnapshot" ("date", "baseCurrency", "rates") VALUES ($1::date, $2, $3::jsonb)
 		ON CONFLICT ("date", "baseCurrency") DO UPDATE SET "baseCurrency" = EXCLUDED."baseCurrency"
-		RETURNING "rates", (xmax = 0 AND "date" >= CURRENT_DATE - 2) AS "fresh"`,
+		RETURNING "rates", (xmax = 0) AS "fresh"`,
 			[date, baseCurrency, JSON.stringify(rates)],
 		);
 		if (!record) throw new Error("Não foi possível armazenar cotação.");
-		// A recent snapshot that was missing moves "latest" (and today's fallback to yesterday's rates)
-		// for users of that currency, whom a single request cannot enumerate. Backfilled historical dates
-		// never change a stored result: the history worker retires the cache for those.
+		// A snapshot that was missing moves "latest", the estimate and any cached "conversion unavailable"
+		// result for users of that currency, whom a single request cannot enumerate (any date counts).
 		if (record.fresh) await appendGlobalCacheInvalidation(`currency-rate:${baseCurrency}`);
 		return record.rates;
 	},
