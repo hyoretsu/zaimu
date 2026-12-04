@@ -36,10 +36,34 @@ export type CacheNamespace =
 	| `transactions:detail:${string}`;
 
 export const CACHE_MAX_AGE_MS = 60_000;
+const DEFAULT_EVENT_BOUNDED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Safety deadline for responses cached "until an invalidation event" (opt-in per call through
+ * `remember(..., { maxAgeMs })`). It bounds the damage of a forgotten invalidation instead of
+ * leaving an entry readable forever. Configurable with `CACHE_EVENT_BOUNDED_MAX_AGE_MS` (positive
+ * milliseconds; invalid values fall back to 24 h).
+ */
+export const eventBoundedMaxAgeMs = () => {
+	const configured = Number(process.env.CACHE_EVENT_BOUNDED_MAX_AGE_MS);
+	return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_EVENT_BOUNDED_MAX_AGE_MS;
+};
+
+export interface CacheFreshness<Value = unknown> {
+	/**
+	 * Narrows the validity of one freshly built entry to at most `maxAgeMs`, e.g. back to
+	 * `CACHE_MAX_AGE_MS` for degraded results or inputs that change without an invalidation event.
+	 */
+	freshnessFor?: (value: Value) => number;
+	/** Ceiling for entries this caller accepts. Defaults to `CACHE_MAX_AGE_MS`. */
+	maxAgeMs?: number;
+}
 
 interface CacheEntry<Value> {
 	createdAt: number;
 	etag: string;
+	/** Validity chosen when the entry was written; readers never accept more than their own ceiling. */
+	maxAgeMs?: number;
 	value: Value;
 }
 const localCoalescing = new Map<string, Promise<unknown>>();
@@ -88,14 +112,18 @@ export class DistributedCache {
 	async connect() {
 		await this.cache.connect?.();
 	}
-	private decode<Value>(raw: string): CacheEntry<Value> | undefined {
+	private decode<Value>(raw: string, ceilingMs = CACHE_MAX_AGE_MS): CacheEntry<Value> | undefined {
 		try {
 			const entry = JSON.parse(raw) as CacheEntry<Value>;
 			const age = this.now() - entry?.createdAt;
+			const written =
+				typeof entry?.maxAgeMs === "number" && Number.isFinite(entry.maxAgeMs) && entry.maxAgeMs > 0
+					? entry.maxAgeMs
+					: CACHE_MAX_AGE_MS;
 			if (
 				!Number.isFinite(entry?.createdAt) ||
 				age < 0 ||
-				age >= CACHE_MAX_AGE_MS ||
+				age >= Math.min(written, ceilingMs) ||
 				!("value" in entry) ||
 				entry.etag !== `"${hash(JSON.stringify(entry.value))}"`
 			)
@@ -229,23 +257,26 @@ export class DistributedCache {
 		userId: string,
 		namespace: CacheNamespace,
 		parameters: unknown,
+		freshness: Pick<CacheFreshness, "maxAgeMs"> = {},
 	): Promise<CacheEntry<Value> | undefined> {
 		const { key, guards, fenced } = await this.snapshot(userId, namespace, parameters);
 		if (fenced) return undefined;
 		const raw = await this.safely(() => this.cache.getRegistered(key, guards));
 		if (!raw) return undefined;
-		return this.decode<Value>(raw);
+		return this.decode<Value>(raw, freshness.maxAgeMs);
 	}
 	async remember<Value>(
 		userId: string,
 		namespace: CacheNamespace,
 		parameters: unknown,
 		load: () => Promise<Value>,
+		freshness: CacheFreshness<Value> = {},
 	): Promise<{ etag: string; hit: boolean; value: Value }> {
 		const startedAt = performance.now();
+		const ceilingMs = freshness.maxAgeMs ?? CACHE_MAX_AGE_MS;
 		const { key, guards, fenced } = await this.snapshot(userId, namespace, parameters);
 		const raw = fenced ? undefined : await this.safely(() => this.cache.getRegistered(key, guards));
-		const cached = raw ? this.decode<Value>(raw) : undefined;
+		const cached = raw ? this.decode<Value>(raw, ceilingMs) : undefined;
 		if (cached) {
 			logCacheOperation(namespace, "hit", startedAt);
 			return { ...cached, hit: true as const };
@@ -273,7 +304,7 @@ export class DistributedCache {
 			while (performance.now() < deadline) {
 				await Bun.sleep(Math.min(pollMs, Math.max(0, deadline - performance.now())));
 				pollMs = Math.min(500, pollMs * 2);
-				const filled = await this.read<Value>(userId, namespace, parameters);
+				const filled = await this.read<Value>(userId, namespace, parameters, { maxAgeMs: ceilingMs });
 				if (!this.available) break;
 				if (filled) {
 					logCacheOperation(namespace, "hit", startedAt);
@@ -300,7 +331,14 @@ export class DistributedCache {
 			const createdAt = this.now();
 			const value = await measureOperation("loader", load);
 			const encoded = JSON.stringify(value);
-			const entry = { createdAt, etag: `"${hash(encoded)}"`, value };
+			const validityMs = Math.min(ceilingMs, freshness.freshnessFor?.(value) ?? ceilingMs);
+			const entry: CacheEntry<Value> = {
+				createdAt,
+				etag: `"${hash(encoded)}"`,
+				// Omitted for the default so existing entries and keys keep their exact shape.
+				...(validityMs !== CACHE_MAX_AGE_MS && validityMs > 0 ? { maxAgeMs: validityMs } : {}),
+				value,
+			};
 			if (leaseValid)
 				await this.safely(() => this.cache.setRegistered(key, JSON.stringify(entry), guards));
 			return entry;

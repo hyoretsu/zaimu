@@ -3,7 +3,7 @@ import { namespacesForEvent } from "~/shared/application/cache-invalidation";
 import { createEventEnvelope } from "~/shared/application/events";
 import type { CacheGuard, CachePort } from "~/shared/application/ports";
 import { cacheKey } from "../service-namespace";
-import { CACHE_MAX_AGE_MS, DistributedCache } from "./DistributedCache";
+import { CACHE_MAX_AGE_MS, DistributedCache, eventBoundedMaxAgeMs } from "./DistributedCache";
 import { RedisUnavailableError } from "./RedisBudget";
 
 class MemoryCache implements CachePort {
@@ -432,4 +432,82 @@ test("slow reconstruction does not extend freshness beyond source read start", a
 	});
 	expect(await cache.read("owner", "dashboard", {})).toBeUndefined();
 	expect((await cache.remember("owner", "dashboard", {}, async () => 2)).value).toBe(2);
+});
+
+describe("event-bounded validity", () => {
+	const day = 24 * 60 * 60 * 1000;
+	const never = async (): Promise<number> => {
+		throw new Error("unexpected reload");
+	};
+
+	test("a per-call ceiling keeps entries readable past the default age until the safety deadline", async () => {
+		const storage = new MemoryCache();
+		let now = 1_000;
+		const cache = new DistributedCache(storage, () => now);
+		const options = { maxAgeMs: eventBoundedMaxAgeMs() };
+		await cache.remember("owner", "dashboard", {}, async () => 1, options);
+		now += 10 * CACHE_MAX_AGE_MS;
+		const hit = await cache.remember("owner", "dashboard", {}, never, options);
+		expect([hit.hit, hit.value]).toEqual([true, 1]);
+		now += day - 10 * CACHE_MAX_AGE_MS - 1;
+		expect((await cache.remember("owner", "dashboard", {}, never, options)).hit).toBeTrue();
+		now += 1;
+		expect(await cache.read("owner", "dashboard", {}, options)).toBeUndefined();
+		expect((await cache.remember("owner", "dashboard", {}, async () => 2, options)).hit).toBeFalse();
+	});
+
+	test("callers without the option keep the 60 s default even for an entry written with a longer one", async () => {
+		const storage = new MemoryCache();
+		let now = 1_000;
+		const cache = new DistributedCache(storage, () => now);
+		await cache.remember("owner", "dashboard", {}, async () => 1, { maxAgeMs: day });
+		now += CACHE_MAX_AGE_MS;
+		expect(await cache.read("owner", "dashboard", {})).toBeUndefined();
+		expect((await cache.remember("owner", "dashboard", {}, async () => 2)).hit).toBeFalse();
+		// Plain callers write the original entry shape, without a validity field.
+		const raw = await storage.get(await cache.key("owner", "dashboard", {}));
+		expect(JSON.parse(raw!)).not.toHaveProperty("maxAgeMs");
+	});
+
+	test("freshnessFor narrows a degraded result back to the default age", async () => {
+		const storage = new MemoryCache();
+		let now = 1_000;
+		const cache = new DistributedCache(storage, () => now);
+		const options = {
+			freshnessFor: (value: number) => (value === 0 ? CACHE_MAX_AGE_MS : day),
+			maxAgeMs: day,
+		};
+		await cache.remember("owner", "dashboard", { id: "degraded" }, async () => 0, options);
+		await cache.remember("owner", "dashboard", { id: "settled" }, async () => 1, options);
+		now += CACHE_MAX_AGE_MS;
+		expect(await cache.read("owner", "dashboard", { id: "degraded" }, options)).toBeUndefined();
+		expect((await cache.read<number>("owner", "dashboard", { id: "settled" }, options))?.value).toBe(1);
+	});
+
+	test("an invalidation still retires a long-lived entry", async () => {
+		const storage = new MemoryCache();
+		let now = 1_000;
+		const cache = new DistributedCache(storage, () => now);
+		const options = { maxAgeMs: day };
+		await cache.remember("owner", "dashboard", {}, async () => 1, options);
+		now += 5 * CACHE_MAX_AGE_MS;
+		await cache.finishWrite("owner", ["dashboard"], await cache.beginWrite("owner", ["dashboard"]));
+		expect(await cache.read("owner", "dashboard", {}, options)).toBeUndefined();
+		expect((await cache.remember("owner", "dashboard", {}, async () => 2, options)).value).toBe(2);
+	});
+
+	test("the safety deadline is configurable and ignores invalid values", () => {
+		const previous = process.env.CACHE_EVENT_BOUNDED_MAX_AGE_MS;
+		try {
+			process.env.CACHE_EVENT_BOUNDED_MAX_AGE_MS = "3600000";
+			expect(eventBoundedMaxAgeMs()).toBe(3_600_000);
+			for (const invalid of ["", "abc", "-5", "0"]) {
+				process.env.CACHE_EVENT_BOUNDED_MAX_AGE_MS = invalid;
+				expect(eventBoundedMaxAgeMs()).toBe(day);
+			}
+		} finally {
+			if (previous === undefined) delete process.env.CACHE_EVENT_BOUNDED_MAX_AGE_MS;
+			else process.env.CACHE_EVENT_BOUNDED_MAX_AGE_MS = previous;
+		}
+	});
 });
