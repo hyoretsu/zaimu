@@ -3,11 +3,48 @@ import { unitsToDecimal } from "@zaimu/finance/asset-amount";
 import { type AssetQuote, createBrapiAssetQuoteProvider } from "@zaimu/finance/asset-quote-provider";
 import { currencyDigits, isCryptoAsset, normalizeCurrency } from "@zaimu/finance/money";
 import { withProviderSlot } from "~/modules/financial-history/application/provider-slots";
+import { appendGlobalCacheInvalidation } from "~/shared/infra/cache/global-invalidation";
 import { queryRaw } from "~/shared/infra/sql";
-import { createAssetQuoteService } from "../application/asset-quotes";
+import { type AssetQuoteStore, createAssetQuoteService } from "../application/asset-quotes";
 import { createCoinbaseAssetQuoteProvider } from "../application/coinbase-quotes";
 import { currencyRateDate } from "../application/currency-exchange";
 import { getCurrencyRate } from "./currency-exchange";
+
+/** Quotes within this many days of today can still move a cached dashboard; older backfills cannot. */
+const RECENT_QUOTE_DAYS = 2;
+
+export const assetQuoteStore: AssetQuoteStore = {
+	async find(date, assetCode, currency, provider) {
+		const [quote] = await queryRaw<AssetQuote & Record<string, unknown>>(
+			`SELECT "assetCode","quoteCurrency","price"::text AS price,to_char("date",'YYYY-MM-DD') AS date,to_char("sourceTime",'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "sourceTime" FROM "AssetQuoteSnapshot" WHERE "date"=$1::date AND "assetCode"=$2 AND "quoteCurrency"=$3 AND "provider"=$4`,
+			[date, assetCode, currency, provider],
+		);
+		return quote ?? null;
+	},
+	async save(quote, provider) {
+		const inserted = await queryRaw(
+			`INSERT INTO "AssetQuoteSnapshot" ("id","assetCode","quoteCurrency","date","price","sourceTime","provider","createdAt") VALUES ($1,$2,$3,$4::date,$5::numeric,$6::timestamp,$7,now()) ON CONFLICT ("assetCode","quoteCurrency","date","provider") DO NOTHING RETURNING "id"`,
+			[
+				crypto.randomUUID(),
+				quote.assetCode,
+				quote.quoteCurrency,
+				quote.date,
+				quote.price,
+				quote.sourceTime,
+				provider,
+			],
+		);
+		const stored = await this.find(quote.date, quote.assetCode, quote.quoteCurrency, provider);
+		if (!stored) throw new Error("Não foi possível armazenar cotação do ativo.");
+		// Dashboards cached without this quote (conversion unavailable, or an older quote) go stale for
+		// every holder of the asset, which a request cannot enumerate: retire the cache. Historical
+		// backfills never change a stored result, so they do not.
+		const recentFrom = new Date(Date.now() - RECENT_QUOTE_DAYS * 86_400_000).toISOString().slice(0, 10);
+		if (inserted.length > 0 && quote.date >= recentFrom)
+			await appendGlobalCacheInvalidation(`asset-quote:${quote.assetCode}`);
+		return stored;
+	},
+};
 
 export const getAssetQuote = createAssetQuoteService({
 	async identity(assetCode) {
@@ -40,32 +77,7 @@ export const getAssetQuote = createAssetQuoteService({
 			},
 		};
 	},
-	store: {
-		async find(date, assetCode, currency, provider) {
-			const [quote] = await queryRaw<AssetQuote & Record<string, unknown>>(
-				`SELECT "assetCode","quoteCurrency","price"::text AS price,to_char("date",'YYYY-MM-DD') AS date,to_char("sourceTime",'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "sourceTime" FROM "AssetQuoteSnapshot" WHERE "date"=$1::date AND "assetCode"=$2 AND "quoteCurrency"=$3 AND "provider"=$4`,
-				[date, assetCode, currency, provider],
-			);
-			return quote ?? null;
-		},
-		async save(quote, provider) {
-			await queryRaw(
-				`INSERT INTO "AssetQuoteSnapshot" ("id","assetCode","quoteCurrency","date","price","sourceTime","provider","createdAt") VALUES ($1,$2,$3,$4::date,$5::numeric,$6::timestamp,$7,now()) ON CONFLICT ("assetCode","quoteCurrency","date","provider") DO NOTHING`,
-				[
-					crypto.randomUUID(),
-					quote.assetCode,
-					quote.quoteCurrency,
-					quote.date,
-					quote.price,
-					quote.sourceTime,
-					provider,
-				],
-			);
-			const stored = await this.find(quote.date, quote.assetCode, quote.quoteCurrency, provider);
-			if (!stored) throw new Error("Não foi possível armazenar cotação do ativo.");
-			return stored;
-		},
-	},
+	store: assetQuoteStore,
 });
 
 function fraction(value: string): { units: bigint; scale: bigint } {

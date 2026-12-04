@@ -40,3 +40,27 @@ test("invalidates every user affected by a shared debt event", async () => {
 		eventType: "updated",
 	});
 });
+
+test("a global invalidation event retires the whole cache without touching per-user fences", async () => {
+	const finishWrite = mock(async () => {});
+	const invalidateAll = mock(async () => {});
+	const publish = mock(async () => {});
+	const consumer = new CacheInvalidationConsumer(
+		{ finishWrite, invalidateAll } as unknown as DistributedCache,
+		{ publish },
+	);
+	await consumer.handle(
+		createEventEnvelope({
+			aggregateId: "all",
+			aggregateType: "cache",
+			correlationId: "correlation",
+			eventType: "invalidate-all",
+			payload: { reason: "taxes" },
+			userIds: [],
+		}),
+	);
+	expect(invalidateAll).toHaveBeenCalledTimes(1);
+	expect(finishWrite).not.toHaveBeenCalled();
+	expect(publish).not.toHaveBeenCalled();
+	await consumer.flush();
+});

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { businessNow } from "@zaimu/finance/time-zone";
+import { appendGlobalCacheInvalidation } from "~/shared/infra/cache/global-invalidation";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import {
 	calendarSourceVersion,
@@ -112,6 +113,9 @@ export async function ensureCalendarCoverage(countryCode: string, year: number) 
 			`INSERT INTO "YieldCalendarCoverage" ("countryCode","year","status","source","sourceVersion","generatedAt","updatedAt") VALUES ($1,$2,$3,'DATE_HOLIDAYS',$4,NOW(),NOW()) ON CONFLICT ("countryCode","year") DO UPDATE SET "status"=EXCLUDED."status","source"=EXCLUDED."source","sourceVersion"=EXCLUDED."sourceVersion","generatedAt"=NOW(),"updatedAt"=NOW()`,
 			[countryCode, year, generated.status, calendarSourceVersion],
 		);
+		// Regenerating a stored year (new calendar source version, or an incomplete year completed) rewrites
+		// the holidays that every account of that country used in cached yields.
+		if (existing) await appendGlobalCacheInvalidation(`yield-calendar:${countryCode}:${year}`);
 		return generated.status;
 	});
 }

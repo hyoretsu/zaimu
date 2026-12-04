@@ -355,6 +355,15 @@ export class DistributedCache {
 				),
 			);
 	}
+	/**
+	 * Retires every entry of every user (the key and the store guard both carry `cache:epoch`).
+	 * For writes whose affected users cannot be enumerated; call it only after the write is
+	 * committed, otherwise a reader that starts in between would cache the old data under the new epoch.
+	 * A failed increment marks the cache stale-risky, so the next successful call increments again.
+	 */
+	async invalidateAll() {
+		await this.safely(() => this.cache.increment(cacheKey("cache:epoch")), true);
+	}
 	private fencePairs(userId: string | readonly string[], namespaces: readonly CacheNamespace[]) {
 		const users = typeof userId === "string" ? [userId] : [...new Set(userId)];
 		return users.flatMap(owner =>

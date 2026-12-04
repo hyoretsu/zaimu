@@ -177,6 +177,9 @@ export const cacheInvalidationMatrix: Record<string, NamespaceResolver> = {
 		"imports:pending",
 		...detail("imports:detail")(event),
 	],
+	// Country, time zone and invoice timing move "today", statement cycles and holiday calendars of every
+	// namespace the user reads, so they retire all of them (the dashboard included).
+	userPreference: () => syncCacheNamespaces,
 };
 
 export const namespacesForEvent = (event: EventEnvelope) => {
@@ -190,3 +193,57 @@ export const namespacesForEvent = (event: EventEnvelope) => {
 		]),
 	];
 };
+
+export type GlobalCacheWriteScope = "admin" | "always";
+interface GlobalCacheWrite {
+	methods?: readonly string[];
+	pattern: RegExp;
+	reason: string;
+	/** `always`: any successful call changes shared data. `admin`: only when the caller is an administrator. */
+	scope: GlobalCacheWriteScope;
+}
+
+/**
+ * Writes whose effect is not scoped to the caller: a shared catalog (holiday calendars, tax tables,
+ * institution rules) that feeds the cached view of an arbitrary set of users. The affected users cannot
+ * be listed from the request, so a successful call retires every cached entry through `cache:epoch`.
+ */
+export const globalCacheWrites: readonly GlobalCacheWrite[] = [
+	{
+		pattern: /^\/admin\/yield-calendar(?:\/|$)/,
+		reason: "yield-calendar",
+		scope: "always",
+	},
+	{ pattern: /^\/admin\/taxes(?:\/|$)/, reason: "taxes", scope: "always" },
+	{
+		// Resetting failed units changes the collection progress that the dashboard shows to every holder.
+		methods: ["POST"],
+		pattern: /^\/financial-history\/(?:collections\/[^/]+\/retry|admin\/coverage\/complete)\/?$/,
+		reason: "currency-history",
+		scope: "always",
+	},
+	{
+		pattern: /^\/financial-institutions\/review(?:\/|$)/,
+		reason: "institution-catalog",
+		scope: "always",
+	},
+	{
+		methods: ["PATCH"],
+		pattern: /^\/financial-institutions\/[^/]+\/?$/,
+		reason: "institution-catalog",
+		scope: "always",
+	},
+	{
+		// An administrator's proposal is approved in the same call and changes the global catalog.
+		methods: ["POST"],
+		pattern:
+			/^\/financial-institutions(?:\/?$|\/[^/]+\/(?:update-proposal|merge-proposal|card-rules-proposal|profiles|policies)\/?$)/,
+		reason: "institution-catalog",
+		scope: "admin",
+	},
+];
+
+export const globalCacheWriteFor = (method: string, pathname: string) =>
+	globalCacheWrites.find(
+		entry => (!entry.methods || entry.methods.includes(method)) && entry.pattern.test(pathname),
+	);

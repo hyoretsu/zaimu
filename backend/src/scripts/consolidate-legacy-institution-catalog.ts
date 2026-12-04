@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { consolidateLegacyInstitution } from "~/modules/accounts/application/consolidate-legacy-institution";
+import { appendGlobalCacheInvalidation } from "~/shared/infra/cache/global-invalidation";
 import { closeDatabase, withRawTransaction } from "~/shared/infra/sql";
 
 // Review the dry-run JSON before passing --apply. Never imports a server or starts consumers.
@@ -93,8 +94,15 @@ try {
 			`SELECT a."id" FROM "FinancialAccount" a JOIN "FinancialInstitution" i ON i."id"=a."institutionId" WHERE i."status"='LEGACY_PRIVATE' AND i."userId" IS NULL`,
 		);
 		if (remaining.length) throw new Error("Archived identities still have accounts; rolling back");
+		// Accounts of arbitrary users change institution: the worker (outbox) retires every cached view after the commit.
+		await appendGlobalCacheInvalidation("legacy-institution-consolidation");
 		console.log(
-			JSON.stringify({ backupPath, financialDataUnchanged: true, legacyPoliciesUnchanged: true, results }),
+			JSON.stringify({
+				backupPath,
+				financialDataUnchanged: true,
+				legacyPoliciesUnchanged: true,
+				results,
+			}),
 		);
 	});
 	console.log(apply ? "Committed institution consolidation" : "Dry run only; no data changed");

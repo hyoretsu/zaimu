@@ -6,6 +6,7 @@ import {
 	recurrenceToday,
 	type StoredRecurrence,
 } from "~/modules/recurring/application/recurrences";
+import { shareAffectedUserIds } from "~/modules/sharing/application/data-shares";
 import { createEventEnvelope } from "~/shared/application/events";
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { closeDatabase, queryRaw, withRawTransaction } from "~/shared/infra/sql";
@@ -47,7 +48,10 @@ async function main() {
 		const [integrity] = await queryRaw<{ definition: string }>(
 			`SELECT pg_get_functiondef(oid) AS "definition" FROM pg_proc WHERE oid=to_regprocedure('public.enforce_credit_purchase_integrity()')`,
 		);
-		if (!integrity || /"Subscription"|subscriptionId|subscriptionOccurrenceDate/.test(integrity.definition))
+		if (
+			!integrity ||
+			/"Subscription"|subscriptionId|subscriptionOccurrenceDate/.test(integrity.definition)
+		)
 			throw new Error(
 				"Validação de compras ausente ou com referências antigas. Execute bun run schedule:repair-integrity --apply antes do reparo. Se a função estiver ausente, restaure as constraints do livro de crédito. Nenhuma recorrência foi gravada nesta execução.",
 			);
@@ -85,7 +89,11 @@ async function main() {
 				console.log(`${recurrence.id} | ${recurrence.name} | ignorada: configuração incompleta`);
 				return 0;
 			}
-			const identities = resolveOccupiedRecurrenceDates(recurrence, await occupiedDates(recurrence), options);
+			const identities = resolveOccupiedRecurrenceDates(
+				recurrence,
+				await occupiedDates(recurrence),
+				options,
+			);
 			if (identities.unresolved.length > 0) {
 				blocked++;
 				console.error(
@@ -113,7 +121,8 @@ async function main() {
 						correlationId: crypto.randomUUID(),
 						eventType: "materialized",
 						payload: { created, from: options.from, through: options.through },
-						userIds: [recurrence.userId],
+						// Recipients of the owner's shares read these occurrences through their own cache keys.
+						userIds: [recurrence.userId, ...(await shareAffectedUserIds(recurrence.userId))],
 					}),
 				);
 			return created;

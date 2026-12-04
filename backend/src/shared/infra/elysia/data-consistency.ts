@@ -1,10 +1,15 @@
 import Elysia from "elysia";
 import { requireUserId } from "~/modules/auth";
 import { shareAffectedUserIds } from "~/modules/sharing/application/data-shares";
-import { namespacesForEvent, paymentCardNamespaces } from "~/shared/application/cache-invalidation";
+import {
+	globalCacheWriteFor,
+	namespacesForEvent,
+	paymentCardNamespaces,
+} from "~/shared/application/cache-invalidation";
 import { createEventEnvelope } from "~/shared/application/events";
 import type { CacheNamespace } from "~/shared/infra/cache";
 import { distributedCache } from "~/shared/infra/cache";
+import { appendGlobalCacheInvalidation } from "~/shared/infra/cache/global-invalidation";
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { queryRaw } from "~/shared/infra/sql";
 import { afterMutationCommit, runMutationRequest } from "./mutation-transaction";
@@ -45,6 +50,23 @@ async function creditAffectedUserIds(userId: string) {
 	return rows.map(row => row.userId);
 }
 
+async function isAdminUser(userId: string) {
+	const [user] = await queryRaw<{ role: string | null }>('SELECT "role" FROM "user" WHERE "id"=$1', [
+		userId,
+	]);
+	return user?.role === "ADMIN";
+}
+
+/** Prefixes whose writes can create or change a debt event that a connected counterpart also sees. */
+const debtCounterpartPrefixes = [
+	"/credit-cards",
+	"/credit-card-imports",
+	"/loans",
+	"/recurring",
+	"/sync",
+	"/transactions",
+];
+
 /** POST endpoints that only compute a preview: they must neither fence nor invalidate caches. */
 const readOnlyWrites = [/^\/loans\/[^/]+\/simulate\/?$/];
 
@@ -75,6 +97,7 @@ const aggregateForPath = (pathname: string) => {
 			{
 				"account-transfers": "accountTransfer",
 				"balance-adjustments": "financialAccount",
+				"country-preferences": "userPreference",
 				"credit-card-imports": "creditCardImport",
 				"credit-cards": "creditCard",
 				"currency-preferences": "currencyPreference",
@@ -83,6 +106,7 @@ const aggregateForPath = (pathname: string) => {
 				"financial-account-yields": "financialAccount",
 				"financial-accounts": "financialAccount",
 				"financial-institutions": "financialAccount",
+				"invoice-payment-preferences": "userPreference",
 				loans: "loan",
 				"monthly-budgets": "monthlyBudget",
 				recurring: "schedule",
@@ -91,6 +115,7 @@ const aggregateForPath = (pathname: string) => {
 				stores: "store",
 				subscriptions: "schedule",
 				sync: "sync",
+				"time-zone-preferences": "userPreference",
 				"transaction-imports": "transactionImport",
 				transactions: "transaction",
 			} as Record<string, string>
@@ -110,7 +135,8 @@ export const DataConsistencyPlugin = new Elysia({ name: "DataConsistencyPlugin" 
 		if (
 			["GET", "HEAD", "OPTIONS"].includes(request.method) ||
 			new URL(request.url).pathname === "/batch" ||
-			writeNamespaces(new URL(request.url).pathname).length === 0
+			(writeNamespaces(new URL(request.url).pathname).length === 0 &&
+				!globalCacheWriteFor(request.method, new URL(request.url).pathname))
 		)
 			return handle();
 		return runMutationRequest(handle);
@@ -118,9 +144,10 @@ export const DataConsistencyPlugin = new Elysia({ name: "DataConsistencyPlugin" 
 	.derive(async ({ request, body }) => {
 		const pathname = new URL(request.url).pathname;
 		if (pathname === "/batch" || ["GET", "HEAD", "OPTIONS"].includes(request.method))
-			return { cacheWriteFence: null };
+			return { cacheGlobalWrite: undefined, cacheWriteFence: null };
 		const namespaces = writeNamespaces(pathname);
-		if (namespaces.length === 0) return { cacheWriteFence: null };
+		const cacheGlobalWrite = globalCacheWriteFor(request.method, pathname);
+		if (namespaces.length === 0) return { cacheGlobalWrite, cacheWriteFence: null };
 		const userId = await requireUserId(request);
 		const paymentCreditCardIds: string[] = [];
 		if (pathname.startsWith("/transactions")) {
@@ -153,10 +180,7 @@ export const DataConsistencyPlugin = new Elysia({ name: "DataConsistencyPlugin" 
 			? transferUsers.flatMap(row => [row.senderId, row.recipientId])
 			: pathname.startsWith("/debts")
 				? await debtAffectedUserIds(debtResourceId(pathname))
-				: pathname.startsWith("/credit-cards") ||
-					  pathname.startsWith("/credit-card-imports") ||
-					  pathname.startsWith("/transactions") ||
-					  pathname.startsWith("/sync")
+				: debtCounterpartPrefixes.some(prefix => pathname.startsWith(prefix))
 					? await creditAffectedUserIds(userId)
 					: [];
 		const shareUsers = pathname.startsWith("/shares")
@@ -178,6 +202,7 @@ export const DataConsistencyPlugin = new Elysia({ name: "DataConsistencyPlugin" 
 		);
 		const fenceTokens = Object.fromEntries(userIds.map((id, index) => [id, tokens[index]]));
 		return {
+			cacheGlobalWrite,
 			cacheWriteFence: {
 				fenceTokens,
 				namespaces: [...new Set(namespaces)],
@@ -188,8 +213,17 @@ export const DataConsistencyPlugin = new Elysia({ name: "DataConsistencyPlugin" 
 			},
 		};
 	})
-	.onAfterHandle(async ({ cacheWriteFence, request, response, set }) => {
-		if (!cacheWriteFence || Number(set.status ?? 200) >= 400) return;
+	.onAfterHandle(async ({ cacheGlobalWrite, cacheWriteFence, request, response, set }) => {
+		if (Number(set.status ?? 200) >= 400) return;
+		if (
+			cacheGlobalWrite &&
+			(cacheGlobalWrite.scope === "always" || (await isAdminUser(await requireUserId(request))))
+		) {
+			// Durable (outbox, same transaction) and immediate (after commit, so the next read sees the new data).
+			await appendGlobalCacheInvalidation(cacheGlobalWrite.reason);
+			afterMutationCommit(() => distributedCache.invalidateAll());
+		}
+		if (!cacheWriteFence) return;
 		const aggregate = aggregateForPath(cacheWriteFence.pathname);
 		const responseId =
 			response && typeof response === "object" && "id" in response && typeof response.id === "string"

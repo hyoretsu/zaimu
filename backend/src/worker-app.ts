@@ -14,15 +14,16 @@ import {
 	handleReferenceRateFetchCommand,
 } from "./modules/reference-rates/application/reference-rate-jobs";
 import { handleImportFile, recoverImportFiles } from "./modules/transaction-imports/application/jobs";
-import { namespacesForEvent } from "./shared/application/cache-invalidation";
 import type { EventEnvelope } from "./shared/application/events";
 import { publishScheduleMaterialization } from "./shared/application/schedule-materialization-command";
 import { handleScopedScheduleMaterialization } from "./shared/application/scoped-schedule-materialization";
 import { RabbitMqBroker } from "./shared/infra/broker";
 import { CacheInvalidationConsumer, DistributedCache, RedisCache } from "./shared/infra/cache";
-import { withWorkerCacheFence, withWorkerCacheWrite } from "./shared/infra/cache/worker-cache-write";
+import {
+	runAccountYieldRecalculation,
+	runReferenceRateWrite,
+} from "./shared/infra/cache/worker-cache-commands";
 import { OutboxPublisher } from "./shared/infra/outbox";
-import { queryRaw } from "./shared/infra/sql";
 
 const broker = new RabbitMqBroker();
 const publisher = new OutboxPublisher(broker);
@@ -32,6 +33,7 @@ let scheduleTimer: ReturnType<typeof setInterval> | undefined;
 
 const shutdown = async () => {
 	publisher.stop();
+	await cacheInvalidation.flush().catch(() => {});
 	if (scheduleTimer) clearInterval(scheduleTimer);
 	await broker.close();
 	await shutdownTelemetry();
@@ -45,33 +47,14 @@ await broker.consume("cache-invalidation", event => cacheInvalidation.handle(eve
 await broker.consume("bank-sync-sync", handleBankSyncSync);
 await broker.consume("bank-sync-signal", handleBankSyncSignal);
 await broker.consume("import-file", event => handleImportFile(event as EventEnvelope<{ jobId: string }>));
-async function writeCommand(event: EventEnvelope, operation: () => Promise<unknown>, aggregateType: string) {
-	const rows = await queryRaw<{ userId: string }>(
-		`SELECT DISTINCT "userId" FROM "FinancialAccount" WHERE "type" <> 'CREDIT_CARD'`,
-	);
-	const namespaces = namespacesForEvent({ ...event, aggregateType });
-	await withWorkerCacheFence(
-		rows.map(row => row.userId),
-		[...new Set(namespaces)],
-		operation,
-	);
-}
 await broker.consume("currency-rate-history-fetch", handleCurrencyHistoryCommand);
 await broker.consume("schedule-materialization", handleScopedScheduleMaterialization);
 await broker.consume("reference-rate-fetch", event =>
-	writeCommand(event, () => handleReferenceRateFetchCommand(event), "referenceRate"),
+	runReferenceRateWrite(event, () => handleReferenceRateFetchCommand(event)),
 );
-await broker.consume("account-yield-recalculation", async event => {
-	const accountId = (event.payload as { financialAccountId?: string }).financialAccountId;
-	const rows = await queryRaw<{ userId: string }>('SELECT "userId" FROM "FinancialAccount" WHERE "id"=$1', [
-		accountId,
-	]);
-	await withWorkerCacheWrite(
-		rows.map(row => row.userId),
-		namespacesForEvent({ ...event, aggregateType: "financialAccount" }),
-		() => handleAccountYieldRecalculationCommand(event),
-	);
-});
+await broker.consume("account-yield-recalculation", event =>
+	runAccountYieldRecalculation(event, () => handleAccountYieldRecalculationCommand(event)),
+);
 await publishScheduleMaterialization(broker);
 await ensureReferenceRateBootstrapJobs();
 await enqueueDailyReferenceRateFetches();

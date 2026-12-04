@@ -294,6 +294,28 @@ open clients through `GET /realtime/stream` (SSE, cookie-authenticated, hidden f
 `CacheInvalidationConsumer` publishes each domain event on a per-user Redis channel once the server cache is
 fresh, and the frontend (`lib/realtime.ts`) refetches the matching cache operations. A new asynchronous side
 effect needs its aggregate mapped in `lib/realtime-operations.ts`.
+
+Every write that changes what the dashboard shows must retire the `dashboard` namespace of every user who reads
+it, otherwise the cached entry outlives the data. Pick the mechanism by who is affected:
+
+- Routes of a user's own data: map the route root in `aggregateForPath` (`data-consistency.ts`) and list the
+  namespaces in `cacheInvalidationMatrix` (`dashboard` included). The plugin fences the caller, the debt counterparts
+  and the share users before the write and invalidates them after commit. Personal calendar preferences (country,
+  time zone, invoice timing) use `userPreference`, which retires every namespace.
+- Global catalogs (holiday calendars, tax tables, institution rules, history collections): add the route to
+  `globalCacheWrites`; a successful call appends a durable `cache`/`invalidate-all` outbox event and bumps
+  `cache:epoch` after commit, so every entry of every user dies.
+- Exchange and quote snapshots, and units of a currency history collection: `appendGlobalCacheInvalidation` inside
+  the transaction that inserts the row. `CacheInvalidationConsumer` retires the epoch at most once per 5 s window
+  with a guaranteed trailing run, so a backfill burst costs one flush per window.
+- Worker jobs: wrap them in `withWorkerCacheWrite`/`withWorkerCacheFence` with `withShareRecipients(owners)` so the
+  invalidation runs when the job finishes, also for the recipients of the owner's shares.
+- Scripts and manual SQL outside the API: call `invalidateUserCaches(userIds)` / `invalidateAllCaches()`
+  (`shared/infra/cache/global-invalidation.ts`) after the commit, or run `bun run cache:invalidate --user <id>` /
+  `--all` in `backend/` with the `REDIS_URL` of the affected environment.
+
+`dashboard-invalidation-contract.integration.test.ts` walks every mutating route registered in `server.ts` and fails
+when one neither invalidates `dashboard`, retires everything, nor appears in its explicit, justified exception list.
 Import batches are the exception: after each file the worker publishes `importBatch` (with the `batchId` as `aggregateId`) straight to the user channel, and `waitForImportBatch` re-reads the batch on that push and after every stream reconnect, keeping only a 20 s poll as a safety net.
 
 ## Assets and quotes

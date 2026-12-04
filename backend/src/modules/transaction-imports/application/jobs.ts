@@ -2,6 +2,7 @@ import { requireEditableOwner } from "~/modules/auth/ownership";
 import { createUploadedCreditCardImport } from "~/modules/credit-card-imports/application/upload";
 import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
+import { withShareRecipients } from "~/shared/infra/cache/worker-cache-commands";
 import { withWorkerCacheFence } from "~/shared/infra/cache/worker-cache-write";
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { userEventBus } from "~/shared/infra/realtime";
@@ -162,7 +163,7 @@ export async function handleImportFile(event: EventEnvelope<{ jobId: string }>) 
 				: job.userId;
 		const file = new File([Buffer.from(job.fileBytes, "base64")], job.fileName, { type: job.fileType });
 		await withWorkerCacheFence(
-			[...new Set([job.userId, cardOwnerId])],
+			await withShareRecipients([...new Set([job.userId, cardOwnerId])]),
 			[
 				"imports:pending",
 				"imports:detail",

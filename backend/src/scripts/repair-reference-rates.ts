@@ -5,6 +5,7 @@ import { fetchBcbReferenceRates } from "~/modules/reference-rates/domain/bcb-ref
 import { referenceRateBootstrapIntervals } from "~/modules/reference-rates/domain/reference-rate-window";
 import { namespacesForEvent } from "~/shared/application/cache-invalidation";
 import { createEventEnvelope } from "~/shared/application/events";
+import { withShareRecipients } from "~/shared/infra/cache/worker-cache-commands";
 import { withWorkerCacheWrite } from "~/shared/infra/cache/worker-cache-write";
 import { brokerQueue } from "~/shared/infra/service-namespace";
 import { closeDatabase, queryRaw } from "~/shared/infra/sql";
@@ -106,7 +107,7 @@ async function main() {
 					`SELECT DISTINCT "userId" FROM "FinancialAccount" WHERE "type" <> 'CREDIT_CARD'`,
 				);
 				await withWorkerCacheWrite(
-					owners.map(row => row.userId),
+					await withShareRecipients(owners.map(row => row.userId)),
 					namespacesForEvent(event),
 					() =>
 						handleReferenceRateFetchCommand(event, async () => rates, { preserveExisting: true }),

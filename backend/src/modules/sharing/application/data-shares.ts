@@ -276,3 +276,13 @@ export async function shareAffectedUserIds(userId: string) {
 	);
 	return rows.map(row => row.userId).filter(id => id !== userId);
 }
+
+/** Recipients whose cached views include data written by any of `ownerIds` (accepted shares only). */
+export async function shareRecipientIds(ownerIds: readonly string[]) {
+	if (ownerIds.length === 0) return [];
+	const rows = await queryRaw<{ userId: string }>(
+		`SELECT DISTINCT "recipientId" AS "userId" FROM "DataShare" WHERE "status"='ACCEPTED' AND "ownerId"=ANY($1::varchar[])`,
+		[[...new Set(ownerIds)]],
+	);
+	return rows.map(row => row.userId);
+}

@@ -5,6 +5,7 @@ import {
 	readCreditBook,
 	saveCreditBook,
 } from "~/modules/creditCards/application/normalized-credit-book";
+import { shareAffectedUserIds } from "~/modules/sharing/application/data-shares";
 import { closeDatabase, withRawTransaction } from "~/shared/infra/sql";
 
 const args = process.argv.slice(2);
@@ -16,7 +17,9 @@ function consolidate(book: CreditBook) {
 	const removed: string[] = [];
 	for (const group of Object.values(Object.groupBy(book.statements, statement => statement.dueDate))) {
 		if (!group || group.length < 2) continue;
-		const [target, ...duplicates] = group.toSorted((a, b) => a.statementDate.localeCompare(b.statementDate));
+		const [target, ...duplicates] = group.toSorted((a, b) =>
+			a.statementDate.localeCompare(b.statementDate),
+		);
 		if (!target) continue;
 		for (const source of duplicates) {
 			target.isFullySynced ||= source.isFullySynced;
@@ -24,7 +27,8 @@ function consolidate(book: CreditBook) {
 				if (installment.statementId === source.id) installment.statementId = target.id;
 			for (const refund of book.refunds)
 				if (refund.creditStatementId === source.id) refund.creditStatementId = target.id;
-			for (const charge of book.charges) if (charge.statementId === source.id) charge.statementId = target.id;
+			for (const charge of book.charges)
+				if (charge.statementId === source.id) charge.statementId = target.id;
 			for (const purchase of book.purchases) {
 				for (const dates of purchase.installmentStatementDates ?? []) {
 					if (dates?.statementDate === source.statementDate && dates.dueDate === source.dueDate)
@@ -75,7 +79,9 @@ try {
 			"dashboard",
 			"transactions:list",
 		] as const;
-		const token = await distributedCache.beginWrite(userId, namespaces);
+		// Recipients of the owner's shares read this card through their own cache keys.
+		const affected = [userId, ...(await shareAffectedUserIds(userId))];
+		const token = await distributedCache.beginWrite(affected, namespaces);
 		try {
 			await withRawTransaction(async query => {
 				const book = await loadCreditBook(query, userId, cardId, true);
@@ -91,10 +97,11 @@ try {
 				]);
 			});
 		} finally {
-			await distributedCache.finishWrite(userId, namespaces, token);
+			await distributedCache.finishWrite(affected, namespaces, token);
 		}
 		const saved = await readCreditBook(userId, cardId);
-		if (consolidate(structuredClone(saved)).length) throw new Error("Duplicate cycles remain after repair.");
+		if (consolidate(structuredClone(saved)).length)
+			throw new Error("Duplicate cycles remain after repair.");
 		if (
 			saved.installments.length !== before.installments.length ||
 			saved.purchases.length !== before.purchases.length ||

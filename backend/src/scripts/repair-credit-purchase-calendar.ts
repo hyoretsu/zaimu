@@ -5,6 +5,7 @@ import {
 	updateBookPurchaseDate,
 } from "@zaimu/finance/credit-book";
 import { mutateCreditBook, readCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
+import { shareAffectedUserIds } from "~/modules/sharing/application/data-shares";
 import { closeDatabase, queryRaw } from "~/shared/infra/sql";
 
 const args = process.argv.slice(2);
@@ -49,11 +50,15 @@ try {
 	const preview = structuredClone(original);
 	const purchase = bookPurchase(preview, row.id);
 	if (purchase.installmentImportedNumbers?.length)
-		throw new Error("Compra possui parcelas importadas; calendário exige revisão explícita antes do reparo.");
+		throw new Error(
+			"Compra possui parcelas importadas; calendário exige revisão explícita antes do reparo.",
+		);
 	updateBookPurchaseDate(preview, purchase.id, purchase.purchaseDate);
 	const after = calendar(preview, purchase.id);
 	if (new Set(after.map(item => item.dueDate.slice(0, 7))).size !== after.length)
-		throw new Error("Calendário reparado ainda possui parcelas no mesmo mês. Nenhuma alteração aplicada.");
+		throw new Error(
+			"Calendário reparado ainda possui parcelas no mesmo mês. Nenhuma alteração aplicada.",
+		);
 	console.log(
 		JSON.stringify(
 			{ after, before: calendar(original, row.id), card: row.cardName, purchaseId: row.id },
@@ -73,7 +78,9 @@ try {
 			"dashboard",
 			"transactions:list",
 		] as const;
-		const token = await distributedCache.beginWrite(row.userId, namespaces);
+		// Recipients of the owner's shares read this card through their own cache keys.
+		const affected = [row.userId, ...(await shareAffectedUserIds(row.userId))];
+		const token = await distributedCache.beginWrite(affected, namespaces);
 		try {
 			await mutateCreditBook(row.userId, row.creditCardId, book => {
 				const current = bookPurchase(book, row.id);
@@ -85,7 +92,7 @@ try {
 				updateBookPurchaseDate(book, current.id, current.purchaseDate);
 			});
 		} finally {
-			await distributedCache.finishWrite(row.userId, namespaces, token);
+			await distributedCache.finishWrite(affected, namespaces, token);
 		}
 		const saved = await readCreditBook(row.userId, row.creditCardId);
 		if (JSON.stringify(calendar(saved, row.id)) !== JSON.stringify(after))

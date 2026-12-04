@@ -3,6 +3,7 @@ import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage"
 import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
 import type { CacheNamespace } from "~/shared/infra/cache";
+import { withShareRecipients } from "~/shared/infra/cache/worker-cache-commands";
 import { withWorkerCacheWrite } from "~/shared/infra/cache/worker-cache-write";
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
@@ -195,7 +196,8 @@ async function processBinding(input: {
 				`SELECT CASE WHEN "requesterId"=$1 THEN "recipientId" ELSE "requesterId" END AS "userId" FROM "DebtConnection" WHERE "status" IN ('PENDING','ACCEPTED') AND ("requesterId"=$1 OR "recipientId"=$1)`,
 				[userId],
 			);
-			await withWorkerCacheWrite([userId, ...debtUsers.map(u => u.userId)], namespaces, async () => {
+			const affected = await withShareRecipients([userId, ...debtUsers.map(u => u.userId)]);
+			await withWorkerCacheWrite(affected, namespaces, async () => {
 				await queryRaw('SELECT "userId" FROM "BankSyncConfig" WHERE "userId"=$1 FOR UPDATE', [
 					userId,
 				]);

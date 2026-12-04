@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { globalCacheWriteFor } from "~/shared/application/cache-invalidation";
 import { debtResourceId, writeNamespaces } from "./data-consistency";
 
 describe("writeNamespaces", () => {
@@ -73,6 +74,27 @@ describe("writeNamespaces", () => {
 
 	test("ignores domains without declared cache dependencies", () => {
 		expect(writeNamespaces("/auth/sign-in")).toEqual([]);
+	});
+
+	test("personal calendar preferences retire every namespace the user reads", () => {
+		for (const path of [
+			"/country-preferences",
+			"/time-zone-preferences",
+			"/invoice-payment-preferences",
+		]) {
+			expect(writeNamespaces(path)).toContain("dashboard");
+			expect(writeNamespaces(path)).toContain("accounts:yields");
+		}
+	});
+
+	test("global catalogs are classified as global writes, not as a user's namespaces", () => {
+		for (const [method, path] of [
+			["POST", "/admin/yield-calendar/countries/BR/holidays"],
+			["PUT", "/admin/taxes/tax-1"],
+			["POST", "/financial-history/collections/c1/retry"],
+		] as const)
+			expect(globalCacheWriteFor(method, path)?.scope).toBe("always");
+		expect(globalCacheWriteFor("PATCH", "/transactions/t1")).toBeUndefined();
 	});
 });
 
