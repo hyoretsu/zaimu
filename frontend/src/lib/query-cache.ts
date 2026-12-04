@@ -191,6 +191,15 @@ export const cacheOperationDomains = {
 		"debts",
 		"accountYields",
 	],
+	transactionImport: [
+		"transactionImports",
+		"balanceAdjustments",
+		"budgets",
+		"transactions",
+		"accounts",
+		"dashboard",
+		"accountYields",
+	],
 	yield: ["balanceAdjustments", "accountYields", "accounts", "dashboard", "transactions"],
 } as const satisfies Record<string, readonly CacheDomain[]>;
 

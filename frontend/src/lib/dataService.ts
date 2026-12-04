@@ -4137,6 +4137,7 @@ export const dataService = {
 			files: File[];
 			financialAccountId: string;
 			provider: TransactionImport["provider"];
+			onAccepted?: (batchId: string, fileNames: string[]) => void;
 			onProgress?: (progress: ImportProgress) => void;
 		}) {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar arquivos.");
@@ -4151,15 +4152,13 @@ export const dataService = {
 							provider: data.provider as Exclude<typeof data.provider, "BANK_SYNC">,
 						},
 					}).then(result => result.data),
-				batchId =>
-					waitForImportBatch(
+				batchId => {
+					data.onAccepted?.(
 						batchId,
-						() =>
-							getTransactionImportsBatchByBatchId({ path: { batchId } }).then(
-								result => result.data,
-							),
-						data.onProgress,
-					),
+						data.files.map(file => file.name),
+					);
+					return dataService.transactionImports.waitForBatch(batchId, data.onProgress);
+				},
 			);
 		},
 		async delete(id: string): Promise<void> {
@@ -4234,6 +4233,15 @@ export const dataService = {
 				},
 				path: { id: importId, itemId },
 			}).then(result => result.data);
+		},
+		/** Follows a batch the API already accepted (used to resume after the app restarted). */
+		waitForBatch(batchId: string, onProgress?: (progress: ImportProgress) => void) {
+			if (isGuestMode()) throw new Error("Conecte sua conta para importar arquivos.");
+			return waitForImportBatch(
+				batchId,
+				() => getTransactionImportsBatchByBatchId({ path: { batchId } }).then(result => result.data),
+				onProgress,
+			);
 		},
 	},
 

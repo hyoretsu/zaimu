@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuFileUp } from "react-icons/lu";
 import { useOwnerLabel } from "@/components/sharing";
@@ -21,6 +21,7 @@ import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { creditCardStatementPdfPasswordPlaceholder } from "@/lib/credit-card-imports";
 import { dataService } from "@/lib/dataService";
 import { institutionOption } from "@/lib/financial-institution";
+import { startImportJob } from "@/lib/import-jobs/start-import-job";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { statementLabel } from "@/lib/statement-label";
 import { showToast } from "@/stores";
@@ -55,8 +56,6 @@ export function ImportCreditCardStatementDialog({
 		queryKey: [...queryKeys.creditCardStatements.list(identity!, creditCardId), "import-target"],
 	});
 	const [files, setFiles] = useState<File[]>([]);
-	const [fileErrors, setFileErrors] = useState<ReadonlyMap<File, string>>(new Map());
-	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [password, setPassword] = useState("");
 	const [pickedInstitutionId, setInstitutionId] = useState("");
 	const accounts = useQuery({
@@ -90,13 +89,11 @@ export function ImportCreditCardStatementDialog({
 		setCreditCardId(defaultCardId ?? "");
 		setStatementId("new");
 		setFiles([]);
-		setFileErrors(new Map());
 		setPassword("");
 		setInstitutionId("");
 	}, [defaultCardId, open]);
-	const createImport = useMutation({
-		meta: { cacheOperations: ["statement"] },
-		mutationFn: () => {
+	const submit = () => {
+		try {
 			if (!provider) throw new Error("Selecione a instituição da fatura.");
 			if (!creditCardId) throw new Error("Selecione o cartão que receberá as compras.");
 			if (
@@ -107,62 +104,39 @@ export function ImportCreditCardStatementDialog({
 				throw new Error("Selecione um cartão da instituição da fatura.");
 			}
 			if (!files.length) throw new Error("Selecione uma fatura em PDF.");
-			return dataService.creditCardImports.createBatch({
-				creditCardId,
-				files,
-				onProgress: setProgress,
-				password: password || undefined,
-				provider,
-				statementId: statementId === "new" ? undefined : statementId,
-			});
-		},
-		onError: error => showToast(error.message, "negative"),
-		onSuccess: async result => {
-			const failures = result.results.filter(item => !item.success);
-			setFileErrors(
-				new Map(
-					failures.flatMap(item => {
-						const file = files[item.index];
-						return file && item.error ? [[file, item.error] as const] : [];
-					}),
-				),
-			);
-			setFiles(current =>
-				current.filter((file, index) =>
-					failures.some(item => item.index === index && item.fileName === file.name),
-				),
-			);
-			await queryClient.invalidateQueries({
-				queryKey: queryKeys.creditCardImports.pending(identity!),
-				refetchType: "active",
-			});
-			if (failures.length) {
-				showToast(
-					`${result.results.length - failures.length} arquivo(s) importado(s), ${failures.length} com erro. Veja o motivo em cada arquivo da lista.`,
-					"negative",
-				);
-				return;
-			}
-			onOpenChange(false);
-			// Only open the review automatically for a single file; with several, the user picks from the pending list.
-			const imported = result.results.find(item => item.importId);
-			if (result.results.length === 1 && imported?.importId) onImported(imported.importId);
-			showToast(
-				imported
-					? "Importação concluída. Revise cada arquivo antes de aprovar."
-					: "Arquivos sincronizados por completo.",
-				"positive",
-			);
-		},
-	});
+		} catch (error) {
+			showToast(error instanceof Error ? error.message : "Não foi possível importar.", "negative");
+			return;
+		}
+		const importFiles = files;
+		const importPassword = password || undefined;
+		const importStatementId = statementId === "new" ? undefined : statementId;
+		const { started } = startImportJob({
+			cacheOperations: ["statement"],
+			dedupeKey: `credit-card:${creditCardId}:${importFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`,
+			fileCount: importFiles.length,
+			kind: "credit-card",
+			label: importFiles.length === 1 ? `Fatura ${importFiles[0]!.name}` : "Importação de faturas",
+			// PDFs are read on this device, so the app must stay open until the job ends.
+			needsDevice: true,
+			onReview: onImported,
+			queryClient,
+			run: ({ onProgress }) =>
+				dataService.creditCardImports.createBatch({
+					creditCardId,
+					files: importFiles,
+					onProgress,
+					password: importPassword,
+					provider,
+					statementId: importStatementId,
+				}),
+		});
+		// The import keeps running in the background; progress and errors are reported by toast.
+		if (started) onOpenChange(false);
+	};
 
 	return (
-		<Dialog
-			onOpenChange={value => {
-				if (!createImport.isPending) onOpenChange(value);
-			}}
-			open={open}
-		>
+		<Dialog onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Importar fatura</DialogTitle>
@@ -177,7 +151,6 @@ export function ImportCreditCardStatementDialog({
 						{!cardPreset && (
 							<>
 								<CustomSelect
-									disabled={createImport.isPending}
 									isLoading={institutions.isPending || accounts.isPending}
 									label="Instituição"
 									onValueChange={value => {
@@ -199,7 +172,6 @@ export function ImportCreditCardStatementDialog({
 									value={institutionId}
 								/>
 								<CustomSelect
-									disabled={createImport.isPending}
 									isLoading={accounts.isPending || institutions.isPending}
 									label="Cartão que receberá as compras"
 									onValueChange={selectCard}
@@ -215,7 +187,6 @@ export function ImportCreditCardStatementDialog({
 							</>
 						)}
 						<CustomSelect
-							disabled={createImport.isPending}
 							isLoading={!!creditCardId && statements.isPending}
 							label="Destino do calendário"
 							onValueChange={setStatementId}
@@ -236,15 +207,7 @@ export function ImportCreditCardStatementDialog({
 							searchable
 							value={statementId}
 						/>
-						{createImport.isPending && (
-							<p className="text-muted-foreground text-sm" role="status">
-								Processando arquivos: {progress.completed} de {progress.total || files.length}
-								. Aguarde os jobs de importação.
-							</p>
-						)}
 						<StatementFilePicker
-							disabled={createImport.isPending}
-							errors={fileErrors}
 							files={files}
 							inputId="credit-card-import-file"
 							label="Fatura em PDF"
@@ -268,12 +231,7 @@ export function ImportCreditCardStatementDialog({
 					</div>
 				</DialogBody>
 				<DialogFooter>
-					<Button
-						className="cursor-pointer"
-						disabled={createImport.isPending}
-						onClick={() => onOpenChange(false)}
-						variant="outline"
-					>
+					<Button className="cursor-pointer" onClick={() => onOpenChange(false)} variant="outline">
 						Descartar
 					</Button>
 					<Button
@@ -283,12 +241,11 @@ export function ImportCreditCardStatementDialog({
 							!selectedCard ||
 							!files.length ||
 							accounts.isPending ||
-							institutions.isPending ||
-							createImport.isPending
+							institutions.isPending
 						}
-						onClick={() => createImport.mutate()}
+						onClick={submit}
 					>
-						<LuFileUp /> {createImport.isPending ? "Importando…" : "Importar"}
+						<LuFileUp /> Importar
 					</Button>
 				</DialogFooter>
 			</DialogContent>

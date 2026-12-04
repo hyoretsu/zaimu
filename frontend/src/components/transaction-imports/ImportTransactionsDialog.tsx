@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuFileUp } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
@@ -19,6 +19,7 @@ import {
 	getFinancialAccountOptionLabel,
 } from "@/lib/financial-account";
 import { institutionOption } from "@/lib/financial-institution";
+import { startImportJob } from "@/lib/import-jobs/start-import-job";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
 import { StatementFilePicker } from "./StatementFilePicker";
@@ -44,8 +45,6 @@ export function ImportTransactionsDialog({
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [files, setFiles] = useState<File[]>([]);
-	const [fileErrors, setFileErrors] = useState<ReadonlyMap<File, string>>(new Map());
-	const [progress, setProgress] = useState({ completed: 0, total: 0 });
 	const [financialAccountId, setFinancialAccountId] = useState(defaultFinancialAccountId ?? "");
 	const [institutionId, setInstitutionId] = useState(defaultInstitutionId ?? "");
 	const accounts = useQuery({
@@ -61,7 +60,6 @@ export function ImportTransactionsDialog({
 	useEffect(() => {
 		if (!open) return;
 		setFiles([]);
-		setFileErrors(new Map());
 		setFinancialAccountId(defaultFinancialAccountId ?? "");
 		setInstitutionId(defaultInstitutionId ?? "");
 	}, [defaultFinancialAccountId, defaultInstitutionId, open]);
@@ -82,20 +80,10 @@ export function ImportTransactionsDialog({
 	}, [accounts.data, financialAccountId, institutions.data, open]);
 	const selectedInstitution = institutions.data?.find(institution => institution.id === institutionId);
 	const provider = getTransactionImportProvider(selectedInstitution) ?? "";
-	const handleOpenChange = (value: boolean) => {
-		if (!createImport.isPending) onOpenChange(value);
-	};
-	const createImport = useMutation({
-		meta: { cacheOperations: ["transaction"] },
-		mutationFn: ({
-			files,
-			financialAccountId,
-			provider,
-		}: {
-			files: File[];
-			financialAccountId: string;
-			provider: TransactionImportProvider | "";
-		}) => {
+	const handleOpenChange = onOpenChange;
+	const submit = () => {
+		try {
+			if (!files.length) return;
 			if (!financialAccountId) throw new Error("Selecione a conta que receberá as transações.");
 			if (!provider) throw new Error("Selecione a instituição do extrato.");
 			const account = accounts.data?.find(account => account.id === financialAccountId);
@@ -106,54 +94,32 @@ export function ImportTransactionsDialog({
 			) {
 				throw new Error("Selecione uma conta da instituição do extrato.");
 			}
-			return dataService.transactionImports.createBatch({
-				files,
-				financialAccountId,
-				onProgress: setProgress,
-				provider,
-			});
-		},
-		onError: error => {
-			showToast(error.message, "negative");
-		},
-		onSuccess: async (result, variables) => {
-			const failures = result.results.filter(item => !item.success);
-			setFileErrors(
-				new Map(
-					failures.flatMap(item => {
-						const file = variables.files[item.index];
-						return file && item.error ? [[file, item.error] as const] : [];
-					}),
-				),
-			);
-			setFiles(
-				variables.files.filter((file, index) =>
-					failures.some(item => item.index === index && item.fileName === file.name),
-				),
-			);
-			await queryClient.invalidateQueries({
-				queryKey: queryKeys.transactionImports.pending(identity!),
-				refetchType: "active",
-			});
-			if (failures.length) {
-				showToast(
-					`${result.results.length - failures.length} arquivo(s) importado(s), ${failures.length} com erro. Veja o motivo em cada arquivo da lista.`,
-					"negative",
-				);
-				return;
-			}
-			onOpenChange(false);
-			// Only open the review automatically for a single file; with several, the user picks from the pending list.
-			const imported = result.results.find(item => item.importId);
-			if (result.results.length === 1 && imported?.importId) onImported(imported.importId);
-			showToast(
-				imported
-					? "Importação concluída. Revise cada arquivo antes de aprovar."
-					: "Arquivos sincronizados por completo.",
-				"positive",
-			);
-		},
-	});
+		} catch (error) {
+			showToast(error instanceof Error ? error.message : "Não foi possível importar.", "negative");
+			return;
+		}
+		const importFiles = files;
+		const { started } = startImportJob({
+			cacheOperations: ["transactionImport"],
+			dedupeKey: `transaction:${financialAccountId}:${importFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`,
+			fileCount: importFiles.length,
+			kind: "transaction",
+			label: importFiles.length === 1 ? `Extrato ${importFiles[0]!.name}` : "Importação de extratos",
+			needsDevice: false,
+			onReview: onImported,
+			queryClient,
+			run: ({ accepted, onProgress }) =>
+				dataService.transactionImports.createBatch({
+					files: importFiles,
+					financialAccountId,
+					onAccepted: accepted,
+					onProgress,
+					provider: provider as TransactionImportProvider,
+				}),
+		});
+		// The import keeps running in the background; progress and errors are reported by toast.
+		if (started) onOpenChange(false);
+	};
 	// A preset account is fixed; its institution is filled in too, and only asked for when it has no import provider.
 	const accountPreset = !!defaultFinancialAccountId;
 	// A preset institution is fixed as well, so it is not asked for again.
@@ -186,13 +152,12 @@ export function ImportTransactionsDialog({
 					onSubmit={event => {
 						event.preventDefault();
 						if (!files.length) return;
-						createImport.mutate({ files, financialAccountId, provider });
+						submit();
 					}}
 				>
 					<DialogBody>
 						{((!accountPreset && !institutionPreset) || !institutionResolved) && (
 							<CustomSelect
-								disabled={createImport.isPending}
 								isLoading={accounts.isPending || institutions.isPending}
 								label="Instituição"
 								onValueChange={value => {
@@ -216,7 +181,6 @@ export function ImportTransactionsDialog({
 						)}
 						{!accountPreset && (
 							<CustomSelect
-								disabled={createImport.isPending}
 								isLoading={accounts.isPending || institutions.isPending}
 								label="Conta que receberá as transações"
 								onValueChange={value => {
@@ -234,15 +198,7 @@ export function ImportTransactionsDialog({
 								value={financialAccountId}
 							/>
 						)}
-						{createImport.isPending && (
-							<p className="text-muted-foreground text-sm" role="status">
-								Processando arquivos: {progress.completed} de {progress.total || files.length}
-								. Aguarde os jobs de importação.
-							</p>
-						)}
 						<StatementFilePicker
-							disabled={createImport.isPending}
-							errors={fileErrors}
 							files={files}
 							onFilesChange={value => {
 								setFiles(value);
@@ -265,12 +221,11 @@ export function ImportTransactionsDialog({
 								!financialAccountId ||
 								!provider ||
 								accounts.isPending ||
-								institutions.isPending ||
-								createImport.isPending
+								institutions.isPending
 							}
 							type="submit"
 						>
-							<LuFileUp /> {createImport.isPending ? "Importando extrato…" : "Importar extrato"}
+							<LuFileUp /> Importar extrato
 						</Button>
 					</DialogFooter>
 				</form>

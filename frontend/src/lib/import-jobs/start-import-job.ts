@@ -1,0 +1,141 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { type CacheMutationMeta, captureCacheMutation, invalidateMutationCache } from "../mutation-cache";
+import { getCurrentCacheIdentity } from "../query-cache";
+import { toast } from "../toast";
+import {
+	type ImportJob,
+	type ImportJobFileResult,
+	type ImportJobKind,
+	useImportJobsStore,
+} from "./import-job-store";
+import { forgetBatch, persistBatch } from "./persisted-batches";
+
+export interface ImportJobContext {
+	/** Server-side batches call this once the API accepted the files, so the job can be resumed after a restart. */
+	accepted: (batchId: string, fileNames: string[]) => void;
+	onProgress: (progress: { completed: number; total: number }) => void;
+}
+
+export interface StartImportJobOptions {
+	cacheOperations: CacheMutationMeta["cacheOperations"];
+	/** Same key = same work: a second start while the first is queued or running is refused. */
+	dedupeKey: string;
+	fileCount: number;
+	kind: ImportJobKind;
+	label: string;
+	/** Device-side parsing cannot continue once the app is closed. */
+	needsDevice: boolean;
+	onReview?: (importId: string) => void;
+	/** Set when resuming a batch the API already accepted. */
+	persistedBatchId?: string;
+	queryClient: QueryClient;
+	run: (context: ImportJobContext) => Promise<{ results: ImportJobFileResult[] }>;
+}
+
+const trackedBatches = new Set<string>();
+/** True while this page already follows the batch, so a resume must not start a second job for it. */
+export const isBatchTracked = (batchId: string) => trackedBatches.has(batchId);
+
+// Credit card imports reconcile against the previous one, so jobs of a kind never overlap.
+const tails = new Map<ImportJobKind, Promise<unknown>>();
+
+export function startImportJob(options: StartImportJobOptions): { started: boolean } {
+	const { jobs, patch, showErrors, upsert } = useImportJobsStore.getState();
+	if (jobs.some(job => job.dedupeKey === options.dedupeKey && job.status !== "completed")) {
+		toast.info("Esses arquivos já estão sendo importados.");
+		return { started: false };
+	}
+	const id = crypto.randomUUID();
+	const cache = captureCacheMutation();
+	const job: ImportJob = {
+		completed: 0,
+		dedupeKey: options.dedupeKey,
+		failures: [],
+		id,
+		kind: options.kind,
+		label: options.label,
+		needsPage: !options.persistedBatchId,
+		status: "queued",
+		total: options.fileCount,
+	};
+	upsert(job);
+	const progressMessage = (completed: number, total: number) =>
+		`${options.label}: ${completed} de ${total}`;
+	const previous = tails.get(options.kind);
+	toast.loading(previous ? `${options.label}: na fila` : progressMessage(0, options.fileCount), { id });
+
+	const execute = async () => {
+		patch(id, { status: "running" });
+		let batchId = options.persistedBatchId;
+		if (batchId) trackedBatches.add(batchId);
+		try {
+			const outcome = await options.run({
+				accepted: (accepted, fileNames) => {
+					batchId = accepted;
+					trackedBatches.add(accepted);
+					const identity = getCurrentCacheIdentity();
+					if (identity)
+						persistBatch({ batchId: accepted, fileNames, identity, label: options.label });
+					patch(id, { needsPage: options.needsDevice });
+				},
+				onProgress: ({ completed, total }) => {
+					patch(id, { completed, total });
+					toast.loading(progressMessage(completed, total), { id });
+				},
+			});
+			const failures = outcome.results
+				.filter(item => !item.success)
+				.map(item => ({ error: item.error ?? "Erro desconhecido", fileName: item.fileName }));
+			patch(id, { failures, needsPage: false, status: "completed" });
+			if (batchId) forgetBatch(batchId);
+			toast.dismiss(id);
+			void invalidateMutationCache(options.queryClient, cache, {
+				cacheOperations: options.cacheOperations,
+			});
+			const imported = outcome.results.filter(item => item.importId);
+			const doneId = `${id}:done`;
+			if (failures.length) {
+				toast.error(
+					`${options.label}: ${outcome.results.length - failures.length} importado(s), ${failures.length} com erro.`,
+					{
+						action: { label: "Ver erros", onClick: () => showErrors(id) },
+						duration: Number.POSITIVE_INFINITY,
+						id: doneId,
+					},
+				);
+				return;
+			}
+			const single = outcome.results.length === 1 ? imported[0]?.importId : null;
+			toast.success(
+				imported.length
+					? "Importação concluída. Revise cada arquivo antes de aprovar."
+					: "Arquivos sincronizados por completo.",
+				{
+					action:
+						single && options.onReview
+							? { label: "Revisar", onClick: () => options.onReview?.(single) }
+							: undefined,
+					duration: single && options.onReview ? 15_000 : undefined,
+					id: doneId,
+				},
+			);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : "Não foi possível importar os arquivos.";
+			patch(id, {
+				failures: [{ error: message, fileName: options.label }],
+				needsPage: false,
+				status: "completed",
+			});
+			toast.dismiss(id);
+			toast.error(`${options.label}: ${message}`, {
+				action: { label: "Ver erros", onClick: () => showErrors(id) },
+				duration: Number.POSITIVE_INFINITY,
+				id: `${id}:done`,
+			});
+			// An accepted batch survives a transient failure so the next start can resume it; a failed resume is dropped.
+			if (options.persistedBatchId) forgetBatch(options.persistedBatchId);
+		}
+	};
+	tails.set(options.kind, (previous ?? Promise.resolve()).then(execute, execute));
+	return { started: true };
+}
