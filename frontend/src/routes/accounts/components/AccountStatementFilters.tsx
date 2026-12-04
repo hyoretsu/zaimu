@@ -62,6 +62,7 @@ export function AccountStatementFilters({
 					/>
 					<Input
 						className="h-10 pl-9"
+						data-no-autofocus
 						id="account-statement-search"
 						name="account-statement-search"
 						onChange={event => setSearch(event.currentTarget.value)}

@@ -218,6 +218,7 @@ export function DebtPersonCard({
 						<Input
 							aria-label="Pesquisar lançamentos"
 							className="h-10 pl-9"
+							data-no-autofocus
 							name="debt-event-search"
 							onChange={event => setSearch(event.currentTarget.value)}
 							placeholder="Descrição, valor, data, tipo..."

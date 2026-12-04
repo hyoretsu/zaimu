@@ -115,13 +115,19 @@ function DialogContent({
 					onOpenAutoFocus?.(event);
 					if (!event.defaultPrevented) {
 						// The close button precedes the fields in DOM order; focusing it would open its tooltip.
+						// Search fields (data-no-autofocus) are skipped so the mobile keyboard doesn't pop up.
 						event.preventDefault();
 						const content = event.currentTarget as HTMLElement;
 						const target = [
 							...content.querySelectorAll<HTMLElement>(
 								'[autofocus], input, textarea, select, button, [href], [tabindex]:not([tabindex="-1"])',
 							),
-						].find(el => !el.closest("[data-slot=dialog-close]") && !el.hasAttribute("disabled"));
+						].find(
+							el =>
+								!el.closest("[data-slot=dialog-close]") &&
+								!el.closest("[data-no-autofocus]") &&
+								!el.hasAttribute("disabled"),
+						);
 						(target ?? content).focus({ preventScroll: true });
 					}
 				}}
