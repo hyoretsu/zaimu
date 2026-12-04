@@ -537,13 +537,7 @@ export function CreateTransactionDialog({
 										}));
 										setIsDebt(false);
 									}}
-									options={sameOwnerRows(
-										writableRows(payableStatementsQuery.data ?? []),
-										accountsQuery.data?.find(
-											item =>
-												item.id === (account?.id ?? draft.originFinancialAccountId),
-										),
-									).map(card => ({
+									options={writableRows(payableStatementsQuery.data ?? []).map(card => ({
 										label: ownerLabel(getCreditCardDisplayName(card), card),
 										value: card.id,
 									}))}

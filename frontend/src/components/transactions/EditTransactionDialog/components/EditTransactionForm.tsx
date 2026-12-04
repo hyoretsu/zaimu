@@ -4,7 +4,7 @@ import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
 import { RecurrenceLinkField } from "@/components/recurrences";
-import { ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import { ownerKey, useOwnerLabel, writableRows } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -308,10 +308,7 @@ export function EditTransactionForm({
 			value: primaryAccountId,
 		});
 	}
-	const paymentCardOptions = sameOwnerRows(
-		writableRows(payableStatementsQuery.data ?? []),
-		accountsQuery.data?.find(item => item.id === draft.originFinancialAccountId),
-	).map(card => ({
+	const paymentCardOptions = writableRows(payableStatementsQuery.data ?? []).map(card => ({
 		label: ownerLabel(getCreditCardDisplayName(card), card),
 		value: card.id,
 	}));
