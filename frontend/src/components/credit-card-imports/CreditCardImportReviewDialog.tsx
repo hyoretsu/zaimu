@@ -506,6 +506,7 @@ export function CreditCardImportReviewDialog({
 				open={editingItem !== null}
 				ownerId={foreignOwnerId}
 				pending={false}
+				recurrence={editingItem ? recurrences[editingItem.id] : undefined}
 			/>
 			{reviewingRefund && creditCardImportData ? (
 				<RefundImportReviewDialog

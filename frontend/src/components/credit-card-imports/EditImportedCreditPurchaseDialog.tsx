@@ -5,6 +5,7 @@ import { PurchaseFormLayout } from "@/components/credit-card-purchases";
 import { CurrencySelect, FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
+import type { PendingImportRecurrence } from "@/components/recurrences/AssociateImportedRecurrenceDialog";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
 import { Button } from "@/components/ui/Button";
@@ -29,6 +30,11 @@ import { cleanFinancedDescription, getFinancedOperation } from "@/lib/financing-
 import { showToast } from "@/stores";
 import { ImportedTaxPurchaseSelect } from "./ImportedTaxPurchaseSelect";
 
+const noTags: string[] = [];
+
+const sameTags = (a: readonly string[], b: readonly string[]) =>
+	a.length === b.length && a.every(tag => b.includes(tag));
+
 export function EditImportedCreditPurchaseDialog({
 	currencyCode,
 	importId,
@@ -39,6 +45,7 @@ export function EditImportedCreditPurchaseDialog({
 	onSubmit,
 	open,
 	pending,
+	recurrence,
 }: {
 	currencyCode: string;
 	importId: string;
@@ -49,6 +56,8 @@ export function EditImportedCreditPurchaseDialog({
 	onSubmit: (data: Parameters<typeof dataService.creditCardImports.updateItem>[2]) => void;
 	open: boolean;
 	pending: boolean;
+	/** Recurrence chosen for the item: it fills the name, store and tags the user has not edited. */
+	recurrence?: PendingImportRecurrence;
 }) {
 	const [description, setDescription] = useDebouncedInput("", () => undefined);
 	const [installments, setInstallments] = useDebouncedInput("1", () => undefined);
@@ -67,10 +76,17 @@ export function EditImportedCreditPurchaseDialog({
 	const [dueDate, setDueDate] = useState("");
 	const [purchaseCurrency, setPurchaseCurrency] = useState(currencyCode);
 	const [originalAmount, setOriginalAmount] = useState("");
+	const edited = item?.editedFields;
+	const recurrenceName = recurrence && !edited?.includes("description") ? recurrence.name : undefined;
+	const recurrenceStore =
+		recurrence && !edited?.includes("storeName") ? (recurrence.preview.storeName ?? "") : undefined;
+	const recurrenceTags =
+		recurrence && !edited?.includes("tags") ? (recurrence.preview.tags ?? noTags) : undefined;
 	useEffect(() => {
 		if (!item || !open) return;
 		setDescription(
 			initialData?.description ??
+				recurrenceName ??
 				getFinancedOperation(item.description)?.merchant ??
 				withoutImportedAnticipation(cleanFinancedDescription(item.description)),
 		);
@@ -85,8 +101,8 @@ export function EditImportedCreditPurchaseDialog({
 		setTaxPurchaseItemId(initialData?.taxPurchaseItemId ?? "");
 		setIsStatementCharge(initialData?.isStatementCharge ?? item.isStatementCharge ?? false);
 		setPurchaseDate(initialData?.purchaseDate ?? item.purchaseDate);
-		setStoreName(initialData?.storeName ?? item.storeName ?? "");
-		setTags(initialData?.tags ?? item.tags);
+		setStoreName(initialData?.storeName ?? recurrenceStore ?? item.storeName ?? "");
+		setTags(initialData?.tags ?? recurrenceTags ?? item.tags);
 		// The reviewed total already contains the taxes; the form edits the amount without them.
 		setTotalAmount(
 			String(
@@ -103,7 +119,17 @@ export function EditImportedCreditPurchaseDialog({
 		setPurchaseCurrency(initialData?.currency ?? item.currency ?? currencyCode);
 		const initialOriginal = initialData?.originalAmount ?? item.originalAmount;
 		setOriginalAmount(initialOriginal ? String(initialOriginal) : "");
-	}, [currencyCode, initialData, item, open, setDescription, setInstallments]);
+	}, [
+		currencyCode,
+		initialData,
+		item,
+		open,
+		recurrenceName,
+		recurrenceStore,
+		recurrenceTags,
+		setDescription,
+		setInstallments,
+	]);
 	if (!item) return null;
 	const installmentCount = isStatementCharge ? 1 : Number.parseInt(installments, 10);
 	const taxesTotal = isStatementCharge ? 0 : taxes.reduce((sum, tax) => sum + tax.amount, 0);
@@ -400,12 +426,17 @@ export function EditImportedCreditPurchaseDialog({
 								taxes: isStatementCharge ? [] : submittedTaxes,
 								...(taxPurchaseItemId && !isStatementCharge ? { taxPurchaseItemId } : {}),
 								debtSplit: isDebt && !isStatementCharge ? debtSplit : null,
-								description: description.trim(),
+								// A value still equal to the recurrence's default is not an edit: omit it so the item keeps following the recurrence.
+								...(description.trim() === recurrenceName
+									? {}
+									: { description: description.trim() }),
 								installments: installmentCount,
 								isStatementCharge,
 								purchaseDate,
-								storeName: storeName.trim() || null,
-								tags,
+								...((storeName.trim() || "") === recurrenceStore
+									? {}
+									: { storeName: storeName.trim() || null }),
+								...(recurrenceTags && sameTags(tags, recurrenceTags) ? {} : { tags }),
 								time: time || null,
 								totalAmount: submittedTotal,
 								...(item.metadataMissing?.includes("calendar")

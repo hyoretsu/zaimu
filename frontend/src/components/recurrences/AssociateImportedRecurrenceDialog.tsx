@@ -14,12 +14,25 @@ export interface PendingImportRecurrence {
 	preview: Pick<Transaction, "debtSplit" | "storeName" | "tags">;
 }
 
-/** Row data as it will look after approval: name, store, tags and debt split come from the recurrence. */
+/** Fields of an item edited by hand: the recurrence never replaces them. */
+export type EditedImportFields = readonly string[] | undefined;
+
+/** Row data as it will look after approval: name, store, tags and debt split come from the recurrence unless edited. */
 export function withRecurrencePreview(
 	transaction: Transaction,
 	recurrence?: PendingImportRecurrence,
+	edited?: EditedImportFields,
 ): Transaction {
-	return recurrence ? { ...transaction, ...recurrence.preview, description: recurrence.name } : transaction;
+	if (!recurrence) return transaction;
+	const keep = (field: "debtSplit" | "storeName" | "tags") =>
+		edited?.includes(field) ? {} : { [field]: recurrence.preview[field] };
+	return {
+		...transaction,
+		...keep("debtSplit"),
+		...keep("storeName"),
+		...keep("tags"),
+		description: edited?.includes("description") ? transaction.description : recurrence.name,
+	};
 }
 
 /** Records the chosen recurrence on the pending item; the link is only saved when the item is approved. */

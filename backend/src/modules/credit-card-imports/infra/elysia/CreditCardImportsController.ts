@@ -217,6 +217,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				db.sql.public.CreditCardImportItem.select(
 					"id",
 					"description",
+					"editedFields",
 					"metadataMissing",
 					"taxes",
 					"currentInstallment",
@@ -327,6 +328,22 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				importedAnticipation(current.description) && body.description !== undefined
 					? withImportedAnticipation(description, importedAnticipation(current.description)!)
 					: description;
+			const currentTags = tags
+				? await getTagsByEntity(importItemTagEntityType, [current.id])
+				: undefined;
+			const editedFields = new Set(current.editedFields as string[]);
+			if (body.description !== undefined && requestedDescription !== current.description)
+				editedFields.add("description");
+			if (body.storeName !== undefined && storeName !== current.storeName)
+				editedFields.add("storeName");
+			if (tags && (currentTags?.get(current.id) ?? []).join("\n") !== tags.join("\n"))
+				editedFields.add("tags");
+			if (body.debtSplit !== undefined) {
+				const currentSplit =
+					(await getDebtSplitInput({ creditCardImportItemId: current.id })) ?? null;
+				if (JSON.stringify(currentSplit) !== JSON.stringify(body.debtSplit))
+					editedFields.add("debtSplit");
+			}
 			await executeStatement(
 				db.sql.public.CreditCardImportItem.update({
 					currency: nextCurrency,
@@ -349,6 +366,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 												pendingPurchaseId(current.description)!,
 											)
 										: preservedDescription,
+					editedFields: [...editedFields],
 					installmentAmount: String(installmentAmount),
 					installments,
 					isSelected: body.isSelected ?? current.isSelected,
@@ -368,8 +386,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					.build(),
 			);
 			if (tags) {
-				const currentTags = await getTagsByEntity(importItemTagEntityType, [current.id]);
-				if (tags.length || currentTags.has(current.id))
+				if (tags.length || currentTags!.has(current.id))
 					await replaceEntityTags({
 						entityIds: [current.id],
 						entityType: importItemTagEntityType,

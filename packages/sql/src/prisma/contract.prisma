@@ -1819,6 +1819,7 @@ namespace public {
     isStatementCharge  Boolean         @default(false)
     isSelected         Boolean         @default(true)
     metadataMissing Json @default(json`"[]"`)
+    editedFields Json @default(sql`'[]'::json`)
     reconciledCreditPurchaseId VarChar(36)?
     refundReview Json?
     taxSourceExternalIds Json @default(sql`'[]'::json`)

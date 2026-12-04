@@ -545,6 +545,8 @@ export const CreditCardImportItemReturn = t.Object({
 	),
 	description: t.String(),
 	duplicates: t.Array(CreditCardImportPurchaseDuplicateReturn),
+	/** Fields the user changed by hand; a recurrence never replaces them. */
+	editedFields: t.Optional(t.Array(t.String())),
 	id: t.String(),
 	installmentAmount: t.Number(),
 	installments: t.Number(),

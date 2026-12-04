@@ -116,7 +116,7 @@ export function CreditCardImportItemRow({
 }) {
 	const [associating, setAssociating] = useState(false);
 	const base = toTransaction(item, creditCardId, creditCardName, currencyCode);
-	const transaction = withRecurrencePreview(base, recurrence);
+	const transaction = withRecurrencePreview(base, recurrence, item.editedFields);
 	const financedOperation = getFinancedOperation(item.description);
 	const cancellation = item.installmentAmount < 0 ? importedAnticipation(item.description) : null;
 	const anticipated = item.installmentAmount > 0 ? importedAnticipation(item.description) : null;

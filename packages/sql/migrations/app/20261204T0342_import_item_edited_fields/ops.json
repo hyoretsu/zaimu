@@ -1,0 +1,72 @@
+[
+  {
+    "id": "column.public.CreditCardImportItem.editedFields",
+    "label": "Add column \"editedFields\" to \"CreditCardImportItem\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "editedFields",
+        "table": "CreditCardImportItem"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"editedFields\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "editedFields"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"editedFields\" on \"CreditCardImportItem\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"editedFields\"",
+        "sql": "ALTER TABLE \"public\".\"CreditCardImportItem\" ADD COLUMN \"editedFields\" json DEFAULT ('[]'::json) NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"editedFields\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "editedFields"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"editedFields\" on \"CreditCardImportItem\""
+        }
+      },
+      {
+        "description": "verify column \"editedFields\" has type \"json\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "editedFields",
+          "json"
+        ]
+      },
+      {
+        "description": "verify column \"editedFields\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCardImportItem",
+          "editedFields",
+          "NO"
+        ]
+      }
+    ]
+  }
+]

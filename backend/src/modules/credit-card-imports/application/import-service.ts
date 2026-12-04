@@ -478,6 +478,7 @@ export async function getImportReturn(
 		? await queryRows(
 				db.sql.public.CreditCardImportItem.select(
 					"id",
+					"editedFields",
 					"metadataMissing",
 					"taxes",
 					"taxSourceExternalIds",
@@ -606,6 +607,7 @@ export async function getImportReturn(
 							["debtSplit", "storeName", "time"],
 						),
 					),
+					editedFields: item.editedFields as string[],
 					installmentAmount: Number(item.installmentAmount),
 					originalAmount: item.originalAmount == null ? null : Number(item.originalAmount),
 					purchaseDate: dateKey(item.purchaseDate),
