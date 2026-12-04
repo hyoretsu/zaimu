@@ -88,6 +88,12 @@ export default defineConfig(({ command }) => ({
 		strictPort: true,
 		watch: {
 			ignored: ["**/src-tauri/**"],
+			// The dev container bind-mounts the repository: inotify events are lost in write bursts
+			// (SDK generation, git stash/apply) and after delete+recreate, leaving Vite serving stale
+			// modules. Polling is immune to both. Set VITE_WATCH_POLLING=false to use native events.
+			...(process.env.VITE_WATCH_POLLING === "false"
+				? {}
+				: { binaryInterval: 1000, interval: 500, usePolling: true }),
 		},
 	},
 }));
