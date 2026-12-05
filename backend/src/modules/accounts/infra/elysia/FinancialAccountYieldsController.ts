@@ -1,5 +1,5 @@
 import Elysia, { t } from "elysia";
-import { fiatHoldingCodes, resolveAccountAsset } from "~/modules/accounts/application/account-assets";
+import { resolveAccountAsset, resolveYieldFiatCode } from "~/modules/accounts/application/account-assets";
 import { getAccountBalancesAtDates } from "~/modules/accounts/application/get-monetary-balances-at-dates";
 import { requireUserId } from "~/modules/auth";
 import { requireEditableOwner } from "~/modules/auth/ownership";
@@ -270,10 +270,7 @@ export const FinancialAccountYieldsController = new Elysia({ prefix: "/financial
 				"Conta não encontrada",
 			);
 			const account = await assertYieldAccount(body.financialAccountId, userId);
-			const fiatCodes = await fiatHoldingCodes(account.id);
-			const defaultCode = fiatCodes.includes(account.yieldCurrency ?? "")
-				? account.yieldCurrency
-				: fiatCodes[0];
+			const defaultCode = await resolveYieldFiatCode(account.id, account.yieldCurrency);
 			if (!defaultCode)
 				throw new HttpException(
 					"Adicione ao menos um ativo fiduciário à conta para registrar rendimentos",

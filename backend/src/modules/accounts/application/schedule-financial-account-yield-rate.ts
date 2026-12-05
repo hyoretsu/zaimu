@@ -13,7 +13,7 @@ import {
 	queryRows,
 } from "~/shared/infra/sql";
 import type { YieldPeriod } from "../domain/calculate-financial-account-yields";
-import { fiatHoldingCodes } from "./account-assets";
+import { resolveYieldFiatCode } from "./account-assets";
 
 export async function scheduleFinancialAccountYieldRate({
 	effectiveDate,
@@ -43,8 +43,7 @@ export async function scheduleFinancialAccountYieldRate({
 			.where((f, fn) => fn.eq(f.id, financialAccountId))
 			.build(),
 	);
-	const fiat = await fiatHoldingCodes(financialAccountId);
-	const currency = fiat.includes(current[0]?.yieldCurrency ?? "") ? current[0]!.yieldCurrency! : fiat[0];
+	const currency = await resolveYieldFiatCode(financialAccountId, current[0]?.yieldCurrency);
 	if (!currency)
 		throw new HttpException(
 			"Adicione ao menos um ativo fiduciário à conta para configurar o rendimento",

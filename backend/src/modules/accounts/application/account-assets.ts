@@ -151,3 +151,17 @@ export async function fiatHoldingCodes(accountId: string) {
 	);
 	return rows.map(row => row.assetCode);
 }
+
+/**
+ * Fiat code that yields run in: the account's chosen currency when held, otherwise the first fiat holding.
+ * Holdings are declared lazily, so a fiat account that has not moved yet falls back to its chosen
+ * currency and declares it, instead of demanding a fiat asset the user never had to add.
+ */
+export async function resolveYieldFiatCode(accountId: string, chosenCurrency: string | null | undefined) {
+	const fiat = await fiatHoldingCodes(accountId);
+	if (chosenCurrency && fiat.includes(chosenCurrency)) return chosenCurrency;
+	if (fiat[0]) return fiat[0];
+	if (!chosenCurrency) return undefined;
+	const asset = await resolveAccountAsset(accountId, chosenCurrency, { create: true, fiatOnly: true });
+	return asset.kind === "FIAT" ? asset.assetCode : undefined;
+}
