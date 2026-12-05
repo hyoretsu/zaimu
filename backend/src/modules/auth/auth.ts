@@ -39,7 +39,7 @@ export const auth = betterAuth({
 		sendResetPassword: ({ token, user }) => sendPasswordResetEmail(user.email, token),
 	},
 	emailVerification: {
-		autoSignInAfterVerification: false,
+		autoSignInAfterVerification: true,
 		expiresIn: 60 * 60 * 24,
 		sendOnSignIn: true,
 		sendOnSignUp: true,

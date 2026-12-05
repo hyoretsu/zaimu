@@ -1,5 +1,8 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { dataService } from "@/lib/dataService";
+import { useAuthStore } from "@/stores";
 import { AuthLinkButton } from "./AuthLinkButton";
 import { AuthShell } from "./AuthShell";
 import { authRequestError } from "./otp-error";
@@ -7,11 +10,20 @@ import { OtpStep } from "./OtpStep";
 
 /** Confirms an address with the code sent to it. */
 export function VerifyEmailCode({ email }: { email: string }) {
+	const navigate = useNavigate();
 	const [verified, setVerified] = useState(false);
 
 	const verify = async (otp: string) => {
 		const problem = await authRequestError(() => authClient.emailOtp.verifyEmail({ email, otp }));
-		if (!problem) setVerified(true);
+		if (problem) return problem;
+		// The server signs the user in once the address is confirmed.
+		await useAuthStore.getState().initialize();
+		if (useAuthStore.getState().isAuthenticated) {
+			void dataService.sync.syncAll();
+			await navigate({ to: "/" });
+			return problem;
+		}
+		setVerified(true);
 		return problem;
 	};
 	const resend = () =>
