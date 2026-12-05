@@ -33,6 +33,7 @@ import { validateRecurrenceInput } from "@/lib/recurrence-validation";
 import { useCurrencyStore } from "@/stores/currency";
 import { DebouncedFormField } from "./DebouncedFormField";
 import { DebouncedMoneyField } from "./DebouncedMoneyField";
+import { normalizeRecurrenceStartDate } from "./recurrence-dates";
 import { RecurrenceAccountFields } from "./RecurrenceAccountFields";
 import { RecurrenceNumberField } from "./RecurrenceNumberField";
 import { RecurrenceOptionalFields } from "./RecurrenceOptionalFields";
@@ -57,7 +58,10 @@ const initialDraft = (recurrence?: Recurrence, currency = "BRL"): UnifiedRecurri
 	name: recurrence?.name ?? "",
 	originFinancialAccountId: recurrence?.originFinancialAccountId ?? "",
 	ownerId: "",
-	startDate: recurrence?.startDate ?? getLocalDateKey(),
+	startDate: normalizeRecurrenceStartDate(
+		recurrence?.unit ?? "MONTH",
+		recurrence?.startDate ?? getLocalDateKey(),
+	),
 	storeName: recurrence?.storeName ?? "",
 	tags: recurrence?.tags ?? [],
 	unit: recurrence?.unit ?? "MONTH",
@@ -155,7 +159,13 @@ export function CreateRecurringDialog({
 		onOpenChange(true);
 	});
 	const set = <K extends keyof UnifiedRecurringDraft>(key: K, value: UnifiedRecurringDraft[K]) =>
-		setDraft(current => ({ ...current, [key]: value }));
+		setDraft(current => {
+			const next = { ...current, [key]: value };
+
+			return key === "startDate" || key === "unit"
+				? { ...next, startDate: normalizeRecurrenceStartDate(next.unit, next.startDate) }
+				: next;
+		});
 	const debtAllowed = !["TRANSFER", "CARD_PAYMENT"].includes(draft.movement);
 	const creating = !recurrence && !resumeRecurrenceId;
 	const save = (recovery: RecurringRecovery) =>
