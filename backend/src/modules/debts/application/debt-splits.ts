@@ -1,7 +1,7 @@
 import type { DebtSplitInput } from "~/modules/debts/domain";
 import { calculateDebtSplit, DebtSplitValidationError } from "~/modules/debts/domain";
 import { HttpException } from "~/shared/errors";
-import { db, executeStatement, queryFirst, queryRows, withTransaction } from "~/shared/infra/sql";
+import { db, executeStatement, queryFirst, queryRaw, queryRows, withTransaction } from "~/shared/infra/sql";
 import type { DebtSplitReturnDTO } from "../infra/elysia/DebtSplitsDTO";
 
 export type DebtSplitTarget =
@@ -234,6 +234,25 @@ export async function getDebtSplitInput(
 	};
 }
 
+/**
+ * Drops the participants that are the connected account of `ownerUserId`: a purchase on that
+ * user's own card is already theirs, so it owes no debt to them. Returns null when nobody is left.
+ */
+export async function withoutOwnerParticipants(split: DebtSplitInput, ownerUserId: string) {
+	const ids = split.participants.map(participant => participant.debtPersonId);
+	if (ids.length === 0) return split;
+	const owners = await queryRaw<{ id: string }>(
+		`SELECT p."id" FROM "DebtPerson" p JOIN "DebtConnection" c ON c."id"=p."connectionId"
+		WHERE p."id" = ANY($1) AND (c."requesterId"=$2 OR c."recipientId"=$2)`,
+		[ids, ownerUserId],
+	);
+	if (owners.length === 0) return split;
+	const ownerIds = new Set(owners.map(owner => owner.id));
+	const participants = split.participants.filter(participant => !ownerIds.has(participant.debtPersonId));
+	if (participants.length === 0) return null;
+	return { ...split, participants } as DebtSplitInput;
+}
+
 export async function replaceDebtSplit(input: {
 	amount: number;
 	currency?: string;
@@ -243,6 +262,7 @@ export async function replaceDebtSplit(input: {
 }) {
 	return withTransaction(async () => {
 		const [field, targetId] = targetEntry(input.target);
+		let { split, userId } = input;
 		const existing = await queryFirst(
 			db.sql.public.DebtSplit.select("id", "userId", "currency")
 				.where((fields, functions) =>
@@ -256,8 +276,14 @@ export async function replaceDebtSplit(input: {
 				.forUpdate()
 				.build(),
 		);
-		if (existing && existing.userId !== input.userId) throw new HttpException("Rateio indisponível", 403);
-		if (input.split === null) {
+		if (existing && existing.userId !== userId) {
+			// Import items copy the purchase's split under its creator, who may be an editor of the
+			// card; the card owner (the caller) keeps managing it under that same user.
+			if (field !== "creditCardImportItemId") throw new HttpException("Rateio indisponível", 403);
+			if (split) split = await withoutOwnerParticipants(split, userId);
+			userId = existing.userId;
+		}
+		if (split === null) {
 			if (existing)
 				await executeStatement(
 					db.sql.public.DebtSplit.delete()
@@ -266,13 +292,13 @@ export async function replaceDebtSplit(input: {
 				);
 			return;
 		}
-		const next = input.split;
+		const next = split;
 		const calculated = calculateDebtSplitOrThrow(
 			input.amount,
 			next,
 			input.currency ?? existing?.currency ?? "BRL",
 		);
-		await assertParticipantsOwned(next, input.userId);
+		await assertParticipantsOwned(next, userId);
 		const splitId = existing?.id ?? crypto.randomUUID();
 		const ownerIncluded = next.mode === "SHARES" ? next.ownerShares !== null : next.ownerIncluded;
 		const values = {
@@ -281,7 +307,7 @@ export async function replaceDebtSplit(input: {
 			ownerIncluded,
 			ownerShares: next.mode === "SHARES" ? next.ownerShares : null,
 			remainderDebtPersonId: next.mode === "SHARES" ? null : (next.remainderDebtPersonId ?? null),
-			userId: input.userId,
+			userId,
 		};
 		if (existing)
 			await executeStatement(
@@ -486,7 +512,7 @@ export async function copySplitToImportItem(input: {
 		: undefined;
 	return replaceDebtSplit({
 		amount: input.amount,
-		split: split ?? null,
+		split: split ? await withoutOwnerParticipants(split, input.fallbackUserId) : null,
 		target: { creditCardImportItemId: input.itemId },
 		userId: source?.userId ?? input.fallbackUserId,
 	});
