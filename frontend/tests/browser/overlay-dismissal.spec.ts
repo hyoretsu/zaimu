@@ -293,3 +293,16 @@ test("real statement details: outside click closes the floating menu", async ({ 
 	await expect(dialog).toHaveCount(0);
 	await expect(page.getByRole("dialog", { name: "Ações da tela" })).toHaveCount(0);
 });
+
+test.describe("touch statements dialog", () => {
+	test.use({ hasTouch: true });
+	test("closing the statements dialog removes its close-button tooltip", async ({ page }) => {
+		await page.goto("/tests/browser/fixtures/real-statement.html");
+		await page.getByRole("button", { exact: true, name: "Open statements" }).tap();
+		const dialog = page.getByRole("dialog", { name: /^Faturas de/ });
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole("button", { exact: true, name: "Fechar" }).first().tap();
+		await expect(dialog).toHaveCount(0);
+		await expect(page.locator('[data-slot="tooltip-content"]')).toHaveCount(0);
+	});
+});

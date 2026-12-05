@@ -8,6 +8,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import type { CreditCard, CreditCardStatement } from "@/lib/api";
 import { CreditCardStatementDetails } from "@/routes/credit-cards/components/CreditCardStatementDetails";
+import { CreditCardStatementsDialog } from "@/routes/credit-cards/components/CreditCardStatementsDialog";
 import { useAuthStore } from "@/stores/auth";
 
 useAuthStore.setState({ isGuestMode: true });
@@ -25,8 +26,16 @@ const statement = {
 
 function Fixture() {
 	const [open, setOpen] = useState(false);
+	const [statementsOpen, setStatementsOpen] = useState(false);
 	return (
 		<>
+			<button onClick={() => setStatementsOpen(true)} type="button">
+				Open statements
+			</button>
+			<CreditCardStatementsDialog
+				card={statementsOpen ? card : null}
+				onOpenChange={next => !next && setStatementsOpen(false)}
+			/>
 			<button onClick={() => setOpen(true)} type="button">
 				Open real
 			</button>

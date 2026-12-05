@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/Dialog";
 import type { CreditCard } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
@@ -45,24 +45,24 @@ export function CreditCardStatementsDialog({
 		>
 			<DialogContent className="gap-4 p-4 sm:max-w-5xl sm:gap-6 sm:p-6 [&>[data-slot=dialog-close]]:hidden">
 				{card && (
-					<CreditCardStatementBrowser
-						card={card}
-						key={card.id}
-						onAddPurchase={() => setIsCreatePurchaseOpen(true)}
-					/>
-				)}
-				{card && (
-					<CreatePurchaseDialog
-						cards={[card]}
-						initialCardId={card.id}
-						key={card.id}
-						onOpenChange={setIsCreatePurchaseOpen}
-						onSubmit={async (cardId, data) => {
-							await purchase.mutateAsync({ cardId, data });
-						}}
-						open={isCreatePurchaseOpen}
-						pending={purchase.isPending}
-					/>
+					// One keyed boundary per card: sibling keys must be unique, or React orphans a subtree
+					// on close and leaves its portaled popovers and tooltips on screen.
+					<Fragment key={card.id}>
+						<CreditCardStatementBrowser
+							card={card}
+							onAddPurchase={() => setIsCreatePurchaseOpen(true)}
+						/>
+						<CreatePurchaseDialog
+							cards={[card]}
+							initialCardId={card.id}
+							onOpenChange={setIsCreatePurchaseOpen}
+							onSubmit={async (cardId, data) => {
+								await purchase.mutateAsync({ cardId, data });
+							}}
+							open={isCreatePurchaseOpen}
+							pending={purchase.isPending}
+						/>
+					</Fragment>
 				)}
 			</DialogContent>
 		</Dialog>
