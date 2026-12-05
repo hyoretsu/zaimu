@@ -103,7 +103,7 @@ async function persistConnection(
 		await lockConfiguration(userId);
 		const [row] = await queryRaw<{ id: string }>(
 			`INSERT INTO "BankSyncConnection" ("id", "userId", "provider", "externalId", "institutionId", "bankName", "status", "bankUpdatedAt", "remoteAccounts") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb)
-  ON CONFLICT ("provider", "externalId") DO UPDATE SET "institutionId"=COALESCE(EXCLUDED."institutionId", "BankSyncConnection"."institutionId"), "bankName"=EXCLUDED."bankName", "status"=EXCLUDED."status", "bankUpdatedAt"=COALESCE(EXCLUDED."bankUpdatedAt", "BankSyncConnection"."bankUpdatedAt"), "remoteAccounts"=CASE WHEN $10 THEN EXCLUDED."remoteAccounts" ELSE "BankSyncConnection"."remoteAccounts" END
+  ON CONFLICT ("provider", "externalId") DO UPDATE SET "institutionId"=COALESCE(EXCLUDED."institutionId", "BankSyncConnection"."institutionId"), "bankName"=EXCLUDED."bankName", "status"=EXCLUDED."status", "bankUpdatedAt"=COALESCE(EXCLUDED."bankUpdatedAt", "BankSyncConnection"."bankUpdatedAt"), "remoteAccounts"=CASE WHEN $10 THEN EXCLUDED."remoteAccounts"::jsonb ELSE "BankSyncConnection"."remoteAccounts"::jsonb END
   WHERE "BankSyncConnection"."userId"=EXCLUDED."userId" RETURNING "id"`,
 			[
 				crypto.randomUUID(),
@@ -181,7 +181,7 @@ export async function applyRemoteConnection(userId: string, connectionId: string
 	await withRawTransaction(async () => {
 		await lockConfiguration(userId);
 		await executeRaw(
-			`UPDATE "BankSyncConnection" SET "status"=$3, "bankUpdatedAt"=COALESCE($4, "bankUpdatedAt"), "bankName"=COALESCE($5, "bankName"), "institutionId"=COALESCE($6, "institutionId"), "remoteAccounts"=CASE WHEN $7 THEN $8::jsonb ELSE "remoteAccounts" END WHERE "id"=$1 AND "userId"=$2`,
+			`UPDATE "BankSyncConnection" SET "status"=$3, "bankUpdatedAt"=COALESCE($4, "bankUpdatedAt"), "bankName"=COALESCE($5, "bankName"), "institutionId"=COALESCE($6, "institutionId"), "remoteAccounts"=CASE WHEN $7 THEN $8::jsonb ELSE "remoteAccounts"::jsonb END WHERE "id"=$1 AND "userId"=$2`,
 			[
 				connectionId,
 				userId,

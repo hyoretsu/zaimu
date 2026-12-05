@@ -165,3 +165,19 @@ export async function resolveYieldFiatCode(accountId: string, chosenCurrency: st
 	const asset = await resolveAccountAsset(accountId, chosenCurrency, { create: true, fiatOnly: true });
 	return asset.kind === "FIAT" ? asset.assetCode : undefined;
 }
+
+/**
+ * Fiat code an imported movement is recorded in: the holding of its own currency when the account has one,
+ * otherwise the account's default fiat currency, so foreign movements are converted instead of rejected.
+ */
+export async function resolveImportFiatCode(accountId: string, currency: string, userId: string) {
+	const held = await resolveAccountAsset(accountId, currency, { fiatOnly: true, userId }).catch(() => null);
+	if (held) return held.assetCode;
+	const [account] = await queryRawDecimal<{ yieldCurrency: string | null }>(
+		`SELECT "yieldCurrency" FROM "FinancialAccount" WHERE "id"=$1 AND "userId"=$2`,
+		[accountId, userId],
+	);
+	const code = await resolveYieldFiatCode(accountId, account?.yieldCurrency);
+	if (!code) throw new HttpException("A conta não possui o ativo selecionado", 400);
+	return code;
+}

@@ -1,5 +1,5 @@
 import { moneyCents, synchronizeImportedStatementDates } from "@zaimu/finance/credit-book";
-import { assertFiatHolding } from "~/modules/accounts/application/account-assets";
+import { resolveImportFiatCode } from "~/modules/accounts/application/account-assets";
 import { materializeImportedPurchase } from "~/modules/credit-card-imports/application/materialize-imported-purchase";
 import { mutateCreditBook } from "~/modules/creditCards/application/normalized-credit-book";
 import { recalculateStatementPayments } from "~/modules/creditCards/application/statement-payments";
@@ -109,7 +109,7 @@ async function createReview(
 		remote,
 		binding.creditCardId
 			? await creditCardCurrency(binding.creditCardId)
-			: (await assertFiatHolding(binding.financialAccountId!, remote.currency, userId)).assetCode,
+			: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId),
 	);
 	const itemId = crypto.randomUUID();
 	const reference = externalReference(userId, binding.remoteAccountId, remote.identity);
@@ -388,15 +388,14 @@ export async function processRecord(
 					remote,
 					binding.creditCardId
 						? await creditCardCurrency(binding.creditCardId)
-						: (await assertFiatHolding(binding.financialAccountId!, remote.currency, userId))
-								.assetCode,
+						: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId),
 				),
 			);
 		return "unchanged";
 	}
 	const nativeCurrency = binding.creditCardId
 		? await creditCardCurrency(binding.creditCardId)
-		: (await assertFiatHolding(binding.financialAccountId!, remote.currency, userId)).assetCode;
+		: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId);
 	if (record.state === "APPLIED" && record.localId && record.localKind) {
 		const current = await localSnapshot(record.localKind, record.localId, userId);
 		if (!current) {
