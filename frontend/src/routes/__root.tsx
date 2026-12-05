@@ -3,6 +3,7 @@ import { createRootRoute, Outlet, useLocation, useNavigate } from "@tanstack/rea
 import { useEffect, useRef } from "react";
 import { CurrencyLifecycle } from "@/components/currency/CurrencyLifecycle";
 import { DesktopUpdateBanner } from "@/components/desktop";
+import { ImportJobsHost } from "@/components/import-jobs";
 import { AppShell } from "@/components/layout";
 import { useBankSyncAutoSync } from "@/hooks/use-bank-sync";
 import { useFormKeys } from "@/hooks/use-form-keys";
@@ -151,22 +152,26 @@ function RootComponent() {
 
 	if (isPublicCapableRoute && !isInitialized) return <PublicCapableRouteSkeleton />;
 	if (isPublicVariant) return <Outlet />;
+	// ImportJobsHost lives inside the router so its dialogs join the dialog stack and open above routed ones.
 	return (
-		<AppStartupGate
-			isAuthenticated={isAuthenticated}
-			isGuestMode={isGuestMode}
-			isInitialized={isInitialized}
-			localDatabase={localDatabase}
-			session={{ pending: isLoading, retry: initialize, unavailable: isSessionUnavailable }}
-		>
-			<CurrencyLifecycle />
-			<DesktopUpdateBanner />
-			<YieldCalendarLifecycle>
-				<AppShell key={`${identity}:${cryptoPrecision}`}>
-					<Outlet />
-				</AppShell>
-			</YieldCalendarLifecycle>
-		</AppStartupGate>
+		<>
+			<AppStartupGate
+				isAuthenticated={isAuthenticated}
+				isGuestMode={isGuestMode}
+				isInitialized={isInitialized}
+				localDatabase={localDatabase}
+				session={{ pending: isLoading, retry: initialize, unavailable: isSessionUnavailable }}
+			>
+				<CurrencyLifecycle />
+				<DesktopUpdateBanner />
+				<YieldCalendarLifecycle>
+					<AppShell key={`${identity}:${cryptoPrecision}`}>
+						<Outlet />
+					</AppShell>
+				</YieldCalendarLifecycle>
+			</AppStartupGate>
+			<ImportJobsHost />
+		</>
 	);
 }
 
