@@ -29,12 +29,17 @@ export function NotificationList({
 				const review =
 					item.type === "ACCOUNT_TRANSFER" && payload.status === "PENDING" && payload.transferId
 						? () => onReviewTransfer?.(payload.transferId as string)
-						: item.type === "DATA_SHARE" && payload.event === "PENDING"
+						: item.type === "DEBT_CONNECTION" && payload.status === "PENDING"
 							? () => {
 									onNavigate?.();
-									void navigate({ to: "/settings/sharing" });
+									void navigate({ to: "/debts" });
 								}
-							: null;
+							: item.type === "DATA_SHARE" && payload.event === "PENDING"
+								? () => {
+										onNavigate?.();
+										void navigate({ to: "/settings/sharing" });
+									}
+								: null;
 				return (
 					<article className="grid gap-2 rounded-xl border p-3" key={item.id}>
 						<p className={item.readAt ? "text-sm" : "text-sm font-semibold"}>

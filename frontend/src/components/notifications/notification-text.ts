@@ -1,4 +1,5 @@
 export interface NotificationPayload {
+	connectionId?: string;
 	event?: string;
 	proposalId?: string;
 	reason?: string | null;
@@ -18,6 +19,11 @@ const shareEvents: Record<string, string> = {
 	PENDING: "Você recebeu um convite de compartilhamento",
 	REVOKED: "Compartilhamento revogado",
 	RULES_CHANGED: "Regras de compartilhamento alteradas",
+};
+const debtConnectionEvents: Record<string, string> = {
+	ACCEPTED: "Convite de dívida aceito",
+	DECLINED: "Convite de dívida recusado",
+	PENDING: "Você recebeu um convite para associar uma dívida",
 };
 const transferEvents: Record<string, string> = {
 	ACCEPTED: "Convite de transferência de contas aceito",
@@ -39,6 +45,8 @@ export function notificationText(type: string, payload: NotificationPayload) {
 			return `Resultado da proposta: ${result}`;
 		case "DATA_SHARE":
 			return shareEvents[payload.event ?? ""] ?? "Atualização de compartilhamento";
+		case "DEBT_CONNECTION":
+			return debtConnectionEvents[payload.status ?? ""] ?? "Atualização de dívida compartilhada";
 		case "ACCOUNT_TRANSFER":
 			return transferEvents[payload.status ?? ""] ?? "Atualização de transferência de contas";
 		default:

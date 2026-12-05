@@ -65,6 +65,28 @@ async function requireDebtOwner(actorId: string, ownerId: string) {
 	return ownerId;
 }
 
+async function notifyDebtConnection(
+	userId: string,
+	connectionId: string,
+	status: "ACCEPTED" | "DECLINED" | "PENDING",
+) {
+	await queryRaw(
+		`INSERT INTO "AppNotification" ("id","userId","type","payload") VALUES ($1,$2,'DEBT_CONNECTION',$3::json)`,
+		[crypto.randomUUID(), userId, JSON.stringify({ connectionId, status })],
+	);
+}
+
+async function clearPendingDebtConnectionNotification(userId: string, connectionId: string) {
+	await queryRaw(
+		`DELETE FROM "AppNotification" WHERE "type"='DEBT_CONNECTION' AND "userId"=$1 AND "payload"->>'connectionId'=$2 AND "payload"->>'status'='PENDING'`,
+		[userId, connectionId],
+	);
+}
+
+async function hasAcceptedConnection(connectionId: string | null | undefined) {
+	return (await getConnection(connectionId))?.status === "ACCEPTED";
+}
+
 async function getConnection(connectionId: string | null | undefined) {
 	if (!connectionId) return undefined;
 	const connection = await queryFirst(
@@ -686,6 +708,9 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 			const person = await getOwnedDebtPerson(params.id, userId);
 			const name = body.name.trim().replace(/\s+/g, " ");
 			if (!name) throw new HttpException("Nome obrigatório", 400);
+			const linked = await hasAcceptedConnection(person.connectionId);
+			if (linked && body.accountEmail !== undefined)
+				throw new HttpException("A conta Zaimu associada não pode ser alterada", 409);
 			await executeStatement(
 				db.sql.public.DebtPerson.update({
 					connectionId: body.accountEmail === null ? null : person.connectionId,
@@ -713,6 +738,8 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 		async ({ body, params, request }) => {
 			const userId = await requireUserId(request);
 			const person = await getOwnedDebtPerson(params.id, userId);
+			if (await hasAcceptedConnection(person.connectionId))
+				throw new HttpException("Esta pessoa já está associada a uma conta Zaimu", 409);
 			const recipient = await queryFirst(
 				db.sql.public.user
 					.select("id", "name", "email", "emailVerified")
@@ -776,6 +803,7 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 					.limit(1)
 					.build(),
 			);
+			await notifyDebtConnection(recipient.id, connection.id, "PENDING");
 			await sendDebtInvitationEmail({
 				recipientEmail: recipient.email,
 				requesterName: requester?.name ?? "Uma pessoa no Zaimu",
@@ -850,6 +878,8 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 					.where((fields, functions) => functions.eq(fields.id, connection.id))
 					.build(),
 			);
+			await clearPendingDebtConnectionNotification(userId, connection.id);
+			await notifyDebtConnection(connection.requesterId, connection.id, "ACCEPTED");
 			return { success: true };
 		},
 		{
@@ -879,6 +909,9 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 					.build(),
 			);
 			if (!updated) throw new HttpException("Convite não encontrado", 404);
+			await clearPendingDebtConnectionNotification(userId, updated.id);
+			const declined = await getConnection(updated.id);
+			if (declined) await notifyDebtConnection(declined.requesterId, declined.id, "DECLINED");
 			return { success: true };
 		},
 		{

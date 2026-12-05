@@ -59,9 +59,9 @@ export function DebtsPage() {
 	const refresh = () => invalidateCacheOperation(queryClient, identity!, "debt");
 	const deletePerson = useMutation({
 		meta: { cacheOperations: ["debt"] },
-		mutationFn: (id: string) => dataService.debts.deletePerson(id),
-		onSuccess: async () => {
-			showToast("Pessoa excluída.", "info");
+		mutationFn: ({ id }: { id: string; linked: boolean }) => dataService.debts.deletePerson(id),
+		onSuccess: async (_result, variables) => {
+			showToast(variables.linked ? "Pessoa escondida." : "Pessoa excluída.", "info");
 		},
 	});
 	const deleteEvent = useMutation({
@@ -208,7 +208,7 @@ export function DebtsPage() {
 								setCreateOpen(true);
 							}}
 							onDeleteEvent={id => deleteEvent.mutate(id)}
-							onDeletePerson={id => deletePerson.mutate(id)}
+							onDeletePerson={(id, linked) => deletePerson.mutate({ id, linked })}
 							onEditEvent={(event, personId) => setEditing({ event, personId })}
 							onEditPerson={setEditingPerson}
 							person={person}
@@ -279,10 +279,16 @@ export function DebtsPage() {
 					onSaved={refresh}
 					onSubmit={async draft => {
 						const person = editingPerson;
+						const linked = person.connectionStatus === "ACCEPTED";
 						const accountEmail = draft.accountEmail.trim().toLowerCase();
 						const current = (await dataService.debts.getLedger()).people.find(
 							row => row.id === person.id,
 						);
+						if (linked) {
+							if (current?.name !== draft.name.trim())
+								await dataService.debts.updatePerson(person.id, { name: draft.name.trim() });
+							return;
+						}
 						if (
 							current?.name !== draft.name.trim() ||
 							(current?.accountEmail ?? "") !== accountEmail

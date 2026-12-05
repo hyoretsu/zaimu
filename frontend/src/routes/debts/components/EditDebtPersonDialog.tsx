@@ -38,14 +38,16 @@ export function EditDebtPersonDialog({
 		setName(initialDraft?.name ?? person.name);
 		setAccountEmail(initialDraft?.accountEmail ?? person.accountEmail ?? "");
 	}, [initialDraft, open, person.accountEmail, person.name, setAccountEmail, setName]);
+	const linked = person.connectionStatus === "ACCEPTED";
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>Editar pessoa</DialogTitle>
 					<DialogDescription>
-						Altere o nome ou associe outra conta Zaimu. Limpe o e-mail para desvincular a conta
-						atual.
+						{linked
+							? "Altere o nome desta pessoa. A conta Zaimu associada não pode ser alterada."
+							: "Altere o nome ou associe uma conta Zaimu. Limpe o e-mail para desfazer a associação."}
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -54,7 +56,9 @@ export function EditDebtPersonDialog({
 						event.preventDefault();
 						const form = new FormData(event.currentTarget);
 						const draft = {
-							accountEmail: String(form.get("debt-person-account-email") ?? accountEmail),
+							accountEmail: linked
+								? ""
+								: String(form.get("debt-person-account-email") ?? accountEmail),
 							name: String(form.get("debt-person-name") ?? name),
 						};
 						runBackgroundModalAction({
@@ -88,19 +92,21 @@ export function EditDebtPersonDialog({
 								value={name}
 							/>
 						</label>
-						<label className="grid gap-2 font-medium" htmlFor="debt-person-account-email">
-							<span>Conta Zaimu</span>
-							<Input
-								autoComplete="email"
-								id="debt-person-account-email"
-								inputMode="email"
-								name="debt-person-account-email"
-								onChange={event => setAccountEmail(event.currentTarget.value)}
-								placeholder="Ex: pessoa@email.com"
-								type="text"
-								value={accountEmail}
-							/>
-						</label>
+						{linked ? null : (
+							<label className="grid gap-2 font-medium" htmlFor="debt-person-account-email">
+								<span>Conta Zaimu</span>
+								<Input
+									autoComplete="email"
+									id="debt-person-account-email"
+									inputMode="email"
+									name="debt-person-account-email"
+									onChange={event => setAccountEmail(event.currentTarget.value)}
+									placeholder="Ex: pessoa@email.com"
+									type="text"
+									value={accountEmail}
+								/>
+							</label>
+						)}
 					</DialogBody>
 					<DialogFooter>
 						<Button

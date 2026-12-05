@@ -1,6 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { LuList, LuPencil, LuPlus, LuSearch, LuTrash2, LuUsersRound } from "react-icons/lu";
+import { LuEyeOff, LuList, LuPencil, LuPlus, LuSearch, LuTrash2, LuUsersRound } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -49,7 +49,7 @@ export function DebtPersonCard({
 	createPending: boolean;
 	onCreateEvent: (personId: string) => void;
 	onDeleteEvent: (id: string) => void;
-	onDeletePerson: (id: string) => void;
+	onDeletePerson: (id: string, linked: boolean) => void;
 	onEditEvent: (event: DebtEvent, personId: string) => void;
 	onEditPerson: (person: DebtPerson) => void;
 	person: DebtPerson;
@@ -59,6 +59,7 @@ export function DebtPersonCard({
 		null,
 		viewNullableId,
 	);
+	const linked = person.connectionStatus === "ACCEPTED";
 	const expanded = selectedPerson === person.id;
 	const setExpanded = (open: boolean) => setSelectedPerson(open ? person.id : null);
 	const identity = useCacheIdentity();
@@ -183,17 +184,21 @@ export function DebtPersonCard({
 					<TooltipContent>Editar pessoa</TooltipContent>
 				</Tooltip>
 				<ConfirmActionButton
-					aria-label={`Excluir ${person.name}`}
+					aria-label={`${linked ? "Esconder" : "Excluir"} ${person.name}`}
 					className="cursor-pointer"
-					confirmation={`Excluir ${person.name}?`}
+					confirmation={
+						linked
+							? `Esconder ${person.name}? A outra pessoa continuará vendo a dívida.`
+							: `Excluir ${person.name}?`
+					}
 					disabled={
 						personPending || events.some(event => !!pending[`${identity}:debt-event:${event.id}`])
 					}
-					onConfirm={() => onDeletePerson(person.id)}
+					onConfirm={() => onDeletePerson(person.id, linked)}
 					size="icon"
-					variant="destructive"
+					variant={linked ? "outline" : "destructive"}
 				>
-					<LuTrash2 />
+					{linked ? <LuEyeOff /> : <LuTrash2 />}
 				</ConfirmActionButton>
 			</div>
 			<Dialog
