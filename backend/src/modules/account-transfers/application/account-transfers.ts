@@ -178,6 +178,11 @@ export async function respondAccountTransfer(
 			[action, id],
 		);
 		const result = await findTransfer(userId, id);
+		// The invite was answered elsewhere (banner, dialog): its pending notification is obsolete.
+		await queryRaw(
+			`DELETE FROM "AppNotification" WHERE "type"='ACCOUNT_TRANSFER' AND "userId"=$1 AND "payload"->>'transferId'=$2 AND "payload"->>'status'='PENDING'`,
+			[result.recipientId, id],
+		);
 		if (action !== "CANCELLED") await notify(result, action);
 		return result;
 	});

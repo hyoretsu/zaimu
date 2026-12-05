@@ -33,7 +33,8 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 			ownershipTransfers.respond(id, action, query.data?.version ?? undefined),
 		onError: () => void query.refetch(),
 		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: ["identity", identity] });
+			// Ownership moves data across screens and the notification feed lives outside the identity key.
+			await queryClient.invalidateQueries();
 			toast.success("Convite atualizado.");
 			onClose();
 		},
