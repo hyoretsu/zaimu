@@ -1,47 +1,24 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import {
+	HiAdjustmentsHorizontal,
 	HiArrowPath,
 	HiArrowRightOnRectangle,
-	HiCheck,
 	HiChevronRight,
 	HiCloudArrowUp,
 	HiDevicePhoneMobile,
-	HiMoon,
 	HiQuestionMarkCircle,
 	HiShieldCheck,
-	HiSun,
 	HiUser,
 	HiUserGroup,
 } from "react-icons/hi2";
-import { ActionGroup } from "@/components/ui/ActionGroup";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { dataService } from "@/lib/dataService";
-import { showToast, type ThemeMode, useAuthStore, useThemeStore } from "@/stores";
-import { CountrySettings } from "./CountrySettings";
-import { CryptoPrecisionSettings } from "./CryptoPrecisionSettings";
-import { CurrencySettings } from "./CurrencySettings";
-import { FinancialCoverageDialog } from "./FinancialCoverageDialog";
-import { InvoicePaymentSettings } from "./InvoicePaymentSettings";
-import { PushNotificationsToggle } from "./PushNotificationsToggle";
-import { TimeFormatSettings } from "./TimeFormatSettings";
-import { TimeZoneSettings } from "./TimeZoneSettings";
-
-const themeOptions: { id: ThemeMode; label: string; icon: typeof HiSun; description: string }[] = [
-	{ description: "Sempre usar tema claro", icon: HiSun, id: "light", label: "Claro" },
-	{ description: "Sempre usar tema escuro", icon: HiMoon, id: "dark", label: "Escuro" },
-	{
-		description: "Acompanhar configuração do dispositivo",
-		icon: HiDevicePhoneMobile,
-		id: "system",
-		label: "Sistema",
-	},
-];
+import { showToast, useAuthStore } from "@/stores";
 
 export function AjustesPage() {
 	const navigate = useNavigate();
 	const { user, logout, isGuestMode, isAuthenticated } = useAuthStore();
-	const { mode, setMode, resolvedTheme } = useThemeStore();
 	const [isSyncing, setIsSyncing] = useState(false);
 
 	const handleLogout = async () => {
@@ -75,6 +52,14 @@ export function AjustesPage() {
 	const settingsGroups = [
 		{
 			items: [
+				{
+					action: () => {
+						void navigate({ to: "/settings/preferences" });
+					},
+					description: "Moeda, fuso horário, aparência e notificações",
+					icon: HiAdjustmentsHorizontal,
+					label: "Preferências",
+				},
 				{
 					action: () => {
 						void navigate({ to: "/settings/bank-sync" });
@@ -207,70 +192,6 @@ export function AjustesPage() {
 						</button>
 					</div>
 				)}
-
-				<CurrencySettings />
-				<CryptoPrecisionSettings />
-				<CountrySettings />
-				<TimeZoneSettings />
-				<TimeFormatSettings />
-				<InvoicePaymentSettings />
-				{!isGuestMode && (
-					<ActionGroup>
-						<FinancialCoverageDialog />
-					</ActionGroup>
-				)}
-				{/* Aparência / Theme */}
-				<div className="animate-fade-in" style={{ animationDelay: "0.1s" }}>
-					<p className="section-header">Aparência</p>
-					<div className="card p-4">
-						<div className="mb-4 flex items-center gap-4">
-							<div className="icon-box-sm bg-primary-500/10 text-primary-500">
-								{resolvedTheme === "dark" ? (
-									<HiMoon className="h-5 w-5" />
-								) : (
-									<HiSun className="h-5 w-5" />
-								)}
-							</div>
-							<div className="flex-1">
-								<p className="text-foreground font-semibold">Tema</p>
-								<p className="text-foreground-secondary text-sm">
-									Currently using {resolvedTheme} theme
-								</p>
-							</div>
-						</div>
-
-						<div className="space-y-2">
-							{themeOptions.map(option => (
-								<button
-									className={`flex w-full items-center gap-4 rounded-xl p-3 transition-all ${
-										mode === option.id
-											? "bg-primary-500 text-white"
-											: "bg-background-card text-foreground hover:bg-primary-500/10"
-									}`}
-									key={option.id}
-									onClick={() => setMode(option.id)}
-								>
-									<option.icon className="h-5 w-5" />
-									<div className="flex-1 text-left">
-										<p className="font-medium">{option.label}</p>
-										<p
-											className={`text-xs ${mode === option.id ? "text-white/70" : "text-foreground-secondary"}`}
-										>
-											{option.description}
-										</p>
-									</div>
-									{mode === option.id && <HiCheck className="animate-scale-in h-5 w-5" />}
-								</button>
-							))}
-						</div>
-					</div>
-				</div>
-
-				{/* Notificações */}
-				<div className="animate-fade-in" style={{ animationDelay: "0.15s" }}>
-					<p className="section-header">Notificações</p>
-					<PushNotificationsToggle />
-				</div>
 
 				{/* Ajustes Groups */}
 				{settingsGroups.map((group, groupIdx) => (

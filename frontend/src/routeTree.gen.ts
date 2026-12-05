@@ -41,6 +41,7 @@ import { Route as AdminTaxesIndexRouteImport } from './routes/admin/taxes/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as SettingsAccountIndexRouteImport } from './routes/settings/account/index'
 import { Route as SettingsBankSyncIndexRouteImport } from './routes/settings/bank-sync/index'
+import { Route as SettingsPreferencesIndexRouteImport } from './routes/settings/preferences/index'
 import { Route as SettingsSharingIndexRouteImport } from './routes/settings/sharing/index'
 
 const IndexRoute = IndexRouteImport.update({
@@ -203,6 +204,12 @@ const SettingsBankSyncIndexRoute = SettingsBankSyncIndexRouteImport.update({
   path: '/bank-sync/',
   getParentRoute: () => SettingsRoute,
 } as any)
+const SettingsPreferencesIndexRoute =
+  SettingsPreferencesIndexRouteImport.update({
+    id: '/preferences/',
+    path: '/preferences/',
+    getParentRoute: () => SettingsRoute,
+  } as any)
 const SettingsSharingIndexRoute = SettingsSharingIndexRouteImport.update({
   id: '/sharing/',
   path: '/sharing/',
@@ -242,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/admin/users/': typeof AdminUsersIndexRoute
   '/settings/account/': typeof SettingsAccountIndexRoute
   '/settings/bank-sync/': typeof SettingsBankSyncIndexRoute
+  '/settings/preferences/': typeof SettingsPreferencesIndexRoute
   '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
 export interface FileRoutesByTo {
@@ -275,6 +283,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersIndexRoute
   '/settings/account': typeof SettingsAccountIndexRoute
   '/settings/bank-sync': typeof SettingsBankSyncIndexRoute
+  '/settings/preferences': typeof SettingsPreferencesIndexRoute
   '/settings/sharing': typeof SettingsSharingIndexRoute
 }
 export interface FileRoutesById {
@@ -311,6 +320,7 @@ export interface FileRoutesById {
   '/admin/users/': typeof AdminUsersIndexRoute
   '/settings/account/': typeof SettingsAccountIndexRoute
   '/settings/bank-sync/': typeof SettingsBankSyncIndexRoute
+  '/settings/preferences/': typeof SettingsPreferencesIndexRoute
   '/settings/sharing/': typeof SettingsSharingIndexRoute
 }
 export interface FileRouteTypes {
@@ -348,6 +358,7 @@ export interface FileRouteTypes {
     | '/admin/users/'
     | '/settings/account/'
     | '/settings/bank-sync/'
+    | '/settings/preferences/'
     | '/settings/sharing/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -381,6 +392,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/settings/account'
     | '/settings/bank-sync'
+    | '/settings/preferences'
     | '/settings/sharing'
   id:
     | '__root__'
@@ -416,6 +428,7 @@ export interface FileRouteTypes {
     | '/admin/users/'
     | '/settings/account/'
     | '/settings/bank-sync/'
+    | '/settings/preferences/'
     | '/settings/sharing/'
   fileRoutesById: FileRoutesById
 }
@@ -672,6 +685,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsBankSyncIndexRouteImport
       parentRoute: typeof SettingsRoute
     }
+    '/settings/preferences/': {
+      id: '/settings/preferences/'
+      path: '/preferences'
+      fullPath: '/settings/preferences/'
+      preLoaderRoute: typeof SettingsPreferencesIndexRouteImport
+      parentRoute: typeof SettingsRoute
+    }
     '/settings/sharing/': {
       id: '/settings/sharing/'
       path: '/sharing'
@@ -704,6 +724,7 @@ interface SettingsRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsAccountIndexRoute: typeof SettingsAccountIndexRoute
   SettingsBankSyncIndexRoute: typeof SettingsBankSyncIndexRoute
+  SettingsPreferencesIndexRoute: typeof SettingsPreferencesIndexRoute
   SettingsSharingIndexRoute: typeof SettingsSharingIndexRoute
 }
 
@@ -711,6 +732,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsAccountIndexRoute: SettingsAccountIndexRoute,
   SettingsBankSyncIndexRoute: SettingsBankSyncIndexRoute,
+  SettingsPreferencesIndexRoute: SettingsPreferencesIndexRoute,
   SettingsSharingIndexRoute: SettingsSharingIndexRoute,
 }
 
