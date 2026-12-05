@@ -12,8 +12,9 @@ export type DataShareResourceType =
 	| "REWARDS"
 	| "SAVINGS";
 export type DataShareEntityType = "BUDGET" | "FINANCIAL_ACCOUNT" | "LOAN" | "RECURRENCE";
+/** A preset key or a free `#rrggbb` colour. Legacy keys (indigo, sky, violet) fall back to automatic. */
 export type DataShareColor =
-	"amber" | "emerald" | "indigo" | "orange" | "pink" | "rose" | "sky" | "teal" | "violet";
+	"amber" | "emerald" | "orange" | "pink" | "rose" | "teal" | `#${string}` | (string & {});
 export type DataShareStatus = "ACCEPTED" | "DECLINED" | "PENDING" | "REVOKED";
 
 export interface DataShareRuleInput {

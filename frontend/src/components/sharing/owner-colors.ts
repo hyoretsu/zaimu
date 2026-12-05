@@ -1,74 +1,115 @@
 import type { DataShareColor } from "@/lib/api/data-shares";
+import { ensureContrast, isHexColor, mixHex } from "@/lib/color";
 
-/** Tailwind needs literal class names, so every colour spells out its badge and stripe. */
+/**
+ * Tailwind needs literal class names, so every preset spells out its badge and stripe.
+ * Each shade is picked per theme so the stripe/swatch keeps at least 3:1 against the card
+ * (600 on light cards, 400 on dark ones) and the badge text keeps at least 4.5:1.
+ * Blues and purples are left out on purpose: they are indistinguishable from the app's
+ * own primary colour and from the card headers.
+ */
 export const ownerPalette = {
 	amber: {
-		badge: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-		stripe: "border-l-amber-500",
-		swatch: "bg-amber-500",
+		badge: "border-amber-600/40 bg-amber-500/10 text-amber-700 dark:border-amber-400/40 dark:text-amber-300",
+		stripe: "border-l-amber-600 dark:border-l-amber-400",
+		swatch: "bg-amber-600 dark:bg-amber-400",
 	},
 	emerald: {
-		badge: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-		stripe: "border-l-emerald-500",
-		swatch: "bg-emerald-500",
-	},
-	indigo: {
-		badge: "border-indigo-500/40 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300",
-		stripe: "border-l-indigo-500",
-		swatch: "bg-indigo-500",
+		badge: "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/40 dark:text-emerald-300",
+		stripe: "border-l-emerald-600 dark:border-l-emerald-400",
+		swatch: "bg-emerald-600 dark:bg-emerald-400",
 	},
 	orange: {
-		badge: "border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300",
-		stripe: "border-l-orange-500",
-		swatch: "bg-orange-500",
+		badge: "border-orange-600/40 bg-orange-500/10 text-orange-700 dark:border-orange-400/40 dark:text-orange-300",
+		stripe: "border-l-orange-600 dark:border-l-orange-400",
+		swatch: "bg-orange-600 dark:bg-orange-400",
 	},
 	pink: {
-		badge: "border-pink-500/40 bg-pink-500/10 text-pink-700 dark:text-pink-300",
-		stripe: "border-l-pink-500",
-		swatch: "bg-pink-500",
+		badge: "border-pink-600/40 bg-pink-500/10 text-pink-700 dark:border-pink-400/40 dark:text-pink-300",
+		stripe: "border-l-pink-600 dark:border-l-pink-400",
+		swatch: "bg-pink-600 dark:bg-pink-400",
 	},
 	rose: {
-		badge: "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-		stripe: "border-l-rose-500",
-		swatch: "bg-rose-500",
-	},
-	sky: {
-		badge: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
-		stripe: "border-l-sky-500",
-		swatch: "bg-sky-500",
+		badge: "border-rose-600/40 bg-rose-500/10 text-rose-700 dark:border-rose-400/40 dark:text-rose-300",
+		stripe: "border-l-rose-600 dark:border-l-rose-400",
+		swatch: "bg-rose-600 dark:bg-rose-400",
 	},
 	teal: {
-		badge: "border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300",
-		stripe: "border-l-teal-500",
-		swatch: "bg-teal-500",
+		badge: "border-teal-600/40 bg-teal-500/10 text-teal-700 dark:border-teal-400/40 dark:text-teal-300",
+		stripe: "border-l-teal-600 dark:border-l-teal-400",
+		swatch: "bg-teal-600 dark:bg-teal-400",
 	},
-	violet: {
-		badge: "border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300",
-		stripe: "border-l-violet-500",
-		swatch: "bg-violet-500",
-	},
-} as const satisfies Record<DataShareColor, { badge: string; stripe: string; swatch: string }>;
+} as const;
 
-export const ownerColorLabels: Record<DataShareColor, string> = {
+export type OwnerPresetColor = keyof typeof ownerPalette;
+export interface OwnerAccent {
+	badge: string;
+	stripe: string;
+	swatch: string;
+}
+
+export const ownerColorLabels: Record<OwnerPresetColor, string> = {
 	amber: "Âmbar",
 	emerald: "Esmeralda",
-	indigo: "Índigo",
 	orange: "Laranja",
 	pink: "Rosa",
 	rose: "Vermelho",
-	sky: "Azul",
 	teal: "Verde-água",
-	violet: "Violeta",
 };
 
-export const ownerColorKeys = Object.keys(ownerPalette) as DataShareColor[];
+export const ownerColorKeys = Object.keys(ownerPalette) as OwnerPresetColor[];
+
+const isPreset = (color: string): color is OwnerPresetColor => color in ownerPalette;
 
 /** Automatic colours, used until the recipient picks one. */
-const automatic: DataShareColor[] = ["sky", "violet", "amber", "emerald", "rose"];
+const automatic = ["amber", "emerald", "rose", "teal", "orange", "pink"] as const;
+
+/** Card surfaces the stripe sits on (see `--card` in index.css). */
+const lightCard = "#ffffff";
+const darkCard = "#242429";
+
+const registered = new Set<string>();
+let sheet: CSSStyleSheet | null = null;
+
+function register(rule: string) {
+	if (typeof document === "undefined" || registered.has(rule)) return;
+	if (!sheet) {
+		const style = document.createElement("style");
+		style.dataset.ownerColors = "";
+		document.head.append(style);
+		sheet = style.sheet;
+	}
+	registered.add(rule);
+	sheet?.insertRule(rule, sheet.cssRules.length);
+}
+
+/**
+ * Accent for a free-form colour. Class rules are generated at runtime because Tailwind cannot
+ * see them, and the shade is nudged per theme so any picked colour keeps the same contrast
+ * guarantees as the presets. The input is validated as `#rrggbb`, so the rules are safe.
+ */
+function customAccent(hex: string): OwnerAccent {
+	const key = hex.slice(1);
+	const stripeLight = ensureContrast(hex, lightCard, 3);
+	const stripeDark = ensureContrast(hex, darkCard, 3);
+	const textLight = ensureContrast(hex, mixHex(hex, lightCard, 0.1), 4.5);
+	const textDark = ensureContrast(hex, mixHex(hex, darkCard, 0.1), 4.5);
+	register(
+		`.owner-stripe-${key}{border-left-color:${stripeLight}}.dark .owner-stripe-${key}{border-left-color:${stripeDark}}`,
+	);
+	register(
+		`.owner-swatch-${key}{background-color:${stripeLight}}.dark .owner-swatch-${key}{background-color:${stripeDark}}`,
+	);
+	register(
+		`.owner-badge-${key}{background-color:${hex}1a;border-color:${hex}66;color:${textLight}}.dark .owner-badge-${key}{color:${textDark}}`,
+	);
+	return { badge: `owner-badge-${key}`, stripe: `owner-stripe-${key}`, swatch: `owner-swatch-${key}` };
+}
 
 /** Stable accent per owner: the colour the viewer picked, else one derived from the owner id. */
-export function ownerAccent(ownerId: string, color?: DataShareColor | null) {
-	if (color) return ownerPalette[color];
+export function ownerAccent(ownerId: string, color?: DataShareColor | null): OwnerAccent {
+	if (color && isPreset(color)) return ownerPalette[color];
+	if (color && isHexColor(color)) return customAccent(color.toLowerCase());
 	let hash = 0;
 	for (const character of ownerId) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
 	return ownerPalette[automatic[hash % automatic.length]!];

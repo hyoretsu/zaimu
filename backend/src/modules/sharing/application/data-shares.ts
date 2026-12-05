@@ -219,7 +219,10 @@ export async function setDataShareColor(userId: string, id: string, color: DataS
 	return withRawTransaction(async () => {
 		const share = await findShare(userId, id);
 		if (share.recipientId !== userId) throw new HttpException("Compartilhamento não encontrado", 404);
-		await queryRaw(`UPDATE "DataShare" SET "recipientColor"=$2 WHERE "id"=$1`, [id, color]);
+		await queryRaw(`UPDATE "DataShare" SET "recipientColor"=$2 WHERE "id"=$1`, [
+			id,
+			color?.toLowerCase() ?? null,
+		]);
 		return findShare(userId, id);
 	});
 }

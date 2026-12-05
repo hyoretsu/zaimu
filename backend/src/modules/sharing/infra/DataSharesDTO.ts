@@ -31,16 +31,15 @@ export const DataShareEntityType = t.Union([
 	t.Literal("RECURRENCE"),
 ]);
 export const DataSharePermission = t.Union([t.Literal("VIEW"), t.Literal("EDIT")]);
+/** Preset keys the recipient may pick, or a free `#rrggbb` colour from the colour picker. */
 export const DataShareColor = t.Union([
 	t.Literal("amber"),
 	t.Literal("emerald"),
-	t.Literal("indigo"),
 	t.Literal("orange"),
 	t.Literal("pink"),
 	t.Literal("rose"),
-	t.Literal("sky"),
 	t.Literal("teal"),
-	t.Literal("violet"),
+	t.String({ pattern: "^#[0-9a-fA-F]{6}$" }),
 ]);
 export const DataShareColorDTO = t.Object({ color: t.Nullable(DataShareColor) });
 export type DataShareColorDTO = typeof DataShareColorDTO.static;
@@ -86,7 +85,8 @@ export const DataShareReturn = t.Object({
 	ownerEmail: t.String(),
 	ownerId: t.String(),
 	ownerName: t.String(),
-	recipientColor: t.Nullable(DataShareColor),
+	// Plain string: rows saved before the palette changed may still hold a retired key (indigo, sky, violet).
+	recipientColor: t.Nullable(t.String()),
 	recipientEmail: t.String(),
 	recipientId: t.String(),
 	recipientName: t.String(),

@@ -1,7 +1,10 @@
 import { LuCheck } from "react-icons/lu";
 import { ownerColorKeys, ownerColorLabels, ownerPalette, useOwnerAccent } from "@/components/sharing";
+import { ColorField } from "@/components/ui/ColorField";
 import { useDataShareAction } from "@/hooks/use-data-shares";
+import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { DataShare, DataShareColor } from "@/lib/api/data-shares";
+import { isHexColor } from "@/lib/color";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +22,9 @@ export function ShareColorPicker({ share }: { share: DataShare }) {
 					toast.error(error instanceof Error ? error.message : "Não foi possível salvar a cor."),
 			},
 		);
+	const customCurrent = current && isHexColor(current) ? current : "";
+	// The picker emits on every pointer move; only the settled value is saved.
+	const [custom, setCustom] = useDebouncedInput(customCurrent, value => choose(value));
 	return (
 		<fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
 			<legend className="sr-only">Cor de {share.ownerName}</legend>
@@ -56,6 +62,12 @@ export function ShareColorPicker({ share }: { share: DataShare }) {
 					{current === color && <LuCheck aria-hidden className="size-3.5" />}
 				</button>
 			))}
+			<ColorField
+				disabled={action.isPending}
+				onChange={setCustom}
+				selected={customCurrent !== ""}
+				value={custom || null}
+			/>
 		</fieldset>
 	);
 }
