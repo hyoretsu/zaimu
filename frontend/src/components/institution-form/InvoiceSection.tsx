@@ -1,4 +1,3 @@
-import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormSection } from "@/components/ui/FormSection";
 import { NO_REFUND_POLICY, REFUND_POLICY_OPTIONS, refundPolicyLabel } from "@/lib/refund-policies";
@@ -20,8 +19,18 @@ export function InvoiceSection({
 }) {
 	return (
 		<FormSection
-			summary={`Fechamento ${state.closingInclusive ? "inclusivo" : "exclusivo"} - resto das parcelas ${
-				state.remainderOnFirst ? "na primeira parcela" : "distribuído"
+			summary={`Fechamento ${
+				state.closingInclusive === null
+					? "não definido"
+					: state.closingInclusive
+						? "inclusivo"
+						: "exclusivo"
+			} - resto das parcelas ${
+				state.remainderOnFirst === null
+					? "não definido"
+					: state.remainderOnFirst
+						? "na primeira parcela"
+						: "distribuído"
 			} - reembolso na mesma fatura: ${refundPolicyLabel(state.sameRefundPolicy).toLowerCase()} - em outra fatura: ${refundPolicyLabel(state.laterRefundPolicy).toLowerCase()}`}
 			title="Fatura e parcelas"
 		>
@@ -37,17 +46,30 @@ export function InvoiceSection({
 					{ label: "Inclusiva - compras do dia entram na fatura atual", value: "inclusive" },
 				]}
 				placeholder="Ex: Exclusiva"
-				value={state.closingInclusive ? "inclusive" : "exclusive"}
+				required
+				value={
+					state.closingInclusive === null
+						? undefined
+						: state.closingInclusive
+							? "inclusive"
+							: "exclusive"
+				}
 			/>
-			<CheckboxField
-				checkboxProps={{
-					checked: state.remainderOnFirst,
-					disabled,
-					onCheckedChange: checked => onChange({ remainderOnFirst: checked === true }),
-				}}
-			>
-				Concentrar o resto da divisão das parcelas na primeira parcela
-			</CheckboxField>
+			<CustomSelect
+				disabled={disabled}
+				label="Resto da divisão das parcelas"
+				onValueChange={value => onChange({ remainderOnFirst: value === "first" })}
+				options={[
+					{ label: "Distribuído entre as parcelas (padrão)", value: "spread" },
+					{ label: "Concentrado na primeira parcela", value: "first" },
+				]}
+				placeholder="Ex: Distribuído entre as parcelas"
+				required
+				sortOptions={false}
+				value={
+					state.remainderOnFirst === null ? undefined : state.remainderOnFirst ? "first" : "spread"
+				}
+			/>
 			<p className="text-muted-foreground text-sm">
 				Configure o reembolso integral de compras parceladas somente quando a instituição segue uma
 				regra conhecida e sem ambiguidade. Cada reembolso ainda pode escolher outra opção.

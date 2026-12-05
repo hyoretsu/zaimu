@@ -22,15 +22,19 @@ const FIELD_LABELS: Record<string, string> = {
 	removedPolicies: "Políticas removidas",
 };
 
-const accountTypesLabel = (types?: string[]) =>
-	offeredAccountTypes({ accountTypes: types }).length === ACCOUNT_TYPE_OPTIONS.length
-		? "Todos os tipos"
-		: ACCOUNT_TYPE_OPTIONS.filter(option => types?.includes(option.value))
-				.map(option => option.label)
-				.join(", ");
-const closing = (value: unknown) => (value ? "Inclusivo" : "Exclusivo");
+// Reserved institutions keep configuration as `null` until completed: show it as unset, never as a default.
+const NOT_SET = "Não informado";
+const accountTypesLabel = (types?: string[] | null) =>
+	types === null
+		? NOT_SET
+		: offeredAccountTypes({ accountTypes: types }).length === ACCOUNT_TYPE_OPTIONS.length
+			? "Todos os tipos"
+			: ACCOUNT_TYPE_OPTIONS.filter(option => types?.includes(option.value))
+					.map(option => option.label)
+					.join(", ");
+const closing = (value: unknown) => (value === null ? NOT_SET : value ? "Inclusivo" : "Exclusivo");
 const remainder = (value: unknown) =>
-	value ? "Concentrado na primeira parcela" : "Distribuído entre as parcelas";
+	value === null ? NOT_SET : value ? "Concentrado na primeira parcela" : "Distribuído entre as parcelas";
 
 interface ProposedProfile {
 	creditCardRules?: InstitutionCardRules | null;
@@ -267,7 +271,7 @@ export function InstitutionUpdateDiff({
 							/>
 						) : key === "accountTypes" ? (
 							<ValueDiff
-								current={accountTypesLabel(base?.accountTypes as string[] | undefined)}
+								current={accountTypesLabel(base?.accountTypes as string[] | null | undefined)}
 								isNew={isNew}
 								proposed={accountTypesLabel(payload.accountTypes as string[])}
 							/>

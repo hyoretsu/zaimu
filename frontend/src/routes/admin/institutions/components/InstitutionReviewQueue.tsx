@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { CollapsibleListingSection } from "@/components/ui/CollapsibleListingSection";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { getFinancialInstitutions, getFinancialInstitutionsReviewProposals } from "@/lib/api";
+import {
+	getFinancialInstitutions,
+	getFinancialInstitutionsReviewProposals,
+	useReservedInstitutions,
+} from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
 import { InstitutionProposalRow } from "./InstitutionProposalRow";
 export type InstitutionProposal = Awaited<
@@ -29,6 +33,8 @@ export function InstitutionReviewQueue() {
 		queryFn: () => getFinancialInstitutions({}).then(result => result.data),
 		queryKey: ["institutions", userId],
 	});
+	// Proposals on reserved institutions complete them or merge them as aliases.
+	const reserved = useReservedInstitutions({ enabled: hasPending });
 	const proposals = query.data?.filter(item => !isResolvedNoise(item));
 	const total = proposals?.length ?? 0;
 	const pending = proposals?.filter(item => item.status === "PENDING").length ?? 0;
@@ -57,6 +63,7 @@ export function InstitutionReviewQueue() {
 						institutions={catalog.data}
 						key={proposal.id}
 						proposal={proposal}
+						reserved={reserved.data?.find(item => item.id === proposal.institutionId)}
 					/>
 				))
 			) : (

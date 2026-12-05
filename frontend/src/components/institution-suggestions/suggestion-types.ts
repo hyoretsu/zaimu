@@ -17,7 +17,8 @@ export const SUGGESTION_TYPES: Record<SuggestionType, SuggestionTypeInfo> = {
 		label: "Nova ou editar instituição",
 	},
 	MERGE: {
-		description: "Associe uma instituição criada por você a uma já aprovada no catálogo.",
+		description:
+			"Associe uma instituição criada por você, ou uma incompleta encontrada pela sincronização bancária, a uma já aprovada no catálogo.",
 		icon: LuLink,
 		label: "Mesclar duplicata",
 	},

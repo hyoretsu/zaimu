@@ -9,17 +9,20 @@ export type InstitutionProposalBody = PostFinancialInstitutionsBodyJson;
 
 /** The catalog entry being edited (the admin catalog row or the user-visible institution). */
 export interface InstitutionFormSource {
-	accountTypes?: string[];
+	/** `null` only on reserved institutions: the offered types were never stated. */
+	accountTypes?: string[] | null;
 	aliases?: string[];
 	creditCardRules?: InstitutionCardRules | null;
-	creditInstallmentRemainderOnFirst?: boolean;
+	creditInstallmentRemainderOnFirst?: boolean | null;
 	creditRefundLaterStatementPolicy?: InstitutionRefundPolicy | null;
 	creditRefundSameStatementPolicy?: InstitutionRefundPolicy | null;
-	creditStatementClosingInclusive?: boolean;
+	creditStatementClosingInclusive?: boolean | null;
 	currency?: string | null;
 	id: string;
 	name: string;
-	operatingCountryCodes?: string[];
+	operatingCountryCodes?: string[] | null;
+	/** `RESERVED` marks an institution discovered by bank sync whose configuration is still empty. */
+	status?: string;
 }
 
 export interface ExistingProfile {
@@ -56,7 +59,8 @@ export interface InstitutionFormState {
 	/** Offered types; every type selected is stored as an empty list (no restriction). */
 	accountTypes: string[];
 	aliases: string;
-	closingInclusive: boolean;
+	/** `null` until chosen explicitly (reserved institutions never receive a default). */
+	closingInclusive: boolean | null;
 	countries: string[];
 	currency: string;
 	/** Refund default for a credit on a later invoice than the purchase; `null` means none. */
@@ -66,7 +70,8 @@ export interface InstitutionFormState {
 	policies: PolicyDraft[];
 	/** Rules edited for existing profiles; `null` removes the profile's own rules. */
 	profileRules: Record<string, InstitutionCardRules | null>;
-	remainderOnFirst: boolean;
+	/** `null` until chosen explicitly (reserved institutions never receive a default). */
+	remainderOnFirst: boolean | null;
 	removedPolicies: PolicyRemoval[];
 	rules: InstitutionCardRules;
 	/** Refund default for a credit on the purchase's own invoice; `null` means none. */

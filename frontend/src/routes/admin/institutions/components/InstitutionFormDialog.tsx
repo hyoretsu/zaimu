@@ -1,5 +1,9 @@
 import { type ReactNode, useState } from "react";
-import { InstitutionForm } from "@/components/institution-form";
+import {
+	InstitutionForm,
+	type InstitutionFormSource,
+	isReservedInstitution,
+} from "@/components/institution-form";
 import {
 	Dialog,
 	DialogContent,
@@ -8,28 +12,31 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "@/components/ui/Dialog";
-import type { AdminInstitution } from "./types";
 
-/** Admin dialog around the shared institution form; edits publish immediately. */
+/** Admin dialog around the shared institution form; edits publish immediately (a reserved one is completed). */
 export function InstitutionFormDialog({
 	institution,
 	trigger,
 }: {
-	institution?: AdminInstitution;
+	institution?: InstitutionFormSource;
 	trigger: ReactNode;
 }) {
 	const [open, setOpen] = useState(false);
+	const reserved = isReservedInstitution(institution);
 	return (
 		<Dialog onOpenChange={setOpen} open={open}>
 			<DialogTrigger asChild>{trigger}</DialogTrigger>
 			<DialogContent className="sm:max-w-3xl">
 				<DialogHeader>
 					<DialogTitle>
-						{institution ? `Configurar instituição - ${institution.name}` : "Criar instituição"}
+						{institution
+							? `${reserved ? "Completar" : "Configurar"} instituição - ${institution.name}`
+							: "Criar instituição"}
 					</DialogTitle>
 					<DialogDescription>
-						Nome, países, fechamento de fatura, regras de cartão, perfis e políticas de rendimento
-						em uma única edição, publicada ao salvar.
+						{reserved
+							? "Informe países, tipos de conta e regras de fatura. Ao concluir, a instituição é publicada e passa a aparecer nos seletores."
+							: "Nome, países, fechamento de fatura, regras de cartão, perfis e políticas de rendimento em uma única edição, publicada ao salvar."}
 					</DialogDescription>
 				</DialogHeader>
 				{open && (

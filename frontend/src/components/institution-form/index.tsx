@@ -14,7 +14,14 @@ import { CountriesSection } from "./CountriesSection";
 import { IdentitySection } from "./IdentitySection";
 import { InvoiceSection } from "./InvoiceSection";
 import { PoliciesSection } from "./PoliciesSection";
-import { buildProposalBody, duplicateProfileName, initialFormState, invalidCardRules } from "./proposal";
+import {
+	buildProposalBody,
+	duplicateProfileName,
+	initialFormState,
+	invalidCardRules,
+	isReservedInstitution,
+	reservedCompletionProblem,
+} from "./proposal";
 import { submitInstitutionProposal } from "./submit";
 import type {
 	ExistingProfile,
@@ -27,6 +34,7 @@ import { useInstitutionProfiles } from "./use-institution-profiles";
 
 export { describeCardRules } from "./card-rules-summary";
 export { policyPeriod, policyScope, policyTiers } from "./policy-summary";
+export { isReservedInstitution } from "./proposal";
 export type { InstitutionFormDraft, InstitutionFormMode, InstitutionFormSource } from "./types";
 
 export const INSTITUTION_FORM_RECOVERY_KIND = "institution-suggestion:form";
@@ -41,6 +49,7 @@ export function InstitutionForm({
 	header,
 	institution,
 	mode,
+	nameHint,
 	onClose,
 	recovered,
 }: {
@@ -48,12 +57,16 @@ export function InstitutionForm({
 	header?: ReactNode;
 	institution?: InstitutionFormSource;
 	mode: InstitutionFormMode;
+	/** Rendered below the identity fields with the typed name (e.g. pointing to an existing institution). */
+	nameHint?: (name: string) => ReactNode;
 	onClose: () => void;
 	recovered?: InstitutionFormDraft;
 }) {
 	const client = useQueryClient();
 	const identity = useCacheIdentity();
-	const profilesQuery = useInstitutionProfiles(institution?.id);
+	// A reserved institution has no profiles yet (and is not readable as one) until it is completed.
+	const reserved = isReservedInstitution(institution);
+	const profilesQuery = useInstitutionProfiles(reserved ? undefined : institution?.id);
 	const profiles = profilesQuery.data ?? NO_PROFILES;
 	const [state, setState] = useState<InstitutionFormState>(
 		() => recovered?.state ?? initialFormState(institution),
@@ -70,11 +83,16 @@ export function InstitutionForm({
 	const body = buildProposalBody(state, institution, profiles);
 	const changed = Object.keys(body).length > 0;
 	const offersCards = state.accountTypes.includes("CREDIT_CARD");
-	const offersYield = ["CHECKING", "SAVINGS", "INVESTMENT"].some(type => state.accountTypes.includes(type));
-	const loading = !!institution && profilesQuery.isPending;
+	const offersYield =
+		!reserved && ["CHECKING", "SAVINGS", "INVESTMENT"].some(type => state.accountTypes.includes(type));
+	const loading = !!institution && !reserved && profilesQuery.isPending;
 	const validate = () => {
 		const name = state.name.trim();
 		if (!name || name.length > 100) return "Informe um nome com até 100 caracteres.";
+		if (reserved) {
+			const missing = reservedCompletionProblem(state);
+			if (missing) return missing;
+		}
 		if (
 			offersCards &&
 			(invalidCardRules(state.rules) ||
@@ -118,7 +136,12 @@ export function InstitutionForm({
 				...mutationCacheMeta("institution"),
 				awaitRefetch: true,
 			});
-			showToast("Configurações da instituição salvas", "positive");
+			showToast(
+				reserved
+					? "Instituição concluída e publicada no catálogo"
+					: "Configurações da instituição salvas",
+				"positive",
+			);
 			onClose();
 		} catch (cause) {
 			setError(cause instanceof Error ? cause.message : "Não foi possível salvar a instituição.");
@@ -147,6 +170,7 @@ export function InstitutionForm({
 				) : (
 					<>
 						<IdentitySection disabled={pending} onChange={patch} state={state} />
+						{nameHint?.(state.name)}
 						<CountriesSection disabled={pending} onChange={patch} state={state} />
 						<AccountTypesSection disabled={pending} onChange={patch} state={state} />
 						{offersCards && (
@@ -169,11 +193,20 @@ export function InstitutionForm({
 								state={state}
 							/>
 						)}
+						{reserved && (
+							<p className="text-muted-foreground text-sm">
+								Instituição incompleta: informe países, tipos de conta e, com cartão de
+								crédito, as regras de fatura. Perfis e políticas de rendimento podem ser
+								sugeridos depois que ela for concluída.
+							</p>
+						)}
 						{mode === "suggest" && (
 							<p className="text-muted-foreground text-sm">
-								{institution
-									? "Apenas os campos alterados são enviados. Um admin compara com o cadastro atual antes de aprovar."
-									: "A instituição fica privada para você até um admin aprovar a sugestão."}
+								{reserved
+									? "Ao aprovar, um admin conclui a instituição e ela passa a aparecer para todos."
+									: institution
+										? "Apenas os campos alterados são enviados. Um admin compara com o cadastro atual antes de aprovar."
+										: "A instituição fica privada para você até um admin aprovar a sugestão."}
 							</p>
 						)}
 						{error && (
@@ -194,7 +227,13 @@ export function InstitutionForm({
 					type="button"
 				>
 					{mode === "suggest" && <LuSend />}
-					{pending ? "Salvando..." : mode === "suggest" ? "Enviar sugestão" : "Salvar"}
+					{pending
+						? "Salvando..."
+						: mode === "suggest"
+							? "Enviar sugestão"
+							: reserved
+								? "Concluir e publicar"
+								: "Salvar"}
 				</Button>
 			</DialogFooter>
 		</div>

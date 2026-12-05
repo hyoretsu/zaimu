@@ -6,3 +6,5 @@ export * from "./bank-sync";
 export * from "./account-transfers";
 
 export * from "./loan-contracts";
+
+export * from "./reserved-institutions";

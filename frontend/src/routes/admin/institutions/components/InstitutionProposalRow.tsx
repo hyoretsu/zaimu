@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { LuCheck, LuLink, LuX } from "react-icons/lu";
+import { LuCheck, LuLink, LuMerge, LuX } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormField } from "@/components/ui/FormField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import type { PostFinancialInstitutionsReviewProposalsByIdBody } from "@/lib/api";
+import type { PostFinancialInstitutionsReviewProposalsByIdBody, ReservedInstitution } from "@/lib/api";
 import { postFinancialInstitutionsReviewProposalsById } from "@/lib/api";
 import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from "@/lib/mutation-cache";
 import { showToast } from "@/stores";
@@ -19,6 +19,7 @@ const labels: Record<string, string> = {
 	ASSOCIATED: "Associada",
 	CARD_RULES: "Regras de cartão",
 	INSTITUTION_UPDATE: "Alteração institucional",
+	MERGE: "Fusão de duplicata",
 	NEW_INSTITUTION: "Nova instituição",
 	PENDING: "Pendente",
 	POLICY: "Política de rendimento",
@@ -28,9 +29,12 @@ const labels: Record<string, string> = {
 export function InstitutionProposalRow({
 	institutions,
 	proposal,
+	reserved,
 }: {
 	institutions: InstitutionCatalogEntry[] | undefined;
 	proposal: InstitutionProposal;
+	/** Set when the proposal targets a reserved (incomplete) institution, which ASSOCIATE folds in as an alias. */
+	reserved?: ReservedInstitution;
 }) {
 	const queryClient = useQueryClient();
 	const [reason, setReason] = useDebouncedInput("", () => undefined);
@@ -38,7 +42,8 @@ export function InstitutionProposalRow({
 	const [resolution, setResolution] = useState<ProfileResolution[]>();
 	const [pending, setPending] = useState(false);
 	const [confirmed, setConfirmed] = useState(false);
-	const current = institutions?.find(item => item.id === proposal.institutionId);
+	const current = institutions?.find(item => item.id === proposal.institutionId) ?? reserved;
+	const mergeTarget = institutions?.find(item => item.id === proposal.payload.targetId)?.name;
 	const stale =
 		proposal.baseVersion !== null &&
 		proposal.version !== null &&
@@ -100,6 +105,16 @@ export function InstitutionProposalRow({
 					))}
 				</dl>
 			)}
+			{reserved && (
+				<p className="text-muted-foreground text-sm">
+					{proposal.kind === "MERGE"
+						? `Instituição incompleta: ao aprovar, ${reserved.name} vira apelido de ${mergeTarget ?? "da instituição proposta"}.`
+						: proposal.payload.incomplete === false
+							? "Instituição incompleta: ao aprovar, ela é concluída e publicada no catálogo."
+							: "Instituição incompleta: ao aprovar, as alterações valem, mas ela continua fora dos seletores."}{" "}
+					Para fundi-la como apelido de outra instituição, escolha a instituição aprovada abaixo.
+				</p>
+			)}
 			{proposal.reason && <p className="text-sm">Resultado: {proposal.reason}</p>}
 			{proposal.status === "PENDING" && (
 				<>
@@ -129,7 +144,7 @@ export function InstitutionProposalRow({
 						value={reason}
 					/>
 					<CustomSelect
-						label="Associar a instituição aprovada"
+						label={reserved ? "Fundir como apelido de" : "Associar a instituição aprovada"}
 						onValueChange={value => {
 							setTarget(value);
 							setResolution(undefined);
@@ -144,7 +159,7 @@ export function InstitutionProposalRow({
 						searchable
 						value={target}
 					/>
-					{target && (
+					{target && !reserved && (
 						<MergeProfileResolution
 							onChange={setResolution}
 							proposalId={proposal.id}
@@ -166,8 +181,8 @@ export function InstitutionProposalRow({
 							onClick={() => review("ASSOCIATE")}
 							variant="outline"
 						>
-							<LuLink />
-							Associar
+							{reserved ? <LuMerge /> : <LuLink />}
+							{reserved ? "Fundir como apelido" : "Associar"}
 						</Button>
 						<Button disabled={pending || (stale && !confirmed)} onClick={() => review("APPROVE")}>
 							<LuCheck />

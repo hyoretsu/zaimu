@@ -14,15 +14,19 @@ export function AccountTypesSection({
 }) {
 	const selected = state.accountTypes;
 	const summary =
-		selected.length === INSTITUTION_ACCOUNT_TYPE_OPTIONS.length
-			? "Todos os tipos"
-			: INSTITUTION_ACCOUNT_TYPE_OPTIONS.filter(option => selected.includes(option.value))
-					.map(option => option.label)
-					.join("; ");
+		selected.length === 0
+			? "Nenhum tipo informado"
+			: selected.length === INSTITUTION_ACCOUNT_TYPE_OPTIONS.length
+				? "Todos os tipos"
+				: INSTITUTION_ACCOUNT_TYPE_OPTIONS.filter(option => selected.includes(option.value))
+						.map(option => option.label)
+						.join("; ");
 	return (
 		<FormSection summary={summary} title="Tipos de conta">
 			<p className="text-muted-foreground text-sm">
-				Desmarque os tipos que a instituição não oferece. Pelo menos um tipo deve permanecer.
+				{selected.length
+					? "Desmarque os tipos que a instituição não oferece. Pelo menos um tipo deve permanecer."
+					: "Marque os tipos de conta que a instituição oferece."}
 			</p>
 			<div className="grid gap-1 sm:grid-cols-2">
 				{INSTITUTION_ACCOUNT_TYPE_OPTIONS.map(option => {

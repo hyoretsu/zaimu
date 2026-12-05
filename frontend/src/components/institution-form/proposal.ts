@@ -21,15 +21,25 @@ export const parseAliases = (aliases: string) =>
 		.map(alias => alias.trim())
 		.filter(Boolean);
 
-/** Types an institution can offer in the form (cash has no institution). */
+/** Discovered by bank sync with only name and logo; completing it states the whole configuration. */
+export const isReservedInstitution = (institution?: InstitutionFormSource) =>
+	institution?.status === "RESERVED";
+
+/** Types an institution can offer in the form (cash has no institution); a reserved one has none stated yet. */
 const formAccountTypes = (institution?: InstitutionFormSource) =>
-	offeredAccountTypes(institution).filter(type => type !== "CASH");
+	institution?.accountTypes === null
+		? []
+		: offeredAccountTypes(institution).filter(type => type !== "CASH");
+
+/** Stored invoice rule: reserved institutions keep `null` until someone chooses, the others default to `false`. */
+const storedRule = (institution: InstitutionFormSource | undefined, value: boolean | null | undefined) =>
+	value ?? (isReservedInstitution(institution) ? null : false);
 
 export function initialFormState(institution?: InstitutionFormSource): InstitutionFormState {
 	return {
 		accountTypes: formAccountTypes(institution),
 		aliases: (institution?.aliases ?? []).join(", "),
-		closingInclusive: institution?.creditStatementClosingInclusive ?? false,
+		closingInclusive: storedRule(institution, institution?.creditStatementClosingInclusive),
 		countries: institution?.operatingCountryCodes ?? [],
 		currency: institution?.currency ?? "",
 		laterRefundPolicy: institution?.creditRefundLaterStatementPolicy ?? null,
@@ -37,7 +47,7 @@ export function initialFormState(institution?: InstitutionFormSource): Instituti
 		newProfiles: [],
 		policies: [],
 		profileRules: {},
-		remainderOnFirst: institution?.creditInstallmentRemainderOnFirst ?? false,
+		remainderOnFirst: storedRule(institution, institution?.creditInstallmentRemainderOnFirst),
 		removedPolicies: [],
 		rules: institution?.creditCardRules ?? defaultCardRules,
 		sameRefundPolicy: institution?.creditRefundSameStatementPolicy ?? null,
@@ -90,9 +100,15 @@ export function buildProposalBody(
 			? []
 			: (state.accountTypes as NonNullable<InstitutionProposalBody["accountTypes"]>);
 	if (state.currency !== (institution?.currency ?? "")) body.currency = state.currency || null;
-	if (state.closingInclusive !== (institution?.creditStatementClosingInclusive ?? false))
+	if (
+		state.closingInclusive !== null &&
+		state.closingInclusive !== storedRule(institution, institution?.creditStatementClosingInclusive)
+	)
 		body.creditStatementClosingInclusive = state.closingInclusive;
-	if (state.remainderOnFirst !== (institution?.creditInstallmentRemainderOnFirst ?? false))
+	if (
+		state.remainderOnFirst !== null &&
+		state.remainderOnFirst !== storedRule(institution, institution?.creditInstallmentRemainderOnFirst)
+	)
 		body.creditInstallmentRemainderOnFirst = state.remainderOnFirst;
 	if (state.sameRefundPolicy !== (institution?.creditRefundSameStatementPolicy ?? null))
 		body.creditRefundSameStatementPolicy = state.sameRefundPolicy;
@@ -118,7 +134,22 @@ export function buildProposalBody(
 	if (profileEntries.length) body.profiles = profileEntries;
 	if (state.policies.length) body.policies = state.policies.map(policyDraftBody);
 	if (state.removedPolicies.length) body.removedPolicies = state.removedPolicies;
+	// Completing a reserved institution publishes it: the proposal says so explicitly. Invoice rules only
+	// matter with credit cards; without them they stay `null`, never inferred.
+	if (isReservedInstitution(institution)) body.incomplete = false;
 	return body;
+}
+
+/** Configuration a reserved institution must state before it is published. */
+export function reservedCompletionProblem(state: InstitutionFormState) {
+	if (!state.countries.length) return "Informe ao menos um país de operação.";
+	if (!state.accountTypes.length) return "Marque ao menos um tipo de conta oferecido pela instituição.";
+	if (
+		state.accountTypes.includes("CREDIT_CARD") &&
+		(state.closingInclusive === null || state.remainderOnFirst === null)
+	)
+		return "Escolha a data de fechamento da fatura e a divisão do resto das parcelas.";
+	return "";
 }
 
 /** Names that would collide: new profile names must be unique among existing and new ones. */

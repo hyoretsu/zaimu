@@ -3,6 +3,7 @@ import { AdminPageLayout } from "../../components/AdminPageLayout";
 import { CreateInstitutionDialog } from "./CreateInstitutionDialog";
 import { InstitutionCatalog } from "./InstitutionCatalog";
 import { InstitutionReviewQueue } from "./InstitutionReviewQueue";
+import { ReservedInstitutions } from "./ReservedInstitutions";
 export function InstitutionsPage() {
 	return (
 		<AdminPageLayout
@@ -13,6 +14,7 @@ export function InstitutionsPage() {
 				<CreateInstitutionDialog />
 			</ActionGroup>
 			<InstitutionCatalog />
+			<ReservedInstitutions />
 			<InstitutionReviewQueue />
 		</AdminPageLayout>
 	);
