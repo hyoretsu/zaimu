@@ -14,10 +14,26 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 		connectBodies: unknown[] = [],
 		statusAfterRefresh = "AWAITING_AUTHORIZATION";
 	let connections: BankSyncConnectionSummary[] = [];
+	let country = "BR";
 	const overview = () => ({
 		connections,
+		country,
 		lastQueriedAt: null,
-		providers: [{ available: true, countries: ["BR"], id: "POLP", name: "Polp" }],
+		providers: [
+			{
+				available: country === "BR",
+				countries: ["BR"],
+				credentials:
+					country === "BR"
+						? {
+								business: { digits: 14, label: "CNPJ", mask: "00.000.000/0000-00" },
+								personal: { digits: 11, label: "CPF", mask: "000.000.000-00" },
+							}
+						: null,
+				id: "POLP",
+				name: "Polp",
+			},
+		],
 	});
 	const account = {
 		balance: 0,
@@ -60,9 +76,11 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 			connections = [];
 			data = { success: true };
 		} else if (path === "/bank-sync/") data = overview();
+		else if (path === "/bank-sync/countries") data = { countries: ["BR"] };
 		else if (path === "/bank-sync/providers/POLP/institutions")
 			data = [
 				{
+					financialInstitutionId: null,
 					id: "inst-ok",
 					logoUrl: null,
 					name: "Banco simulado",
@@ -70,6 +88,7 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 					type: "PERSONAL",
 				},
 				{
+					financialInstitutionId: null,
 					id: "inst-biz",
 					logoUrl: null,
 					name: "Banco empresarial",
@@ -95,6 +114,7 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 					externalId: "consent",
 					id: "connection",
 					institutionId: "inst-ok",
+					logoUrl: null,
 					provider: "POLP",
 					remoteAccounts: [],
 					status: "AWAITING_AUTHORIZATION",
@@ -219,7 +239,9 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 	await expect(page.getByLabel("Conexão empresarial")).toBeVisible();
 	await page.getByRole("button", { name: "Banco simulado" }).click();
 	await expect(page.getByLabel("Conexão empresarial")).toHaveCount(0);
+	await expect(page.getByText("Produtos")).toHaveCount(0);
 	await page.getByLabel("CPF").fill("12345678909");
+	await expect(page.getByLabel("CPF")).toHaveValue("123.456.789-09");
 	await page.getByRole("button", { name: "Conectar banco" }).click();
 	await expect(page.getByRole("alert").filter({ hasText: "indisponível" })).toBeVisible();
 	// Simulate only the native opener, after browser startup, without opening an external service.
@@ -247,6 +269,8 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 	expect(connectBodies).toEqual([
 		expect.objectContaining({ institutionId: "inst-ok", provider: "POLP", taxId: "12345678909" }),
 	]);
+	// Every product is requested: the form no longer sends a product list.
+	expect(connectBodies[0]).not.toHaveProperty("products");
 	await expect(page.getByText("expira em cerca de 1 minuto", { exact: false }).first()).toBeVisible();
 	await expect(page.getByText("Aguardando autorização no banco")).toBeVisible();
 	await page.evaluate(() => {
@@ -334,5 +358,11 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 		})
 		.click();
 	await expect(page.getByText("Nenhuma conexão ainda. Conecte um banco acima para começar.")).toBeVisible();
+	// Countries without a provider see no connection form and no tax document field.
+	country = "US";
+	await page.reload({ waitUntil: "commit" });
+	await expect(page.getByText("ainda não está disponível para", { exact: false })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Conectar banco" })).toHaveCount(0);
+	await expect(page.getByLabel("CPF")).toHaveCount(0);
 	expect(errors).toEqual([]);
 });

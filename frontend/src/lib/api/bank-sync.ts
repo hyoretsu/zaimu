@@ -2,6 +2,7 @@ import type { BankSyncBinding } from "./domain";
 import { deleteBankSync } from "./generated/api/clients/deleteBankSync";
 import { deleteBankSyncConnectionsById } from "./generated/api/clients/deleteBankSyncConnectionsById";
 import { getBankSync } from "./generated/api/clients/getBankSync";
+import { getBankSyncCountries } from "./generated/api/clients/getBankSyncCountries";
 import { getBankSyncProvidersByProviderInstitutions } from "./generated/api/clients/getBankSyncProvidersByProviderInstitutions";
 import { getBankSyncSync } from "./generated/api/clients/getBankSyncSync";
 import { postBankSyncConnections } from "./generated/api/clients/postBankSyncConnections";
@@ -11,6 +12,8 @@ import { putBankSyncConnectionsByIdBindings } from "./generated/api/clients/putB
 
 export type BankSyncOverview = Awaited<ReturnType<typeof getBankSync>>["data"];
 export type BankSyncProvider = BankSyncOverview["providers"][number];
+export type BankSyncCredentials = NonNullable<BankSyncProvider["credentials"]>;
+export type BankSyncCredentialField = BankSyncCredentials["personal"];
 export type BankSyncInstitution = Awaited<
 	ReturnType<typeof getBankSyncProvidersByProviderInstitutions>
 >["data"][number];
@@ -18,6 +21,7 @@ export type BankSyncConnectionInput = Parameters<typeof postBankSyncConnections>
 
 export const bankSyncApi = {
 	connect: (body: BankSyncConnectionInput) => postBankSyncConnections({ body }).then(result => result.data),
+	countries: () => getBankSyncCountries({}).then(result => result.data.countries),
 	disconnect: (connectionId?: string) =>
 		connectionId
 			? deleteBankSyncConnectionsById({ path: { id: connectionId } }).then(result => result.data)

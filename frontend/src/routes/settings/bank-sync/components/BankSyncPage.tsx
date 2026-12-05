@@ -93,10 +93,22 @@ export function BankSyncPage() {
 		);
 	const data = overview.data;
 	const available = data.providers.filter(provider => provider.available);
+	const servesCountry = data.providers.some(provider => provider.credentials);
+	const countryName = data.country
+		? (new Intl.DisplayNames(document.documentElement.lang || "pt-BR", { type: "region" }).of(
+				data.country,
+			) ?? data.country)
+		: null;
 	return (
 		<BankSyncLayout>
 			{!available.length ? (
-				<p>Sincronização bancária indisponível neste servidor.</p>
+				<p>
+					{servesCountry
+						? "Sincronização bancária indisponível neste servidor."
+						: countryName
+							? `A sincronização bancária ainda não está disponível para ${countryName}. Ela depende de um provedor no país escolhido em Ajustes.`
+							: "Escolha seu país em Ajustes para ver se a sincronização bancária está disponível."}
+				</p>
 			) : (
 				<div className="space-y-6">
 					<section className="space-y-3">

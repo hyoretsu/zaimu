@@ -6,6 +6,8 @@ import { CreditCardOverviewCard } from "./CreditCardOverviewCard";
 
 type Props = Pick<ComponentProps<typeof CreditCardManagementActions>, "onDelete" | "onHide" | "onUpdate"> & {
 	cards: CreditCard[];
+	/** Institution logo per financial account id (`CreditCard.financialAccountId`). */
+	institutionLogoUrls?: ReadonlyMap<string, string | null>;
 	onAddPurchase: (id: string) => void;
 	onViewStatements: (id: string) => void;
 };
@@ -13,6 +15,7 @@ type Props = Pick<ComponentProps<typeof CreditCardManagementActions>, "onDelete"
 // Modal/pending changes must not rebuild every card's controls and edit dialog.
 export const CreditCardsGrid = memo(function CreditCardsGrid({
 	cards,
+	institutionLogoUrls,
 	onAddPurchase,
 	onDelete,
 	onHide,
@@ -29,6 +32,7 @@ export const CreditCardsGrid = memo(function CreditCardsGrid({
 			{sortedCards.map(card => (
 				<CreditCardOverviewCard
 					card={card}
+					institutionLogoUrl={institutionLogoUrls?.get(card.financialAccountId)}
 					key={card.id}
 					managementActions={
 						card.access === "VIEW" ? undefined : (

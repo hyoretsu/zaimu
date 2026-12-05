@@ -45,20 +45,34 @@ export function ConnectionsList({
 			{connections.map(connection => (
 				<section className="space-y-4 rounded-xl border p-4" key={connection.id}>
 					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div>
-							<h3 className="font-semibold">{connection.bankName}</h3>
-							<p className="text-muted-foreground text-xs">
-								Última atualização bancária:{" "}
-								{connection.bankUpdatedAt
-									? new Date(connection.bankUpdatedAt).toLocaleString("pt-BR")
-									: "Ainda não informada"}
-							</p>
-							<p className="text-muted-foreground text-xs">
-								{providers.find(provider => provider.id === connection.provider)?.name ??
-									connection.provider}
-								{" - "}
-								{bankSyncStatusLabel(connection.status)}
-							</p>
+						<div className="flex min-w-0 items-center gap-3">
+							{connection.logoUrl ? (
+								<img
+									alt=""
+									className="size-10 shrink-0 rounded-md object-contain"
+									height={40}
+									loading="lazy"
+									src={connection.logoUrl}
+									width={40}
+								/>
+							) : (
+								<span className="bg-muted size-10 shrink-0 rounded-md" />
+							)}
+							<div className="min-w-0">
+								<h3 className="font-semibold">{connection.bankName}</h3>
+								<p className="text-muted-foreground text-xs">
+									Última atualização bancária:{" "}
+									{connection.bankUpdatedAt
+										? new Date(connection.bankUpdatedAt).toLocaleString("pt-BR")
+										: "Ainda não informada"}
+								</p>
+								<p className="text-muted-foreground text-xs">
+									{providers.find(provider => provider.id === connection.provider)?.name ??
+										connection.provider}
+									{" - "}
+									{bankSyncStatusLabel(connection.status)}
+								</p>
+							</div>
 						</div>
 						<ConfirmActionButton
 							confirmation="Remover conexão e vínculos? Histórico será preservado."

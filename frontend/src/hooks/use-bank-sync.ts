@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { bankSyncApi } from "@/lib/api/bank-sync";
 import { isPendingAuthorization } from "@/lib/bank-sync-status";
+import { readCountryPreference } from "@/lib/country-preference";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { showToast, useAuthStore } from "@/stores";
 
@@ -9,6 +10,7 @@ const PENDING_POLL_INTERVAL_MS = 3000;
 const PENDING_POLL_LIMIT_MS = 10 * 60 * 1000;
 
 export const bankSyncKeys = {
+	countries: ["bank-sync", "countries"] as const,
 	institutions: (identity: string | null, provider: string) =>
 		["identity", identity, "bank-sync", "institutions", provider] as const,
 	overview: (identity: string | null) => ["identity", identity, "bank-sync", "overview"] as const,
@@ -36,6 +38,25 @@ export function useBankSyncOverview({ watchPending = false }: { watchPending?: b
 		},
 		retry: false,
 	});
+}
+
+/**
+ * Bank sync exists per country (Polp/Open Finance only serves Brazil today): the entry point is shown only when
+ * the user's country has a configured provider. Works for guests, since the country list is public.
+ */
+export function useBankSyncCountryAvailable() {
+	const userId = useAuthStore(state => state.user?.id ?? state.guestId);
+	const country = useQuery({ queryFn: readCountryPreference, queryKey: ["country-preference", userId] });
+	const countries = useQuery({
+		queryFn: bankSyncApi.countries,
+		queryKey: bankSyncKeys.countries,
+		retry: false,
+		staleTime: 10 * 60 * 1000,
+	});
+	return {
+		available: Boolean(country.data && countries.data?.includes(country.data)),
+		isPending: country.isPending || countries.isPending,
+	};
 }
 
 export function useBankSyncInstitutions(provider: string | null) {

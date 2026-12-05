@@ -9,26 +9,18 @@ import { bankSyncApi, type BankSyncInstitution, type BankSyncProvider } from "@/
 import { InstitutionPicker } from "./InstitutionPicker";
 import type { PendingAuthorization } from "./types";
 
-const PRODUCTS = [
-	{ label: "Conta", value: "ACCOUNT" },
-	{ label: "Cartão", value: "CREDIT_CARD_ACCOUNT" },
-] as const;
-
 const digits = (value: string, max: number) => value.replace(/\D/g, "").slice(0, max);
 
-function formatCpf(value: string) {
-	return value
-		.replace(/^(\d{3})(\d)/, "$1.$2")
-		.replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
-		.replace(/\.(\d{3})(\d)/, ".$1-$2");
-}
-
-function formatCnpj(value: string) {
-	return value
-		.replace(/^(\d{2})(\d)/, "$1.$2")
-		.replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-		.replace(/\.(\d{3})(\d)/, ".$1/$2")
-		.replace(/(\d{4})(\d)/, "$1-$2");
+/** Applies a provider mask such as `000.000.000-00`, where each `0` takes the next digit. */
+function applyMask(value: string, mask: string) {
+	let index = 0;
+	let result = "";
+	for (const char of mask) {
+		if (index >= value.length) break;
+		if (char === "0") result += value[index++];
+		else result += char;
+	}
+	return result;
 }
 
 export function ConnectBankForm({
@@ -39,20 +31,22 @@ export function ConnectBankForm({
 	providers: BankSyncProvider[];
 }) {
 	const [providerId, setProviderId] = useState(providers[0]?.id ?? "");
+	const credentials = providers.find(provider => provider.id === providerId)?.credentials ?? null;
+	const personal = credentials?.personal;
+	const businessField = credentials?.business ?? null;
 	const [institution, setInstitution] = useState<BankSyncInstitution | null>(null);
-	const [cpf, setCpf] = useState("");
+	const [taxId, setTaxId] = useState("");
 	const [business, setBusiness] = useState(false);
-	const [cnpj, setCnpj] = useState("");
-	const [products, setProducts] = useState<string[]>(PRODUCTS.map(product => product.value));
+	const [businessTaxId, setBusinessTaxId] = useState("");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const allowsBusiness = institution?.type === "BUSINESS" || institution?.type === "BOTH";
+	const allowsBusiness =
+		Boolean(businessField) && (institution?.type === "BUSINESS" || institution?.type === "BOTH");
 	const useBusiness = allowsBusiness && business;
 	const valid =
-		Boolean(institution) &&
-		cpf.length === 11 &&
-		(!useBusiness || cnpj.length === 14) &&
-		products.length > 0;
+		Boolean(institution && personal) &&
+		taxId.length === personal?.digits &&
+		(!useBusiness || businessTaxId.length === businessField?.digits);
 	return (
 		<form
 			className="space-y-4"
@@ -63,14 +57,13 @@ export function ConnectBankForm({
 				setError(null);
 				try {
 					const result = await bankSyncApi.connect({
-						businessTaxId: useBusiness ? cnpj : null,
+						businessTaxId: useBusiness ? businessTaxId : null,
 						institutionId: institution.id,
-						products,
 						provider: providerId,
-						taxId: cpf,
+						taxId,
 					});
-					setCpf("");
-					setCnpj("");
+					setTaxId("");
+					setBusinessTaxId("");
 					await onConnected({
 						authorizeUrl: result.authorizeUrl,
 						availableAt: result.availableAt,
@@ -103,18 +96,20 @@ export function ConnectBankForm({
 				provider={providerId}
 				value={institution}
 			/>
-			<FormField
-				autoComplete="off"
-				id="bank-sync-cpf"
-				inputMode="numeric"
-				label="CPF"
-				name="bank-sync-cpf"
-				onChange={event => setCpf(digits(event.currentTarget.value, 11))}
-				placeholder="000.000.000-00"
-				required
-				type="text"
-				value={formatCpf(cpf)}
-			/>
+			{personal && (
+				<FormField
+					autoComplete="off"
+					id="bank-sync-tax-id"
+					inputMode="numeric"
+					label={personal.label}
+					name="bank-sync-tax-id"
+					onChange={event => setTaxId(digits(event.currentTarget.value, personal.digits))}
+					placeholder={personal.mask}
+					required
+					type="text"
+					value={applyMask(taxId, personal.mask)}
+				/>
+			)}
 			{allowsBusiness && (
 				<CheckboxField
 					checkboxProps={{
@@ -125,45 +120,28 @@ export function ConnectBankForm({
 					Conexão empresarial
 				</CheckboxField>
 			)}
-			{useBusiness && (
+			{useBusiness && businessField && (
 				<FormField
 					autoComplete="off"
-					id="bank-sync-cnpj"
+					id="bank-sync-business-tax-id"
 					inputMode="numeric"
-					label="CNPJ"
-					name="bank-sync-cnpj"
-					onChange={event => setCnpj(digits(event.currentTarget.value, 14))}
-					placeholder="00.000.000/0000-00"
+					label={businessField.label}
+					name="bank-sync-business-tax-id"
+					onChange={event =>
+						setBusinessTaxId(digits(event.currentTarget.value, businessField.digits))
+					}
+					placeholder={businessField.mask}
 					required
 					type="text"
-					value={formatCnpj(cnpj)}
+					value={applyMask(businessTaxId, businessField.mask)}
 				/>
 			)}
-			<div className="space-y-1">
-				<p className="text-sm font-medium">Produtos</p>
-				<div className="flex flex-wrap gap-2">
-					{PRODUCTS.map(product => (
-						<CheckboxField
-							checkboxProps={{
-								checked: products.includes(product.value),
-								onCheckedChange: checked =>
-									setProducts(current =>
-										checked === true
-											? [...current, product.value]
-											: current.filter(value => value !== product.value),
-									),
-							}}
-							key={product.value}
-						>
-							{product.label}
-						</CheckboxField>
-					))}
-				</div>
-			</div>
 			<p className="text-muted-foreground text-sm">
 				Você será levado ao seu banco para autorizar. O link de autorização expira em cerca de 1
-				minuto: abra-o assim que for gerado. CPF e CNPJ são usados apenas para criar a autorização e
-				não ficam salvos.
+				minuto: abra-o assim que for gerado. A autorização inclui todos os produtos do banco (contas,
+				cartões e, quando disponíveis no Zaimu, investimentos). {personal?.label}
+				{businessField ? ` e ${businessField.label}` : ""} são usados apenas para criar a autorização
+				e não ficam salvos.
 			</p>
 			{error && (
 				<p className="text-destructive" role="alert">

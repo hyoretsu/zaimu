@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { LuArrowRight, LuCreditCard } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { InstitutionLogo } from "@/components/institution-logo";
 import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
@@ -44,7 +45,14 @@ export function DashboardCreditCards({
 				key={card.id}
 			>
 				<div className="min-w-0">
-					<p className="truncate font-medium">{getName(card)}</p>
+					<p className="flex min-w-0 items-center gap-2 font-medium">
+						<InstitutionLogo
+							className="text-muted-foreground size-5 shrink-0"
+							fallback={LuCreditCard}
+							logoUrl={card.institutionLogoUrl}
+						/>
+						<span className="truncate">{getName(card)}</span>
+					</p>
 					{isForeign(card) && (
 						<OwnerBadge access={card.access} className="mt-1" ownerId={card.ownerId} />
 					)}

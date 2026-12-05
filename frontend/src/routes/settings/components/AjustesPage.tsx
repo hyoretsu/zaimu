@@ -13,6 +13,7 @@ import {
 	HiUserGroup,
 } from "react-icons/hi2";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { useBankSyncCountryAvailable } from "@/hooks/use-bank-sync";
 import { dataService } from "@/lib/dataService";
 import { showToast, useAuthStore } from "@/stores";
 
@@ -20,6 +21,7 @@ export function AjustesPage() {
 	const navigate = useNavigate();
 	const { user, logout, isGuestMode, isAuthenticated } = useAuthStore();
 	const [isSyncing, setIsSyncing] = useState(false);
+	const bankSync = useBankSyncCountryAvailable();
 
 	const handleLogout = async () => {
 		await logout();
@@ -60,14 +62,19 @@ export function AjustesPage() {
 					icon: HiAdjustmentsHorizontal,
 					label: "Preferências",
 				},
-				{
-					action: () => {
-						void navigate({ to: "/settings/bank-sync" });
-					},
-					description: "Conecte seus bancos e importe o histórico",
-					icon: HiCloudArrowUp,
-					label: "Sincronização bancária",
-				},
+				// Only where a provider serves the user's country (today: Open Finance in Brazil).
+				...(bankSync.available
+					? [
+							{
+								action: () => {
+									void navigate({ to: "/settings/bank-sync" });
+								},
+								description: "Conecte seus bancos e importe o histórico",
+								icon: HiCloudArrowUp,
+								label: "Sincronização bancária",
+							},
+						]
+					: []),
 				{
 					action: () => {
 						void navigate({ to: "/settings/sharing" });

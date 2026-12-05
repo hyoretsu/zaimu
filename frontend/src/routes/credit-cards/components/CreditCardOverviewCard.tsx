@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LuCalendarClock, LuPlus, LuReceiptText, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { InstitutionLogo } from "@/components/institution-logo";
 import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Progress } from "@/components/ui/Progress";
@@ -12,11 +13,13 @@ import { PendingRefundReviews } from "./PendingRefundReviews";
 
 export function CreditCardOverviewCard({
 	card,
+	institutionLogoUrl,
 	onAddPurchase,
 	onViewStatements,
 	managementActions,
 }: {
 	card: CreditCard;
+	institutionLogoUrl?: string | null;
 	onAddPurchase: () => void;
 	onViewStatements: () => void;
 	managementActions?: ReactNode;
@@ -41,7 +44,12 @@ export function CreditCardOverviewCard({
 				<div className="absolute -bottom-20 -left-12 size-44 rounded-full border-[28px] border-white/10" />
 				<div className="relative flex items-start justify-between">
 					<span className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
-						<LuWalletCards className="size-6" />
+						<InstitutionLogo
+							className="size-6"
+							fallback={LuWalletCards}
+							logoClassName="size-7"
+							logoUrl={institutionLogoUrl}
+						/>
 					</span>
 					<span className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/75">
 						fecha dia {card.statementDay}

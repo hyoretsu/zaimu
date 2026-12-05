@@ -147,6 +147,12 @@ export function CreditCardsPage() {
 		},
 	});
 
+	// Logos are institution-level: each card shows its account's institution logo.
+	const institutionLogoUrls = useMemo(
+		() =>
+			new Map((accounts.data ?? []).map(account => [account.id, account.institution?.logoUrl ?? null])),
+		[accounts.data],
+	);
 	const cardsByOwner = useMemo(() => groupRowsByOwner(cards.data ?? []), [cards.data]);
 	const ownCards = cardsByOwner.find(group => group.ownerId === "")?.items ?? [];
 	const sharedCards = cardsByOwner.filter(group => group.ownerId !== "");
@@ -288,6 +294,7 @@ export function CreditCardsPage() {
 			) : cards.data?.length ? (
 				<CreditCardsGrid
 					cards={cards.data}
+					institutionLogoUrls={institutionLogoUrls}
 					onAddPurchase={setSelectedCardId}
 					onDelete={handleDelete}
 					onHide={handleHide}

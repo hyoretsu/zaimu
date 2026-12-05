@@ -26,6 +26,10 @@ export function CountrySettings() {
 						void saveCountryPreference(value)
 							.then(() => {
 								void query.refetch();
+								// Bank sync availability and its documents depend on the country.
+								void client.invalidateQueries({
+									queryKey: ["identity", getCurrentCacheIdentity(), "bank-sync"],
+								});
 								void client.invalidateQueries({
 									queryKey: timeZonePreferenceKey(getCurrentCacheIdentity()),
 								});

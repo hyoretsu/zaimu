@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { isCryptoAsset } from "@zaimu/finance/money";
-import { LuArrowRight, LuLandmark } from "react-icons/lu";
+import { LuArrowRight, LuLandmark, LuWallet } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { InstitutionLogo } from "@/components/institution-logo";
 import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -45,6 +46,13 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 			name: account.name,
 			type: account.type,
 		});
+	const logo = (account: Dashboard["accounts"][number]) => (
+		<InstitutionLogo
+			className="text-muted-foreground size-5 shrink-0"
+			fallback={account.institutionName ? LuLandmark : LuWallet}
+			logoUrl={account.institutionLogoUrl}
+		/>
+	);
 	const ordered = accounts
 		.filter(account => account.balance !== 0)
 		.toSorted((left, right) => {
@@ -96,6 +104,7 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 							key={account.id}
 						>
 							<span className="flex min-w-0 flex-wrap items-center gap-2">
+								{logo(account)}
 								{getName(account)}
 								{isForeign(account) && (
 									<OwnerBadge access={account.access} ownerId={account.ownerId} />
@@ -139,6 +148,7 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 									>
 										<div className="min-w-0">
 											<p className="flex flex-wrap items-center gap-2 font-medium">
+												{logo(account)}
 												{getName(account)}
 												{isForeign(account) && (
 													<OwnerBadge

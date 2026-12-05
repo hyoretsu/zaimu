@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { LuLandmark, LuList, LuWalletCards } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { InstitutionLogo } from "@/components/institution-logo";
 import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -68,7 +69,12 @@ export function FinancialInstitutionGroup({
 			<div className="flex min-w-0 items-start justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-3">
 					<span className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-2xl">
-						<Icon className="size-5" />
+						<InstitutionLogo
+							className="size-5"
+							fallback={Icon}
+							logoClassName="size-7"
+							logoUrl={institution?.logoUrl}
+						/>
 					</span>
 					<div className="min-w-0">
 						<h2 className="truncate text-lg font-bold">{title}</h2>

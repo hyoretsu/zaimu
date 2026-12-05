@@ -18,6 +18,7 @@ import {
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { InstitutionLogo } from "@/components/institution-logo";
 import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
 import {
 	ImportTransactionsDialog,
@@ -107,6 +108,9 @@ export function FinancialAccountCard({
 		account.type !== "REWARDS";
 	const importSupported = supportsTransactionImport(account);
 	const accountHasCustomTitle = Boolean(account.name?.trim() && listName !== typeLabel);
+	const institutionLogoUrl =
+		account.institution?.logoUrl ??
+		institutions.find(institution => institution.id === account.institutionId)?.logoUrl;
 	return (
 		<article
 			className={`group bg-card shadow-card ${shared && !hideOwnerStripe ? "hover:border-y-primary/30 hover:border-r-primary/30" : "hover:border-primary/30"} rounded-2xl border ${compact ? "p-3 sm:p-5" : "p-5"} min-w-0 transition hover:-translate-y-0.5 ${shared && !hideOwnerStripe ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""} ${compact ? "row-span-3 grid grid-rows-subgrid gap-y-0 sm:row-auto sm:flex sm:grid-rows-none sm:flex-col" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
@@ -122,7 +126,11 @@ export function FinancialAccountCard({
 						<h2 className="text-base leading-snug font-bold break-words">{listName}</h2>
 						{institutionName && (
 							<p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-sm">
-								<LuLandmark className="size-3.5 shrink-0" />
+								<InstitutionLogo
+									className="size-3.5 shrink-0"
+									fallback={LuLandmark}
+									logoUrl={institutionLogoUrl}
+								/>
 								<span className="truncate">{institutionName}</span>
 							</p>
 						)}
