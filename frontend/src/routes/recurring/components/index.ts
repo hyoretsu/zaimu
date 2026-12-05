@@ -2,7 +2,7 @@ export { AdvanceRecurringDialog } from "./AdvanceRecurringDialog";
 export { CreateRecurringDialog } from "./CreateRecurringDialog";
 export { DeleteRecurringDialog } from "./DeleteRecurringDialog";
 export { EditRecurringDialog } from "./EditRecurringDialog";
-export { HiddenRecurrencesToggle } from "./HiddenRecurrencesToggle";
+export { formatRecurrenceCount, HiddenRecurrencesToggle } from "./HiddenRecurrencesToggle";
 export { RecurringListItem } from "./RecurringListItem";
 export { RecurringPage } from "./RecurringPage";
 export { RecurringSummary } from "./RecurringSummary";

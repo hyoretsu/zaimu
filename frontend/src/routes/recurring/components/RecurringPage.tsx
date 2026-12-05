@@ -19,6 +19,7 @@ import {
 	CreateRecurringDialog,
 	DeleteRecurringDialog,
 	EditRecurringDialog,
+	formatRecurrenceCount,
 	HiddenRecurrencesToggle,
 	isRecurrenceEnded,
 	recurrenceToListItem,
@@ -281,7 +282,9 @@ export function RecurringPage() {
 					)}
 					{activeItems.length > 0 && (
 						<section className="space-y-2">
-							<h2 className="text-muted-foreground text-sm font-medium">Ativas</h2>
+							<h2 className="text-muted-foreground text-sm font-medium">
+								Ativas · {formatRecurrenceCount(activeItems.length)}
+							</h2>
 							<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
 								{activeItems.map(renderItem)}
 							</div>

@@ -1,6 +1,10 @@
 import { LuChevronDown, LuChevronUp, LuEyeOff } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 
+export function formatRecurrenceCount(count: number) {
+	return `${count} ${count === 1 ? "recorrência" : "recorrências"}`;
+}
+
 export function HiddenRecurrencesToggle({
 	expanded,
 	hiddenCount,
@@ -12,7 +16,7 @@ export function HiddenRecurrencesToggle({
 	label: string;
 	onClick: () => void;
 }) {
-	const countLabel = `${hiddenCount} ${hiddenCount === 1 ? "recorrência oculta" : "recorrências ocultas"}`;
+	const countLabel = formatRecurrenceCount(hiddenCount);
 	const actionLabel = expanded
 		? `Minimizar recorrências ${label.toLowerCase()}`
 		: `Expandir recorrências ${label.toLowerCase()}`;
@@ -21,7 +25,7 @@ export function HiddenRecurrencesToggle({
 		<Button
 			aria-expanded={expanded}
 			aria-label={actionLabel}
-			className="w-full cursor-pointer justify-between text-muted-foreground hover:text-foreground"
+			className="text-muted-foreground hover:text-foreground w-full cursor-pointer justify-between"
 			onClick={onClick}
 			variant="outline"
 		>
