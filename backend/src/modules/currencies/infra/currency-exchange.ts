@@ -1,3 +1,5 @@
+import "@zaimu/finance/crypto-assets";
+import { isCryptoAsset, normalizeCurrency, roundMoney } from "@zaimu/finance/money";
 import { withProviderSlot } from "~/modules/financial-history/application/provider-slots";
 import { appendGlobalCacheInvalidation } from "~/shared/infra/cache/global-invalidation";
 import { queryRaw } from "~/shared/infra/sql";
@@ -42,9 +44,32 @@ const exchange = createCurrencyExchangeService(currencyRateStore, fetch, operati
 	withProviderSlot("currency-api", 6, operation),
 );
 
-export const ensureCurrencyRates = exchange.ensure;
-export const getCurrencyRate = exchange.ensure;
-export const convertCurrencyAmount = exchange.convert;
+/** Crypto legs price through Coinbase (permanently cached) in USD; fiat legs use the fiat snapshots. */
+export async function ensureCurrencyRates(date: string | Date, fromInput: string, toInput: string) {
+	const from = normalizeCurrency(fromInput),
+		to = normalizeCurrency(toInput);
+	if (from === to) return 1;
+	const fromCrypto = isCryptoAsset(from),
+		toCrypto = isCryptoAsset(to);
+	if (!fromCrypto && !toCrypto) return exchange.ensure(date, from, to);
+	// Lazy: asset-exchange depends on this module for its own fiat leg.
+	const { getAssetQuote } = await import("./asset-exchange");
+	const usdPrice = async (code: string) => Number((await getAssetQuote(date, code, "USD")).price);
+	const [fromUsd, toUsd] = await Promise.all([
+		fromCrypto ? usdPrice(from) : 1,
+		toCrypto ? usdPrice(to) : 1,
+	]);
+	const fromFiat = fromCrypto ? "USD" : from,
+		toFiat = toCrypto ? "USD" : to;
+	const fiat = fromFiat === toFiat ? 1 : await exchange.ensure(date, fromFiat, toFiat);
+	return (fromUsd * fiat) / toUsd;
+}
+export const getCurrencyRate = ensureCurrencyRates;
+export async function convertCurrencyAmount(amount: number, date: string | Date, from: string, to: string) {
+	if (!Number.isFinite(amount)) throw new Error("Valor de conversão inválido.");
+	const rate = await ensureCurrencyRates(date, from, to);
+	return { amount: roundMoney(amount * rate, normalizeCurrency(to)), rate };
+}
 
 export const getLatestCurrencyRate = exchange.latest;
 
