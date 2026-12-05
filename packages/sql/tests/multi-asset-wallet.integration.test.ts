@@ -4,7 +4,7 @@ import { Client } from "pg";
 import { monetaryBalancesSql } from "../../../backend/src/modules/accounts/application/monetary-balances-sql";
 import { yieldMovementsSql } from "../../../backend/src/modules/accounts/application/yield-movements-sql";
 import { requireFixtureUrl } from "../../../scripts/testing/fixture";
-import contract from "../migrations/snapshots/5c0c1d3b21183e779bd6966ec7d962a3588da1a7991ca905a2c1a6e05645b259/contract.json";
+import contract from "../migrations/snapshots/4046328b2109a186b7ed3c76c7cca7762d7cbbd7694eb978805c0d0ecbfa0a3e/contract.json";
 import { installContractFixture } from "./contract-fixture";
 
 const url = requireFixtureUrl("DATABASE_TEST_URL");

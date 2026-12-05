@@ -1,9 +1,10 @@
 {
-  "from": "5c0c1d3b21183e779bd6966ec7d962a3588da1a7991ca905a2c1a6e05645b259",
-  "to": "43df9ed47162e03bad16081a66c7b6def250677a70a523e18d65a8a479f74c31",
+  "formatVersion": 1,
+  "from": "4046328b2109a186b7ed3c76c7cca7762d7cbbd7694eb978805c0d0ecbfa0a3e",
+  "to": "434e1674dcd86f89d6072942e6b4acf5e4ffe1b28c78a33d840d57a0f204cd1a",
   "providedInvariants": [
     "multiAssetWallet.explicitDenominations.v1"
   ],
   "createdAt": "2026-11-05T12:46:40.245Z",
-  "migrationHash": "bfaad793ab0ec1b9fc20182ce8f66e57f6c09ed2a29b157bd208ea5108248abe"
+  "migrationHash": "5165d340c06421e5ffd9da3072959c99516c501e30f5f140c01ca1980cb77795"
 }

@@ -1,9 +1,10 @@
 {
-  "from": "7956efbac8e0acd0d694e5353e5279d039d9a3f9139361e253fb2a9ccde291eb",
-  "to": "05628f4cf0e1d154264744fd55aca062959536f842adf80028500cce0bd2ae57",
+  "formatVersion": 1,
+  "from": "f0ea4929264398ba46262213a00127d86909385f5a2533abe04bfe4df359591e",
+  "to": "3890690c890713bfd5448c01a23f8b8857075129c22dffcc9fa11c10ad765085",
   "providedInvariants": [
     "cryptoAccounts.networkKeyedHoldings.v1"
   ],
   "createdAt": "2026-11-23T06:47:46.645Z",
-  "migrationHash": "bdfc17572872b2e0faeede811d17fece2960801e9593694e4a70a17b7e750959"
+  "migrationHash": "00f059d92a21148bc252b32008302b98e35a264c59eb5cfe05811429738f48c6"
 }

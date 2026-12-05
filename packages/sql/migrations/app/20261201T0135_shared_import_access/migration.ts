@@ -2,9 +2,9 @@
 import type {
   Contract as End,
   Contract as Start,
-} from '../../snapshots/17d66c966758dd5b30071d330179ca8ca0d2521b6d01fdcffb3d2c2826ea76aa/contract';
-import endContract from '../../snapshots/17d66c966758dd5b30071d330179ca8ca0d2521b6d01fdcffb3d2c2826ea76aa/contract.json' with { type: 'json' };
-import startContract from '../../snapshots/17d66c966758dd5b30071d330179ca8ca0d2521b6d01fdcffb3d2c2826ea76aa/contract.json' with { type: 'json' };
+} from '../../snapshots/7225b1331d72c211425fef035b8bfef7f8280a571c2b3b7b6b83e47b839af986/contract';
+import endContract from '../../snapshots/7225b1331d72c211425fef035b8bfef7f8280a571c2b3b7b6b83e47b839af986/contract.json' with { type: 'json' };
+import startContract from '../../snapshots/7225b1331d72c211425fef035b8bfef7f8280a571c2b3b7b6b83e47b839af986/contract.json' with { type: 'json' };
 import { Migration, MigrationCLI, rawSql } from '@prisma/orm-postgres/migration';
 import { readFileSync } from 'node:fs';
 

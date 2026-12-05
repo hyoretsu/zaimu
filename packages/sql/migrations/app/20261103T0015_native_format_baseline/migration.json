@@ -1,7 +1,8 @@
 {
+	"formatVersion": 1,
 	"createdAt": "2026-11-03T00:15:28.894Z",
 	"from": null,
-	"migrationHash": "b6555ad2d309bf9ce79a90b6058e263f0b05ae4d097e52f9eb8915207f840e67",
+	"migrationHash": "80977d95ca85cbe6842062a74a2eb80240c0542ba325b3a0cee2f7c095700d8a",
 	"providedInvariants": [
 		"creditCard.nubankCycleDefaults.v1",
 		"creditPurchases.allowExcessRefunds.v1",
@@ -11,5 +12,5 @@
 		"taxDefinitions.initialCatalog.v1",
 		"universalInstitutions.legacyPreserved.v1"
 	],
-	"to": "7c4f89dec910830b905b2b49e39826a4b35ebebb6f01cdcd35c2b73d88e84dad"
+	"to": "efa9ac37046994263795de8b02599b36361f986220f5132e6253c3b902770efd"
 }

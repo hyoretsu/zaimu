@@ -14,8 +14,8 @@ import {
 	primaryKey,
 	sql,
 } from "@prisma/orm-postgres/migration";
-import type { Contract as End } from "../../snapshots/7c4f89dec910830b905b2b49e39826a4b35ebebb6f01cdcd35c2b73d88e84dad/contract";
-import endContract from "../../snapshots/7c4f89dec910830b905b2b49e39826a4b35ebebb6f01cdcd35c2b73d88e84dad/contract.json" with { type: "json" };
+import type { Contract as End } from "../../snapshots/efa9ac37046994263795de8b02599b36361f986220f5132e6253c3b902770efd/contract";
+import endContract from "../../snapshots/efa9ac37046994263795de8b02599b36361f986220f5132e6253c3b902770efd/contract.json" with { type: "json" };
 import { customOperations, preludeOperations } from "./custom-objects";
 
 export default class M extends Migration<never, End> {

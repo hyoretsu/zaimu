@@ -1,9 +1,10 @@
 {
-  "from": "17d66c966758dd5b30071d330179ca8ca0d2521b6d01fdcffb3d2c2826ea76aa",
-  "to": "17d66c966758dd5b30071d330179ca8ca0d2521b6d01fdcffb3d2c2826ea76aa",
+  "formatVersion": 1,
+  "from": "7225b1331d72c211425fef035b8bfef7f8280a571c2b3b7b6b83e47b839af986",
+  "to": "7225b1331d72c211425fef035b8bfef7f8280a571c2b3b7b6b83e47b839af986",
   "providedInvariants": [
     "sharing.importAccess.v1"
   ],
   "createdAt": "2026-12-01T01:35:06.753Z",
-  "migrationHash": "eccaedd059b4cbba78b7963a88b3961a456c444450fb138fa2dde2ba15eeac16"
+  "migrationHash": "867ee7e61a6371d61d3d11095a5774b3b658762be1ada614a343baeadb8ff546"
 }

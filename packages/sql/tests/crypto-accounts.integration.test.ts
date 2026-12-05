@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { Client } from "pg";
 import { requireFixtureUrl } from "../../../scripts/testing/fixture";
-import contract from "../migrations/snapshots/05628f4cf0e1d154264744fd55aca062959536f842adf80028500cce0bd2ae57/contract.json";
+import contract from "../migrations/snapshots/3890690c890713bfd5448c01a23f8b8857075129c22dffcc9fa11c10ad765085/contract.json";
 import { installContractFixture } from "./contract-fixture";
 
 const url = requireFixtureUrl("DATABASE_TEST_URL");
