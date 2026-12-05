@@ -201,6 +201,21 @@ namespace public {
     @@map("CurrencyCountryAssociation")
   }
 
+  model FinancialInstitutionProviderLink {
+    id Varchar(36) @id(map: "FinancialInstitutionProviderLink_pkey")
+    provider Varchar(32)
+    externalId Varchar(200)
+    institutionId Varchar(36)
+    name Varchar(200)
+    logoSourceUrl Varchar(2048)?
+    logoUrl Varchar(2048)?
+    createdAt TimestampJsDate(3) @default(now())
+    updatedAt TimestampJsDate(3) @default(now())
+    institution FinancialInstitution @relation(fields: [institutionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "FinancialInstitutionProviderLink_institutionId_fkey", index: false)
+    @@index([provider, externalId], map: "FinancialInstitutionProviderLink_provider_external_key", unique: true)
+    @@index([institutionId], map: "FinancialInstitutionProviderLink_institution_idx")
+    @@map("FinancialInstitutionProviderLink")
+  }
   model BankSyncConfig {
     userId Varchar(36) @id(map: "BankSyncConfig_pkey")
     lastQueriedAt TimestampJsDate(3)?
@@ -550,13 +565,16 @@ namespace public {
     proposals FinancialInstitutionProposal[]
     status Varchar(24) @default("LEGACY_PRIVATE")
     version Int @default(1)
-    operatingCountryCodes Varchar(2)[] @default([])
+    operatingCountryCodes Varchar(2)[]? @default([])
     aliases Varchar(100)[] @default([])
-    accountTypes Varchar(16)[] @default([])
+    accountTypes Varchar(16)[]? @default([])
     accountCurrenciesByCountry Json @default(sql`'{}'::json`)
-    creditStatementClosingInclusive Boolean @default(false)
-    creditInstallmentRemainderOnFirst Boolean @default(false)
+    creditStatementClosingInclusive Boolean? @default(false)
+    creditInstallmentRemainderOnFirst Boolean? @default(false)
     currency Varchar(3)?
+    incomplete Boolean @default(false)
+    logoUrl Varchar(2048)?
+    providerLinks FinancialInstitutionProviderLink[]
 
     id             Varchar(36)        @id(map: "FinancialInstitution_pkey") @default(sql`cuid2()`)
     userId         Varchar(36)?

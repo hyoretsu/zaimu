@@ -47,7 +47,12 @@ const unavailable = () => new HttpException("Polp temporariamente indisponível.
 export class PolpClient implements BankSyncProvider {
 	readonly id = "POLP";
 	readonly name = "Polp";
-	readonly countries = ["BR"];
+	readonly credentials = {
+		BR: {
+			business: { digits: 14, label: "CNPJ", mask: "00.000.000/0000-00" },
+			personal: { digits: 11, label: "CPF", mask: "000.000.000-00" },
+		},
+	};
 	private institutionsCache: { at: number; list: Institution[] } | null = null;
 	private nextSlot = 0;
 	constructor(
@@ -194,8 +199,9 @@ export class PolpClient implements BankSyncProvider {
 			body: JSON.stringify({
 				cnpj: business || undefined,
 				cpf: input.taxId,
+				// Omitted products request every product the institution offers (accounts, cards, credit,
+				// investments, exchange), so later modules need no new consent.
 				institution_id: input.institutionId,
-				products: input.products?.length ? input.products : undefined,
 			}),
 			headers: { "x-consent-version": "3" },
 			method: "POST",

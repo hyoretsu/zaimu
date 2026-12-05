@@ -43,6 +43,7 @@ test("native cashback accounts satisfy the dashboard response contract", () => {
 			balance: 25,
 			currency: "BRL",
 			id: "cashback",
+			institutionLogoUrl: null,
 			institutionName: "Banco",
 			name: "Cashback",
 			ownerId: "owner-1",

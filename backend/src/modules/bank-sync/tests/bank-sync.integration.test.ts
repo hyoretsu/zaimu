@@ -656,6 +656,11 @@ describe("bank sync local integration", () => {
 		});
 		const input = { institutionId: "bank", provider: "POLP", taxId: "12345678901" };
 		try {
+			// Bank sync is offered per country: Polp serves Brazil only.
+			await expect(createConnection("owner", input)).rejects.toThrow("indisponível no seu país");
+			await sql.executeRaw(`UPDATE "user" SET "preferredCountry"='US' WHERE "id"='owner'`);
+			await expect(createConnection("owner", input)).rejects.toThrow("indisponível no seu país");
+			await sql.executeRaw(`UPDATE "user" SET "preferredCountry"='BR' WHERE "id"='owner'`);
 			await expect(createConnection("owner", { ...input, taxId: "123" })).rejects.toThrow(
 				"CPF inválido",
 			);
@@ -690,6 +695,94 @@ describe("bank sync local integration", () => {
 		} finally {
 			globalThis.fetch = previousFetch;
 		}
+	});
+	test("provider institutions map to the catalog and reserve unknown ones with null configuration", async () => {
+		const { syncProviderInstitutions } = await import("../application/institution-links");
+		const { proposeInstitution } = await import("~/modules/accounts/application/universal-institutions");
+		await sql.executeRaw(
+			`INSERT INTO "user" ("id","email","name","role") VALUES ('catalog-admin','admin@example.test','Admin','ADMIN');
+			 INSERT INTO "FinancialInstitution" ("id","name","normalizedName","status","aliases","operatingCountryCodes","accountTypes","updatedAt") VALUES ('approved-bank','Banco Aprovado','banco aprovado','APPROVED','{"Aprovado S.A."}','{BR}','{}',NOW())`,
+		);
+		const remote = [
+			{
+				id: "by-alias",
+				logoUrl: null,
+				name: "aprovado  s.a.",
+				status: "OPERATIONAL",
+				type: "PERSONAL" as const,
+			},
+			{
+				id: "unknown",
+				logoUrl: "http://insecure.example/logo.png",
+				name: "Credi Teste",
+				status: "OPERATIONAL",
+				type: "BOTH" as const,
+			},
+			{
+				id: "unknown-twin",
+				logoUrl: null,
+				name: "CREDI TESTE",
+				status: "OPERATIONAL",
+				type: "PERSONAL" as const,
+			},
+		];
+		await syncProviderInstitutions("POLP", remote);
+		await syncProviderInstitutions("POLP", remote);
+		const links = await sql.queryRaw<{
+			externalId: string;
+			institutionId: string;
+			logoUrl: string | null;
+		}>(
+			`SELECT "externalId","institutionId","logoUrl" FROM "FinancialInstitutionProviderLink" WHERE "provider"='POLP' ORDER BY "externalId"`,
+		);
+		expect(links.find(link => link.externalId === "by-alias")?.institutionId).toBe("approved-bank");
+		const reservedId = links.find(link => link.externalId === "unknown")!.institutionId;
+		// Same normalized name, one reservation; plain-http logos are never stored.
+		expect(links.find(link => link.externalId === "unknown-twin")?.institutionId).toBe(reservedId);
+		expect(links.find(link => link.externalId === "unknown")?.logoUrl).toBeNull();
+		const [reserved] = await sql.queryRaw(`SELECT * FROM "FinancialInstitution" WHERE "id"=$1`, [
+			reservedId,
+		]);
+		expect(reserved).toMatchObject({
+			accountTypes: null,
+			creditInstallmentRemainderOnFirst: null,
+			creditStatementClosingInclusive: null,
+			currency: null,
+			incomplete: true,
+			operatingCountryCodes: null,
+			status: "RESERVED",
+			userId: null,
+		});
+		const { listInstitutionCatalog } =
+			await import("~/modules/accounts/application/consolidate-legacy-institution");
+		expect((await listInstitutionCatalog("owner", true)).map(row => row.id)).not.toContain(reservedId);
+		// Publishing needs an explicit `incomplete: false` and the whole configuration.
+		await expect(
+			proposeInstitution("owner", reservedId, "INSTITUTION_UPDATE", { incomplete: false }),
+		).rejects.toThrow("Informe países");
+		await proposeInstitution("catalog-admin", reservedId, "INSTITUTION_UPDATE", {
+			name: "Credi Teste S.A.",
+		});
+		const [renamed] = await sql.queryRaw(
+			`SELECT "status","incomplete","accountTypes" FROM "FinancialInstitution" WHERE "id"=$1`,
+			[reservedId],
+		);
+		expect(renamed).toMatchObject({ accountTypes: null, incomplete: true, status: "RESERVED" });
+		// Merging turns the reservation into an alias of the approved institution and moves its links.
+		await proposeInstitution("catalog-admin", reservedId, "MERGE", { targetId: "approved-bank" });
+		const [target] = await sql.queryRaw<{ aliases: string[] }>(
+			`SELECT "aliases" FROM "FinancialInstitution" WHERE "id"='approved-bank'`,
+		);
+		expect(target?.aliases).toEqual(expect.arrayContaining(["Aprovado S.A.", "Credi Teste S.A."]));
+		expect(
+			await sql.queryRaw(`SELECT 1 FROM "FinancialInstitutionProviderLink" WHERE "institutionId"=$1`, [
+				reservedId,
+			]),
+		).toHaveLength(0);
+		const [merged] = await sql.queryRaw(`SELECT "status" FROM "FinancialInstitution" WHERE "id"=$1`, [
+			reservedId,
+		]);
+		expect(merged).toMatchObject({ status: "MERGED" });
 	});
 	test("webhook hints resolve the owner locally, drop unknown ids and queue one scoped run per window", async () => {
 		// Webhooks are routed by the remote accounts the connection exposes.

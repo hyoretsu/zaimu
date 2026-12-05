@@ -20,9 +20,25 @@ Rotação: desative e reative a assinatura no Dashboard (ou `PATCH /api/webhooks
 
 Cada consentimento é cobrado pela Polp à instância e há teto mensal por CPF/CNPJ; evite recriar conexões desnecessariamente (a API reaproveita o consentimento existente).
 
+## Países e instituições
+
+Cada provedor declara em `credentials` os países atendidos e os documentos que o consentimento exige em cada um (rótulo, quantidade de dígitos e máscara). `GET /bank-sync` devolve o país do usuário (`preferredCountry`) e, por provedor, `available` só quando ele está configurado **e** atende esse país, além dos `credentials` do país. `GET /bank-sync/countries` (público) lista os países com algum provedor configurado; a interface usa essa lista para esconder a entrada de Ajustes. A criação de conexão recusa (403) usuários de países não atendidos e valida os documentos pelo tamanho declarado.
+
+O consentimento não envia `products`: a Polp então pede todos os produtos (`ACCOUNT`, `CREDIT_CARD_ACCOUNT`, `CREDIT_OPERATIONS`, `INVESTMENTS`, `EXCHANGE`).
+
+`application/institution-links.ts` mapeia as instituições do provedor (`FinancialInstitutionProviderLink`, único por provedor e id externo) para `FinancialInstitution`: nome normalizado ou apelido de instituição aprovada; sem correspondência, cria uma instituição `RESERVED` com `incomplete=true` e configuração nula (ver regras de negócio, "Instituições reservadas"). Roda em segundo plano ao listar instituições, no máximo a cada 10 minutos por processo, sob `pg_try_advisory_xact_lock` para que só um processo trabalhe por vez. Logos HTTPS de até 512 KB (PNG, JPEG, WebP, GIF) são copiados para o S3 com chave por hash do conteúdo; sem S3 configurado ou se a cópia falhar, guarda-se a URL do provedor e a cópia é tentada de novo quando o S3 estiver disponível. O logo da instituição só é preenchido quando vazio ou quando veio do mesmo vínculo.
+
+## Armazenamento de logos (S3, opcional)
+
+| Variável                                                                  | Uso                                                                            |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `S3_BUCKET` / `S3_PUBLIC_URL`                                             | Bucket e URL pública de leitura (CDN ou bucket público). Ambos ativam a cópia. |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Lidos pelo cliente S3 do Bun (R2, MinIO e AWS funcionam).                      |
+| `S3_PREFIX`                                                               | Pasta opcional dentro de um bucket compartilhado.                              |
+
 ## Fluxo do usuário
 
-1. Ajustes - Sincronização bancária: escolher provedor, banco e informar CPF (e CNPJ em conexão empresarial). CPF/CNPJ vão só na criação do consentimento; não são gravados nem registrados em log.
+1. Ajustes - Sincronização bancária (só em países atendidos): escolher provedor, banco e informar o documento do país (no Brasil, CPF; CNPJ em conexão empresarial). Documentos vão só na criação do consentimento; não são gravados nem registrados em log.
 2. O app redireciona na hora para o link de autorização do banco (uso único, vale cerca de 1 minuto). Sem `redirectUrl` (planos Pro/Ultra), o usuário volta manualmente ao app.
 3. Webhook `consents` com `AUTHORISED` busca contas e cartões; a tela consulta o próprio backend até o status mudar.
 4. O usuário vincula cada conta/cartão remoto a um destino local compatível. Contas sem vínculo ou pausadas não são importadas.
@@ -32,8 +48,9 @@ Desconectar revoga o consentimento na Polp e remove vínculos, preservando hist�
 
 ## Contrato
 
-- `GET /bank-sync`: provedores, conexões (com contas remotas e vínculos) e última consulta.
-- `GET /bank-sync/providers/:provider/institutions`: instituições do provedor.
+- `GET /bank-sync`: país do usuário, provedores (disponibilidade e documentos do país), conexões (com logo, contas remotas e vínculos) e última consulta.
+- `GET /bank-sync/countries`: público; países com provedor configurado.
+- `GET /bank-sync/providers/:provider/institutions`: instituições do provedor, com a instituição Zaimu mapeada (`financialInstitutionId`) e o logo armazenado.
 - `POST /bank-sync/connections`: cria consentimento e devolve `authorizeUrl`/`availableAt`.
 - `POST /bank-sync/connections/:id/refresh`: atualiza status, contas e cartões sob demanda.
 - `PUT /bank-sync/connections/:id/bindings`: configura, pausa ou remove vínculo; valida proprietário e compatibilidade.

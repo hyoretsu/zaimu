@@ -4,12 +4,15 @@ import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage"
 import { HttpException } from "~/shared/errors";
 import { executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { ConnectionConflict } from "../domain/errors";
+import type { BankSyncProvider } from "../domain/provider";
 import type { ConnectInput, RemoteAccount, RemoteConnection } from "../domain/remote";
 import { findProvider, getProvider, listProviders } from "../infra/providers";
 import type { Binding } from "./candidates";
+import { providerInstitutionLinks, scheduleInstitutionSync } from "./institution-links";
 
 export interface ConnectionRow extends Record<string, unknown> {
 	id: string;
+	logoUrl: string | null;
 	provider: string;
 	externalId: string;
 	institutionId: string | null;
@@ -41,6 +44,7 @@ function connectionView(c: ConnectionRow, bindings: Binding[]) {
 		externalId: c.externalId,
 		id: c.id,
 		institutionId: c.institutionId,
+		logoUrl: c.logoUrl,
 		provider: c.provider,
 		remoteAccounts: c.remoteAccounts.map(a => ({
 			currencyCode: a.currencyCode ?? "BRL",
@@ -51,32 +55,74 @@ function connectionView(c: ConnectionRow, bindings: Binding[]) {
 		status: c.status,
 	};
 }
+/** Bank sync is offered per country: only providers serving the user's country are usable. */
+export async function userCountry(userId: string) {
+	const [user] = await queryRaw<{ preferredCountry: string | null }>(
+		'SELECT "preferredCountry" FROM "user" WHERE "id"=$1',
+		[userId],
+	);
+	return user?.preferredCountry ?? null;
+}
+const servesCountry = (provider: BankSyncProvider, country: string | null) =>
+	Boolean(country && provider.credentials[country]);
+/** Countries where at least one configured provider works; public so the menu can hide the screen. */
+export const supportedCountries = () =>
+	[
+		...new Set(
+			listProviders()
+				.filter(provider => provider.available())
+				.flatMap(provider => Object.keys(provider.credentials)),
+		),
+	].toSorted();
+function providerForCountry(providerId: string, country: string | null) {
+	const provider = getProvider(providerId);
+	if (!servesCountry(provider, country))
+		throw new HttpException("Sincronização bancária indisponível no seu país", 403);
+	return provider;
+}
 export async function getConfiguration(userId: string) {
-	const [config] = await queryRaw<{ lastQueriedAt: Date | null }>(
-		'SELECT "lastQueriedAt" FROM "BankSyncConfig" WHERE "userId"=$1',
-		[userId],
-	);
-	const connections = await queryRaw<ConnectionRow>(
-		`SELECT "id", "provider", "externalId", "institutionId", "bankName", "status", "bankUpdatedAt", "remoteAccounts" FROM "BankSyncConnection" WHERE "userId"=$1 ORDER BY "createdAt", "id"`,
-		[userId],
-	);
+	const [[config], connections, country] = await Promise.all([
+		queryRaw<{ lastQueriedAt: Date | null }>(
+			'SELECT "lastQueriedAt" FROM "BankSyncConfig" WHERE "userId"=$1',
+			[userId],
+		),
+		queryRaw<ConnectionRow>(
+			`SELECT c."id", c."provider", c."externalId", c."institutionId", c."bankName", c."status", c."bankUpdatedAt", c."remoteAccounts", COALESCE(l."logoUrl", i."logoUrl") AS "logoUrl" FROM "BankSyncConnection" c LEFT JOIN "FinancialInstitutionProviderLink" l ON l."provider"=c."provider" AND l."externalId"=c."institutionId" LEFT JOIN "FinancialInstitution" i ON i."id"=l."institutionId" WHERE c."userId"=$1 ORDER BY c."createdAt", c."id"`,
+			[userId],
+		),
+		userCountry(userId),
+	]);
 	const bindings = await queryRaw<Binding>(
 		`SELECT b.* FROM "BankSyncBinding" b JOIN "BankSyncConnection" c ON c."id"=b."connectionId" WHERE c."userId"=$1`,
 		[userId],
 	);
 	return {
 		connections: connections.map(c => connectionView(c, bindings)),
+		country,
 		lastQueriedAt: config?.lastQueriedAt?.toISOString() ?? null,
 		providers: listProviders().map(p => ({
-			available: p.available(),
-			countries: p.countries,
+			available: p.available() && servesCountry(p, country),
+			countries: Object.keys(p.credentials),
+			credentials: (country && p.credentials[country]) || null,
 			id: p.id,
 			name: p.name,
 		})),
 	};
 }
-export async function listInstitutions(providerId: string) {
-	return getProvider(providerId).institutions();
+/** Provider institutions with the Zaimu institution they map to; logos come from our storage once copied. */
+export async function listInstitutions(userId: string, providerId: string) {
+	const provider = providerForCountry(providerId, await userCountry(userId));
+	const institutions = await provider.institutions();
+	void scheduleInstitutionSync(provider, institutions);
+	const links = new Map((await providerInstitutionLinks(provider.id)).map(link => [link.externalId, link]));
+	return institutions.map(institution => {
+		const link = links.get(institution.id);
+		return {
+			...institution,
+			financialInstitutionId: link?.institutionId ?? null,
+			logoUrl: link?.logoUrl ?? institution.logoUrl,
+		};
+	});
 }
 export async function connectionById(userId: string, connectionId: string) {
 	const { connections } = await getConfiguration(userId);
@@ -85,10 +131,17 @@ export async function connectionById(userId: string, connectionId: string) {
 	return view;
 }
 const hasDigits = (value: string, length: number) => new RegExp(`^\\d{${length}}$`).test(value);
-export function assertTaxIds(input: Pick<ConnectInput, "taxId" | "businessTaxId">) {
-	if (!hasDigits(input.taxId, 11)) throw new HttpException("CPF inválido: informe 11 dígitos", 422);
-	if (input.businessTaxId && !hasDigits(input.businessTaxId, 14))
-		throw new HttpException("CNPJ inválido: informe 14 dígitos", 422);
+export function assertTaxIds(
+	input: Pick<ConnectInput, "taxId" | "businessTaxId">,
+	credentials: NonNullable<BankSyncProvider["credentials"][string]>,
+) {
+	const { business, personal } = credentials;
+	if (!hasDigits(input.taxId, personal.digits))
+		throw new HttpException(`${personal.label} inválido: informe ${personal.digits} dígitos`, 422);
+	if (!input.businessTaxId) return;
+	if (!business) throw new HttpException("Conexão empresarial indisponível no seu país", 422);
+	if (!hasDigits(input.businessTaxId, business.digits))
+		throw new HttpException(`${business.label} inválido: informe ${business.digits} dígitos`, 422);
 }
 /** Inserts or updates the connection for this user. Returns null when another user owns the external id. */
 async function persistConnection(
@@ -125,8 +178,9 @@ const ownedElsewhere = () =>
 	new HttpException("Este consentimento já está vinculado a outro usuário deste servidor", 409);
 
 export async function createConnection(userId: string, input: ConnectInput & { provider: string }) {
-	assertTaxIds(input);
-	const provider = getProvider(input.provider);
+	const country = await userCountry(userId);
+	const provider = providerForCountry(input.provider, country);
+	assertTaxIds(input, provider.credentials[country as string]!);
 	const institution = (await provider.institutions()).find(i => i.id === input.institutionId);
 	if (!institution) throw new HttpException("Instituição não encontrada", 422);
 	if (input.businessTaxId && institution.type === "PERSONAL")

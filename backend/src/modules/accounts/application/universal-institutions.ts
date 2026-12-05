@@ -17,6 +17,7 @@ import {
 	writeInstitutionCardRules,
 } from "./institution-card-rules";
 import { normalizeInstitutionUpdatePayload } from "./institution-update-payload";
+import { assertPublishable, MERGED, mergeReservedInstitution, RESERVED } from "./reserved-institutions";
 
 export async function visibleInstitution(userId: string, id: string) {
 	const [institution] = await queryRaw<{
@@ -79,9 +80,22 @@ export async function proposeInstitution(
 		await assertPendingProposalLimit(query, userId);
 		let version: number | null = null;
 		if (institutionId) {
-			const original = await visibleInstitution(userId, institutionId);
+			const [reserved] = await query(
+				`SELECT * FROM "FinancialInstitution" WHERE "id"=$1 AND "status"=$2`,
+				[institutionId, RESERVED],
+			);
+			if (reserved && !["INSTITUTION_UPDATE", "MERGE"].includes(kind))
+				throw new HttpException(
+					"Conclua a instituição reservada antes de alterar perfis e regras",
+					400,
+				);
+			if (reserved && kind === "INSTITUTION_UPDATE" && payload.incomplete === false)
+				assertPublishable(reserved, payload);
+			const original = reserved ?? (await visibleInstitution(userId, institutionId));
 			version = original.version;
-			if (kind === "INSTITUTION_UPDATE" && original.status !== "APPROVED") {
+			if (original.status === MERGED)
+				throw new HttpException("Instituição já foi mesclada a outra", 409);
+			if (kind === "INSTITUTION_UPDATE" && !reserved && original.status !== "APPROVED") {
 				// Proposing publication of legacy identity never publishes its private policies.
 				payload = {
 					accountTypes: original.accountTypes,
@@ -393,7 +407,11 @@ export async function reviewInstitutionProposal(
 		});
 		const payload = proposal.payload as Record<string, unknown>;
 		let recalculateFrom: Date | null = proposal.effectiveDate ? new Date(proposal.effectiveDate) : null;
-		if (action === "ASSOCIATE") {
+		if (action === "ASSOCIATE" && institution.status === RESERVED) {
+			if (!["INSTITUTION_UPDATE", "MERGE"].includes(proposal.kind))
+				throw new HttpException("Associação inválida", 400);
+			await mergeReservedInstitution(query, institution, targetId, id);
+		} else if (action === "ASSOCIATE") {
 			if (institution.status === "APPROVED" || institution.userId !== proposal.authorId)
 				throw new HttpException("Associação exige instituição privada do proponente", 400);
 			if (
@@ -456,10 +474,18 @@ export async function reviewInstitutionProposal(
 				[institution.id, id],
 			);
 		} else if (action === "APPROVE") {
-			if (proposal.kind === "NEW_INSTITUTION" || proposal.kind === "INSTITUTION_UPDATE") {
+			if (institution.status === RESERVED && proposal.kind === "MERGE")
+				await mergeReservedInstitution(query, institution, payload.targetId, id);
+			else if (proposal.kind === "NEW_INSTITUTION" || proposal.kind === "INSTITUTION_UPDATE") {
 				const name = normalizeFinancialInstitutionName(String(payload.name ?? institution.name));
+				// A reserved institution is published only by an explicit `incomplete: false`; until then it
+				// stays hidden and its unset configuration stays null instead of receiving defaults.
+				const reserved = institution.status === RESERVED;
+				const publish = !reserved || payload.incomplete === false;
+				// Every publication keeps the invariant: offering cards means stating the invoice rules.
+				if (publish) assertPublishable(institution, payload);
 				await query(
-					`UPDATE "FinancialInstitution" SET "name"=$2,"normalizedName"=$3,"currency"=$4,"creditInstallmentRemainderOnFirst"=$5,"operatingCountryCodes"=$6,"creditStatementClosingInclusive"=$7,"aliases"=$8::varchar[],"accountTypes"=$9::varchar[],"creditRefundSameStatementPolicy"=$10,"creditRefundLaterStatementPolicy"=$11,"status"='APPROVED',"userId"=NULL,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=$1`,
+					`UPDATE "FinancialInstitution" SET "name"=$2,"normalizedName"=$3,"currency"=$4,"creditInstallmentRemainderOnFirst"=$5,"operatingCountryCodes"=$6,"creditStatementClosingInclusive"=$7,"aliases"=$8::varchar[],"accountTypes"=$9::varchar[],"creditRefundSameStatementPolicy"=$10,"creditRefundLaterStatementPolicy"=$11,"status"=$12,"incomplete"=$13,"userId"=NULL,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=$1`,
 					[
 						institution.id,
 						name.name,
@@ -471,13 +497,19 @@ export async function reviewInstitutionProposal(
 						payload.creditStatementClosingInclusive ??
 							institution.creditStatementClosingInclusive,
 						payload.aliases ?? institution.aliases ?? [],
-						payload.accountTypes ?? institution.accountTypes ?? [],
+						payload.accountTypes ?? institution.accountTypes ?? (reserved ? null : []),
 						payload.creditRefundSameStatementPolicy === undefined
 							? institution.creditRefundSameStatementPolicy
 							: payload.creditRefundSameStatementPolicy,
 						payload.creditRefundLaterStatementPolicy === undefined
 							? institution.creditRefundLaterStatementPolicy
 							: payload.creditRefundLaterStatementPolicy,
+						publish ? "APPROVED" : RESERVED,
+						reserved
+							? !publish
+							: typeof payload.incomplete === "boolean"
+								? payload.incomplete
+								: institution.incomplete,
 					],
 				);
 				// The UPDATE above is the single version bump; the sections below must not bump again.

@@ -21,6 +21,7 @@ export const BankSyncConnectionReturn = t.Object({
 	externalId: t.String(),
 	id: t.String(),
 	institutionId: t.Union([t.Null(), t.String()]),
+	logoUrl: t.Union([t.Null(), t.String()]),
 	provider: t.String(),
 	remoteAccounts: t.Array(
 		t.Object({
@@ -34,13 +35,28 @@ export const BankSyncConnectionReturn = t.Object({
 });
 export type BankSyncConnectionReturn = typeof BankSyncConnectionReturn.static;
 
+export const BankSyncCredentialFieldReturn = t.Object({
+	digits: t.Number(),
+	label: t.String(),
+	mask: t.String(),
+});
+export type BankSyncCredentialFieldReturn = typeof BankSyncCredentialFieldReturn.static;
+
 export const BankSyncConfigurationReturn = t.Object({
 	connections: t.Array(BankSyncConnectionReturn),
+	country: t.Union([t.Null(), t.String()]),
 	lastQueriedAt: t.Union([t.Null(), t.String()]),
 	providers: t.Array(
 		t.Object({
 			available: t.Boolean(),
 			countries: t.Array(t.String()),
+			credentials: t.Union([
+				t.Null(),
+				t.Object({
+					business: t.Union([t.Null(), BankSyncCredentialFieldReturn]),
+					personal: BankSyncCredentialFieldReturn,
+				}),
+			]),
 			id: t.String(),
 			name: t.String(),
 		}),
@@ -49,6 +65,7 @@ export const BankSyncConfigurationReturn = t.Object({
 export type BankSyncConfigurationReturn = typeof BankSyncConfigurationReturn.static;
 
 export const BankSyncInstitutionReturn = t.Object({
+	financialInstitutionId: t.Union([t.Null(), t.String()]),
 	id: t.String(),
 	logoUrl: t.Union([t.Null(), t.String()]),
 	name: t.String(),
@@ -134,7 +151,7 @@ export type FinancialInstitutionYieldPolicyReturn = typeof FinancialInstitutionY
 
 export const FinancialInstitutionReturn = t.Object({
 	accountCurrenciesByCountry: t.Optional(t.Record(t.String(), t.Array(t.String()))),
-	accountTypes: t.Optional(t.Array(t.String())),
+	accountTypes: t.Optional(t.Union([t.Null(), t.Array(t.String())])),
 	aliases: t.Optional(t.Array(t.String())),
 	canonicalName: t.Optional(t.String()),
 	cardRulesProfiles: t.Optional(
@@ -189,7 +206,7 @@ export const FinancialInstitutionReturn = t.Object({
 			}),
 		]),
 	),
-	creditInstallmentRemainderOnFirst: t.Optional(t.Boolean()),
+	creditInstallmentRemainderOnFirst: t.Optional(t.Union([t.Null(), t.Boolean()])),
 	creditRefundLaterStatementPolicy: t.Optional(
 		t.Nullable(
 			t.Union([
@@ -208,11 +225,13 @@ export const FinancialInstitutionReturn = t.Object({
 			]),
 		),
 	),
-	creditStatementClosingInclusive: t.Optional(t.Boolean()),
+	creditStatementClosingInclusive: t.Optional(t.Union([t.Null(), t.Boolean()])),
 	currency: t.Optional(t.Nullable(t.String())),
 	id: t.String(),
+	incomplete: t.Optional(t.Boolean()),
+	logoUrl: t.Optional(t.Nullable(t.String())),
 	name: t.String(),
-	operatingCountryCodes: t.Optional(t.Array(t.String())),
+	operatingCountryCodes: t.Optional(t.Union([t.Null(), t.Array(t.String())])),
 	status: t.Optional(
 		t.Union([
 			t.Literal("LEGACY_PRIVATE"),
@@ -994,6 +1013,7 @@ export const DashboardReturn = t.Object({
 			balance: t.Number(),
 			currency: t.Optional(t.String()),
 			id: t.String(),
+			institutionLogoUrl: t.Optional(t.Union([t.Null(), t.String()])),
 			institutionName: t.Union([t.Null(), t.String()]),
 			name: t.Union([t.Null(), t.String()]),
 			type: t.Union([FinancialAccountReturn.properties.type, t.Literal("CASHBACK")]),
@@ -1035,6 +1055,7 @@ export const DashboardReturn = t.Object({
 			excludeFromTotals: t.Boolean(),
 			financialAccountId: t.String(),
 			id: t.String(),
+			institutionLogoUrl: t.Optional(t.Union([t.Null(), t.String()])),
 			institutionName: t.Union([t.Null(), t.String()]),
 			name: t.Union([t.Null(), t.String()]),
 			statement: t.Union([

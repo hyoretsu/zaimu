@@ -7,12 +7,12 @@ export const BindingDTO = t.Object({
 	paused: t.Optional(t.Boolean()),
 	remoteAccountId: t.String({ maxLength: 200, minLength: 1 }),
 });
+// Document formats depend on the user's country; the exact length is checked against the provider's credentials.
 export const CreateConnectionDTO = t.Object({
-	businessTaxId: t.Optional(t.Nullable(t.String({ pattern: "^\\d{14}$" }))),
+	businessTaxId: t.Optional(t.Nullable(t.String({ pattern: "^\\d{1,32}$" }))),
 	institutionId: t.String({ maxLength: 200, minLength: 1 }),
-	products: t.Optional(t.Array(t.String({ maxLength: 50, minLength: 1 }), { maxItems: 10 })),
 	provider: t.String({ maxLength: 50, minLength: 1 }),
-	taxId: t.String({ pattern: "^\\d{11}$" }),
+	taxId: t.String({ pattern: "^\\d{1,32}$" }),
 });
 export type CreateConnectionDTO = typeof CreateConnectionDTO.static;
 export const ConnectionReturn = t.Object({
@@ -31,6 +31,7 @@ export const ConnectionReturn = t.Object({
 	externalId: t.String(),
 	id: t.String(),
 	institutionId: nullableString,
+	logoUrl: nullableString,
 	provider: t.String(),
 	remoteAccounts: t.Array(
 		t.Object({
@@ -42,21 +43,32 @@ export const ConnectionReturn = t.Object({
 	),
 	status: t.String(),
 });
+const CredentialFieldReturn = t.Object({ digits: t.Number(), label: t.String(), mask: t.String() });
 export const ConfigurationReturn = t.Object({
 	connections: t.Array(ConnectionReturn),
+	/** The user's preferred country; bank sync is offered only where a provider serves it. */
+	country: nullableString,
 	lastQueriedAt: nullableString,
 	providers: t.Array(
 		t.Object({
+			/** Configured on this server and serving the user's country. */
 			available: t.Boolean(),
 			countries: t.Array(t.String()),
+			/** Documents the consent asks for in the user's country; null when the provider does not serve it. */
+			credentials: t.Nullable(
+				t.Object({ business: t.Nullable(CredentialFieldReturn), personal: CredentialFieldReturn }),
+			),
 			id: t.String(),
 			name: t.String(),
 		}),
 	),
 });
+export const SupportedCountriesReturn = t.Object({ countries: t.Array(t.String()) });
 export type ConfigurationReturn = typeof ConfigurationReturn.static;
 export const InstitutionsReturn = t.Array(
 	t.Object({
+		/** Zaimu institution this provider institution maps to; null until discovery links it. */
+		financialInstitutionId: nullableString,
 		id: t.String(),
 		logoUrl: nullableString,
 		name: t.String(),

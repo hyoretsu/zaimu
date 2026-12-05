@@ -10,11 +10,26 @@ import type {
 	WebhookSignal,
 } from "./remote";
 
+/** A document the user types to create a consent, described per country so the UI never hardcodes it. */
+export interface CredentialField {
+	label: string;
+	/** Exact digit count; the value travels as digits only. */
+	digits: number;
+	/** Display mask, `0` marks a digit (e.g. `000.000.000-00`). */
+	mask: string;
+}
+export interface CountryCredentials {
+	personal: CredentialField;
+	/** Document for business connections; null when the country has none. */
+	business: CredentialField | null;
+}
+
 /** Contract every bank-sync system (Polp today, other countries later) implements. */
 export interface BankSyncProvider {
 	readonly id: string;
 	readonly name: string;
-	readonly countries: string[];
+	/** ISO 3166-1 alpha-2 countries served, each with the documents its consent requires. */
+	readonly credentials: Readonly<Record<string, CountryCredentials>>;
 	/** Instance credentials are present. */
 	available(): boolean;
 	institutions(): Promise<Institution[]>;

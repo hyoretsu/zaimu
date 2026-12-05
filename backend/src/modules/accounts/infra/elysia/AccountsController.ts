@@ -280,7 +280,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			const cached = await distributedCache.remember(
 				userId,
 				"accounts:list",
-				viewCacheParameters(view, { type: query.type, view: "options-v1" }),
+				viewCacheParameters(view, { type: query.type, view: "options-v2" }),
 				() => listFinancialAccountOptions(userId, query.type, view),
 			);
 			set.headers.etag = cached.etag;
@@ -301,7 +301,9 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						assets: t.Array(HoldingReturn),
 						currency: t.Nullable(t.String()),
 						id: Id,
-						institution: t.Nullable(t.Object({ name: t.String() })),
+						institution: t.Nullable(
+							t.Object({ logoUrl: t.Optional(t.Nullable(t.String())), name: t.String() }),
+						),
 						isHidden: t.Boolean(),
 						name: t.Nullable(t.String()),
 						ownerId: t.Optional(t.String()),

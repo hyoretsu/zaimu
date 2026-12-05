@@ -17,7 +17,7 @@ export function listFinancialAccountOptions(
 		yieldCurrency: string | null;
 		assets: Array<{ assetCode: string; networkId: string | null; balance: string }>;
 		isHidden: boolean;
-		institution: { name: string } | null;
+		institution: { name: string; logoUrl: string | null } | null;
 		ownerId: string;
 		access: "OWNER" | "EDIT" | "VIEW";
 	}>(
@@ -27,7 +27,7 @@ export function listFinancialAccountOptions(
   SELECT "financialAccountId","assetCode",NULL::text AS "networkId","balance" FROM "FinancialAccountAsset"
   UNION ALL SELECT "financialAccountId","assetCode","networkId",0::numeric FROM "CryptoAccountHolding"
  ) h WHERE h."financialAccountId"=a."id"),'[]'::jsonb) AS assets,
- CASE WHEN i."id" IS NULL THEN NULL ELSE jsonb_build_object('name',COALESCE(a."institutionAlias",i."name")) END AS institution
+ CASE WHEN i."id" IS NULL THEN NULL ELSE jsonb_build_object('name',COALESCE(a."institutionAlias",i."name"),'logoUrl',i."logoUrl") END AS institution
  FROM "FinancialAccount" a LEFT JOIN "FinancialInstitution" i ON i."id"=a."institutionId"
  WHERE ${accountScopeSql(view, "a", params)} AND ($3::text IS NULL OR a."type"::text=$3) ORDER BY a."name",a."id"`,
 		[...scopeValues(view), type ?? null],

@@ -16,6 +16,8 @@ export const InstitutionUpdateProposalBody = t.Object({
 	creditCardRules: t.Optional(InstitutionCardRulesDTO),
 	creditInstallmentRemainderOnFirst: t.Optional(t.Boolean()),
 	currency: t.Optional(t.Nullable(t.String({ maxLength: 3, minLength: 3 }))),
+	/** Explicit configuration state; `false` publishes a reserved institution, which then needs its whole setup. */
+	incomplete: t.Optional(t.Boolean()),
 	policies: t.Optional(t.Array(InstitutionPolicyProposal, { maxItems: 50 })),
 	profiles: t.Optional(t.Array(InstitutionProfileProposal, { maxItems: 20 })),
 	removedPolicies: t.Optional(t.Array(InstitutionPolicyRemoval, { maxItems: 50 })),

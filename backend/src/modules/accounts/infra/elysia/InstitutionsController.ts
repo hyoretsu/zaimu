@@ -4,6 +4,7 @@ import {
 	listInstitutionCatalog,
 } from "~/modules/accounts/application/consolidate-legacy-institution";
 import { getFinancialInstitutionYieldPolicies } from "~/modules/accounts/application/get-financial-institution-yield-policies";
+import { listReservedInstitutions } from "~/modules/accounts/application/reserved-institutions";
 import {
 	proposeInstitution,
 	reviewInstitutionProposal,
@@ -18,7 +19,7 @@ import { FinancialInstitutionYieldPolicyReturn } from "~/shared/infra/elysia/tra
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { InstitutionCardRulesDTO } from "../dto/institution-card-rules";
-import { InstitutionCatalogResult } from "../dto/institution-catalog";
+import { InstitutionCatalogResult, ReservedInstitutionResult } from "../dto/institution-catalog";
 import { InstitutionCountriesBody } from "../dto/institution-countries";
 import { InstitutionNameBody } from "../dto/institution-name";
 import { InstitutionPolicyBody } from "../dto/institution-policy";
@@ -56,6 +57,7 @@ const ProposalReturn = t.Object(
 			accountTypes: t.Optional(t.Array(t.String())),
 			aliases: t.Optional(t.Array(t.String())),
 			creditCardRules: InstitutionUpdateProposalBody.properties.creditCardRules,
+			incomplete: InstitutionUpdateProposalBody.properties.incomplete,
 			policies: InstitutionUpdateProposalBody.properties.policies,
 			profileId: t.Optional(Id),
 			profiles: InstitutionUpdateProposalBody.properties.profiles,
@@ -118,6 +120,18 @@ export const InstitutionsController = new Elysia({ prefix: "/financial-instituti
 		detail: { operationId: "getFinancialInstitutions", tags: ["Institutions"] },
 		response: t.Array(InstitutionReturn),
 	})
+	// Reserved institutions: hidden from selectors, listed so suggestions complete them instead of duplicating.
+	.get(
+		"/reserved",
+		async ({ request }) => {
+			await requireUserId(request);
+			return listReservedInstitutions();
+		},
+		{
+			detail: { operationId: "getFinancialInstitutionsReserved", tags: ["Institutions"] },
+			response: t.Array(ReservedInstitutionResult),
+		},
+	)
 	.get(
 		"/review/catalog",
 		async ({ request }) => listInstitutionCatalog(await requireAdmin(request), true),

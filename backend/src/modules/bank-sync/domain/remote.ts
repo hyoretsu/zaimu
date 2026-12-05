@@ -69,7 +69,6 @@ export interface ConnectInput {
 	institutionId: string;
 	taxId: string;
 	businessTaxId?: string | null;
-	products?: string[];
 }
 export interface ConnectResult {
 	externalId: string;

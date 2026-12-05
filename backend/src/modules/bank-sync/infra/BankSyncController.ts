@@ -8,6 +8,7 @@ import {
 	listInstitutions,
 	refreshConnection,
 	saveBinding,
+	supportedCountries,
 } from "../application/configuration";
 import { acceptWebhook } from "../application/signals";
 import { startSync, syncStatus } from "../application/sync";
@@ -18,6 +19,7 @@ import {
 	CreateConnectionReturn,
 	InstitutionsReturn,
 	SuccessReturn,
+	SupportedCountriesReturn,
 	SyncStartReturn,
 	SyncStatusReturn,
 	WebhookErrorReturn,
@@ -29,12 +31,14 @@ export const BankSyncController = new Elysia({ prefix: "/bank-sync" })
 		detail: { operationId: "getBankSync" },
 		response: ConfigurationReturn,
 	})
+	// Public: guests and the settings menu need to know whether the user's country has bank sync at all.
+	.get("/countries", () => ({ countries: supportedCountries() }), {
+		detail: { operationId: "getBankSyncCountries" },
+		response: SupportedCountriesReturn,
+	})
 	.get(
 		"/providers/:provider/institutions",
-		async ({ request, params }) => {
-			await requireUserId(request);
-			return listInstitutions(params.provider);
-		},
+		async ({ request, params }) => listInstitutions(await requireUserId(request), params.provider),
 		{
 			detail: { operationId: "getBankSyncProvidersByProviderInstitutions" },
 			response: InstitutionsReturn,

@@ -57,6 +57,7 @@ export interface DashboardAccount {
 	institutionId: null | string;
 	installmentRemainderOnFirst?: boolean;
 	institutionName: null | string;
+	institutionLogoUrl?: null | string;
 	name: null | string;
 	type: string;
 }
@@ -76,6 +77,7 @@ export interface DashboardCard {
 	statementClosingInclusive?: boolean;
 	installmentRemainderOnFirst?: boolean;
 	institutionName: null | string;
+	institutionLogoUrl?: null | string;
 	name: null | string;
 	sameStatementRefundPolicy?: CreditBook["card"]["sameStatementRefundPolicy"];
 	laterStatementRefundPolicy?: CreditBook["card"]["laterStatementRefundPolicy"];
@@ -173,7 +175,7 @@ WITH visible_cards AS (
   GROUP BY purchase."id"
 )
 SELECT 'account' AS kind, jsonb_build_object(
-  'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', COALESCE(account."institutionAlias", institution."name"),
+  'currency', account."yieldCurrency", 'id', account."id", 'institutionId', account."institutionId", 'institutionName', COALESCE(account."institutionAlias", institution."name"), 'institutionLogoUrl', institution."logoUrl",
   'name', account."name", 'ownerId', account."userId", 'access', ${accessSql("account", "FinancialAccount", s)}, 'type', CASE WHEN rewards."kind" = 'CASHBACK' THEN 'CASHBACK' ELSE account."type"::text END, 'isPrimary', account."isPrimary", 'isDefaultForStatements', account."isDefaultForStatements", 'isHidden', account."isHidden"
 ) AS data
 FROM "FinancialAccount" account
@@ -187,7 +189,7 @@ SELECT 'card', jsonb_build_object(
   'dueDay', card."dueDay", 'statementDay', card."statementDay",
   'financialAccountId', card."financialAccountId", 'id', card."id",
   'ignoreStatementsBefore', card."ignoreStatementsBefore", 'institutionId', card."institutionId",
-  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'name', account."name", 'sameStatementRefundPolicy', card."sameStatementRefundPolicy", 'laterStatementRefundPolicy', card."laterStatementRefundPolicy",
+  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'institutionLogoUrl', institution."logoUrl", 'name', account."name", 'sameStatementRefundPolicy', card."sameStatementRefundPolicy", 'laterStatementRefundPolicy', card."laterStatementRefundPolicy",
   'statementClosingInclusive', card."statementClosingInclusive",
   'installmentRemainderOnFirst', card."installmentRemainderOnFirst",
   'workingDueDate', ${workingDueDateSql("account")}
