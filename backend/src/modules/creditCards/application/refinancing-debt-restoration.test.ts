@@ -15,7 +15,6 @@ function fixture() {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 20,
 			userId: "user",
 		},

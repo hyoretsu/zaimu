@@ -339,7 +339,6 @@ async function cardBook() {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 20,
 			userId: "projection-regressions",
 		},

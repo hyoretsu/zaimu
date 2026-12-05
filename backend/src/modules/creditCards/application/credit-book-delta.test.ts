@@ -10,7 +10,6 @@ const fixture = (size: number): CreditBook => {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 25,
 			userId: "user",
 		},

@@ -5,6 +5,7 @@ import {
 	installmentOccurrenceDate,
 	purchaseStatementDates,
 } from "@zaimu/finance/credit-purchase";
+import { institutionRefundPolicy } from "@zaimu/finance/credit-refund";
 import {
 	correctedRefundInstallments,
 	importedAnticipation,
@@ -32,6 +33,7 @@ import type { CreditCardImportItem } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { REFUND_POLICY_OPTIONS } from "@/lib/refund-policies";
 import { eligibleRefundSources, matchingRefundSource } from "./refund-source-match";
 
 export function RefundImportReviewDialog({
@@ -192,6 +194,24 @@ export function RefundImportReviewDialog({
 	const creditCycle = book.data
 		? purchaseStatementDates(book.data.card, refundDate || item.purchaseDate.slice(0, 10)).statementDate
 		: null;
+	const plan = book.data ? creditBookPlan(book.data) : undefined;
+	const originalFirst =
+		original && plan?.installments.find(i => i.purchaseId === original.id && i.number === 1);
+	const purchaseCycle = book.data
+		? ((originalFirst && plan!.statements.find(s => s.id === originalFirst.statementId)?.statementDate) ??
+			purchaseStatementDates(
+				book.data.card,
+				(mode === "link" ? (original?.purchaseDate ?? selected?.purchaseDate) : purchaseDate)?.slice(
+					0,
+					10,
+				) || item.purchaseDate.slice(0, 10),
+			).statementDate)
+		: null;
+	// Same invoice as the purchase or a later one picks which institution default applies.
+	const institutionDefault =
+		book.data && purchaseCycle && creditCycle
+			? institutionRefundPolicy(book.data.card, purchaseCycle, creditCycle)
+			: null;
 	const future =
 		mode === "link"
 			? sourceId.startsWith("pending:")
@@ -205,13 +225,12 @@ export function RefundImportReviewDialog({
 						).statementDate > creditCycle!,
 					)
 				: Boolean(
-						book.data &&
-						creditBookPlan(book.data).installments.some(
+						plan?.installments.some(
 							i =>
 								i.purchaseId === sourceId &&
 								!i.isSettled &&
-								creditBookPlan(book.data!).statements.find(s => s.id === i.statementId)!
-									.statementDate > creditCycle!,
+								plan.statements.find(s => s.id === i.statementId)!.statementDate >
+									creditCycle!,
 						),
 					)
 			: Boolean(
@@ -224,8 +243,8 @@ export function RefundImportReviewDialog({
 		firstRefund &&
 		Math.round(amount * currencyScale(currencyCode)) ===
 			Math.round(originalTotal * currencyScale(currencyCode)) &&
-		future &&
-		!book.data?.card.refundPolicy;
+		future;
+	const chosenPolicy = policy ?? (needsPolicy ? (institutionDefault ?? undefined) : undefined);
 	const submit = async () => {
 		await onSubmit({
 			...(mode === "link"
@@ -241,9 +260,9 @@ export function RefundImportReviewDialog({
 						},
 					}),
 			refundDate,
-			...(policy === "ANTICIPATE_INSTALLMENTS"
+			...(chosenPolicy === "ANTICIPATE_INSTALLMENTS"
 				? { anticipate: true, policy: "KEEP_INSTALLMENTS" as const }
-				: policy && { policy }),
+				: chosenPolicy && { policy: chosenPolicy }),
 		});
 	};
 	return (
@@ -372,36 +391,27 @@ export function RefundImportReviewDialog({
 									/>
 								</div>
 							)}
-							{book.data?.card.refundPolicy ? (
-								<p className="text-muted-foreground text-sm">
-									Política da instituição:{" "}
-									{book.data.card.refundPolicy === "KEEP_INSTALLMENTS"
-										? "manter parcelas"
-										: "cancelar parcelas futuras"}
-									.
-								</p>
-							) : needsPolicy ? (
-								<CustomSelect
-									label="Parcelas futuras"
-									onValueChange={value => setPolicy(value as typeof policy)}
-									options={[
-										{
-											label: "Manter parcelas e creditar tudo",
-											value: "KEEP_INSTALLMENTS",
-										},
-										{
-											label: "Cancelar parcelas futuras e creditar a diferença",
-											value: "CANCEL_FUTURE_INSTALLMENTS",
-										},
-										{
-											label: "Antecipar parcelas futuras e lançar o reembolso",
-											value: "ANTICIPATE_INSTALLMENTS",
-										},
-									]}
-									placeholder="Selecione quando necessário"
-									required
-									value={policy}
-								/>
+							{needsPolicy ? (
+								<div className="space-y-1">
+									<CustomSelect
+										label="Parcelas futuras"
+										onValueChange={value => setPolicy(value as typeof policy)}
+										options={REFUND_POLICY_OPTIONS}
+										placeholder="Selecione quando necessário"
+										required
+										sortOptions={false}
+										value={chosenPolicy}
+									/>
+									{!policy && institutionDefault ? (
+										<p className="text-muted-foreground text-xs">
+											Padrão da instituição para reembolso{" "}
+											{creditCycle! <= purchaseCycle!
+												? "na mesma fatura da compra"
+												: "em outra fatura"}
+											.
+										</p>
+									) : null}
+								</div>
 							) : null}
 						</>
 					)}
@@ -413,7 +423,7 @@ export function RefundImportReviewDialog({
 					<Button
 						disabled={
 							!canSubmit ||
-							(needsPolicy && !policy) ||
+							(needsPolicy && !chosenPolicy) ||
 							pending ||
 							sources.isPending ||
 							book.isPending ||

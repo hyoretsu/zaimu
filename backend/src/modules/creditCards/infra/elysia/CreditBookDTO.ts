@@ -1,4 +1,5 @@
 import { t } from "elysia";
+import { InstitutionRefundPolicyDTO } from "~/modules/accounts/infra/dto/institution-refund-policies";
 import { FinancialFeeDTO } from "~/modules/currencies/application/financial-money";
 import { DebtSplitInputDTO } from "~/modules/debts/infra/elysia/DebtSplitsDTO";
 import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
@@ -76,7 +77,8 @@ export const CreditBookDTO = t.Object({
 		ignoreStatementsBefore: t.Nullable(DateKey),
 		installmentRemainderOnFirst: t.Optional(t.Boolean()),
 		institutionId: NullableId,
-		refundPolicy: t.Nullable(RefundPolicyDTO),
+		laterStatementRefundPolicy: t.Optional(t.Nullable(InstitutionRefundPolicyDTO)),
+		sameStatementRefundPolicy: t.Optional(t.Nullable(InstitutionRefundPolicyDTO)),
 		statementClosingInclusive: t.Optional(t.Boolean()),
 		statementDay: t.Integer({ maximum: 31, minimum: 1 }),
 		userId: Id,

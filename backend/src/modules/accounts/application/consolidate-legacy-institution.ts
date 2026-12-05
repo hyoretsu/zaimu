@@ -33,7 +33,7 @@ export async function consolidateLegacyInstitution(reviewerId: string, sourceId:
 				);
 			targetId = crypto.randomUUID();
 			await query(
-				`INSERT INTO "FinancialInstitution" ("id","name","normalizedName","currency","creditInstallmentRemainderOnFirst","operatingCountryCodes","creditStatementClosingInclusive","status","version","updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,'APPROVED',1,NOW())`,
+				`INSERT INTO "FinancialInstitution" ("id","name","normalizedName","currency","creditInstallmentRemainderOnFirst","operatingCountryCodes","creditStatementClosingInclusive","creditRefundSameStatementPolicy","creditRefundLaterStatementPolicy","status","version","updatedAt") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'APPROVED',1,NOW())`,
 				[
 					targetId,
 					source.name,
@@ -42,6 +42,8 @@ export async function consolidateLegacyInstitution(reviewerId: string, sourceId:
 					source.creditInstallmentRemainderOnFirst,
 					source.operatingCountryCodes,
 					source.creditStatementClosingInclusive,
+					source.creditRefundSameStatementPolicy ?? null,
+					source.creditRefundLaterStatementPolicy ?? null,
 				],
 			);
 			await query(
@@ -147,7 +149,7 @@ export async function consolidateLegacyInstitution(reviewerId: string, sourceId:
 /** Archived private sources stay for history, never as duplicate selectable institutions. */
 export async function listInstitutionCatalog(userId: string, admin = false) {
 	return queryRaw<InstitutionCatalogResult>(
-		`SELECT i."id",i."name",i."currency",i."status",i."userId",i."version",i."aliases",i."accountTypes",i."accountCurrenciesByCountry",i."creditCardRules",i."creditInstallmentRemainderOnFirst",i."creditStatementClosingInclusive",i."operatingCountryCodes",COALESCE((SELECT json_agg(json_build_object('id',p.id,'isDefault',p."isDefault",'creditCardRules',p."creditCardRules")) FROM "FinancialInstitutionProfile" p WHERE p."institutionId"=i.id),'[]'::json) AS "cardRulesProfiles" FROM "FinancialInstitution" i WHERE i."status"='APPROVED' OR ((i."userId"=$1 OR $2::boolean) AND (i."status"<>'LEGACY_PRIVATE' OR i."userId" IS NOT NULL)) ORDER BY i."name",i."id"`,
+		`SELECT i."id",i."name",i."currency",i."status",i."userId",i."version",i."aliases",i."accountTypes",i."accountCurrenciesByCountry",i."creditCardRules",i."creditInstallmentRemainderOnFirst",i."creditStatementClosingInclusive",i."creditRefundSameStatementPolicy",i."creditRefundLaterStatementPolicy",i."operatingCountryCodes",COALESCE((SELECT json_agg(json_build_object('id',p.id,'isDefault',p."isDefault",'creditCardRules',p."creditCardRules")) FROM "FinancialInstitutionProfile" p WHERE p."institutionId"=i.id),'[]'::json) AS "cardRulesProfiles" FROM "FinancialInstitution" i WHERE i."status"='APPROVED' OR ((i."userId"=$1 OR $2::boolean) AND (i."status"<>'LEGACY_PRIVATE' OR i."userId" IS NOT NULL)) ORDER BY i."name",i."id"`,
 		[userId, admin],
 	);
 }

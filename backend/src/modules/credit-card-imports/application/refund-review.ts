@@ -1,4 +1,8 @@
-import { anticipableInstallmentNumbers, anticipateBookInstallments } from "@zaimu/finance/credit-book";
+import {
+	anticipableInstallmentNumbers,
+	anticipateBookInstallments,
+	bookRefundPolicyContext,
+} from "@zaimu/finance/credit-book";
 import { distributePurchaseCents } from "@zaimu/finance/credit-purchase";
 import { isImportedAnticipationDiscount } from "@zaimu/finance/credit-refund";
 import {
@@ -152,14 +156,22 @@ function applyReview(
 		}
 	}
 	const creditDate = data.refundDate ?? new Date(item.purchaseDate).toISOString().slice(0, 10);
-	if (data.anticipate) {
+	const amount = Math.abs(Number(item.installmentAmount));
+	const discount = isImportedAnticipationDiscount(withoutImportedAnticipation(item.description));
+	const context =
+		data.anticipate || data.policy || discount
+			? undefined
+			: bookRefundPolicyContext(book, p.id, { amount, creditDate });
+	// An explicit review choice wins; otherwise the institution default for this invoice applies.
+	const fallback = context?.needsDecision ? context.institutionPolicy : null;
+	if (data.anticipate || fallback === "ANTICIPATE_INSTALLMENTS") {
 		const installmentNumbers = anticipableInstallmentNumbers(book, p.id, creditDate);
 		if (!installmentNumbers.length)
 			throw new HttpException("A compra não possui parcelas futuras para antecipar", 400);
 		const { refund } = anticipateBookInstallments(book, p.id, {
 			allowCreditAboveAnticipated: true,
 			anticipationDate: creditDate,
-			discount: Math.abs(Number(item.installmentAmount)),
+			discount: amount,
 			installmentNumbers,
 		});
 		if (!refund) throw new HttpException("Informe o crédito da antecipação", 400);
@@ -168,12 +180,10 @@ function applyReview(
 		return;
 	}
 	const refund = approveImportedRefund(book, p.id, {
-		amount: Math.abs(Number(item.installmentAmount)),
+		amount,
 		creditDate,
 		externalId: item.externalId,
-		policy: isImportedAnticipationDiscount(withoutImportedAnticipation(item.description))
-			? "KEEP_INSTALLMENTS"
-			: data.policy,
+		policy: discount ? "KEEP_INSTALLMENTS" : (data.policy ?? fallback ?? undefined),
 	});
 	refund.time = item.time ?? refund.time;
 }

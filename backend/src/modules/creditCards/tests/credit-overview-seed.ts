@@ -39,7 +39,12 @@ export async function seedCreditOverviewUser(client: Client, userId: string, see
 	const institutionId = id("inst");
 	await insert("FinancialInstitution", {
 		creditInstallmentRemainderOnFirst: maybe(0.5),
-		creditRefundPolicy: pick(["KEEP_INSTALLMENTS", "CANCEL_FUTURE_INSTALLMENTS", null]),
+		creditRefundLaterStatementPolicy: pick(["KEEP_INSTALLMENTS", "CANCEL_FUTURE_INSTALLMENTS", null]),
+		creditRefundSameStatementPolicy: pick([
+			"ANTICIPATE_INSTALLMENTS",
+			"CANCEL_FUTURE_INSTALLMENTS",
+			null,
+		]),
 		creditStatementClosingInclusive: maybe(0.5),
 		id: institutionId,
 		name: `Bank ${seedNumber}`,

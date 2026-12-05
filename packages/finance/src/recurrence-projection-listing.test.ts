@@ -70,7 +70,6 @@ function randomBook(next: () => number) {
 			id: "card",
 			ignoreStatementsBefore: next() < 0.3 ? day(next, 2026, 120) : null,
 			institutionId: "bank",
-			refundPolicy: null,
 			statementDay: 1 + Math.floor(next() * 28),
 			userId: "owner",
 			workingDueDate: next() < 0.3,

@@ -1054,10 +1054,6 @@ export async function mutateLocalCreditBook<T>(
 			tx.objectStore("scoped-accounts").get(scopedId(owner, card.financialAccountId)),
 		)) as LocalData<FinancialAccount> | undefined;
 		const institutionId = accountRow?.data.institutionId ?? null;
-		const policyKey = scopedId(owner, `refund-policy-${institutionId}`);
-		const policy = institutionId
-			? await requestResult(tx.objectStore("scoped-meta").get(policyKey))
-			: null;
 		const book: CreditBook = stored?.data ?? {
 			card: {
 				currency: card.currency ?? primaryCurrency(accountRow?.data) ?? "BRL",
@@ -1065,7 +1061,6 @@ export async function mutateLocalCreditBook<T>(
 				id: cardId,
 				ignoreStatementsBefore: card.ignoreStatementsBefore?.slice(0, 10) ?? null,
 				institutionId,
-				refundPolicy: null,
 				statementDay: card.statementDay,
 				userId: owner.split(":").slice(1).join(":"),
 				workingDueDate: resolveInstitutionCardRules(
@@ -1088,7 +1083,9 @@ export async function mutateLocalCreditBook<T>(
 			installmentRemainderOnFirst:
 				accountRow?.data.institution?.creditInstallmentRemainderOnFirst ?? false,
 			institutionId,
-			refundPolicy: policy?.data ?? book.card.refundPolicy,
+			laterStatementRefundPolicy:
+				accountRow?.data.institution?.creditRefundLaterStatementPolicy ?? null,
+			sameStatementRefundPolicy: accountRow?.data.institution?.creditRefundSameStatementPolicy ?? null,
 			statementClosingInclusive: accountRow?.data.institution?.creditStatementClosingInclusive ?? false,
 			statementDay: card.statementDay,
 			workingDueDate: resolveInstitutionCardRules(
@@ -1104,7 +1101,6 @@ export async function mutateLocalCreditBook<T>(
 				id: row.data.id,
 			}),
 		);
-		const oldPolicy = book.card.refundPolicy;
 		const previousBook = structuredClone(book);
 		const result = operation(book);
 		card.calendarHistory = book.card.calendarHistory;
@@ -1147,16 +1143,6 @@ export async function mutateLocalCreditBook<T>(
 		}
 		removeRedundantStatementAmounts(book, asOf);
 		materializeBookInstallments(book, asOf);
-		if (institutionId && oldPolicy !== book.card.refundPolicy)
-			await requestResult(
-				tx.objectStore("scoped-meta").put({
-					data: book.card.refundPolicy,
-					localId: `refund-policy-${institutionId}`,
-					modifiedAt: Date.now(),
-					ownerKey: owner,
-					scopedId: policyKey,
-				}),
-			);
 		for (const removed of stored?.data.purchases ?? [])
 			if (
 				removed.recurrenceId &&
@@ -1320,7 +1306,6 @@ export async function readLocalCreditBook(
 	const card = cardRow.data;
 	const account = (await localAccounts.getById(card.financialAccountId, owner))?.data;
 	const institutionId = account?.institutionId ?? null;
-	const policy = institutionId ? await localMeta.get(`refund-policy-${institutionId}`, owner) : null;
 	const book: CreditBook =
 		stored && !stored.deleted
 			? structuredClone(stored.data)
@@ -1331,7 +1316,6 @@ export async function readLocalCreditBook(
 						id: cardId,
 						ignoreStatementsBefore: card.ignoreStatementsBefore?.slice(0, 10) ?? null,
 						institutionId,
-						refundPolicy: null,
 						statementDay: card.statementDay,
 						userId: requireOwner(owner).split(":").slice(1).join(":"),
 						workingDueDate: resolveInstitutionCardRules(
@@ -1354,7 +1338,8 @@ export async function readLocalCreditBook(
 		ignoreStatementsBefore: card.ignoreStatementsBefore?.slice(0, 10) ?? null,
 		installmentRemainderOnFirst: account?.institution?.creditInstallmentRemainderOnFirst ?? false,
 		institutionId,
-		refundPolicy: policy ?? book.card.refundPolicy,
+		laterStatementRefundPolicy: account?.institution?.creditRefundLaterStatementPolicy ?? null,
+		sameStatementRefundPolicy: account?.institution?.creditRefundSameStatementPolicy ?? null,
 		statementClosingInclusive: account?.institution?.creditStatementClosingInclusive ?? false,
 		statementDay: card.statementDay,
 		workingDueDate: resolveInstitutionCardRules(

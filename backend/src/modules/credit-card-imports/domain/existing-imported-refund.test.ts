@@ -15,7 +15,6 @@ function newBook(): CreditBook {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 15,
 			userId: "owner",
 		},

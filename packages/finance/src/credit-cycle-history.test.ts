@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
-	type CreditBook,
 	changeBookCalendar,
+	type CreditBook,
 	creditBookPlan,
 	ensureBookStatement,
 	materializeBookInstallments,
@@ -23,7 +23,6 @@ const fixture = (): CreditBook => ({
 		id: "card",
 		ignoreStatementsBefore: null,
 		institutionId: null,
-		refundPolicy: null,
 		statementDay: 1,
 		userId: "owner",
 		workingDueDate: true,

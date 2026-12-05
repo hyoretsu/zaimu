@@ -15,6 +15,8 @@ export async function resolveFinancialInstitution(userId: string, input?: string
 			"accountTypes",
 			"creditInstallmentRemainderOnFirst",
 			"creditStatementClosingInclusive",
+			"creditRefundSameStatementPolicy",
+			"creditRefundLaterStatementPolicy",
 		)
 			.where((f, fn) =>
 				fn.and(

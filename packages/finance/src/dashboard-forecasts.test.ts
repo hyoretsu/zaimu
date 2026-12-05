@@ -19,7 +19,6 @@ test("invoice forecasts include subscriptions and installments after deducting p
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 15,
 			userId: "owner",
 		},

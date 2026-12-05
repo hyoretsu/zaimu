@@ -32,6 +32,7 @@ export function initialFormState(institution?: InstitutionFormSource): Instituti
 		closingInclusive: institution?.creditStatementClosingInclusive ?? false,
 		countries: institution?.operatingCountryCodes ?? [],
 		currency: institution?.currency ?? "",
+		laterRefundPolicy: institution?.creditRefundLaterStatementPolicy ?? null,
 		name: institution?.name ?? "",
 		newProfiles: [],
 		policies: [],
@@ -39,6 +40,7 @@ export function initialFormState(institution?: InstitutionFormSource): Instituti
 		remainderOnFirst: institution?.creditInstallmentRemainderOnFirst ?? false,
 		removedPolicies: [],
 		rules: institution?.creditCardRules ?? defaultCardRules,
+		sameRefundPolicy: institution?.creditRefundSameStatementPolicy ?? null,
 	};
 }
 
@@ -92,6 +94,10 @@ export function buildProposalBody(
 		body.creditStatementClosingInclusive = state.closingInclusive;
 	if (state.remainderOnFirst !== (institution?.creditInstallmentRemainderOnFirst ?? false))
 		body.creditInstallmentRemainderOnFirst = state.remainderOnFirst;
+	if (state.sameRefundPolicy !== (institution?.creditRefundSameStatementPolicy ?? null))
+		body.creditRefundSameStatementPolicy = state.sameRefundPolicy;
+	if (state.laterRefundPolicy !== (institution?.creditRefundLaterStatementPolicy ?? null))
+		body.creditRefundLaterStatementPolicy = state.laterRefundPolicy;
 	if (!sameRules(state.rules, institution?.creditCardRules ?? defaultCardRules))
 		body.creditCardRules = state.rules;
 	const profileEntries: NonNullable<InstitutionProposalBody["profiles"]> = [];

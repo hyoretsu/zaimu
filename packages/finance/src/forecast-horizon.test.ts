@@ -69,7 +69,6 @@ test(`card payment forecast covers ${horizonYears} years within budget`, () => {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 20,
 			userId: "user",
 		},

@@ -4,12 +4,15 @@ import { useInstitutionProfiles } from "@/components/institution-form/use-instit
 import { Badge } from "@/components/ui/Badge";
 import { ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
 import { countryName } from "@/lib/countries";
+import { refundPolicyLabel } from "@/lib/refund-policies";
 
 const FIELD_LABELS: Record<string, string> = {
 	accountTypes: "Tipos de conta",
 	aliases: "Outros nomes",
 	creditCardRules: "Regras de cartão",
 	creditInstallmentRemainderOnFirst: "Resto das parcelas",
+	creditRefundLaterStatementPolicy: "Reembolso em outra fatura",
+	creditRefundSameStatementPolicy: "Reembolso na mesma fatura",
 	creditStatementClosingInclusive: "Fechamento da fatura",
 	currency: "Moeda",
 	name: "Nome",
@@ -273,6 +276,13 @@ export function InstitutionUpdateDiff({
 								current={closing(base?.[key])}
 								isNew={isNew}
 								proposed={closing(payload[key])}
+							/>
+						) : key === "creditRefundSameStatementPolicy" ||
+						  key === "creditRefundLaterStatementPolicy" ? (
+							<ValueDiff
+								current={refundPolicyLabel(base?.[key])}
+								isNew={isNew}
+								proposed={refundPolicyLabel(payload[key])}
 							/>
 						) : key === "creditInstallmentRemainderOnFirst" ? (
 							<ValueDiff

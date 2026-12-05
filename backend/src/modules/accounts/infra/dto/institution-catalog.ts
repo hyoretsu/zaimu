@@ -1,5 +1,6 @@
 import { t } from "elysia";
 import { InstitutionCardRulesDTO } from "./institution-card-rules";
+import { InstitutionRefundPolicyDTO } from "./institution-refund-policies";
 
 export const InstitutionCatalogResult = t.Object(
 	{
@@ -17,6 +18,8 @@ export const InstitutionCatalogResult = t.Object(
 		),
 		creditCardRules: t.Nullable(InstitutionCardRulesDTO),
 		creditInstallmentRemainderOnFirst: t.Boolean(),
+		creditRefundLaterStatementPolicy: t.Optional(t.Nullable(InstitutionRefundPolicyDTO)),
+		creditRefundSameStatementPolicy: t.Optional(t.Nullable(InstitutionRefundPolicyDTO)),
 		creditStatementClosingInclusive: t.Boolean(),
 		currency: t.Nullable(t.String()),
 		id: t.String(),

@@ -51,25 +51,44 @@ export function refundAmountCents(
 	return amount;
 }
 
+/** An institution default may also anticipate open installments before booking the refund. */
+export type InstitutionRefundPolicy = RefundPolicy | "ANTICIPATE_INSTALLMENTS";
+
+/** Optional institution defaults; each is set only where the bank follows a known, unambiguous rule. */
+export interface InstitutionRefundPolicies {
+	/** Refund credited on the same invoice as the purchase. */
+	sameStatementRefundPolicy?: InstitutionRefundPolicy | null;
+	/** Refund credited on a later invoice than the purchase. */
+	laterStatementRefundPolicy?: InstitutionRefundPolicy | null;
+}
+
+/** The institution default for a refund, picked by whether it lands on the purchase's invoice. */
+export function institutionRefundPolicy(
+	policies: InstitutionRefundPolicies,
+	purchaseStatementDate: string,
+	creditStatementDate: string,
+): InstitutionRefundPolicy | null {
+	return (
+		(creditStatementDate <= purchaseStatementDate
+			? policies.sameStatementRefundPolicy
+			: policies.laterStatementRefundPolicy) ?? null
+	);
+}
+
 /**
- * Partial refunds never prompt or cancel. Institution settings are write-once; a card
- * without an institution gets an operation snapshot, never a persisted fallback.
+ * Partial refunds never prompt or cancel. An explicit choice always wins over the institution
+ * default; anticipation is applied by the caller before the refund is booked.
  */
 export function resolveRefundPolicy(input: {
-	institutionId: string | null;
-	savedPolicy: RefundPolicy | null;
+	institutionPolicy: InstitutionRefundPolicy | null;
 	requestedPolicy?: RefundPolicy;
 	needsCancellationDecision: boolean;
-}) {
-	if (!input.needsCancellationDecision)
-		return { policy: "KEEP_INSTALLMENTS" as RefundPolicy, saveInstitutionPolicy: false };
-	if (input.institutionId && input.savedPolicy) {
-		if (input.requestedPolicy && input.requestedPolicy !== input.savedPolicy)
-			throw new RangeError("A política de reembolso da instituição não pode ser alterada");
-		return { policy: input.savedPolicy, saveInstitutionPolicy: false };
-	}
-	if (!input.requestedPolicy) throw new RangeError("Informe a política de reembolso");
-	return { policy: input.requestedPolicy, saveInstitutionPolicy: input.institutionId !== null };
+}): RefundPolicy {
+	if (!input.needsCancellationDecision) return "KEEP_INSTALLMENTS";
+	if (input.requestedPolicy) return input.requestedPolicy;
+	if (input.institutionPolicy && input.institutionPolicy !== "ANTICIPATE_INSTALLMENTS")
+		return input.institutionPolicy;
+	throw new RangeError("Informe a política de reembolso");
 }
 
 /**

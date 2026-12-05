@@ -77,7 +77,8 @@ export interface DashboardCard {
 	installmentRemainderOnFirst?: boolean;
 	institutionName: null | string;
 	name: null | string;
-	refundPolicy: CreditBook["card"]["refundPolicy"];
+	sameStatementRefundPolicy?: CreditBook["card"]["sameStatementRefundPolicy"];
+	laterStatementRefundPolicy?: CreditBook["card"]["laterStatementRefundPolicy"];
 	statementDay: number;
 	workingDueDate: boolean;
 }
@@ -153,7 +154,7 @@ export interface DashboardLoanPayment {
 
 const comparisonOverviewSql = (view: ViewContext, s: ScopeParams) => `
 WITH visible_cards AS (
-  SELECT card.*, account."userId", account."institutionId", institution."creditRefundPolicy" AS "refundPolicy", COALESCE(institution."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(institution."creditStatementClosingInclusive", false) AS "statementClosingInclusive"
+  SELECT card.*, account."userId", account."institutionId", institution."creditRefundSameStatementPolicy" AS "sameStatementRefundPolicy", institution."creditRefundLaterStatementPolicy" AS "laterStatementRefundPolicy", COALESCE(institution."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(institution."creditStatementClosingInclusive", false) AS "statementClosingInclusive"
   FROM "CreditCard" card
   JOIN "FinancialAccount" account ON account."id" = card."financialAccountId"
   LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
@@ -186,7 +187,7 @@ SELECT 'card', jsonb_build_object(
   'dueDay', card."dueDay", 'statementDay', card."statementDay",
   'financialAccountId', card."financialAccountId", 'id', card."id",
   'ignoreStatementsBefore', card."ignoreStatementsBefore", 'institutionId', card."institutionId",
-  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'name', account."name", 'refundPolicy', card."refundPolicy",
+  'institutionName', COALESCE(account."institutionAlias", institution."name"), 'name', account."name", 'sameStatementRefundPolicy', card."sameStatementRefundPolicy", 'laterStatementRefundPolicy', card."laterStatementRefundPolicy",
   'statementClosingInclusive', card."statementClosingInclusive",
   'installmentRemainderOnFirst', card."installmentRemainderOnFirst",
   'workingDueDate', ${workingDueDateSql("account")}

@@ -1297,6 +1297,8 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							"name",
 							"creditInstallmentRemainderOnFirst",
 							"creditStatementClosingInclusive",
+							"creditRefundSameStatementPolicy",
+							"creditRefundLaterStatementPolicy",
 						)
 							.where((f, fn) => fn.or(fn.eq(f.userId, userId), fn.eq(f.status, "APPROVED")))
 							.build(),

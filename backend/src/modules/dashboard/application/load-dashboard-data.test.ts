@@ -12,7 +12,6 @@ const card = (id: string): DashboardCard => ({
 	institutionId: null,
 	institutionName: null,
 	name: id,
-	refundPolicy: null,
 	statementDay: 1,
 	workingDueDate: false,
 });

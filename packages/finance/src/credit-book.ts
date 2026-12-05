@@ -34,6 +34,8 @@ import {
 	createRefundCalculator,
 	type CreditRefund,
 	editCreditRefund,
+	type InstitutionRefundPolicy,
+	institutionRefundPolicy,
 	type RefundPolicy,
 	resolveRefundPolicy,
 } from "./credit-refund";
@@ -136,7 +138,9 @@ export interface CreditBook {
 		ignoreStatementsBefore: string | null;
 		institutionId: string | null;
 		installmentRemainderOnFirst?: boolean;
-		refundPolicy: RefundPolicy | null;
+		/** Optional institution defaults; see `institutionRefundPolicy`. */
+		sameStatementRefundPolicy?: InstitutionRefundPolicy | null;
+		laterStatementRefundPolicy?: InstitutionRefundPolicy | null;
 	};
 	purchases: BookPurchase[];
 	installments: CreditInstallment[];
@@ -716,6 +720,40 @@ export function replayCreditBook(book: CreditBook, asOf = currentDateKey(), plan
 	});
 }
 
+/**
+ * Whether a refund must choose what happens to future installments (first full refund with
+ * installments after its credit invoice) and the institution default for that choice.
+ */
+export function bookRefundPolicyContext(
+	book: CreditBook,
+	purchaseId: string,
+	input: { amount?: number; creditDate?: string; canceledInstallmentNumbers?: number[] },
+) {
+	const purchase = bookPurchase(book, purchaseId);
+	const history = book.refunds.filter(refund => refund.purchaseId === purchase.id);
+	const creditDate = input.creditDate || purchase.purchaseDate;
+	const statement = ensureBookStatement(book, creditDate);
+	const amountCents =
+		input.amount === undefined ? undefined : moneyCents(input.amount, 1, book.card.currency);
+	const firstFull =
+		!history.length && (amountCents ?? purchase.totalAmountCents) === purchase.totalAmountCents;
+	const plan = creditBookPlan(book);
+	const statementDates = new Map(plan.statements.map(s => [s.id, s.statementDate]));
+	const purchaseInstallments = plan.installments.filter(item => item.purchaseId === purchase.id);
+	const future = purchaseInstallments.some(
+		item => !item.isSettled && statementDates.get(item.statementId)! > statement.statementDate,
+	);
+	const first = purchaseInstallments.find(item => item.number === 1);
+	return {
+		institutionPolicy: institutionRefundPolicy(
+			book.card,
+			(first && statementDates.get(first.statementId)) ?? statement.statementDate,
+			statement.statementDate,
+		),
+		needsDecision: input.canceledInstallmentNumbers === undefined && firstFull && future,
+	};
+}
+
 export function addBookRefund(
 	book: CreditBook,
 	purchaseId: string,
@@ -735,20 +773,11 @@ export function addBookRefund(
 	const statement = ensureBookStatement(book, creditDate);
 	const amountCents =
 		input.amount === undefined ? undefined : moneyCents(input.amount, 1, book.card.currency);
-	const firstFull =
-		!history.length && (amountCents ?? purchase.totalAmountCents) === purchase.totalAmountCents;
-	const plan = creditBookPlan(book);
-	const future = plan.installments.some(
-		item =>
-			item.purchaseId === purchase.id &&
-			!item.isSettled &&
-			plan.statements.find(s => s.id === item.statementId)!.statementDate > statement.statementDate,
-	);
-	const decision = resolveRefundPolicy({
-		institutionId: book.card.institutionId,
-		needsCancellationDecision: input.canceledInstallmentNumbers === undefined && firstFull && future,
+	const context = bookRefundPolicyContext(book, purchase.id, input);
+	const policy = resolveRefundPolicy({
+		institutionPolicy: context.institutionPolicy,
+		needsCancellationDecision: context.needsDecision,
 		requestedPolicy: input.policy,
-		savedPolicy: book.card.refundPolicy,
 	});
 	const refund: BookRefund = {
 		...createCreditRefund(purchase, previous, {
@@ -758,7 +787,7 @@ export function addBookRefund(
 			creditStatementId: statement.id,
 			hasPreviousRefundHistory: history.length > 0,
 			id: input.id ?? crypto.randomUUID(),
-			policy: input.canceledInstallmentNumbers?.length ? "CANCEL_FUTURE_INSTALLMENTS" : decision.policy,
+			policy: input.canceledInstallmentNumbers?.length ? "CANCEL_FUTURE_INSTALLMENTS" : policy,
 		}),
 		createdAt: now,
 		deletedAt: null,
@@ -766,7 +795,6 @@ export function addBookRefund(
 	};
 	if (book.refunds.some(item => item.id === refund.id)) throw new RangeError("Reembolso duplicado");
 	book.refunds.push(refund);
-	if (decision.saveInstitutionPolicy) book.card.refundPolicy = decision.policy;
 	replayCreditBook(book);
 	return refund;
 }

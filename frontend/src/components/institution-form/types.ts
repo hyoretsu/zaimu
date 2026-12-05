@@ -1,3 +1,4 @@
+import type { InstitutionRefundPolicy } from "@zaimu/finance/credit-refund";
 import type { InstitutionCardRules } from "@zaimu/finance/institution-card-rules";
 import type { FinancialInstitutionYieldPolicy, PostFinancialInstitutionsBodyJson } from "@/lib/api";
 
@@ -12,6 +13,8 @@ export interface InstitutionFormSource {
 	aliases?: string[];
 	creditCardRules?: InstitutionCardRules | null;
 	creditInstallmentRemainderOnFirst?: boolean;
+	creditRefundLaterStatementPolicy?: InstitutionRefundPolicy | null;
+	creditRefundSameStatementPolicy?: InstitutionRefundPolicy | null;
 	creditStatementClosingInclusive?: boolean;
 	currency?: string | null;
 	id: string;
@@ -56,6 +59,8 @@ export interface InstitutionFormState {
 	closingInclusive: boolean;
 	countries: string[];
 	currency: string;
+	/** Refund default for a credit on a later invoice than the purchase; `null` means none. */
+	laterRefundPolicy: InstitutionRefundPolicy | null;
 	name: string;
 	newProfiles: NewProfileDraft[];
 	policies: PolicyDraft[];
@@ -64,6 +69,8 @@ export interface InstitutionFormState {
 	remainderOnFirst: boolean;
 	removedPolicies: PolicyRemoval[];
 	rules: InstitutionCardRules;
+	/** Refund default for a credit on the purchase's own invoice; `null` means none. */
+	sameRefundPolicy: InstitutionRefundPolicy | null;
 }
 
 /** Draft kept for recovery when a background submission fails. */

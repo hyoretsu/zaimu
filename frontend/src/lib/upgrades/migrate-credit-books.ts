@@ -118,7 +118,6 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 						id: card.id,
 						ignoreStatementsBefore: card.ignoreStatementsBefore?.slice(0, 10) ?? null,
 						institutionId: account?.institutionId ?? null,
-						refundPolicy: null,
 						statementClosingInclusive:
 							account?.institution?.creditStatementClosingInclusive ?? false,
 						statementDay: card.statementDay,

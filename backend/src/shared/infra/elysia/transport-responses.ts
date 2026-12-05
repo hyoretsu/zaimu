@@ -92,11 +92,22 @@ export const transportResponses = {
 			ignoreStatementsBefore: t.Union([t.Null(), t.String()]),
 			installmentRemainderOnFirst: t.Optional(t.Boolean()),
 			institutionId: t.Union([t.Null(), t.String()]),
-			refundPolicy: t.Union([
-				t.Null(),
-				t.Literal("KEEP_INSTALLMENTS"),
-				t.Literal("CANCEL_FUTURE_INSTALLMENTS"),
-			]),
+			laterStatementRefundPolicy: t.Optional(
+				t.Union([
+					t.Null(),
+					t.Literal("ANTICIPATE_INSTALLMENTS"),
+					t.Literal("KEEP_INSTALLMENTS"),
+					t.Literal("CANCEL_FUTURE_INSTALLMENTS"),
+				]),
+			),
+			sameStatementRefundPolicy: t.Optional(
+				t.Union([
+					t.Null(),
+					t.Literal("ANTICIPATE_INSTALLMENTS"),
+					t.Literal("KEEP_INSTALLMENTS"),
+					t.Literal("CANCEL_FUTURE_INSTALLMENTS"),
+				]),
+			),
 			statementClosingInclusive: t.Optional(t.Boolean()),
 			statementDay: t.Number(),
 			userId: t.String(),

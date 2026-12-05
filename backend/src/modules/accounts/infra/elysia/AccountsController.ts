@@ -160,13 +160,7 @@ async function assertRewardsAccountOwnership(accountId: string, userId: string) 
 }
 
 /** Institution columns the frontend never reads: owner, audit stamps and the search key. */
-const INSTITUTION_HIDDEN_COLUMNS = [
-	"createdAt",
-	"creditRefundPolicy",
-	"normalizedName",
-	"updatedAt",
-	"userId",
-];
+const INSTITUTION_HIDDEN_COLUMNS = ["createdAt", "normalizedName", "updatedAt", "userId"];
 function accountInstitutionPayload<T extends object>(institution: T): T {
 	const result = { ...institution } as Record<string, unknown>;
 	for (const column of INSTITUTION_HIDDEN_COLUMNS) delete result[column];

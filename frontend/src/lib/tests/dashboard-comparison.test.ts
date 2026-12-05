@@ -56,7 +56,6 @@ test("guest chart reads no dashboard or debt data and repeats selected dates", a
 						id: "card",
 						ignoreStatementsBefore: null,
 						institutionId: null,
-						refundPolicy: null,
 						statementDay: 10,
 						userId: "guest",
 					},

@@ -3,6 +3,7 @@ import {
 	addBookRefund,
 	anticipateBookInstallments,
 	bookRefinancingLinks,
+	bookRefundPolicyContext,
 	type CreditBook,
 	creditBookConsumption,
 	creditBookEntries,
@@ -35,7 +36,6 @@ function emptyBook(): CreditBook {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: "bank",
-			refundPolicy: null,
 			statementDay: 20,
 			userId: "owner",
 		},
@@ -695,7 +695,6 @@ describe("normalized credit book", () => {
 			creditDate: "2025-01-10",
 			policy: "CANCEL_FUTURE_INSTALLMENTS",
 		});
-		expect(book.card.refundPolicy).toBe("CANCEL_FUTURE_INSTALLMENTS");
 		expect(creditBookEntries(book).find(row => row.id === r.id)?.installmentAmount).toBe(-100);
 		expect(
 			creditBookEntries(book).filter(row => row.entryKind === "INSTALLMENT" && !row.isReimbursed),
@@ -705,6 +704,33 @@ describe("normalized credit book", () => {
 		expect(creditBookEntries(book).filter(row => row.entryKind === "INSTALLMENT")).toHaveLength(3);
 		updateBookRefund(book, p.id, r.id, { amount: 300 });
 		expect(book.refunds[0]?.cancellationEligible).toBe(false);
+	});
+	test("institution default applies by invoice when the refund does not choose", () => {
+		const book = emptyBook();
+		book.card.sameStatementRefundPolicy = "ANTICIPATE_INSTALLMENTS";
+		book.card.laterStatementRefundPolicy = "CANCEL_FUTURE_INSTALLMENTS";
+		const purchase = () =>
+			newBookPurchase(book, {
+				description: "Compra",
+				installments: 3,
+				purchaseDate: "2025-01-01",
+				totalAmount: 300,
+			});
+		const same = purchase();
+		expect(bookRefundPolicyContext(book, same.id, { creditDate: "2025-01-10" })).toEqual({
+			institutionPolicy: "ANTICIPATE_INSTALLMENTS",
+			needsDecision: true,
+		});
+		// Anticipation is applied by the caller; the book alone cannot book it.
+		expect(() => addBookRefund(book, same.id, { creditDate: "2025-01-10" })).toThrow();
+		const later = purchase();
+		const refund = addBookRefund(book, later.id, { creditDate: "2025-01-25" });
+		expect(refund.policy).toBe("CANCEL_FUTURE_INSTALLMENTS");
+		expect(
+			addBookRefund(book, purchase().id, { creditDate: "2025-01-25", policy: "KEEP_INSTALLMENTS" })
+				.policy,
+		).toBe("KEEP_INSTALLMENTS");
+		expect(book.card.laterStatementRefundPolicy).toBe("CANCEL_FUTURE_INSTALLMENTS");
 	});
 	test("multiple partial refunds never cancel and deleted history prevents later promotion", () => {
 		const book = emptyBook();

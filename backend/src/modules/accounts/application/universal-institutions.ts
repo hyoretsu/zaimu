@@ -26,6 +26,8 @@ export async function visibleInstitution(userId: string, id: string) {
 		currency: string | null;
 		creditStatementClosingInclusive: boolean;
 		creditInstallmentRemainderOnFirst: boolean;
+		creditRefundLaterStatementPolicy: string | null;
+		creditRefundSameStatementPolicy: string | null;
 		status: string;
 		version: number;
 	}>(`SELECT * FROM "FinancialInstitution" WHERE "id"=$1 AND ("status"='APPROVED' OR "userId"=$2)`, [
@@ -84,6 +86,8 @@ export async function proposeInstitution(
 				payload = {
 					accountTypes: original.accountTypes,
 					creditInstallmentRemainderOnFirst: original.creditInstallmentRemainderOnFirst,
+					creditRefundLaterStatementPolicy: original.creditRefundLaterStatementPolicy,
+					creditRefundSameStatementPolicy: original.creditRefundSameStatementPolicy,
 					creditStatementClosingInclusive: original.creditStatementClosingInclusive,
 					currency: original.currency,
 					name: original.name,
@@ -455,7 +459,7 @@ export async function reviewInstitutionProposal(
 			if (proposal.kind === "NEW_INSTITUTION" || proposal.kind === "INSTITUTION_UPDATE") {
 				const name = normalizeFinancialInstitutionName(String(payload.name ?? institution.name));
 				await query(
-					`UPDATE "FinancialInstitution" SET "name"=$2,"normalizedName"=$3,"currency"=$4,"creditInstallmentRemainderOnFirst"=$5,"operatingCountryCodes"=$6,"creditStatementClosingInclusive"=$7,"aliases"=$8::varchar[],"accountTypes"=$9::varchar[],"status"='APPROVED',"userId"=NULL,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=$1`,
+					`UPDATE "FinancialInstitution" SET "name"=$2,"normalizedName"=$3,"currency"=$4,"creditInstallmentRemainderOnFirst"=$5,"operatingCountryCodes"=$6,"creditStatementClosingInclusive"=$7,"aliases"=$8::varchar[],"accountTypes"=$9::varchar[],"creditRefundSameStatementPolicy"=$10,"creditRefundLaterStatementPolicy"=$11,"status"='APPROVED',"userId"=NULL,"version"="version"+1,"updatedAt"=NOW() WHERE "id"=$1`,
 					[
 						institution.id,
 						name.name,
@@ -468,6 +472,12 @@ export async function reviewInstitutionProposal(
 							institution.creditStatementClosingInclusive,
 						payload.aliases ?? institution.aliases ?? [],
 						payload.accountTypes ?? institution.accountTypes ?? [],
+						payload.creditRefundSameStatementPolicy === undefined
+							? institution.creditRefundSameStatementPolicy
+							: payload.creditRefundSameStatementPolicy,
+						payload.creditRefundLaterStatementPolicy === undefined
+							? institution.creditRefundLaterStatementPolicy
+							: payload.creditRefundLaterStatementPolicy,
 					],
 				);
 				// The UPDATE above is the single version bump; the sections below must not bump again.

@@ -190,6 +190,24 @@ export const FinancialInstitutionReturn = t.Object({
 		]),
 	),
 	creditInstallmentRemainderOnFirst: t.Optional(t.Boolean()),
+	creditRefundLaterStatementPolicy: t.Optional(
+		t.Nullable(
+			t.Union([
+				t.Literal("ANTICIPATE_INSTALLMENTS"),
+				t.Literal("CANCEL_FUTURE_INSTALLMENTS"),
+				t.Literal("KEEP_INSTALLMENTS"),
+			]),
+		),
+	),
+	creditRefundSameStatementPolicy: t.Optional(
+		t.Nullable(
+			t.Union([
+				t.Literal("ANTICIPATE_INSTALLMENTS"),
+				t.Literal("CANCEL_FUTURE_INSTALLMENTS"),
+				t.Literal("KEEP_INSTALLMENTS"),
+			]),
+		),
+	),
 	creditStatementClosingInclusive: t.Optional(t.Boolean()),
 	currency: t.Optional(t.Nullable(t.String())),
 	id: t.String(),

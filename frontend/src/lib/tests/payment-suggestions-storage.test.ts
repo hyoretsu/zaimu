@@ -134,7 +134,6 @@ test("visitor payment validates balance and date, serializes attempts and isolat
 			...card,
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			userId: "suggestions",
 		},
 		charges: [],

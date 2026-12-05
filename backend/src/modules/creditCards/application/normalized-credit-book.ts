@@ -66,7 +66,7 @@ export async function loadCreditBook(
 	const only = onlyPurchaseIds ? [...onlyPurchaseIds] : null;
 	const scope = (position: number) => (only ? ` AND p."id" = ANY($${position})` : "");
 	const [card] = await query<CreditBook["card"]>(
-		`SELECT c."id", c."currency", a."userId", c."statementDay", c."calendarHistory", c."dueDay", ${workingDueDateSql("a")} AS "workingDueDate", c."ignoreStatementsBefore"::text AS "ignoreStatementsBefore", a."institutionId", i."creditRefundPolicy" AS "refundPolicy", COALESCE(i."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(i."creditStatementClosingInclusive", false) AS "statementClosingInclusive" FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id" = c."financialAccountId" LEFT JOIN "FinancialInstitution" i ON i."id" = a."institutionId" WHERE c."id" = $1 AND a."userId" = $2 ${lock ? "FOR UPDATE OF c" : ""}`,
+		`SELECT c."id", c."currency", a."userId", c."statementDay", c."calendarHistory", c."dueDay", ${workingDueDateSql("a")} AS "workingDueDate", c."ignoreStatementsBefore"::text AS "ignoreStatementsBefore", a."institutionId", i."creditRefundSameStatementPolicy" AS "sameStatementRefundPolicy", i."creditRefundLaterStatementPolicy" AS "laterStatementRefundPolicy", COALESCE(i."creditInstallmentRemainderOnFirst", false) AS "installmentRemainderOnFirst", COALESCE(i."creditStatementClosingInclusive", false) AS "statementClosingInclusive" FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id" = c."financialAccountId" LEFT JOIN "FinancialInstitution" i ON i."id" = a."institutionId" WHERE c."id" = $1 AND a."userId" = $2 ${lock ? "FOR UPDATE OF c" : ""}`,
 		[cardId, userId],
 	);
 	if (!card) throw new HttpException("Cartão não encontrado", 404);
@@ -465,13 +465,6 @@ export async function saveCreditBook(
 			throw new HttpException("Vínculo do reembolso inválido", 400);
 	if (new Set(book.statements.map(s => s.statementDate)).size !== book.statements.length)
 		throw new HttpException("Calendário contém faturas duplicadas", 409);
-	if (book.card.institutionId && book.card.refundPolicy !== previous.card.refundPolicy) {
-		const changed = await query(
-			`UPDATE "FinancialInstitution" SET "creditRefundPolicy" = $1, "updatedAt" = CURRENT_TIMESTAMP WHERE "id" = $2 AND "userId" = $3 AND ("creditRefundPolicy" IS NULL OR "creditRefundPolicy" = $1) RETURNING "id"`,
-			[book.card.refundPolicy, book.card.institutionId, book.card.userId],
-		);
-		if (!changed.length) throw new HttpException("Política de reembolso da instituição já definida", 409);
-	}
 	for (const p of previous.purchases.filter(
 		p => !transferredPurchaseIds.has(p.id) && !purchasesById.has(p.id),
 	)) {

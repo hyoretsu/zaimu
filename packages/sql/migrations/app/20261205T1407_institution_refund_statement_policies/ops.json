@@ -1,0 +1,217 @@
+[
+  {
+    "id": "createNativeEnumType.CreditRefundInstitutionPolicy",
+    "label": "Create enum type \"CreditRefundInstitutionPolicy\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "CreditRefundInstitutionPolicy"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"CreditRefundInstitutionPolicy\"",
+        "sql": "CREATE TYPE \"public\".\"CreditRefundInstitutionPolicy\" AS ENUM ('ANTICIPATE_INSTALLMENTS', 'CANCEL_FUTURE_INSTALLMENTS', 'KEEP_INSTALLMENTS')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "creditRefund.dropImmutableInstitutionPolicy",
+    "label": "Drop the write-once institution refund policy guard",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Drop the immutability trigger",
+        "sql": "DROP TRIGGER IF EXISTS \"FinancialInstitution_refund_policy\" ON public.\"FinancialInstitution\""
+      },
+      {
+        "description": "Drop the immutability function",
+        "sql": "DROP FUNCTION IF EXISTS public.enforce_credit_refund_policy()"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "The guard no longer exists",
+        "sql": "SELECT to_regprocedure('public.enforce_credit_refund_policy()') IS NULL AND NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'FinancialInstitution_refund_policy') AS result"
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.FinancialInstitution.creditRefundPolicy",
+    "label": "Drop column \"creditRefundPolicy\" from \"FinancialInstitution\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "creditRefundPolicy",
+        "table": "FinancialInstitution"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"creditRefundPolicy\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "creditRefundPolicy"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"creditRefundPolicy\" on \"FinancialInstitution\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"creditRefundPolicy\"",
+        "sql": "ALTER TABLE \"public\".\"FinancialInstitution\" DROP COLUMN \"creditRefundPolicy\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"creditRefundPolicy\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "creditRefundPolicy"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"creditRefundPolicy\" on \"FinancialInstitution\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.FinancialInstitution.creditRefundLaterStatementPolicy",
+    "label": "Add column \"creditRefundLaterStatementPolicy\" to \"FinancialInstitution\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "creditRefundLaterStatementPolicy",
+        "table": "FinancialInstitution"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"creditRefundLaterStatementPolicy\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "creditRefundLaterStatementPolicy"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"creditRefundLaterStatementPolicy\" on \"FinancialInstitution\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"creditRefundLaterStatementPolicy\"",
+        "sql": "ALTER TABLE \"public\".\"FinancialInstitution\" ADD COLUMN \"creditRefundLaterStatementPolicy\" \"CreditRefundInstitutionPolicy\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"creditRefundLaterStatementPolicy\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "creditRefundLaterStatementPolicy"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"creditRefundLaterStatementPolicy\" on \"FinancialInstitution\""
+        }
+      },
+      {
+        "description": "verify column \"creditRefundLaterStatementPolicy\" has type \"CreditRefundInstitutionPolicy\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" WHERE (\"a\".\"attrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"a\".\"atttypid\" = to_regtype($3) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "\"public\".\"FinancialInstitution\"",
+          "creditRefundLaterStatementPolicy",
+          "\"CreditRefundInstitutionPolicy\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.FinancialInstitution.creditRefundSameStatementPolicy",
+    "label": "Add column \"creditRefundSameStatementPolicy\" to \"FinancialInstitution\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "creditRefundSameStatementPolicy",
+        "table": "FinancialInstitution"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"creditRefundSameStatementPolicy\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "creditRefundSameStatementPolicy"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"creditRefundSameStatementPolicy\" on \"FinancialInstitution\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"creditRefundSameStatementPolicy\"",
+        "sql": "ALTER TABLE \"public\".\"FinancialInstitution\" ADD COLUMN \"creditRefundSameStatementPolicy\" \"CreditRefundInstitutionPolicy\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"creditRefundSameStatementPolicy\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FinancialInstitution",
+          "creditRefundSameStatementPolicy"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"creditRefundSameStatementPolicy\" on \"FinancialInstitution\""
+        }
+      },
+      {
+        "description": "verify column \"creditRefundSameStatementPolicy\" has type \"CreditRefundInstitutionPolicy\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" WHERE (\"a\".\"attrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"a\".\"atttypid\" = to_regtype($3) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "\"public\".\"FinancialInstitution\"",
+          "creditRefundSameStatementPolicy",
+          "\"CreditRefundInstitutionPolicy\""
+        ]
+      }
+    ]
+  }
+]

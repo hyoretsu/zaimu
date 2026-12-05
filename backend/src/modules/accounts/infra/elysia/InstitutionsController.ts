@@ -22,11 +22,13 @@ import { InstitutionCatalogResult } from "../dto/institution-catalog";
 import { InstitutionCountriesBody } from "../dto/institution-countries";
 import { InstitutionNameBody } from "../dto/institution-name";
 import { InstitutionPolicyBody } from "../dto/institution-policy";
+import { InstitutionRefundPoliciesBody } from "../dto/institution-refund-policies";
 import { InstitutionUpdateProposalBody } from "../dto/institution-update-proposal";
 
 const Id = t.String({ maxLength: 36, minLength: 1 });
 const DateDTO = t.String({ format: "date" });
 const InstitutionBody = t.Object({
+	...InstitutionRefundPoliciesBody.properties,
 	accountTypes: InstitutionCountriesBody.properties.accountTypes,
 	creditInstallmentRemainderOnFirst: t.Optional(t.Boolean()),
 	creditStatementClosingInclusive: t.Optional(t.Boolean()),

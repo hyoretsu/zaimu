@@ -7,7 +7,7 @@ WITH account_context AS MATERIALIZED (
  SELECT account.*, CASE WHEN account.type='CREDIT_CARD' THEN ${cardRuleValuesSql("account")} ELSE NULL END AS resolved_card_rules
  FROM "FinancialAccount" account WHERE ${scope}
 )
-SELECT to_jsonb(account) - 'balance' - 'resolved_card_rules' || jsonb_build_object('ownerId', account."userId", 'access', ${accessSql("account", "FinancialAccount", { actor: "$1" })}) AS account, to_jsonb(institution) - 'createdAt' - 'creditRefundPolicy' - 'normalizedName' - 'updatedAt' - 'userId' AS institution,
+SELECT to_jsonb(account) - 'balance' - 'resolved_card_rules' || jsonb_build_object('ownerId', account."userId", 'access', ${accessSql("account", "FinancialAccount", { actor: "$1" })}) AS account, to_jsonb(institution) - 'createdAt' - 'normalizedName' - 'updatedAt' - 'userId' AS institution,
  (to_jsonb(card) - 'createdAt' - 'updatedAt') || account.resolved_card_rules AS card, (to_jsonb(rewards) - 'createdAt' - 'updatedAt') AS rewards
 FROM account_context account
 LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"

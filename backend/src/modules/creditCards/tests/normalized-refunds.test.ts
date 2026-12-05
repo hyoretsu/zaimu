@@ -70,7 +70,7 @@ describe("normalized refund transactions", () => {
 		await sql.closeDatabase();
 	});
 
-	test("full refund posts difference and locks institution policy; edit keeps ID", async () => {
+	test("full refund posts difference without saving an institution default; edit keeps ID", async () => {
 		const refund = await refunds.createNormalizedRefund(context, {
 			creditDate: "2024-08-20",
 			policy: "CANCEL_FUTURE_INSTALLMENTS",
@@ -87,13 +87,14 @@ describe("normalized refund transactions", () => {
 				).rows[0].totalAmount,
 			),
 		).toBe(200);
+		// A refund choice never becomes an institution default.
 		expect(
 			(
 				await client.query(
-					`SELECT "creditRefundPolicy" FROM "FinancialInstitution" WHERE "id" = 'normalized-test-bank'`,
+					`SELECT "creditRefundSameStatementPolicy", "creditRefundLaterStatementPolicy" FROM "FinancialInstitution" WHERE "id" = 'normalized-test-bank'`,
 				)
-			).rows[0].creditRefundPolicy,
-		).toBe("CANCEL_FUTURE_INSTALLMENTS");
+			).rows[0],
+		).toEqual({ creditRefundLaterStatementPolicy: null, creditRefundSameStatementPolicy: null });
 		const edited = await refunds.editNormalizedRefund(context, refund.id, {
 			amount: 100,
 			creditDate: "2024-09-20",
@@ -143,7 +144,7 @@ describe("normalized refund transactions", () => {
 		const snapshot = async () => ({
 			policy: (
 				await client.query(
-					`SELECT "creditRefundPolicy" FROM "FinancialInstitution" WHERE "id"='normalized-test-bank'`,
+					`SELECT "creditRefundSameStatementPolicy", "creditRefundLaterStatementPolicy" FROM "FinancialInstitution" WHERE "id"='normalized-test-bank'`,
 				)
 			).rows,
 			refunds: (

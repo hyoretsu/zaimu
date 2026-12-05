@@ -11,7 +11,6 @@ const book: Pick<CreditBook, "card" | "statements"> = {
 		id: "card",
 		ignoreStatementsBefore: null,
 		institutionId: null,
-		refundPolicy: null,
 		statementDay: 11,
 		userId: "owner",
 	},

@@ -5,6 +5,7 @@ import {
 	type CreditRefund,
 	editCreditRefund,
 	hasMatchingInstallmentSum,
+	institutionRefundPolicy,
 	isGenericImportedRefund,
 	isImportedAnticipationDiscount,
 	matchingGenericRefundSource,
@@ -100,33 +101,42 @@ describe("purchase refunds", () => {
 		);
 	});
 
-	test("institution policy is write-once; institution-less card prompts each full refund", () => {
+	test("explicit choice wins over the institution default; anticipation stays with the caller", () => {
 		expect(
 			resolveRefundPolicy({
-				institutionId: "bank",
+				institutionPolicy: "KEEP_INSTALLMENTS",
 				needsCancellationDecision: true,
 				requestedPolicy: "CANCEL_FUTURE_INSTALLMENTS",
-				savedPolicy: null,
 			}),
-		).toEqual({ policy: "CANCEL_FUTURE_INSTALLMENTS", saveInstitutionPolicy: true });
-		expect(() =>
-			resolveRefundPolicy({ institutionId: null, needsCancellationDecision: true, savedPolicy: null }),
-		).toThrow();
-		expect(() =>
-			resolveRefundPolicy({
-				institutionId: "bank",
-				needsCancellationDecision: true,
-				requestedPolicy: "KEEP_INSTALLMENTS",
-				savedPolicy: "CANCEL_FUTURE_INSTALLMENTS",
-			}),
-		).toThrow();
+		).toBe("CANCEL_FUTURE_INSTALLMENTS");
 		expect(
 			resolveRefundPolicy({
-				institutionId: "bank",
-				needsCancellationDecision: false,
-				savedPolicy: null,
+				institutionPolicy: "CANCEL_FUTURE_INSTALLMENTS",
+				needsCancellationDecision: true,
 			}),
-		).toMatchObject({ policy: "KEEP_INSTALLMENTS", saveInstitutionPolicy: false });
+		).toBe("CANCEL_FUTURE_INSTALLMENTS");
+		expect(() =>
+			resolveRefundPolicy({ institutionPolicy: null, needsCancellationDecision: true }),
+		).toThrow();
+		expect(() =>
+			resolveRefundPolicy({
+				institutionPolicy: "ANTICIPATE_INSTALLMENTS",
+				needsCancellationDecision: true,
+			}),
+		).toThrow();
+		expect(resolveRefundPolicy({ institutionPolicy: null, needsCancellationDecision: false })).toBe(
+			"KEEP_INSTALLMENTS",
+		);
+	});
+
+	test("institution default depends on whether the refund lands on the purchase's invoice", () => {
+		const policies = {
+			laterStatementRefundPolicy: "KEEP_INSTALLMENTS" as const,
+			sameStatementRefundPolicy: "ANTICIPATE_INSTALLMENTS" as const,
+		};
+		expect(institutionRefundPolicy(policies, "2026-06-10", "2026-06-10")).toBe("ANTICIPATE_INSTALLMENTS");
+		expect(institutionRefundPolicy(policies, "2026-06-10", "2026-07-10")).toBe("KEEP_INSTALLMENTS");
+		expect(institutionRefundPolicy({}, "2026-06-10", "2026-07-10")).toBeNull();
 	});
 });
 

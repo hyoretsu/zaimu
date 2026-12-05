@@ -224,7 +224,6 @@ test("monthly budget counts paid amounts and adds only uncommitted invoice balan
 			institutionName: null,
 			name: "Cartão",
 			paymentAccountId: "cash",
-			refundPolicy: null,
 			statementDay: 10,
 			workingDueDate: false,
 		},

@@ -3396,6 +3396,10 @@ export const dataService = {
 				operatingCountryCodes?: string[];
 				creditStatementClosingInclusive?: boolean;
 				creditInstallmentRemainderOnFirst?: boolean;
+				creditRefundSameStatementPolicy?:
+					import("@zaimu/finance/credit-refund").InstitutionRefundPolicy | null;
+				creditRefundLaterStatementPolicy?:
+					import("@zaimu/finance/credit-refund").InstitutionRefundPolicy | null;
 				yieldPolicy?: Omit<import("./api").FinancialInstitutionYieldPolicy, "effectiveDate">;
 			},
 		): Promise<FinancialInstitution> {
@@ -3416,6 +3420,12 @@ export const dataService = {
 					}),
 					...(data.creditInstallmentRemainderOnFirst !== undefined && {
 						creditInstallmentRemainderOnFirst: data.creditInstallmentRemainderOnFirst,
+					}),
+					...(data.creditRefundSameStatementPolicy !== undefined && {
+						creditRefundSameStatementPolicy: data.creditRefundSameStatementPolicy,
+					}),
+					...(data.creditRefundLaterStatementPolicy !== undefined && {
+						creditRefundLaterStatementPolicy: data.creditRefundLaterStatementPolicy,
 					}),
 					...(data.yieldPolicy && {
 						yieldPolicies: [

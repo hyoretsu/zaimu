@@ -9,7 +9,6 @@ function book(): CreditBook {
 			id: "card",
 			ignoreStatementsBefore: null,
 			institutionId: null,
-			refundPolicy: null,
 			statementDay: 20,
 			userId: "owner",
 		},

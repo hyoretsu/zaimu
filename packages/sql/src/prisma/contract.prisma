@@ -566,7 +566,8 @@ namespace public {
     updatedAt      TimestampJsDate(3)       @default(now())
     financialAccounts FinancialAccount[]
     yieldPolicies     FinancialInstitutionYieldPolicy[]
-    creditRefundPolicy pg.enum(CreditRefundPolicy)?
+    creditRefundSameStatementPolicy pg.enum(CreditRefundInstitutionPolicy)?
+    creditRefundLaterStatementPolicy pg.enum(CreditRefundInstitutionPolicy)?
     user           User?              @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "FinancialInstitution_userId_fkey", index: false)
 
     @@index([userId, normalizedName], map: "FinancialInstitution_userId_normalizedName_key", unique: true)
@@ -2079,6 +2080,12 @@ namespace public {
     PICPAY = "PICPAY"
     BANK_SYNC = "BANK_SYNC"
     WILL_BANK = "WILL_BANK"
+  }
+
+  native_enum CreditRefundInstitutionPolicy {
+    ANTICIPATE_INSTALLMENTS = "ANTICIPATE_INSTALLMENTS"
+    CANCEL_FUTURE_INSTALLMENTS = "CANCEL_FUTURE_INSTALLMENTS"
+    KEEP_INSTALLMENTS = "KEEP_INSTALLMENTS"
   }
 
   native_enum CreditRefundPolicy {
