@@ -5,7 +5,7 @@ import { requireFixtureUrl } from "../../../scripts/testing/fixture";
 
 const fixtureUrl = requireFixtureUrl("DATABASE_TEST_URL");
 const base = new URL(fixtureUrl).pathname.slice(1);
-const nativeHash = "7c4f89dec910830b905b2b49e39826a4b35ebebb6f01cdcd35c2b73d88e84dad";
+const nativeHash = "efa9ac37046994263795de8b02599b36361f986220f5132e6253c3b902770efd";
 const names = {
 	empty: `${base}_tr_empty`,
 	stray: `${base}_tr_stray`,
@@ -64,13 +64,13 @@ test("an empty database is built by the native baseline and a rerun changes noth
 	expect(first.code).toBe(0);
 	const marker = await query<{ core_hash: string; invariants: string[] }>(
 		url,
-		"SELECT core_hash, invariants FROM prisma_contract.marker WHERE space='app'",
+		"SELECT core_hash, invariants FROM prisma.signatures WHERE space='app'",
 	);
 	expect(marker[0].invariants).toContain("taxDefinitions.initialCatalog.v1");
 	expect(await query(url, 'SELECT id FROM "taxDefinition"')).toHaveLength(2);
 	const second = await migrate(url);
 	expect(second.code).toBe(0);
-	expect(await query(url, "SELECT core_hash FROM prisma_contract.marker WHERE space='app'")).toEqual([
+	expect(await query(url, "SELECT core_hash FROM prisma.signatures WHERE space='app'")).toEqual([
 		{ core_hash: marker[0].core_hash },
 	]);
 }, 240000);

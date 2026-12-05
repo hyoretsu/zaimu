@@ -9,10 +9,10 @@ if (!replayUrl || !baselineUrl)
 const catalogs = {
 	extensions: "SELECT extname AS name FROM pg_extension WHERE extname <> 'plpgsql'",
 	functions: `SELECT p.oid::regprocedure::text AS name FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-		WHERE n.nspname IN ('public','prisma_contract') AND p.prokind='f'`,
+		WHERE n.nspname IN ('public','prisma') AND p.prokind='f'`,
 	triggers: `SELECT t.tgname||' ON '||c.relname AS name FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid
 		WHERE NOT t.tgisinternal`,
-	views: "SELECT schemaname||'.'||viewname AS name FROM pg_views WHERE schemaname IN ('public','prisma_contract')",
+	views: "SELECT schemaname||'.'||viewname AS name FROM pg_views WHERE schemaname IN ('public','prisma')",
 };
 
 const names = async (url: string, sql: string) => {

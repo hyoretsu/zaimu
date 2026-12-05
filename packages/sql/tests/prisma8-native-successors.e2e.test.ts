@@ -46,7 +46,7 @@ test("production wrapper continues through two officially planned native success
 		let origin = (await Bun.file(join(copy, "out/prisma/contract.json")).json()).storage.storageHash;
 		const existingMigrations = (
 			await client.query<{ migration_name: string }>(
-				"SELECT migration_name FROM prisma_contract.ledger ORDER BY id",
+				"SELECT migration_name FROM prisma.ledger ORDER BY id",
 			)
 		).rows.map(row => row.migration_name);
 		for (const field of ["nativeProbeOne", "nativeProbeTwo"]) {
@@ -67,7 +67,7 @@ test("production wrapper continues through two officially planned native success
 		await run([join(copy, "scripts/migrate.ts")]);
 		const migrations = (
 			await client.query<{ migration_name: string }>(
-				"SELECT migration_name FROM prisma_contract.ledger ORDER BY id",
+				"SELECT migration_name FROM prisma.ledger ORDER BY id",
 			)
 		).rows.map(row => row.migration_name);
 		expect(migrations.slice(0, existingMigrations.length)).toEqual(existingMigrations);

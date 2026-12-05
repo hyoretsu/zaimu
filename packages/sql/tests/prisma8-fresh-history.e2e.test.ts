@@ -19,7 +19,7 @@ test("empty database is built by the native baseline including all data invarian
 			"SELECT viewname AS name FROM pg_views WHERE schemaname='public'",
 		);
 		expect(views.rows.length).toBeGreaterThan(0);
-		const before = await client.query("SELECT * FROM prisma_contract.marker");
+		const before = await client.query("SELECT * FROM prisma.signatures");
 		const migration = join(import.meta.dir, "../scripts/migrate.ts");
 		const run = async () => {
 			const child = Bun.spawn(["bun", migration], {
@@ -34,20 +34,18 @@ test("empty database is built by the native baseline including all data invarian
 			]);
 			return { code: await child.exited, output: output + errors };
 		};
-		await client.query("UPDATE prisma_contract.marker SET core_hash=$1 WHERE space='app'", [
-			"f".repeat(64),
-		]);
-		const unknown = await client.query("SELECT * FROM prisma_contract.marker");
+		await client.query("UPDATE prisma.signatures SET core_hash=$1 WHERE space='app'", ["f".repeat(64)]);
+		const unknown = await client.query("SELECT * FROM prisma.signatures");
 		const refusal = await run();
 		expect(refusal.code).not.toBe(0);
 		expect(refusal.output).toContain("Unknown database marker");
-		expect((await client.query("SELECT * FROM prisma_contract.marker")).rows).toEqual(unknown.rows);
-		await client.query("UPDATE prisma_contract.marker SET core_hash=$1 WHERE space='app'", [
+		expect((await client.query("SELECT * FROM prisma.signatures")).rows).toEqual(unknown.rows);
+		await client.query("UPDATE prisma.signatures SET core_hash=$1 WHERE space='app'", [
 			before.rows[0].core_hash,
 		]);
 		await client.query('ALTER TABLE "taxDefinition" ALTER COLUMN "name" DROP NOT NULL');
 		expect((await run()).code).not.toBe(0);
-		expect((await client.query("SELECT * FROM prisma_contract.marker")).rows).toEqual(before.rows);
+		expect((await client.query("SELECT * FROM prisma.signatures")).rows).toEqual(before.rows);
 		await client.query('ALTER TABLE "taxDefinition" ALTER COLUMN "name" SET NOT NULL');
 		const adoption = await run();
 		expect(adoption.output).not.toContain("SCHEMA_VERIFICATION_FAILED");
