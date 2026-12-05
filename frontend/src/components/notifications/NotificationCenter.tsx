@@ -21,6 +21,12 @@ export function NotificationCenter({ className }: { className?: string }) {
 	const markAllRead = useMarkAllNotificationsRead();
 	const [open, setOpen] = useState(false);
 	const [transferId, setTransferId] = useState<string | null>(null);
+	const [previousUnread, setPreviousUnread] = useState(unread);
+	// Close the feed when the last unread notification is read or removed while it is open.
+	if (previousUnread !== unread) {
+		setPreviousUnread(unread);
+		if (open && previousUnread > 0 && unread === 0) setOpen(false);
+	}
 	if (guest) return null;
 	return (
 		<>
@@ -59,7 +65,10 @@ export function NotificationCenter({ className }: { className?: string }) {
 								onClick={() =>
 									markAllRead.mutate(undefined, {
 										onError: error => toast.error(error.message),
-										onSuccess: () => toast.info("Notificações marcadas como lidas"),
+										onSuccess: () => {
+											setOpen(false);
+											toast.info("Notificações marcadas como lidas");
+										},
 									})
 								}
 								variant="outline"
