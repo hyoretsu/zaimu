@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	addAnticipatedBookRefund,
 	addBookRefund,
 	anticipateBookInstallments,
 	bookRefinancingLinks,
@@ -731,6 +732,21 @@ describe("normalized credit book", () => {
 				.policy,
 		).toBe("KEEP_INSTALLMENTS");
 		expect(book.card.laterStatementRefundPolicy).toBe("CANCEL_FUTURE_INSTALLMENTS");
+	});
+	test("anticipated refund moves open installments to the refund invoice and credits it all", () => {
+		const book = emptyBook();
+		const p = newBookPurchase(book, {
+			description: "Compra",
+			installments: 3,
+			purchaseDate: "2025-01-01",
+			totalAmount: 300,
+		});
+		const refund = addAnticipatedBookRefund(book, p.id, { creditDate: "2025-01-10" });
+		expect(refund.amountCents).toBe(30000);
+		expect(refund.policy).toBe("KEEP_INSTALLMENTS");
+		const rows = creditBookEntries(book).filter(row => row.purchaseId === p.id && !row.isRefund);
+		expect(new Set(rows.map(row => row.statementId))).toEqual(new Set([refund.creditStatementId]));
+		expect(rows.some(row => row.isReimbursed)).toBe(false);
 	});
 	test("multiple partial refunds never cancel and deleted history prevents later promotion", () => {
 		const book = emptyBook();

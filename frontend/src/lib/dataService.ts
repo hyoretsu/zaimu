@@ -1,5 +1,6 @@
 import { comparisonIntervals } from "@zaimu/finance/comparison-periods";
 import {
+	addAnticipatedBookRefund,
 	addBookRefund,
 	anticipateBookInstallments,
 	bookPurchase,
@@ -2200,6 +2201,8 @@ export const dataService = {
 				date?: string;
 				policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 				canceledInstallmentNumbers?: number[];
+				/** Anticipate the open installments into the refund's invoice before crediting it. */
+				anticipate?: boolean;
 			},
 		): Promise<CreditPurchase> {
 			const date = data.date;
@@ -2207,20 +2210,24 @@ export const dataService = {
 				return postCreditCardsByIdPurchasesByPurchaseIdRefunds({
 					body: {
 						amount: data.amount,
+						anticipate: data.anticipate,
 						canceledInstallmentNumbers: data.canceledInstallmentNumbers,
 						policy: data.policy,
 						purchaseDate: date,
 					},
 					path: { id: cardId, purchaseId },
 				}).then(result => result.data);
-			const refund = await mutateLocalCreditBook(cardId, book =>
-				addBookRefund(book, resolveBookInstallment(book, purchaseId)?.purchaseId ?? purchaseId, {
-					amount: data.amount,
-					canceledInstallmentNumbers: data.canceledInstallmentNumbers,
-					creditDate: date,
-					policy: data.policy,
-				}),
-			);
+			const refund = await mutateLocalCreditBook(cardId, book => {
+				const id = resolveBookInstallment(book, purchaseId)?.purchaseId ?? purchaseId;
+				return data.anticipate
+					? addAnticipatedBookRefund(book, id, { amount: data.amount, creditDate: date })
+					: addBookRefund(book, id, {
+							amount: data.amount,
+							canceledInstallmentNumbers: data.canceledInstallmentNumbers,
+							creditDate: date,
+							policy: data.policy,
+						});
+			});
 			return toPurchasePresentation(
 				creditBookEntries(await readLocalCreditBook(cardId)).find(row => row.id === refund.id)!,
 			);

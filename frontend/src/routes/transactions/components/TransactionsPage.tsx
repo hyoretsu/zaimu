@@ -295,7 +295,7 @@ export function TransactionsPage() {
 			data,
 			transaction,
 		}: {
-			data: { amount?: number; date?: string };
+			data: Parameters<typeof dataService.creditCards.refundPurchase>[2];
 			transaction: Transaction;
 		}) => {
 			if (!transaction.creditCardId) throw new Error("Cartão da compra não encontrado");

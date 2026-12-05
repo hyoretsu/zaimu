@@ -902,6 +902,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				{ cardId: params.id, purchaseId: params.purchaseId, userId },
 				{
 					amount: body.amount,
+					anticipate: body.anticipate,
 					canceledInstallmentNumbers: body.canceledInstallmentNumbers,
 					creditDate: body.purchaseDate,
 					policy: body.policy,
@@ -914,6 +915,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 		{
 			body: t.Object({
 				amount: t.Optional(t.Number({ exclusiveMinimum: 0 })),
+				anticipate: t.Optional(t.Boolean()),
 				canceledInstallmentNumbers: t.Optional(
 					t.Array(t.Integer({ maximum: 48, minimum: 1 }), { maxItems: 48, uniqueItems: true }),
 				),

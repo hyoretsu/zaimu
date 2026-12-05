@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { creditBookEffects, creditBookPlan } from "@zaimu/finance/credit-book";
-import { selectRefundInstallments } from "@zaimu/finance/credit-refund";
+import { purchaseStatementDates } from "@zaimu/finance/credit-purchase";
+import {
+	type InstitutionRefundPolicy,
+	institutionRefundPolicy,
+	selectRefundInstallments,
+} from "@zaimu/finance/credit-refund";
 import { currencyScale } from "@zaimu/finance/money";
 import { type SyntheticEvent, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +30,16 @@ import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { RefundInstallmentOptions } from "./RefundInstallmentOptions";
 
+type RefundMode = "anticipation" | "cancellation" | "credit";
+
+/** Dialog form that applies each institution default; without one the refund starts as credit. */
+const DEFAULT_MODES: Record<InstitutionRefundPolicy | "NONE", RefundMode | null> = {
+	ANTICIPATE_INSTALLMENTS: "anticipation",
+	CANCEL_FUTURE_INSTALLMENTS: "cancellation",
+	KEEP_INSTALLMENTS: "credit",
+	NONE: null,
+};
+
 export function RefundCreditPurchaseDialog({
 	onOpenChange,
 	onDelete,
@@ -43,6 +58,7 @@ export function RefundCreditPurchaseDialog({
 		date?: string;
 		policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 		canceledInstallmentNumbers?: number[];
+		anticipate?: boolean;
 	}) => Promise<unknown>;
 	open: boolean;
 	pending: boolean;
@@ -64,7 +80,7 @@ export function RefundCreditPurchaseDialog({
 		initialValues?.date ?? refund?.date.slice(0, 10) ?? purchase.refund?.date.slice(0, 10) ?? null,
 	);
 	const [direction, setDirection] = useState<"FIRST" | "LAST" | null>(null);
-	const [mode, setMode] = useState<"credit" | "cancellation" | null>(
+	const [mode, setMode] = useState<RefundMode | null>(
 		initialValues ? (initialValues.canceledInstallmentNumbers?.length ? "cancellation" : "credit") : null,
 	);
 	const cardId = purchase.creditCardId;
@@ -112,7 +128,33 @@ export function RefundCreditPurchaseDialog({
 		currentRefund?.canceledInstallmentNumbers ??
 		effects.find(effect => effect.refundId === currentRefund?.id)?.canceledInstallmentNumbers ??
 		[];
-	const effectiveMode = mode ?? (initialSelection.length ? "cancellation" : "credit");
+	// A new first full refund with future installments starts from the institution default for
+	// its invoice (same as the purchase or later); editing never does.
+	const institution = (() => {
+		if (isEditing || !bookQuery.data || !plan || !bookPurchase) return null;
+		const { card } = bookQuery.data;
+		const creditCycle = purchaseStatementDates(card, chosenDate).statementDate;
+		const cycles = new Map(plan.statements.map(statement => [statement.id, statement.statementDate]));
+		const rows = plan.installments.filter(item => item.purchaseId === purchaseId);
+		const anticipable = rows.filter(
+			item => !item.isSettled && cycles.get(item.statementId)! > creditCycle,
+		);
+		const first = rows.find(item => item.number === 1);
+		const firstFull =
+			!bookQuery.data.refunds.some(item => item.purchaseId === purchaseId) &&
+			Math.round(effectiveAmount * scale) === bookPurchase.totalAmountCents;
+		const policy =
+			firstFull && anticipable.length
+				? institutionRefundPolicy(
+						card,
+						(first && cycles.get(first.statementId)) ?? creditCycle,
+						creditCycle,
+					)
+				: null;
+		return { anticipable: anticipable.length, creditCycle, mode: DEFAULT_MODES[policy ?? "NONE"] };
+	})();
+	const effectiveMode =
+		mode ?? (initialSelection.length ? "cancellation" : (institution?.mode ?? "credit"));
 	const claimed = new Set(
 		effects
 			.filter(
@@ -135,6 +177,15 @@ export function RefundCreditPurchaseDialog({
 				!claimed.has(item.number) &&
 				(!closedStatementIds.has(item.statementId) || initialSelection.includes(item.number)),
 		) ?? [];
+	// The institution's "cancel future installments" keeps those up to the refund's own invoice.
+	const cancellable =
+		!mode && !initialSelection.length && institution?.mode === "cancellation"
+			? available.filter(
+					item =>
+						plan!.statements.find(statement => statement.id === item.statementId)!.statementDate >
+						institution.creditCycle,
+				)
+			: available;
 	const effectiveDirection =
 		direction ??
 		(initialSelection.includes(available[0]?.number ?? 0) &&
@@ -143,9 +194,9 @@ export function RefundCreditPurchaseDialog({
 			: "LAST");
 	const canceledInstallmentNumbers =
 		effectiveMode === "cancellation" && Number.isFinite(effectiveAmount) && effectiveAmount > 0
-			? selectRefundInstallments(available, Math.round(effectiveAmount * scale), effectiveDirection)
+			? selectRefundInstallments(cancellable, Math.round(effectiveAmount * scale), effectiveDirection)
 			: [];
-	const canceledCents = available
+	const canceledCents = cancellable
 		.filter(item => canceledInstallmentNumbers.includes(item.number))
 		.reduce((sum, item) => sum + item.amountCents, 0);
 	const creditCents = Math.round(effectiveAmount * scale) - canceledCents;
@@ -153,11 +204,11 @@ export function RefundCreditPurchaseDialog({
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		try {
-			await onSubmit({
-				amount: effectiveAmount,
-				canceledInstallmentNumbers,
-				date: chosenDate,
-			});
+			await onSubmit(
+				effectiveMode === "anticipation"
+					? { amount: effectiveAmount, anticipate: true, date: chosenDate }
+					: { amount: effectiveAmount, canceledInstallmentNumbers, date: chosenDate },
+			);
 			onOpenChange(false);
 		} catch {
 			/* Mutation owner displays the error; preserve fields for correction. */
@@ -174,7 +225,7 @@ export function RefundCreditPurchaseDialog({
 							? "Carregando saldo da compra..."
 							: bookQuery.isError
 								? "Não foi possível carregar a compra. Tente novamente."
-								: `Saldo da compra: ${currency.format(remaining)}. Selecione crédito ou cancelamento de parcelas.`}
+								: `Saldo da compra: ${currency.format(remaining)}. Selecione a forma do reembolso.`}
 					</DialogDescription>
 				</DialogHeader>
 				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={submit}>
@@ -198,23 +249,46 @@ export function RefundCreditPurchaseDialog({
 									onValueChange={setAmount}
 									value={displayedAmount}
 								/>
-								<CustomSelect
-									label="Forma do reembolso"
-									onValueChange={value => setMode(value as "credit" | "cancellation")}
-									options={[
-										{ label: "Crédito na fatura", value: "credit" },
-										{ label: "Cancelar parcelas", value: "cancellation" },
-									]}
-									placeholder="Selecione a forma"
-									value={effectiveMode}
-								/>
+								<div className="space-y-1">
+									<CustomSelect
+										label="Forma do reembolso"
+										onValueChange={value => setMode(value as RefundMode)}
+										options={[
+											{ label: "Crédito na fatura", value: "credit" },
+											{ label: "Cancelar parcelas", value: "cancellation" },
+											...(isEditing
+												? []
+												: [
+														{
+															label: "Antecipar parcelas e creditar",
+															value: "anticipation",
+														},
+													]),
+										]}
+										placeholder="Selecione a forma"
+										sortOptions={false}
+										value={effectiveMode}
+									/>
+									{!mode && institution?.mode && effectiveMode === institution.mode ? (
+										<p className="text-muted-foreground text-xs">
+											Padrão da instituição para este reembolso.
+										</p>
+									) : null}
+								</div>
+								{effectiveMode === "anticipation" ? (
+									<p className="text-muted-foreground text-sm">
+										{institution?.anticipable
+											? `${institution.anticipable} ${institution.anticipable === 1 ? "parcela em aberto será antecipada" : "parcelas em aberto serão antecipadas"} para a fatura do reembolso, que credita ${currency.format(effectiveAmount).replace(/\s/gu, "")}.`
+											: `Nenhuma parcela em aberto para antecipar; ${currency.format(effectiveAmount).replace(/\s/gu, "")} será creditado na fatura.`}
+									</p>
+								) : null}
 								{effectiveMode === "cancellation" ? (
 									<RefundInstallmentOptions
 										credit={currency
 											.format(Math.max(0, creditCents) / scale)
 											.replace(/\s/gu, "")}
 										direction={effectiveDirection}
-										installments={available.map(item => ({
+										installments={cancellable.map(item => ({
 											dueDate: plan!.statements.find(
 												statement => statement.id === item.statementId,
 											)!.dueDate,
@@ -290,7 +364,7 @@ export function RefundCreditPurchaseDialog({
 								!Number.isFinite(effectiveAmount) ||
 								effectiveAmount <= 0 ||
 								creditCents < 0 ||
-								(effectiveMode === "cancellation" && available.length === 0)
+								(effectiveMode === "cancellation" && cancellable.length === 0)
 							}
 							type="submit"
 						>

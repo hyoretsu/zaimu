@@ -1,4 +1,9 @@
-import { addBookRefund, removeBookRefund, updateBookRefund } from "@zaimu/finance/credit-book";
+import {
+	addAnticipatedBookRefund,
+	addBookRefund,
+	removeBookRefund,
+	updateBookRefund,
+} from "@zaimu/finance/credit-book";
 import type { RefundPolicy } from "@zaimu/finance/credit-refund";
 import { mutateCreditBook, resolveBookPurchase } from "./normalized-credit-book";
 
@@ -14,11 +19,17 @@ export async function createNormalizedRefund(
 		creditDate?: string;
 		policy?: RefundPolicy;
 		canceledInstallmentNumbers?: number[];
+		/** Anticipate the open installments into the refund's invoice before crediting it. */
+		anticipate?: boolean;
 	},
 ) {
-	return mutateCreditBook(context.userId, context.cardId, book =>
-		addBookRefund(book, resolveBookPurchase(book, context.purchaseId).id, input),
-	);
+	return mutateCreditBook(context.userId, context.cardId, book => {
+		const purchaseId = resolveBookPurchase(book, context.purchaseId).id;
+		const { anticipate, ...refund } = input;
+		return anticipate
+			? addAnticipatedBookRefund(book, purchaseId, refund)
+			: addBookRefund(book, purchaseId, refund);
+	});
 }
 export async function editNormalizedRefund(
 	context: RefundMutationContext,

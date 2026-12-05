@@ -931,6 +931,33 @@ export function anticipateBookInstallments(
 	return { anticipatedCents, refund };
 }
 
+/**
+ * Refund by first anticipating every open installment after the refund's invoice into it, then
+ * booking the whole refund as invoice credit (the institution-default "anticipate" behavior).
+ */
+export function addAnticipatedBookRefund(
+	book: CreditBook,
+	purchaseId: string,
+	input: { amount?: number; creditDate?: string },
+) {
+	const purchase = bookPurchase(book, purchaseId);
+	const creditDate = input.creditDate || purchase.purchaseDate;
+	const installmentNumbers = anticipableInstallmentNumbers(book, purchase.id, creditDate);
+	if (!installmentNumbers.length)
+		return addBookRefund(book, purchase.id, { ...input, creditDate, policy: "KEEP_INSTALLMENTS" });
+	const remainingCents =
+		purchase.totalAmountCents -
+		sumCents(activePurchaseRefunds(book, purchase.id).map(r => r.amountCents));
+	const { refund } = anticipateBookInstallments(book, purchase.id, {
+		allowCreditAboveAnticipated: true,
+		anticipationDate: creditDate,
+		discount: input.amount ?? remainingCents / currencyScale(book.card.currency),
+		installmentNumbers,
+	});
+	if (!refund) throw new RangeError("Informe o valor do reembolso");
+	return refund;
+}
+
 export function newBookPurchase(
 	book: CreditBook,
 	input: Pick<BookPurchase, "description" | "purchaseDate"> &

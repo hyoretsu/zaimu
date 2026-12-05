@@ -17,6 +17,7 @@ export interface StatementActionRecovery {
 		installmentNumbers?: number[];
 		date?: string;
 		canceledInstallmentNumbers?: number[];
+		anticipate?: boolean;
 		statementDate?: string;
 		dueDate?: string;
 		manualTotalAmount?: string;
