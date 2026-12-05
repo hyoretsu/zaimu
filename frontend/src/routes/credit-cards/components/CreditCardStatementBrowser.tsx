@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { LuReceiptText } from "react-icons/lu";
+import { LuPlus, LuReceiptText } from "react-icons/lu";
+import { ActionGroup } from "@/components/ui/ActionGroup";
 import { DialogBody, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FloatingActionMenu } from "@/components/ui/FloatingActionMenu";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tabs } from "@/components/ui/Tabs";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -177,13 +179,20 @@ export function CreditCardStatementBrowser({
 					statement={selectedStatement}
 				/>
 			) : (
-				<DialogBody>
-					<EmptyState
-						description="Faturas com total zero não são exibidas."
-						icon={<LuReceiptText className="size-7" />}
-						title="Nenhuma fatura disponível"
-					/>
-				</DialogBody>
+				<div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+					<DialogBody className="flex-1">
+						<EmptyState
+							description="Faturas com total zero não são exibidas."
+							icon={<LuReceiptText className="size-7" />}
+							title="Nenhuma fatura disponível"
+						/>
+					</DialogBody>
+					<ActionGroup className="absolute right-3 bottom-3 z-10">
+						<FloatingActionMenu
+							actions={[{ icon: LuPlus, label: "Nova compra", onClick: onAddPurchase }]}
+						/>
+					</ActionGroup>
+				</div>
 			)}
 		</Tabs>
 	);
