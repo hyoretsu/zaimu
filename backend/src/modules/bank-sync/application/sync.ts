@@ -119,7 +119,7 @@ export async function enqueueScopedRun(userId: string, scope: RunScope) {
 			window: scope.window ?? null,
 		});
 		const [duplicate] = await queryRaw<{ id: string }>(
-			`SELECT "id" FROM "BankSyncRun" WHERE "userId"=$1 AND "status"='QUEUED' AND "scope"=$2::jsonb`,
+			`SELECT "id" FROM "BankSyncRun" WHERE "userId"=$1 AND "status"='QUEUED' AND "scope"::jsonb=$2::jsonb`,
 			[userId, serialized],
 		);
 		if (duplicate) return duplicate.id;
