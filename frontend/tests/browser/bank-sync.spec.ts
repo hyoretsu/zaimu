@@ -36,6 +36,7 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 		],
 	});
 	const account = {
+		assets: [{ assetCode: "BRL", balance: "0" }],
 		balance: 0,
 		createdAt: "2026-01-01",
 		id: "local",
@@ -76,6 +77,12 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 			connections = [];
 			data = { success: true };
 		} else if (path === "/bank-sync/") data = overview();
+		else if (path === "/yield-calendar")
+			data = {
+				countries: [{ code: "BR", currencies: ["BRL"], holidays: [], name: "Brasil" }],
+				coverage: [],
+			};
+		else if (path === "/country-preferences") data = { preferredCountry: country };
 		else if (path === "/bank-sync/countries") data = { countries: ["BR"] };
 		else if (path === "/bank-sync/providers/POLP/institutions")
 			data = [
@@ -151,8 +158,8 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 			}
 			data = { runId: connections[0]?.bindings.length ? "run" : null };
 		} else if (path === "/bank-sync/sync") data = { reviews, run };
-		else if (path === "/financial-accounts") data = [account];
-		else if (path === "/credit-cards")
+		else if (path === "/financial-accounts" || path === "/financial-accounts/") data = [account];
+		else if (path === "/credit-cards" || path === "/credit-cards/")
 			data = [
 				{
 					accountName: "Cartão local",
@@ -239,7 +246,7 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 	await expect(page.getByLabel("Conexão empresarial")).toBeVisible();
 	await page.getByRole("button", { name: "Banco simulado" }).click();
 	await expect(page.getByLabel("Conexão empresarial")).toHaveCount(0);
-	await expect(page.getByText("Produtos")).toHaveCount(0);
+	await expect(page.getByText("Produtos", { exact: true })).toHaveCount(0);
 	await page.getByLabel("CPF").fill("12345678909");
 	await expect(page.getByLabel("CPF")).toHaveValue("123.456.789-09");
 	await page.getByRole("button", { name: "Conectar banco" }).click();
@@ -320,27 +327,34 @@ test("Bank sync connection flow, bindings, review, return triggers and disconnec
 	const purchaseDialog = page.getByRole("dialog").last();
 	await expect(purchaseDialog.getByText("Complete os campos obrigatórios", { exact: false })).toBeVisible();
 	await expect(purchaseDialog.getByRole("button", { exact: true, name: "Salvar" })).toBeDisabled();
-	await expect(purchaseDialog.getByLabel("Fechamento da fatura", { exact: false })).toBeVisible();
-	await expect(purchaseDialog.getByLabel("Vencimento da fatura", { exact: false })).toBeVisible();
+	await expect(purchaseDialog.getByRole("textbox", { name: "Fechamento da fatura" })).toBeVisible();
+	await expect(purchaseDialog.getByRole("textbox", { name: "Vencimento da fatura" })).toBeVisible();
 	await purchaseDialog.getByRole("button", { exact: true, name: "Descartar" }).click();
 	await page.keyboard.press("Escape");
 	await page.setViewportSize({ height: 844, width: 390 });
 	await expect(page.getByRole("heading", { exact: true, name: "Sincronização bancária" })).toBeVisible();
+	// The mobile shell lazy-loads the screen; scrolling before it renders would be lost.
+	await expect(
+		page.locator("main").getByRole("button", { exact: true, name: "Desconectar sincronização" }),
+	).toBeAttached();
 	const noOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 	if (!noOverflow) throw new Error("Horizontal overflow on mobile");
 	// The shell owns mobile scrolling. A capped nested viewport clipped the setup cards.
 	await expect(page.locator("main [data-slot='scroll-area-viewport']")).toHaveCount(0);
 	await page.screenshot({ fullPage: true, path: "/tmp/zaimu-bank-sync-mobile.png" });
-	await page.mouse.move(195, 500);
-	await page.mouse.wheel(0, 10000);
+	await page.mouse.move(195, 120);
+	// Wheel steps are clamped by the shell scroller, so keep scrolling until the bottom action is reachable.
 	await expect
-		.poll(() =>
-			page.getByRole("button", { exact: true, name: "Desconectar sincronização" }).evaluate(element => {
-				const bounds = element.getBoundingClientRect();
-				const navigation = document.querySelector('[aria-label="Navegação móvel"]');
-				return bounds.top >= 0 && bounds.bottom < (navigation?.getBoundingClientRect().top ?? 0);
-			}),
-		)
+		.poll(async () => {
+			await page.mouse.wheel(0, 2000);
+			return page
+				.getByRole("button", { exact: true, name: "Desconectar sincronização" })
+				.evaluate(element => {
+					const bounds = element.getBoundingClientRect();
+					const navigation = document.querySelector('[aria-label="Navegação móvel"]');
+					return bounds.top >= 0 && bounds.bottom < (navigation?.getBoundingClientRect().top ?? 0);
+				});
+		})
 		.toBe(true);
 	await page.screenshot({ fullPage: true, path: "/tmp/zaimu-bank-sync-mobile-bottom.png" });
 	const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }));
