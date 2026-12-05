@@ -146,8 +146,7 @@ export function RecurringPage() {
 		);
 	const filteredItems = items.filter(item => filter === "all" || item.direction === filter);
 	const activeItems = filteredItems.filter(item => item.active && !isRecurrenceEnded(item.endDate));
-	const pausedItems = filteredItems.filter(item => !item.active && !isRecurrenceEnded(item.endDate));
-	const endedItems = filteredItems.filter(item => isRecurrenceEnded(item.endDate));
+	const inactiveItems = filteredItems.filter(item => !item.active || isRecurrenceEnded(item.endDate));
 	const monetaryItems = items.filter(item => item.active && !isRecurrenceEnded(item.endDate));
 	const renderItem = (item: RecurringListItemData) => (
 		<RecurringListItem
@@ -163,7 +162,7 @@ export function RecurringPage() {
 			toggling={pendingIds.has(item.id) || !!pendingModalActions[`${identity}:recurrence:${item.id}`]}
 		/>
 	);
-	const toggleInactiveSection = (section: "ended" | "paused") => {
+	const toggleInactiveSection = (section: "inactive") => {
 		setExpandedInactiveSections(current => {
 			const next = new Set(current);
 			if (next.has(section)) next.delete(section);
@@ -265,17 +264,17 @@ export function RecurringPage() {
 				/>
 			) : (
 				<div className="space-y-5">
-					{pausedItems.length > 0 && (
+					{inactiveItems.length > 0 && (
 						<section className="space-y-2">
 							<HiddenRecurrencesToggle
-								expanded={expandedInactiveSections.has("paused")}
-								hiddenCount={pausedItems.length}
-								label="Pausadas"
-								onClick={() => toggleInactiveSection("paused")}
+								expanded={expandedInactiveSections.has("inactive")}
+								hiddenCount={inactiveItems.length}
+								label="Inativas"
+								onClick={() => toggleInactiveSection("inactive")}
 							/>
-							{expandedInactiveSections.has("paused") && (
+							{expandedInactiveSections.has("inactive") && (
 								<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
-									{pausedItems.map(renderItem)}
+									{inactiveItems.map(renderItem)}
 								</div>
 							)}
 						</section>
@@ -286,21 +285,6 @@ export function RecurringPage() {
 							<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
 								{activeItems.map(renderItem)}
 							</div>
-						</section>
-					)}
-					{endedItems.length > 0 && (
-						<section className="space-y-2">
-							<HiddenRecurrencesToggle
-								expanded={expandedInactiveSections.has("ended")}
-								hiddenCount={endedItems.length}
-								label="Encerradas"
-								onClick={() => toggleInactiveSection("ended")}
-							/>
-							{expandedInactiveSections.has("ended") && (
-								<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
-									{endedItems.map(renderItem)}
-								</div>
-							)}
 						</section>
 					)}
 				</div>
