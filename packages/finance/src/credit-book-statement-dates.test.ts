@@ -6,6 +6,7 @@ import {
 	newBookPurchase,
 	removeRedundantStatementAmounts,
 	replayCreditBook,
+	setBookPurchaseStatement,
 	setBookStatementAmount,
 	updateBookPurchaseDate,
 	updateBookStatementDates,
@@ -321,4 +322,33 @@ test("explicit imported cycles remain authoritative even when purchase date is a
 	const projected = replayCreditBook(book, "2026-08-30");
 	expect(projected.statements.filter(statement => statement.dueDate === original.dueDate)).toHaveLength(1);
 	expect(projected.statements.find(statement => statement.id === original.id)?.totalAmount).toBe(100);
+});
+
+test("editing a statement keeps purchases the user manually placed on it", () => {
+	const book = fixture();
+	book.purchases = [];
+	book.installments = [];
+	book.statements = [];
+	book.card.statementDay = 19;
+	book.card.dueDay = 25;
+	const purchase = newBookPurchase(book, {
+		description: "Compra manual",
+		installments: 1,
+		purchaseDate: "2026-12-04",
+		totalAmount: 159,
+	});
+	materializeBookInstallments(book, "2027-02-01");
+	setBookPurchaseStatement(book, purchase.id, "2027-01-19");
+	const january = book.statements.find(item => item.statementDate === "2027-01-19")!;
+	expect(book.installments[0]!.statementId).toBe(january.id);
+	updateBookStatementDates(book, january.id, { dueDate: "2027-01-17", statementDate: "2027-01-10" });
+	expect(book.installments[0]!.statementId).toBe(january.id);
+	expect(book.statements.find(item => item.id === january.id)).toMatchObject({
+		dueDate: "2027-01-17",
+		statementDate: "2027-01-10",
+	});
+	expect(purchase.installmentStatementDates?.[0]).toEqual({
+		dueDate: "2027-01-17",
+		statementDate: "2027-01-10",
+	});
 });

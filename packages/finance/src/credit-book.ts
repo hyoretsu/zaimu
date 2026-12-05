@@ -1334,6 +1334,7 @@ export function updateBookStatementDates(
 		statement.statementDate === dates.statementDate &&
 		statement.dueDate.slice(0, 7) === dates.dueDate.slice(0, 7);
 	const previousClosing = statement.statementDate;
+	const pinned = manuallyPlacedInstallments(book);
 	for (const purchase of book.purchases)
 		for (const saved of purchase.installmentStatementDates ?? [])
 			if (saved?.statementDate === previousClosing) Object.assign(saved, dates);
@@ -1351,8 +1352,43 @@ export function updateBookStatementDates(
 	}
 
 	recomposeBookInstallments(book);
+	restorePlacedInstallments(book, pinned);
 	for (const refund of book.refunds) {
 		refund.creditStatementId = ensureBookStatement(book, refund.creditDate).id;
+	}
+}
+
+/**
+ * Installments the user placed on a statement the card calendar would not pick (manual override).
+ * Calendar-derived placement is computed on a copy so no statement is created as a side effect.
+ */
+function manuallyPlacedInstallments(book: CreditBook) {
+	const scratch = structuredClone(book);
+	const placed = new Map<string, string>();
+	for (const purchase of scratch.purchases) {
+		const natural = recomposedPurchaseCalendar(scratch, purchase);
+		for (const installment of book.installments.filter(item => item.purchaseId === purchase.id)) {
+			const current = book.statements.find(item => item.id === installment.statementId);
+			const expected = natural[installment.number - 1];
+			if (current && expected && current.statementDate !== expected.statementDate)
+				placed.set(installment.id, current.id);
+		}
+	}
+	return placed;
+}
+
+/** Keep manually placed installments on their statement after the calendar was recomposed. */
+function restorePlacedInstallments(book: CreditBook, placed: Map<string, string>) {
+	for (const installment of book.installments) {
+		const statement = book.statements.find(item => item.id === placed.get(installment.id));
+		if (!statement) continue;
+		installment.statementId = statement.id;
+		const purchase = book.purchases.find(item => item.id === installment.purchaseId);
+		if (purchase?.installmentStatementDates)
+			purchase.installmentStatementDates[installment.number - 1] = {
+				dueDate: statement.dueDate,
+				statementDate: statement.statementDate,
+			};
 	}
 }
 
