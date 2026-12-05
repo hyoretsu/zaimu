@@ -391,7 +391,7 @@ export function CreatePurchaseDialog({
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
 							summary={
-								total > 0 ? (
+								total > 0 && (installmentCount > 1 || isForeignCurrency || feesTotal > 0) ? (
 									<div className="border-primary/15 bg-primary/5 rounded-xl border p-3 text-sm">
 										<strong>Valor original: {currency.format(total)}</strong>
 										{bookedTotal !== null && (isForeignCurrency || feesTotal > 0) ? (
