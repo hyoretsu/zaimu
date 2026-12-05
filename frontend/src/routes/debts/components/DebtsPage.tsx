@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { LuPlus, LuUsersRound } from "react-icons/lu";
+import { LuPlus, LuRefreshCw, LuUsersRound } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { PendingNotices } from "@/components/pending-notices";
 import { Button } from "@/components/ui/Button";
@@ -98,6 +98,13 @@ export function DebtsPage() {
 									setCreateOpen(true);
 								},
 								variant: "default",
+							},
+							{
+								disabled: ledger.isFetching,
+								icon: LuRefreshCw,
+								label: "Atualizar",
+								onClick: () => void ledger.refetch(),
+								variant: "outline",
 							},
 						]
 					: undefined
