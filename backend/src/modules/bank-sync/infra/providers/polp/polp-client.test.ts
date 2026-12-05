@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { signPolpWebhook } from "@zaimu/polp-api/webhooks";
 import { ConnectionConflict, RemoteRateLimited } from "../../../domain/errors";
 import { PolpClient } from "./PolpClient";
 
@@ -195,16 +196,23 @@ describe("PolpClient consents", () => {
 
 describe("PolpClient webhook", () => {
 	const client = make(async () => Response.json({}));
-	test("compares the path secret and fails closed when unset", () => {
-		expect(client.verifyWebhookSecret("hook-secret")).toBe(true);
-		expect(client.verifyWebhookSecret("wrong")).toBe(false);
-		expect(new PolpClient({ client: "a", secret: "b" }).verifyWebhookSecret("")).toBe(false);
+	test("verifies the HMAC signature header and fails closed when unset", () => {
+		const body = '{"event":"consents"}';
+		const signed = (signature: string) => new Headers({ "x-webhook-signature": signature });
+		expect(client.webhookEnabled()).toBe(true);
+		expect(client.verifyWebhook(body, signed(signPolpWebhook(body, "hook-secret")))).toBe(true);
+		expect(client.verifyWebhook(body, signed(signPolpWebhook(body, "wrong")))).toBe(false);
+		expect(client.verifyWebhook(body, new Headers())).toBe(false);
+		const unset = new PolpClient({ client: "a", secret: "b" });
+		expect(unset.webhookEnabled()).toBe(false);
+		expect(unset.verifyWebhook(body, signed(signPolpWebhook(body, "")))).toBe(false);
 	});
 	test("parses hints and forwards only well-formed window filters", () => {
 		expect(
 			client.parseWebhook({
 				event: "credit_cards.transactions",
-				query_parameters: { fromUpdatedAt: "2026-01-01T00:00:00Z", toDate: "x; drop" },
+				query_parameters: "fromUpdatedAt=2026-01-01T00:00:00Z&toDate=x;%20drop",
+				resource: "credit-cards",
 				resource_id: "card-1",
 			}),
 		).toEqual({
@@ -215,6 +223,9 @@ describe("PolpClient webhook", () => {
 		});
 		expect(client.parseWebhook({ event: "unknown", resource_id: "x" })).toBeNull();
 		expect(client.parseWebhook({ event: "consents" })).toBeNull();
+		expect(
+			client.parseWebhook({ event: "funds.transactions", resource: "funds", resource_id: "fund-1" }),
+		).toBeNull();
 		expect(client.parseWebhook("nope")).toBeNull();
 	});
 });

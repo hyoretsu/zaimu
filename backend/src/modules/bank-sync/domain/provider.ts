@@ -26,8 +26,10 @@ export interface BankSyncProvider {
 		window?: TransactionWindow | null,
 	): AsyncIterable<RemoteTransaction[]>;
 	bills(card: Pick<RemoteAccount, "id">): Promise<RemoteBill[]>;
-	/** Constant-time check of the secret embedded in the webhook path. */
-	verifyWebhookSecret(secret: string): boolean;
+	/** The instance has a webhook signing secret; without it the webhook route stays disabled. */
+	webhookEnabled(): boolean;
+	/** Constant-time signature check over the exact raw body; fails closed without a signing secret. */
+	verifyWebhook(rawBody: string, headers: Headers): boolean;
 	/** Webhook payloads are hints only; null means the payload is not actionable. */
 	parseWebhook(body: unknown): WebhookSignal | null;
 }

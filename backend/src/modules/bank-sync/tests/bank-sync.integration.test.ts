@@ -699,7 +699,7 @@ describe("bank sync local integration", () => {
 		const provider = findProvider("POLP")!;
 		const hint = (resourceId: string) => ({
 			event: "accounts.transactions",
-			query_parameters: { fromUpdatedAt: "2026-06-01T00:00:00Z" },
+			query_parameters: "fromUpdatedAt=2026-06-01T00:00:00Z",
 			resource: "accounts",
 			resource_id: resourceId,
 		});

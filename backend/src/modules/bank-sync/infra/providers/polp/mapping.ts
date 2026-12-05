@@ -1,3 +1,4 @@
+import { isPolpWebhookPayload } from "@zaimu/polp-api/webhooks";
 import type {
 	Institution,
 	RemoteAccount,
@@ -157,16 +158,15 @@ const KINDS: readonly WebhookKind[] = [
 	"credit_cards.transactions",
 ];
 const WINDOW_KEYS = ["fromUpdatedAt", "toUpdatedAt", "fromDate", "toDate"] as const;
+/** Documented events this module does not consume yet (investments, loans, ...) map to null and are acknowledged. */
 export function parseWebhookBody(body: unknown): WebhookSignal | null {
-	if (!isRaw(body)) return null;
+	if (!isPolpWebhookPayload(body)) return null;
 	const kind = KINDS.find(k => k === body.event);
 	const resourceId = text(body.resource_id);
-	if (!kind || !resourceId || resourceId.length > 200) return null;
-	const query = isRaw(body.query_parameters)
-		? body.query_parameters
-		: typeof body.query_parameters === "string"
-			? Object.fromEntries(new URLSearchParams(body.query_parameters))
-			: {};
+	if (!kind || !resourceId) return null;
+	const query = Object.fromEntries(
+		new URLSearchParams("query_parameters" in body ? (body.query_parameters ?? "") : ""),
+	);
 	const window: TransactionWindow = {};
 	for (const key of WINDOW_KEYS) {
 		const value = text(query[key]);

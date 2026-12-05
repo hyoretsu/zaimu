@@ -1,3 +1,4 @@
+import { parsePolpWebhook } from "@zaimu/polp-api/webhooks";
 import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
 import {
@@ -19,6 +20,7 @@ import {
 	SuccessReturn,
 	SyncStartReturn,
 	SyncStatusReturn,
+	WebhookErrorReturn,
 } from "./BankSyncDTO";
 import { findProvider } from "./providers";
 
@@ -89,21 +91,33 @@ export const BankSyncController = new Elysia({ prefix: "/bank-sync" })
 		query: t.Object({ runId: t.Optional(t.String({ maxLength: 36 })) }),
 		response: SyncStatusReturn,
 	})
-	// Public: authenticated only by the unguessable path secret. The payload is a hint, never trusted data.
+	// Public: authenticated by the HMAC-SHA256 `X-Webhook-Signature` over the raw body, so the body arrives as
+	// text and is only parsed (against the @zaimu/polp-api/webhooks schemas) after the signature matches.
+	// The payload is a hint, never trusted data. Undocumented or unconsumed events are acknowledged and ignored.
 	.post(
-		"/webhooks/polp/:secret",
-		async ({ params, body, set }) => {
+		"/webhooks/polp",
+		async ({ body, request, set }) => {
 			const provider = findProvider("POLP");
-			if (!provider?.available() || !provider.verifyWebhookSecret(params.secret)) {
+			if (!provider?.available() || !provider.webhookEnabled()) {
 				set.status = 404;
 				return { error: "Não encontrado" };
 			}
-			await acceptWebhook(provider, body);
+			if (!provider.verifyWebhook(body, request.headers)) {
+				set.status = 401;
+				return { error: "Assinatura inválida" };
+			}
+			const payload = parsePolpWebhook(body);
+			if (payload) await acceptWebhook(provider, payload);
 			return { success: true };
 		},
 		{
-			body: t.Any(),
-			detail: { hide: true, operationId: "postBankSyncWebhooksPolpBySecret" },
-			params: t.Object({ secret: t.String({ maxLength: 200 }) }),
+			body: t.String({ maxLength: 16_384 }),
+			detail: { hide: true, operationId: "postBankSyncWebhooksPolp" },
+			parse: "text",
+			response: {
+				200: SuccessReturn,
+				401: WebhookErrorReturn,
+				404: WebhookErrorReturn,
+			},
 		},
 	);

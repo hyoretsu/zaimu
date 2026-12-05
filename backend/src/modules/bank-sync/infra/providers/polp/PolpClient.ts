@@ -1,4 +1,5 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { polpApiBaseUrl, polpAuthHeaders } from "@zaimu/polp-api";
+import { POLP_SIGNATURE_HEADER, verifyPolpWebhook } from "@zaimu/polp-api/webhooks";
 import { HttpException } from "~/shared/errors";
 import { ConnectionConflict, RemoteNotFound, RemoteRateLimited } from "../../../domain/errors";
 import type { BankSyncProvider } from "../../../domain/provider";
@@ -41,9 +42,7 @@ export interface PolpOptions {
 }
 type Transport = (input: string, init?: RequestInit) => Promise<Response>;
 
-const BASE_URL = "https://api.polp.com.br/api/v2";
 const unavailable = () => new HttpException("Polp temporariamente indisponível. Tente novamente.", 502);
-const digest = (value: string) => createHash("sha256").update(value).digest();
 
 export class PolpClient implements BankSyncProvider {
 	readonly id = "POLP";
@@ -68,7 +67,7 @@ export class PolpClient implements BankSyncProvider {
 		return Boolean(this.config.client && this.config.secret);
 	}
 	get baseUrl() {
-		return `${BASE_URL}${this.config.sandbox ? "/sandbox" : ""}`;
+		return polpApiBaseUrl(this.config.sandbox);
 	}
 	private async throttle() {
 		const interval = this.options.minIntervalMs ?? 250;
@@ -89,8 +88,7 @@ export class PolpClient implements BankSyncProvider {
 				...init,
 				headers: {
 					"Content-Type": "application/json",
-					"x-api-client": this.config.client,
-					"x-api-secret": this.config.secret,
+					...polpAuthHeaders(this.config),
 					...init.headers,
 				},
 				signal: AbortSignal.timeout(30_000),
@@ -272,10 +270,11 @@ export class PolpClient implements BankSyncProvider {
 			.map(mapBill)
 			.filter((bill): bill is RemoteBill => bill !== null);
 	}
-	verifyWebhookSecret(secret: string) {
-		const expected = this.config.webhookSecret;
-		if (!expected) return false;
-		return timingSafeEqual(digest(secret), digest(expected));
+	webhookEnabled() {
+		return Boolean(this.config.webhookSecret);
+	}
+	verifyWebhook(rawBody: string, headers: Headers) {
+		return verifyPolpWebhook(rawBody, headers.get(POLP_SIGNATURE_HEADER), this.config.webhookSecret);
 	}
 	parseWebhook(body: unknown): WebhookSignal | null {
 		return parseWebhookBody(body);
