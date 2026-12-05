@@ -59,14 +59,14 @@ export function NotificationList({
 										onClick={() =>
 											markRead.mutate(item.id, {
 												onError: error => toast.error(error.message),
-												onSuccess: () => toast.info("Notificação excluída"),
+												onSuccess: () => toast.info("Notificação marcada como lida"),
 											})
 										}
 										size="sm"
 										variant="outline"
 									>
 										<LuCheck />
-										Marcar como lida e excluir
+										Marcar como lida
 									</Button>
 								)}
 							</ActionGroup>
