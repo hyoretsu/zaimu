@@ -84,12 +84,14 @@ export function EditImportedCreditPurchaseDialog({
 		recurrence && !edited?.includes("tags") ? (recurrence.preview.tags ?? noTags) : undefined;
 	useEffect(() => {
 		if (!item || !open) return;
-		setDescription(
+		const initialDescription =
 			initialData?.description ??
-				recurrenceName ??
-				getFinancedOperation(item.description)?.merchant ??
-				withoutImportedAnticipation(cleanFinancedDescription(item.description)),
-		);
+			recurrenceName ??
+			getFinancedOperation(item.description)?.merchant ??
+			withoutImportedAnticipation(cleanFinancedDescription(item.description));
+		const initialStore = (initialData?.storeName ?? recurrenceStore ?? item.storeName ?? "").trim();
+		// A description equal to the store is the backend fallback for a cleared one: show it empty.
+		setDescription(initialStore && initialDescription.trim() === initialStore ? "" : initialDescription);
 		setInstallments(String(initialData?.installments ?? item.installments));
 		setDebtSplit(initialData?.debtSplit ?? debtSplitToInput(item.debtSplit));
 		setIsDebt(
