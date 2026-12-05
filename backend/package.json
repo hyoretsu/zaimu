@@ -34,6 +34,7 @@
 		"@elysiajs/openapi": "^1.4.15",
 		"@sinclair/typebox": "^0.34.48",
 		"@zaimu/finance": "workspace:*",
+		"@zaimu/polp-api": "workspace:*",
 		"amqplib": "^2.0.1",
 		"better-auth": "1.7.1",
 		"cldr-core": "48.2.0",

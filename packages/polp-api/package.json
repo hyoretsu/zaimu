@@ -1,0 +1,21 @@
+{
+	"name": "@zaimu/polp-api",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./webhooks": "./src/webhooks/index.ts"
+	},
+	"scripts": {
+		"check-types": "bun check",
+		"test": "bun test src"
+	},
+	"dependencies": {
+		"@sinclair/typebox": "^0.34.48"
+	},
+	"devDependencies": {
+		"@hyoretsu/configs": "^1.2.38",
+		"@types/bun": "^1.4.0",
+		"typescript": "^6.0.3"
+	}
+}

@@ -15,6 +15,7 @@ COPY frontend/package.json frontend/package.json
 COPY packages/finance/package.json packages/finance/package.json
 COPY packages/sql/package.json packages/sql/package.json
 COPY packages/observability/package.json packages/observability/package.json
+COPY packages/polp-api/package.json packages/polp-api/package.json
 
 RUN bun i --offline --frozen-lockfile --linker=isolated
 

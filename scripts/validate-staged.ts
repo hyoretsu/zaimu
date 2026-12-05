@@ -20,13 +20,16 @@ if (
 const observability = paths.some(path => path.startsWith("packages/observability/"));
 const sql = paths.some(path => path.startsWith("packages/sql/"));
 const finance = paths.some(path => path.startsWith("packages/finance/"));
+const polpApi = paths.some(path => path.startsWith("packages/polp-api/"));
 const shared = paths.some(path => path.startsWith("shared/"));
-const backend = observability || shared || sql || finance || paths.some(path => path.startsWith("backend/"));
+const backend =
+	observability || shared || sql || finance || polpApi || paths.some(path => path.startsWith("backend/"));
 const frontend = observability || shared || finance || paths.some(path => path.startsWith("frontend/"));
 const packages = [
 	...(observability ? ["@zaimu/observability"] : []),
 	...(sql ? ["sql"] : []),
 	...(finance ? ["@zaimu/finance"] : []),
+	...(polpApi ? ["@zaimu/polp-api"] : []),
 	...(backend ? ["backend"] : []),
 	...(frontend ? ["frontend"] : []),
 ];
@@ -54,10 +57,11 @@ if (shared || paths.some(path => path.startsWith("backend/src/"))) {
 	if (test.exitCode !== 0) process.exit(test.exitCode);
 }
 
-if (observability) {
-	const test = Bun.spawnSync(["bun", "test", "packages/observability/src"], {
-		stderr: "inherit",
-		stdout: "inherit",
-	});
+for (const [staged, directory] of [
+	[observability, "packages/observability/src"],
+	[polpApi, "packages/polp-api/src"],
+] as const) {
+	if (!staged) continue;
+	const test = Bun.spawnSync(["bun", "test", directory], { stderr: "inherit", stdout: "inherit" });
 	if (test.exitCode) process.exit(test.exitCode);
 }

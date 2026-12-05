@@ -34,6 +34,7 @@
         "@sinclair/typebox": "^0.34.48",
         "@zaimu/finance": "workspace:*",
         "@zaimu/observability": "workspace:*",
+        "@zaimu/polp-api": "workspace:*",
         "amqplib": "^2.0.1",
         "better-auth": "1.7.1",
         "cldr-core": "48.2.0",
@@ -157,6 +158,17 @@
       "devDependencies": {
         "@types/bun": "^1.4.0",
         "@types/source-map-support": "0.5.10",
+      },
+    },
+    "packages/polp-api": {
+      "name": "@zaimu/polp-api",
+      "dependencies": {
+        "@sinclair/typebox": "^0.34.48",
+      },
+      "devDependencies": {
+        "@hyoretsu/configs": "^1.2.38",
+        "@types/bun": "^1.4.0",
+        "typescript": "^6.0.3",
       },
     },
     "packages/sql": {
@@ -1162,6 +1174,8 @@
     "@zaimu/finance": ["@zaimu/finance@workspace:packages/finance"],
 
     "@zaimu/observability": ["@zaimu/observability@workspace:packages/observability"],
+
+    "@zaimu/polp-api": ["@zaimu/polp-api@workspace:packages/polp-api"],
 
     "abbrev": ["abbrev@3.0.1", "", {}, "sha512-AO2ac6pjRB3SJmGJo+v5/aK6Omggp6fsLrs6wN9bd35ulu4cCwaAU9+7ZhXjeqHVkaHThLuzH0nZr0YpCDhygg=="],
 
