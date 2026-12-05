@@ -1999,6 +1999,8 @@ export const dataService = {
 				creditBookEntries(book)
 					.filter(
 						row =>
+							// Canceled installments never reach an invoice; the refund history keeps them.
+							!row.isReimbursed &&
 							(row.isRefund && refundPlacement.has(row.id)
 								? refundPlacement.get(row.id)
 								: row.statementId) === statement.id,

@@ -1035,6 +1035,8 @@ export async function presentCreditBook(
 	);
 	const entries = creditBookEntries(book).filter(
 		row =>
+			// Canceled installments never reach an invoice; the purchase's refund history keeps them.
+			!(statementId && row.isReimbursed) &&
 			(!statementId ||
 				(row.isRefund && refundPlacement?.has(row.id)
 					? refundPlacement.get(row.id)
