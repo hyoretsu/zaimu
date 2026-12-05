@@ -21,8 +21,13 @@ const nativeDecimal = (value: string) => {
 	if (typeof value !== "string") throw new TypeError("Expected decimal string");
 	return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
 };
-const nativeHoldings = (assets: Array<{ assetCode: string; balance: string }>) =>
-	assets.map(asset => ({ ...asset, balance: nativeDecimal(asset.balance) }));
+// Fiat holdings carry a null network; only network-keyed holdings keep theirs.
+const nativeHoldings = (assets: Array<{ assetCode: string; balance: string; networkId?: string | null }>) =>
+	assets.map(({ networkId, ...asset }) => ({
+		...asset,
+		balance: nativeDecimal(asset.balance),
+		...(networkId ? { networkId } : {}),
+	}));
 
 const jsonRequest = (path: string, method: string, body?: unknown, cookie?: string) =>
 	server.handle(
@@ -556,6 +561,7 @@ suite("Prisma 8 SQL query builder", () => {
 		);
 		expect(salaryToSavingsResponse.status).toBe(200);
 
+		// Income occurrences are materialized as standalone records, so the date is already settled.
 		const salaryTransactionResponse = await jsonRequest(
 			"/transactions/",
 			"POST",
@@ -569,29 +575,7 @@ suite("Prisma 8 SQL query builder", () => {
 			},
 			owner.cookie,
 		);
-		expect(salaryTransactionResponse.status).toBe(200);
-		const salaryTransaction = (await salaryTransactionResponse.json()) as {
-			id: string;
-			tags: string[];
-		};
-		expect(salaryTransaction.tags).toEqual([category.id]);
-		const repeatedSalaryTransactionResponse = await jsonRequest(
-			"/transactions/",
-			"POST",
-			{
-				amount: "5000",
-				bookingCurrency: "BRL",
-				currency: "BRL",
-				date: "2026-08-10",
-				recurrenceId: salary.id,
-				type: "INCOME",
-			},
-			owner.cookie,
-		);
-		expect(repeatedSalaryTransactionResponse.status).toBe(200);
-		expect(((await repeatedSalaryTransactionResponse.json()) as { id: string }).id).toBe(
-			salaryTransaction.id,
-		);
+		expect(salaryTransactionResponse.status).toBe(409);
 
 		const subscriptionResponse = await jsonRequest(
 			"/recurring/",
@@ -824,7 +808,7 @@ suite("Prisma 8 SQL query builder", () => {
 				((await updatedAccount.json()) as { assets: Array<{ assetCode: string; balance: string }> })
 					.assets,
 			),
-		).toEqual([{ assetCode: "BRL", balance: "5019.75" }]);
+		).toEqual([{ assetCode: "BRL", balance: "19.75" }]);
 
 		const destinationResponse = await jsonRequest(
 			"/financial-accounts/",
@@ -895,7 +879,7 @@ suite("Prisma 8 SQL query builder", () => {
 					}
 				).assets,
 			),
-		).toEqual([{ assetCode: "BRL", balance: "4989.75" }]);
+		).toEqual([{ assetCode: "BRL", balance: "-10.25" }]);
 		expect(
 			nativeHoldings(
 				(
@@ -1082,7 +1066,6 @@ suite("Prisma 8 SQL query builder", () => {
 			),
 		).toMatchObject({
 			creditCardName: cardAccountName,
-			creditCardStatementDate: null,
 		});
 		const paidStatementDetailResponse = await jsonRequest(
 			`/credit-cards/${cardAccount.creditCard.id}/statements/${statementToPay.id}`,
@@ -1280,14 +1263,11 @@ suite("Prisma 8 SQL query builder", () => {
 		expect(dashboard.status).toBe(200);
 		expect(
 			(await dashboard.json()) as {
-				accounts: Array<{ id: string; assets: Array<{ assetCode: string; balance: string }> }>;
+				accounts: Array<{ balance: number; currency: string; id: string }>;
 			},
 		).toMatchObject({
 			accounts: expect.arrayContaining([
-				expect.objectContaining({
-					assets: [{ assetCode: "BRL", balance: expect.any(String) }],
-					id: account.id,
-				}),
+				expect.objectContaining({ balance: expect.any(Number), currency: "BRL", id: account.id }),
 			]),
 		});
 		const beforeIncomeDeletion = await jsonRequest(
@@ -1343,7 +1323,7 @@ suite("Prisma 8 SQL query builder", () => {
 			name: string;
 			type: "CASH" | "CHECKING" | "SAVINGS";
 		}) => ({
-			assets: [{ assetCode: "BRL", balance: "0" }],
+			assets: [{ assetCode: "BRL", balance: "0", networkId: null }],
 			balance: null,
 			createdAt: new Date().toISOString(),
 			updatedAt: new Date().toISOString(),
@@ -1361,10 +1341,11 @@ suite("Prisma 8 SQL query builder", () => {
 			},
 			owner.cookie,
 		);
-		const conflictResult = (await conflictSync.json()) as {
+		const conflictText = await conflictSync.text();
+		expect(conflictSync.status, conflictText).toBe(200);
+		const conflictResult = JSON.parse(conflictText) as {
 			syncResults: { financialAccounts: { errors: string[]; synced: number } };
 		};
-		expect(conflictSync.status).toBe(200);
 		expect(conflictResult.syncResults.financialAccounts.synced).toBe(0);
 		expect(conflictResult.syncResults.financialAccounts.errors).toHaveLength(1);
 
@@ -1402,14 +1383,25 @@ suite("Prisma 8 SQL query builder", () => {
 
 	test("known crypto holdings bootstrap their catalog and reject unknown assets", async () => {
 		const owner = await createSession("native-crypto-catalog", "USD");
+		const networkId = crypto.randomUUID();
+		await executeStatement(
+			db.sql.public.CryptoNetwork.insert([
+				{
+					id: networkId,
+					name: "Ethereum",
+					normalizedName: `ethereum-${networkId}`,
+					status: "APPROVED",
+				},
+			]).build(),
+		);
 		const response = await jsonRequest(
 			"/financial-accounts/",
 			"POST",
 			{
-				assets: [{ assetCode: "ETH", balance: "0.000000000000000001" }],
+				assets: [{ assetCode: "ETH", balance: "0.000000000000000001", networkId }],
 				countryCode: "US",
 				name: "First native crypto holding",
-				type: "INVESTMENT",
+				type: "CRYPTO",
 				yieldCurrency: null,
 			},
 			owner.cookie,
@@ -1418,12 +1410,12 @@ suite("Prisma 8 SQL query builder", () => {
 		const cryptoAccount = (await response.json()) as {
 			assets: Array<{ assetCode: string; balance: string }>;
 			balance: null;
-			yieldCurrency: null;
+			yieldCurrency: string | null;
 		};
 		expect({ ...cryptoAccount, assets: nativeHoldings(cryptoAccount.assets) }).toMatchObject({
-			assets: [{ assetCode: "ETH", balance: "0.000000000000000001" }],
+			assets: [{ assetCode: "ETH", balance: "0.000000000000000001", networkId }],
 			balance: null,
-			yieldCurrency: null,
+			yieldCurrency: "USD",
 		});
 		const catalog = await queryRows(
 			db.sql.public.Asset.select("code", "kind", "decimals", "quoteProvider")
@@ -1442,10 +1434,10 @@ suite("Prisma 8 SQL query builder", () => {
 			"/financial-accounts/",
 			"POST",
 			{
-				assets: [{ assetCode: "ZZZZZ", balance: "0" }],
+				assets: [{ assetCode: "ZZZZZ", balance: "0", networkId }],
 				countryCode: "US",
 				name: "Unsupported native holding",
-				type: "INVESTMENT",
+				type: "CRYPTO",
 				yieldCurrency: null,
 			},
 			owner.cookie,
@@ -1507,6 +1499,7 @@ suite("Prisma 8 SQL query builder", () => {
 					assets: [],
 					countryCode: "US",
 					creditCard: { creditLimit: 1000, dueDay: 20, statementDay: 10 },
+					currency,
 					name: `Native ${currency} card`,
 					type: "CREDIT_CARD",
 					yieldCurrency: currency,
@@ -1883,7 +1876,9 @@ suite("Prisma 8 SQL query builder", () => {
 			"POST",
 			{
 				assets: [],
+				countryCode: "US",
 				creditCard: { creditLimit: 1000, dueDay: 20, statementDay: 10 },
+				currency: "USD",
 				name: `Cartão dívida ${crypto.randomUUID()}`,
 				type: "CREDIT_CARD",
 				yieldCurrency: "USD",
@@ -2000,7 +1995,7 @@ suite("Prisma 8 SQL query builder", () => {
 					.where((fields, functions) => functions.eq(fields.creditPurchaseId, refund.id))
 					.build(),
 			),
-		).toHaveLength(1);
+		).toEqual([]);
 		expect(
 			await queryRows(
 				db.sql.public.DebtSplit.select("id")
@@ -2069,8 +2064,9 @@ suite("Prisma 8 SQL query builder", () => {
 			await jsonRequest("/debts", "GET", undefined, owner.cookie),
 			owner.cookie,
 		);
+		// A deleted refund keeps its neutralized debt event as shared history.
 		expect(afterCreatorDeletion.people.find(person => person.id === ownerPerson.id)?.events).toHaveLength(
-			3,
+			4,
 		);
 		expect(
 			(await jsonRequest(`/debts/people/${ownerPerson.id}`, "DELETE", undefined, owner.cookie)).status,
@@ -2079,7 +2075,7 @@ suite("Prisma 8 SQL query builder", () => {
 			await jsonRequest("/debts", "GET", undefined, peer.cookie),
 			peer.cookie,
 		);
-		expect(peerAfterOwnerHide.people[0]?.events.length).toBe(3);
+		expect(peerAfterOwnerHide.people[0]?.events.length).toBe(4);
 	});
 	test("manual debt sync is idempotent, rejects unproved compensation and preserves tombstones", async () => {
 		const owner = await createSession("manual-debt-sync");

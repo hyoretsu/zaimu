@@ -692,6 +692,10 @@ describe("bank sync local integration", () => {
 		}
 	});
 	test("webhook hints resolve the owner locally, drop unknown ids and queue one scoped run per window", async () => {
+		// Webhooks are routed by the remote accounts the connection exposes.
+		await sql.executeRaw(
+			`UPDATE "BankSyncConnection" SET "remoteAccounts"='[{"id":"remote"}]' WHERE "id"='connection'`,
+		);
 		const { acceptWebhook } = await import("../application/signals");
 		const { handleBankSyncSignal } = await import("../application/signals");
 		const { handleBankSyncSync, syncStatus } = await import("../application/sync");
