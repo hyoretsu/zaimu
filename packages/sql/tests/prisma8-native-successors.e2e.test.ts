@@ -53,7 +53,7 @@ test("production wrapper continues through two officially planned native success
 			const original = await readFile(source, "utf8");
 			await writeFile(
 				source,
-				original.replace("model User {", `model User {\n    ${field} VarChar(32)?`),
+				original.replace("model User {", `model User {\n    ${field} Varchar(32)?`),
 			);
 			await run([cli, "contract", "emit"]);
 			await run([cli, "migration", "plan", "--name", field, "--from", origin]);

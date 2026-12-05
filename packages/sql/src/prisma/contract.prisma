@@ -7,9 +7,9 @@ namespace public {
     institution FinancialInstitution @relation(fields: [institutionId], references: [id], onDelete: Cascade, index: false)
     changes UserInstitutionProfileChange[]
     policies FinancialInstitutionYieldPolicy[]
-    id VarChar(36) @id
-    institutionId VarChar(36)
-    name VarChar(100)
+    id Varchar(36) @id
+    institutionId Varchar(36)
+    name Varchar(100)
     isDefault Boolean @default(false)
     @@unique([institutionId, name])
     createdAt TimestampJsDate(3) @default(now())
@@ -22,9 +22,9 @@ namespace public {
     institution FinancialInstitution @relation(fields: [institutionId], references: [id], onDelete: Cascade, index: false)
     changes UserInstitutionProfileChange[]
     @@index([institutionId])
-    id VarChar(36) @id
-    userId VarChar(36)
-    institutionId VarChar(36)
+    id Varchar(36) @id
+    userId Varchar(36)
+    institutionId Varchar(36)
     globalRulesFrom Date?
     @@unique([userId, institutionId])
     createdAt TimestampJsDate(3) @default(now())
@@ -36,9 +36,9 @@ namespace public {
     link UserFinancialInstitution @relation(fields: [linkId], references: [id], onDelete: Cascade, index: false)
     profile FinancialInstitutionProfile @relation(fields: [profileId], references: [id], onDelete: Cascade, index: false)
     @@index([profileId])
-    id VarChar(36) @id
-    linkId VarChar(36)
-    profileId VarChar(36)
+    id Varchar(36) @id
+    linkId Varchar(36)
+    profileId Varchar(36)
     effectiveDate Date
     @@unique([linkId, effectiveDate])
     createdAt TimestampJsDate(3) @default(now())
@@ -53,15 +53,15 @@ namespace public {
     audits InstitutionReviewAudit[]
     @@index([institutionId])
     @@index([reviewerId])
-    id VarChar(36) @id
-    institutionId VarChar(36)?
-    authorId VarChar(36)
-    kind VarChar(24)
-    status VarChar(16) @default("PENDING")
+    id Varchar(36) @id
+    institutionId Varchar(36)?
+    authorId Varchar(36)
+    kind Varchar(24)
+    status Varchar(16) @default("PENDING")
     baseVersion Int?
     payload Json
     effectiveDate Date?
-    reviewerId VarChar(36)?
+    reviewerId Varchar(36)?
     reason String?
     reviewedAt TimestampJsDate(3)?
     @@index([status, createdAt])
@@ -75,10 +75,10 @@ namespace public {
     proposal FinancialInstitutionProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade, index: false)
     reviewer User @relation(fields: [reviewerId], references: [id], onDelete: Cascade, index: false)
     @@index([reviewerId])
-    id VarChar(36) @id
-    proposalId VarChar(36)
-    reviewerId VarChar(36)
-    action VarChar(24)
+    id Varchar(36) @id
+    proposalId Varchar(36)
+    reviewerId Varchar(36)
+    action Varchar(24)
     payload Json
     @@index([proposalId])
     createdAt TimestampJsDate(3) @default(now())
@@ -87,11 +87,11 @@ namespace public {
   }
 
   model CryptoNetwork {
-    id VarChar(36) @id @default(sql`cuid2()`)
-    userId VarChar(36)?
-    name VarChar(100)
-    normalizedName VarChar(100)
-    status VarChar(24) @default("PENDING")
+    id Varchar(36) @id @default(sql`cuid2()`)
+    userId Varchar(36)?
+    name Varchar(100)
+    normalizedName Varchar(100)
+    status Varchar(24) @default("PENDING")
     version Int @default(1)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -107,14 +107,14 @@ namespace public {
   }
 
   model CryptoNetworkProposal {
-    id VarChar(36) @id
-    networkId VarChar(36)
-    authorId VarChar(36)
-    kind VarChar(24)
-    status VarChar(16) @default("PENDING")
+    id Varchar(36) @id
+    networkId Varchar(36)
+    authorId Varchar(36)
+    kind Varchar(24)
+    status Varchar(16) @default("PENDING")
     baseVersion Int?
     payload Json
-    reviewerId VarChar(36)?
+    reviewerId Varchar(36)?
     reason String?
     reviewedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
@@ -131,10 +131,10 @@ namespace public {
   }
 
   model CryptoNetworkReviewAudit {
-    id VarChar(36) @id
-    proposalId VarChar(36)
-    reviewerId VarChar(36)
-    action VarChar(24)
+    id Varchar(36) @id
+    proposalId Varchar(36)
+    reviewerId Varchar(36)
+    action Varchar(24)
     payload Json
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -147,9 +147,9 @@ namespace public {
 
   model AppNotification {
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
-    id VarChar(36) @id
-    userId VarChar(36)
-    type VarChar(40)
+    id Varchar(36) @id
+    userId Varchar(36)
+    type Varchar(40)
     payload Json
     readAt TimestampJsDate(3)?
     @@index([userId, readAt, createdAt])
@@ -160,13 +160,13 @@ namespace public {
 
   model YieldCalendarCoverage {
     country YieldCalendarCountry @relation(fields: [countryCode], references: [code], onDelete: Cascade, index: false)
-    countryCode VarChar(2)
+    countryCode Varchar(2)
     year Int
-    status VarChar(24)
-    source VarChar(32)
-    sourceVersion VarChar(64)
+    status Varchar(24)
+    source Varchar(32)
+    sourceVersion Varchar(64)
     generatedAt TimestampJsDate(3)?
-    confirmedBy VarChar(36)?
+    confirmedBy Varchar(36)?
     @@id([countryCode, year])
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -175,11 +175,11 @@ namespace public {
 
   model YieldCalendarOverride {
     country YieldCalendarCountry @relation(fields: [countryCode], references: [code], onDelete: Cascade, index: false)
-    id VarChar(36) @id
-    countryCode VarChar(2)
+    id Varchar(36) @id
+    countryCode Varchar(2)
     date Date
-    name VarChar(100)?
-    action VarChar(16)
+    name Varchar(100)?
+    action Varchar(16)
     @@unique([countryCode, date])
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -188,13 +188,13 @@ namespace public {
 
   model CurrencyCountryAssociation {
     country YieldCalendarCountry @relation(fields: [countryCode], references: [code], onDelete: Cascade, index: false)
-    id VarChar(36) @id
-    countryCode VarChar(2)
-    currency VarChar(3)
+    id Varchar(36) @id
+    countryCode Varchar(2)
+    currency Varchar(3)
     effectiveFrom Date?
     effectiveUntil Date?
-    source VarChar(32)
-    sourceVersion VarChar(64)
+    source Varchar(32)
+    sourceVersion Varchar(64)
     @@index([currency, countryCode])
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -202,7 +202,7 @@ namespace public {
   }
 
   model BankSyncConfig {
-    userId VarChar(36) @id(map: "BankSyncConfig_pkey")
+    userId Varchar(36) @id(map: "BankSyncConfig_pkey")
     lastQueriedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -210,9 +210,9 @@ namespace public {
     @@map("BankSyncConfig")
   }
   model BankSyncConnection {
-    id VarChar(36) @id(map: "BankSyncConnection_pkey")
-    userId VarChar(36)
-    provider VarChar(32)
+    id Varchar(36) @id(map: "BankSyncConnection_pkey")
+    userId Varchar(36)
+    provider Varchar(32)
     externalId String
     institutionId String?
     bankName String
@@ -226,22 +226,22 @@ namespace public {
     @@map("BankSyncConnection")
   }
   model BankSyncBinding {
-    id VarChar(36) @id(map: "BankSyncBinding_pkey")
-    connectionId VarChar(36)
+    id Varchar(36) @id(map: "BankSyncBinding_pkey")
+    connectionId Varchar(36)
     remoteAccountId String
-    financialAccountId VarChar(36)?
-    creditCardId VarChar(36)?
+    financialAccountId Varchar(36)?
+    creditCardId Varchar(36)?
     paused Boolean @default(false)
     connection BankSyncConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncBinding_connectionId_fkey", index: false)
     @@index([connectionId, remoteAccountId], map: "BankSyncBinding_connection_account_key", unique: true)
     @@map("BankSyncBinding")
   }
   model ImportFileJob {
-    id VarChar(36) @id(map: "ImportFileJob_pkey")
-    batchId VarChar(36)
-    userId VarChar(36)
+    id Varchar(36) @id(map: "ImportFileJob_pkey")
+    batchId Varchar(36)
+    userId Varchar(36)
     kind String
-    scopeId VarChar(36)
+    scopeId Varchar(36)
     ordinal Int
     status String
     fileName String
@@ -249,11 +249,11 @@ namespace public {
     fileBytes String?
     provider String
     password String?
-    statementId VarChar(36)?
-    importId VarChar(36)?
+    statementId Varchar(36)?
+    importId Varchar(36)?
     ignoredCount Int @default(0)
     error String?
-    workerToken VarChar(36)?
+    workerToken Varchar(36)?
     lockedUntil TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     finishedAt TimestampJsDate(3)?
@@ -263,8 +263,8 @@ namespace public {
     @@map("ImportFileJob")
   }
   model BankSyncRun {
-    id VarChar(36) @id(map: "BankSyncRun_pkey")
-    userId VarChar(36)
+    id Varchar(36) @id(map: "BankSyncRun_pkey")
+    userId Varchar(36)
     status String
     processed Int @default(0)
     imported Int @default(0)
@@ -274,23 +274,23 @@ namespace public {
     startedAt TimestampJsDate(3) @default(now())
     finishedAt TimestampJsDate(3)?
     lockedUntil TimestampJsDate(3)?
-    workerToken VarChar(36)?
+    workerToken Varchar(36)?
     scope Json?
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncRun_userId_fkey", index: false)
     @@index([userId, startedAt], map: "BankSyncRun_user_started_idx")
     @@map("BankSyncRun")
   }
   model BankSyncRecord {
-    id VarChar(36) @id(map: "BankSyncRecord_pkey")
-    userId VarChar(36)
+    id Varchar(36) @id(map: "BankSyncRecord_pkey")
+    userId Varchar(36)
     remoteAccountId String
     identity String
     snapshot Json
     appliedSnapshot Json?
     localKind String?
-    localId VarChar(36)?
-    importId VarChar(36)?
-    reviewItemId VarChar(36)?
+    localId Varchar(36)?
+    importId Varchar(36)?
+    reviewItemId Varchar(36)?
     state String
     updatedAt TimestampJsDate(3) @default(now())
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncRecord_userId_fkey", index: false)
@@ -299,26 +299,26 @@ namespace public {
     @@map("BankSyncRecord")
   }
   model BankSyncIdentity {
-    userId VarChar(36)
+    userId Varchar(36)
     remoteAccountId String
     externalId String
-    recordId VarChar(36)
+    recordId Varchar(36)
     record BankSyncRecord @relation(fields: [recordId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncIdentity_recordId_fkey", index: false)
     @@id([userId, remoteAccountId, externalId], map: "BankSyncIdentity_pkey")
     @@map("BankSyncIdentity")
   }
 
   model TaxDefinition {
-    id VarChar(36) @id
-    name VarChar(100)
+    id Varchar(36) @id
+    name Varchar(100)
     isActive Boolean @default(true)
     versions TaxDefinitionVersion[]
     @@map("taxDefinition")
   }
 
   model TaxDefinitionVersion {
-    id VarChar(36) @id
-    taxDefinitionId VarChar(36)
+    id Varchar(36) @id
+    taxDefinitionId Varchar(36)
     effectiveDate Date
     applicationOrder Int
     brackets Json
@@ -328,10 +328,10 @@ namespace public {
   }
 
   model AccountTransfer {
-    id VarChar(36) @id
-    senderId VarChar(36)
-    recipientId VarChar(36)
-    status VarChar(16) @default("PENDING")
+    id Varchar(36) @id
+    senderId Varchar(36)
+    recipientId Varchar(36)
+    status Varchar(16) @default("PENDING")
     summary Json
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -346,9 +346,9 @@ namespace public {
   }
 
   model AccountTransferItem {
-    id VarChar(36) @id
-    transferId VarChar(36)
-    accountId VarChar(36)
+    id Varchar(36) @id
+    transferId Varchar(36)
+    accountId Varchar(36)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     transfer AccountTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade, index: false)
@@ -358,16 +358,16 @@ namespace public {
   }
 
   model DataShare {
-    id VarChar(36) @id
-    ownerId VarChar(36)
-    recipientId VarChar(36)
-    status VarChar(16) @default("PENDING")
+    id Varchar(36) @id
+    ownerId Varchar(36)
+    recipientId Varchar(36)
+    status Varchar(16) @default("PENDING")
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     respondedAt TimestampJsDate(3)?
     revokedAt TimestampJsDate(3)?
-    revokedById VarChar(36)?
-    recipientColor VarChar(16)?
+    revokedById Varchar(36)?
+    recipientColor Varchar(16)?
     owner User @relation("DataShareOwner", fields: [ownerId], references: [id], onDelete: Cascade, index: false)
     recipient User @relation("DataShareRecipient", fields: [recipientId], references: [id], onDelete: Cascade, index: false)
     rules DataShareRule[]
@@ -377,9 +377,9 @@ namespace public {
   }
 
   model SharedAccountNickname {
-    userId VarChar(36)
-    financialAccountId VarChar(36)
-    nickname VarChar(60)
+    userId Varchar(36)
+    financialAccountId Varchar(36)
+    nickname Varchar(60)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
@@ -390,15 +390,15 @@ namespace public {
   }
 
   model DataShareRule {
-    id VarChar(36) @id
-    shareId VarChar(36)
-    scope VarChar(16)
-    resourceType VarChar(24)?
-    institutionId VarChar(36)?
-    entityType VarChar(24)?
-    entityId VarChar(36)?
-    tag VarChar(50)?
-    permission VarChar(8) @default("VIEW")
+    id Varchar(36) @id
+    shareId Varchar(36)
+    scope Varchar(16)
+    resourceType Varchar(24)?
+    institutionId Varchar(36)?
+    entityType Varchar(24)?
+    entityId Varchar(36)?
+    tag Varchar(50)?
+    permission Varchar(8) @default("VIEW")
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     share DataShare @relation(fields: [shareId], references: [id], onDelete: Cascade, index: false)
@@ -408,14 +408,14 @@ namespace public {
   }
 
   model DetachedRewardCredit {
-    assetCode VarChar(12)
-    id VarChar(36) @id
-    financialAccountId VarChar(36)
+    assetCode Varchar(12)
+    id Varchar(36) @id
+    financialAccountId Varchar(36)
     amount Numeric(38,18)
     date Date
     yieldReferenceRate Numeric(7, 4)?
     yieldReferencePercentage Numeric(7, 4)?
-    yieldPeriod VarChar(8)?
+    yieldPeriod Varchar(8)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     account FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Cascade, index: false)
@@ -424,11 +424,11 @@ namespace public {
   }
 
   model DetachedFinancialRecord {
-    id VarChar(36) @id
-    userId VarChar(36)
-    entityType VarChar(40)
-    entityId VarChar(36)
-    kind VarChar(32)
+    id Varchar(36) @id
+    userId Varchar(36)
+    entityType Varchar(40)
+    entityId Varchar(36)
+    kind Varchar(32)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
@@ -438,9 +438,9 @@ namespace public {
   }
 
   model PushDevice {
-    id VarChar(36) @id
-    userId VarChar(36)
-    platform VarChar(12)
+    id Varchar(36) @id
+    userId Varchar(36)
+    platform Varchar(12)
     address String @unique
     credentials Json
     enabled Boolean @default(true)
@@ -452,18 +452,18 @@ namespace public {
   }
 
   model NotificationDelivery {
-    id VarChar(36) @id
-    userId VarChar(36)
-    transferId VarChar(36)
-    event VarChar(16)
-    channel VarChar(12)
-    deviceId VarChar(36)?
+    id Varchar(36) @id
+    userId Varchar(36)
+    transferId Varchar(36)
+    event Varchar(16)
+    channel Varchar(12)
+    deviceId Varchar(36)?
     destinationKey String
-    status VarChar(16) @default("PENDING")
+    status Varchar(16) @default("PENDING")
     attempts Int @default(0)
     nextAttemptAt TimestampJsDate(3) @default(now())
     lockedUntil TimestampJsDate(3)?
-    lastError VarChar(500)?
+    lastError Varchar(500)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, index: false)
@@ -492,25 +492,25 @@ namespace public {
     reviewedCryptoNetworkProposals CryptoNetworkProposal[] @relation("NetworkProposalReviewer")
     cryptoNetworkReviewAudits CryptoNetworkReviewAudit[]
     appNotifications AppNotification[]
-    role VarChar(10) @default("USER")
-    preferredCurrency VarChar(3)?
-    preferredCountry VarChar(2)?
-    preferredTimeZone VarChar(100)?
-    invoicePaymentTiming VarChar(12) @default("DUE_DATE")
-    timeFormat VarChar(3) @default("12h")
+    role Varchar(10) @default("USER")
+    preferredCurrency Varchar(3)?
+    preferredCountry Varchar(2)?
+    preferredTimeZone Varchar(100)?
+    invoicePaymentTiming Varchar(12) @default("DUE_DATE")
+    timeFormat Varchar(3) @default("12h")
 
     bankSyncConfig BankSyncConfig?
     bankSyncConnections BankSyncConnection[]
     bankSyncRuns BankSyncRun[]
     bankSyncRecords BankSyncRecord[]
     creditRefundReviews CreditRefundReview[]
-    id                VarChar(36)        @id(map: "User_pkey") @default(sql`cuid2()`)
-    email             VarChar(320)
-    name              VarChar(100)
+    id                Varchar(36)        @id(map: "User_pkey") @default(sql`cuid2()`)
+    email             Varchar(320)
+    name              Varchar(100)
     createdAt         TimestampJsDate(3)       @default(now())
     updatedAt         TimestampJsDate(3)       @default(now())
     emailVerified     Boolean            @default(false)
-    image             VarChar(2048)?
+    image             Varchar(2048)?
     monthlyBudgets    MonthlyBudget[]
     tagAssignments    TagAssignment[]
     stores            Store[]
@@ -548,20 +548,20 @@ namespace public {
     profiles FinancialInstitutionProfile[]
     userLinks UserFinancialInstitution[]
     proposals FinancialInstitutionProposal[]
-    status VarChar(24) @default("LEGACY_PRIVATE")
+    status Varchar(24) @default("LEGACY_PRIVATE")
     version Int @default(1)
-    operatingCountryCodes VarChar(2)[] @default([])
-    aliases VarChar(100)[] @default([])
-    accountTypes VarChar(16)[] @default([])
+    operatingCountryCodes Varchar(2)[] @default([])
+    aliases Varchar(100)[] @default([])
+    accountTypes Varchar(16)[] @default([])
     accountCurrenciesByCountry Json @default(sql`'{}'::json`)
     creditStatementClosingInclusive Boolean @default(false)
     creditInstallmentRemainderOnFirst Boolean @default(false)
-    currency VarChar(3)?
+    currency Varchar(3)?
 
-    id             VarChar(36)        @id(map: "FinancialInstitution_pkey") @default(sql`cuid2()`)
-    userId         VarChar(36)?
-    name           VarChar(100)
-    normalizedName VarChar(100)
+    id             Varchar(36)        @id(map: "FinancialInstitution_pkey") @default(sql`cuid2()`)
+    userId         Varchar(36)?
+    name           Varchar(100)
+    normalizedName Varchar(100)
     createdAt      TimestampJsDate(3)       @default(now())
     updatedAt      TimestampJsDate(3)       @default(now())
     financialAccounts FinancialAccount[]
@@ -577,18 +577,18 @@ namespace public {
   model FinancialInstitutionYieldPolicy {
     profile FinancialInstitutionProfile? @relation(fields: [profileId], references: [id], onDelete: Cascade, index: false)
     @@index([profileId, countryCode, currency, effectiveDate], map: "InstitutionPolicy_scope_date_idx")
-    profileId VarChar(36)?
-    countryCode VarChar(2)?
+    profileId Varchar(36)?
+    countryCode Varchar(2)?
     effectiveUntil Date?
-    status VarChar(16) @default("APPROVED")
-    currency VarChar(3)?
-    accountType VarChar(16)?
+    status Varchar(16) @default("APPROVED")
+    currency Varchar(3)?
+    accountType Varchar(16)?
 
-    id                     VarChar(36)                              @id(map: "FinancialInstitutionYieldPolicy_pkey") @default(sql`cuid2()`)
-    financialInstitutionId VarChar(36)
+    id                     Varchar(36)                              @id(map: "FinancialInstitutionYieldPolicy_pkey") @default(sql`cuid2()`)
+    financialInstitutionId Varchar(36)
     effectiveDate          Date
     yieldPeriod            pg.enum(FinancialAccountYieldPeriod)?
-    yieldTaxIds            VarChar(36)[] @default([])
+    yieldTaxIds            Varchar(36)[] @default([])
     yieldTaxMode           pg.enum(FinancialAccountYieldTaxMode) @default("DAILY")
     yieldTaxModes Json?
     yieldTaxRate           Numeric(5, 2)?
@@ -602,8 +602,8 @@ namespace public {
   }
 
   model FinancialInstitutionYieldRule {
-    id                       VarChar(36)                       @id(map: "FinancialInstitutionYieldRule_pkey") @default(sql`cuid2()`)
-    financialYieldPolicyId   VarChar(36)
+    id                       Varchar(36)                       @id(map: "FinancialInstitutionYieldRule_pkey") @default(sql`cuid2()`)
+    financialYieldPolicyId   Varchar(36)
     position                 SmallInt
     upToBalance              Numeric(20, 6)?
     yieldReferenceType       pg.enum(ReferenceRateType)?
@@ -618,18 +618,18 @@ namespace public {
   }
 
   model AuthAccount {
-    id                    VarChar(36)   @id(map: "account_pkey") @default(sql`cuid2()`)
-    issuer                VarChar(320)
-    accountId             VarChar(320)
-    providerId            VarChar(100)
-    userId                VarChar(36)
+    id                    Varchar(36)   @id(map: "account_pkey") @default(sql`cuid2()`)
+    issuer                Varchar(320)
+    accountId             Varchar(320)
+    providerId            Varchar(100)
+    userId                Varchar(36)
     accessToken           String?
     refreshToken          String?
     idToken               String?
     accessTokenExpiresAt  TimestampJsDate(3)?
     refreshTokenExpiresAt TimestampJsDate(3)?
     scope                 String?
-    password              VarChar(255)?
+    password              Varchar(255)?
     createdAt             TimestampJsDate(3)  @default(now())
     updatedAt             TimestampJsDate(3)  @default(now())
     user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade, map: "account_userId_fkey")
@@ -641,16 +641,16 @@ namespace public {
   }
 
   model MonthlyBudget {
-    id VarChar(36) @id(map: "MonthlyBudget_pkey") @default(sql`cuid2()`)
-    userId VarChar(36)
-    name VarChar(100)
-    source VarChar(16)
-    tag VarChar(50)?
-    parentBudgetId VarChar(36)?
+    id Varchar(36) @id(map: "MonthlyBudget_pkey") @default(sql`cuid2()`)
+    userId Varchar(36)
+    name Varchar(100)
+    source Varchar(16)
+    tag Varchar(50)?
+    parentBudgetId Varchar(36)?
     amount Numeric(20, 6)
-    currency VarChar(3)
-    startMonth VarChar(7)
-    endMonth VarChar(7)?
+    currency Varchar(3)
+    startMonth Varchar(7)
+    endMonth Varchar(7)?
     deletedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -664,10 +664,10 @@ namespace public {
   }
 
   model Store {
-    id             VarChar(36)  @id(map: "Store_pkey") @default(sql`cuid2()`)
-    userId         VarChar(36)
-    name           VarChar(200)
-    normalizedName VarChar(200)
+    id             Varchar(36)  @id(map: "Store_pkey") @default(sql`cuid2()`)
+    userId         Varchar(36)
+    name           Varchar(200)
+    normalizedName Varchar(200)
     createdAt      TimestampJsDate(3) @default(now())
     updatedAt      TimestampJsDate(3) @default(now())
     user           User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Store_userId_fkey", index: false)
@@ -677,11 +677,11 @@ namespace public {
   }
 
   model TagAssignment {
-    id         VarChar(36)  @id(map: "TagAssignment_pkey") @default(sql`cuid2()`)
-    userId     VarChar(36)
-    tag        VarChar(50)
-    entityType VarChar(50)
-    entityId   VarChar(36)
+    id         Varchar(36)  @id(map: "TagAssignment_pkey") @default(sql`cuid2()`)
+    userId     Varchar(36)
+    tag        Varchar(50)
+    entityType Varchar(50)
+    entityId   Varchar(36)
     createdAt  TimestampJsDate(3) @default(now())
     updatedAt  TimestampJsDate(3) @default(now())
     user       User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "TagAssignment_userId_fkey", index: false)
@@ -693,11 +693,11 @@ namespace public {
   }
 
   model Asset {
-    code VarChar(12) @id
-    kind VarChar(6)
-    name VarChar(100)
+    code Varchar(12) @id
+    kind Varchar(6)
+    name Varchar(100)
     decimals SmallInt
-    quoteProvider VarChar(40)?
+    quoteProvider Varchar(40)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     holdings FinancialAccountAsset[]
@@ -707,13 +707,13 @@ namespace public {
   }
 
   model AssetQuoteSnapshot {
-    id VarChar(36) @id @default(sql`cuid2()`)
-    assetCode VarChar(12)
-    quoteCurrency VarChar(12)
+    id Varchar(36) @id @default(sql`cuid2()`)
+    assetCode Varchar(12)
+    quoteCurrency Varchar(12)
     date Date
     price Numeric(38,18)
     sourceTime TimestampJsDate(3)
-    provider VarChar(80)
+    provider Varchar(80)
     createdAt TimestampJsDate(3) @default(now())
     asset Asset @relation(fields: [assetCode], references: [code], onDelete: Cascade, index: false)
     @@index([assetCode, quoteCurrency, date, provider], map: "AssetQuoteSnapshot_identity_key", unique: true)
@@ -722,8 +722,8 @@ namespace public {
   }
 
   model FinancialAccountAsset {
-    financialAccountId VarChar(36)
-    assetCode VarChar(12)
+    financialAccountId Varchar(36)
+    assetCode Varchar(12)
     balance Numeric(38,18) @default(sql`0`)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -735,9 +735,9 @@ namespace public {
   }
 
   model CryptoAccountHolding {
-    financialAccountId VarChar(36)
-    assetCode VarChar(12)
-    networkId VarChar(36)
+    financialAccountId Varchar(36)
+    assetCode Varchar(12)
+    networkId Varchar(36)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     financialAccount FinancialAccount @relation(fields: [financialAccountId], references: [id], onDelete: Cascade, map: "CryptoAccountHolding_account_fkey", index: false)
@@ -757,23 +757,23 @@ namespace public {
     detachedRewardCredits DetachedRewardCredit[]
     historicalYieldSettings Json?
     legacyYieldCalendar Json?
-    legacyInstitutionId VarChar(36)?
-    countryCode VarChar(2)?
-    yieldCurrency VarChar(3)?
-    id                      VarChar(36)                   @id(map: "Account_pkey") @default(sql`cuid2()`)
-    userId                  VarChar(36)
-    name                    VarChar(70)?
+    legacyInstitutionId Varchar(36)?
+    countryCode Varchar(2)?
+    yieldCurrency Varchar(3)?
+    id                      Varchar(36)                   @id(map: "Account_pkey") @default(sql`cuid2()`)
+    userId                  Varchar(36)
+    name                    Varchar(70)?
     type                    pg.enum(FinancialAccountType) @default("CHECKING")
     isHidden                Boolean                      @default(false)
     isPrimary               Boolean                      @default(false)
     isDefaultForStatements  Boolean                      @default(false)
     isDefaultCard           Boolean                      @default(false)
-    institutionId           VarChar(36)?
-    institutionAlias        VarChar(100)?
+    institutionId           Varchar(36)?
+    institutionAlias        Varchar(100)?
     yieldReferenceType       pg.enum(ReferenceRateType)?
     yieldReferencePercentage Numeric(7, 4)?
     yieldFixedRate           Numeric(7, 4)?
-    yieldTaxIds            VarChar(36)[] @default([])
+    yieldTaxIds            Varchar(36)[] @default([])
     yieldTaxMode           pg.enum(FinancialAccountYieldTaxMode) @default("DAILY")
     yieldTaxModes Json?
     yieldTaxRate             Numeric(5, 2)?
@@ -812,36 +812,36 @@ namespace public {
     coverage YieldCalendarCoverage[]
     overrides YieldCalendarOverride[]
     associations CurrencyCountryAssociation[]
-    code VarChar(2) @id
+    code Varchar(2) @id
     currencies YieldCalendarCurrency[]
     holidays YieldCalendarHoliday[]
     @@map("YieldCalendarCountry")
   }
   model YieldCalendarCurrency {
-    source VarChar(32) @default("ADMIN")
-    sourceVersion VarChar(64)?
+    source Varchar(32) @default("ADMIN")
+    sourceVersion Varchar(64)?
     effectiveFrom Date?
     effectiveUntil Date?
-    countryCode VarChar(2)
-    currency VarChar(3)
+    countryCode Varchar(2)
+    currency Varchar(3)
     country YieldCalendarCountry @relation(fields: [countryCode], references: [code], onDelete: Cascade, onUpdate: Cascade, index: false)
     @@id([countryCode, currency])
     @@index([currency])
     @@map("YieldCalendarCurrency")
   }
   model YieldCalendarHoliday {
-    id VarChar(36) @id @default(sql`cuid2()`)
-    countryCode VarChar(2)
+    id Varchar(36) @id @default(sql`cuid2()`)
+    countryCode Varchar(2)
     date Date
-    name VarChar(100)
+    name Varchar(100)
     country YieldCalendarCountry @relation(fields: [countryCode], references: [code], onDelete: Cascade, onUpdate: Cascade, index: false)
     @@index([countryCode, date], unique: true)
     @@map("YieldCalendarHoliday")
   }
 
   model FinancialAccountYieldHoliday {
-    id        VarChar(36)  @id(map: "FinancialAccountYieldHoliday_pkey") @default(sql`cuid2()`)
-    userId    VarChar(36)
+    id        Varchar(36)  @id(map: "FinancialAccountYieldHoliday_pkey") @default(sql`cuid2()`)
+    userId    Varchar(36)
     date      Date
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -852,13 +852,13 @@ namespace public {
   }
 
   model BalanceAdjustment {
-    assetCode VarChar(12)
-    networkId VarChar(36)?
+    assetCode Varchar(12)
+    networkId Varchar(36)?
     network CryptoNetwork? @relation(fields: [networkId], references: [id], onDelete: Restrict, map: "BalanceAdjustment_network_fkey", index: false)
 
-    id                 VarChar(36) @id(map: "BalanceAdjustment_pkey") @default(sql`cuid2()`)
-    userId             VarChar(36)
-    financialAccountId VarChar(36)
+    id                 Varchar(36) @id(map: "BalanceAdjustment_pkey") @default(sql`cuid2()`)
+    userId             Varchar(36)
+    financialAccountId Varchar(36)
     date               Date
     balance            Numeric(38, 18)
     createdAt          TimestampJsDate(3) @default(now())
@@ -872,14 +872,14 @@ namespace public {
   }
 
   model FinancialAccountYieldRateHistory {
-    currency VarChar(3)
-    id                 VarChar(36)                         @id(map: "FinancialAccountYieldRateHistory_pkey") @default(sql`cuid2()`)
-    financialAccountId VarChar(36)
+    currency Varchar(3)
+    id                 Varchar(36)                         @id(map: "FinancialAccountYieldRateHistory_pkey") @default(sql`cuid2()`)
+    financialAccountId Varchar(36)
     effectiveDate      Date
     yieldReferenceType       pg.enum(ReferenceRateType)?
     yieldReferencePercentage Numeric(7, 4)?
     yieldFixedRate           Numeric(7, 4)?
-    yieldTaxIds            VarChar(36)[] @default([])
+    yieldTaxIds            Varchar(36)[] @default([])
     yieldTaxMode           pg.enum(FinancialAccountYieldTaxMode) @default("DAILY")
     yieldTaxModes Json?
     yieldTaxRate             Numeric(5, 2)?
@@ -893,15 +893,15 @@ namespace public {
   }
 
   model FinancialAccountYield {
-    assetCode VarChar(12)
+    assetCode Varchar(12)
 
-    id                 VarChar(36)                       @id(map: "FinancialAccountYield_pkey") @default(sql`cuid2()`)
-    financialAccountId VarChar(36)
+    id                 Varchar(36)                       @id(map: "FinancialAccountYield_pkey") @default(sql`cuid2()`)
+    financialAccountId Varchar(36)
     date               Date
     time               Time(precision: 3)?
     amount             Numeric(38, 18)?
     isHidden           Boolean                           @default(false)
-    externalId         VarChar(200)?
+    externalId         Varchar(200)?
     kind               pg.enum(FinancialAccountYieldKind)
     origin             pg.enum(FinancialAccountYieldOrigin) @default("USER")
     isExcluded         Boolean                           @default(false)
@@ -915,9 +915,9 @@ namespace public {
   }
 
   model FinancialHistoryCollection {
-    id VarChar(36) @id @default(sql`cuid2()`)
-    deduplicationKey VarChar(200) @unique
-    kind VarChar(20)
+    id Varchar(36) @id @default(sql`cuid2()`)
+    deduplicationKey Varchar(200) @unique
+    kind Varchar(20)
     startDate Date
     endDate Date
     series Json
@@ -928,19 +928,19 @@ namespace public {
   }
 
   model FinancialHistoryUnit {
-    id VarChar(36) @id @default(sql`cuid2()`)
-    deduplicationKey VarChar(200) @unique
-    kind VarChar(20)
-    series VarChar(10)
+    id Varchar(36) @id @default(sql`cuid2()`)
+    deduplicationKey Varchar(200) @unique
+    kind Varchar(20)
+    series Varchar(10)
     startDate Date
     endDate Date
-    state VarChar(32) @default("PENDING")
+    state Varchar(32) @default("PENDING")
     attempts Int @default(0)
     generation Int @default(0)
     nextAttemptAt TimestamptzJsDate(3)?
-    leaseToken VarChar(36)?
+    leaseToken Varchar(36)?
     lockedUntil TimestamptzJsDate(3)?
-    lastError VarChar(1000)?
+    lastError Varchar(1000)?
     completedAt TimestamptzJsDate(3)?
     createdAt TimestamptzJsDate(3) @default(now())
     updatedAt TimestamptzJsDate(3) @default(now())
@@ -951,8 +951,8 @@ namespace public {
   }
 
   model FinancialHistoryCollectionUnit {
-    collectionId VarChar(36)
-    unitId VarChar(36)
+    collectionId Varchar(36)
+    unitId Varchar(36)
     collection FinancialHistoryCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     unit FinancialHistoryUnit @relation(fields: [unitId], references: [id], onDelete: Cascade, onUpdate: Cascade)
     @@id([collectionId, unitId])
@@ -961,9 +961,9 @@ namespace public {
   }
 
   model FinancialProviderSlot {
-    provider VarChar(40)
+    provider Varchar(40)
     slot Int
-    leaseToken VarChar(36)?
+    leaseToken Varchar(36)?
     lockedUntil TimestamptzJsDate(3)?
     @@id([provider, slot])
     @@map("FinancialProviderSlot")
@@ -971,7 +971,7 @@ namespace public {
 
   model CurrencyRateSnapshot {
     date Date
-    baseCurrency VarChar(3)
+    baseCurrency Varchar(3)
     rates Json
     fetchedAt TimestamptzJsDate(3) @default(now())
 
@@ -980,7 +980,7 @@ namespace public {
   }
 
   model ReferenceRate {
-    id        VarChar(36)                  @id(map: "ReferenceRate_pkey") @default(sql`cuid2()`)
+    id        Varchar(36)                  @id(map: "ReferenceRate_pkey") @default(sql`cuid2()`)
     type      pg.enum(ReferenceRateType)
     date      Date
     value     Numeric(12, 8)
@@ -992,14 +992,14 @@ namespace public {
   }
 
   model OutboxEvent {
-    id            VarChar(36)  @id(map: "OutboxEvent_pkey")
-    eventType     VarChar(120)
-    aggregateType VarChar(80)
-    aggregateId   VarChar(36)
-    userIds       VarChar(36)[]
+    id            Varchar(36)  @id(map: "OutboxEvent_pkey")
+    eventType     Varchar(120)
+    aggregateType Varchar(80)
+    aggregateId   Varchar(36)
+    userIds       Varchar(36)[]
     occurredAt    TimestampJsDate(3)
     schemaVersion Int          @default(1)
-    correlationId VarChar(36)
+    correlationId Varchar(36)
     payload       Json         @default(json`"{}"`)
     telemetryContext Jsonb?
     attempts      Int          @default(0)
@@ -1013,10 +1013,10 @@ namespace public {
     @@map("OutboxEvent")
   }
   model ConsumerReceipt {
-    leaseToken VarChar(36)?
+    leaseToken Varchar(36)?
 
-    consumer    VarChar(120)
-    eventId     VarChar(36)
+    consumer    Varchar(120)
+    eventId     Varchar(36)
     attempts    Int          @default(0)
     lockedUntil TimestampJsDate(3)?
     completedAt TimestampJsDate(3)?
@@ -1029,21 +1029,21 @@ namespace public {
   }
   model CreditCard {
     calendarHistory Json?
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
     refundReviews CreditRefundReview[]
-    id                   VarChar(36)           @id(map: "CreditCard_pkey") @default(sql`cuid2()`)
-    financialAccountId   VarChar(36)
+    id                   Varchar(36)           @id(map: "CreditCard_pkey") @default(sql`cuid2()`)
+    financialAccountId   Varchar(36)
     creditLimit          Numeric(20, 6)
     securityDeposit      Numeric(20, 6)?
     excludeFromTotals    Boolean               @default(false)
-    paymentAccountId     VarChar(36)?
+    paymentAccountId     Varchar(36)?
     paymentSuggestionsEnabled Boolean           @default(true)
     ignoreStatementsBefore Date?
     statementDay         SmallInt
     dueDay               SmallInt
     workingDueDate       Boolean               @default(false)
     cashbackRate         Numeric(5, 2)?
-    cashbackAccountId    VarChar(36)?
+    cashbackAccountId    Varchar(36)?
     cashbackYieldReferenceRate       Numeric(7, 4)?
     cashbackYieldReferencePercentage Numeric(7, 4)?
     cashbackYieldPeriod              pg.enum(CashbackYieldPeriod)?
@@ -1070,11 +1070,11 @@ namespace public {
   }
 
   model RewardsAccount {
-    assetCode VarChar(12)
-    conversionCurrency VarChar(3) @default("BRL")
+    assetCode Varchar(12)
+    conversionCurrency Varchar(3) @default("BRL")
 
-    id                    VarChar(36)                   @id(map: "RewardsAccount_pkey") @default(sql`cuid2()`)
-    financialAccountId    VarChar(36)                   @unique(map: "RewardsAccount_financialAccountId_key")
+    id                    Varchar(36)                   @id(map: "RewardsAccount_pkey") @default(sql`cuid2()`)
+    financialAccountId    Varchar(36)                   @unique(map: "RewardsAccount_financialAccountId_key")
     kind                  pg.enum(RewardsAccountKind)
     initialBalance        Numeric(38, 18)
     conversionPoints      Numeric(18, 4)?
@@ -1087,9 +1087,9 @@ namespace public {
   }
 
   model CreditCardHistory {
-    id           VarChar(36)  @id(map: "CreditCardHistory_pkey") @default(sql`cuid2()`)
-    creditCardId VarChar(36)
-    field        VarChar(50)
+    id           Varchar(36)  @id(map: "CreditCardHistory_pkey") @default(sql`cuid2()`)
+    creditCardId Varchar(36)
+    field        Varchar(50)
     oldValue     String?
     newValue     String?
     changedAt    TimestampJsDate(3) @default(now())
@@ -1099,10 +1099,10 @@ namespace public {
   }
 
   model CreditCardStatement {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id              VarChar(36)      @id(map: "CreditCardStatement_pkey") @default(sql`cuid2()`)
-    creditCardId    VarChar(36)
+    id              Varchar(36)      @id(map: "CreditCardStatement_pkey") @default(sql`cuid2()`)
+    creditCardId    Varchar(36)
     statementDate   Date
     dueDate         Date
     totalAmount     Numeric(20, 6)   @default(sql`0`)
@@ -1124,10 +1124,10 @@ namespace public {
 
   // Canonical purchases and their independent invoice occurrences.
   model CreditBookTombstone {
-    id VarChar(36) @id(map: "CreditBookTombstone_pkey")
-    userId VarChar(36)
-    creditCardId VarChar(36)
-    entryKind VarChar(16)
+    id Varchar(36) @id(map: "CreditBookTombstone_pkey")
+    userId Varchar(36)
+    creditCardId Varchar(36)
+    entryKind Varchar(16)
     deletedAt TimestampJsDate(3) @default(now())
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "CreditBookTombstone_userId_fkey", index: false)
     creditCard CreditCard @relation(fields: [creditCardId], references: [id], onDelete: Cascade, map: "CreditBookTombstone_creditCardId_fkey", index: false)
@@ -1137,32 +1137,32 @@ namespace public {
   }
 
   model CreditPurchaseRecord {
-    cashbackCurrency VarChar(12)?
-    bookingCurrency VarChar(3) @default("BRL")
+    cashbackCurrency Varchar(12)?
+    bookingCurrency Varchar(3) @default("BRL")
 
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
     originalAmount Numeric(20, 6)?
     exchangeRate Numeric(24, 12)?
     fees Json @default(sql`'[]'::json`)
-    id                   VarChar(36) @id(map: "CreditPurchaseRecord_pkey")
-    userId               VarChar(36)
-    creditCardId         VarChar(36)
-    description          VarChar(500)
-    storeName            VarChar(200)?
+    id                   Varchar(36) @id(map: "CreditPurchaseRecord_pkey")
+    userId               Varchar(36)
+    creditCardId         Varchar(36)
+    description          Varchar(500)
+    storeName            Varchar(200)?
     purchaseDate         Date
     time                 Time(precision: 3)?
     totalAmount          Numeric(20, 6)
-    feeDescription       VarChar(100)?
+    feeDescription       Varchar(100)?
     feeAmount            Numeric(20, 6)?
     refinancingFeeAmount Numeric(20, 6)?
-    cashbackAccountId    VarChar(36)?
+    cashbackAccountId    Varchar(36)?
     cashbackAmount       Numeric(38, 18)?
     cashbackYieldReferenceRate       Numeric(7, 4)?
     cashbackYieldReferencePercentage Numeric(7, 4)?
     cashbackYieldPeriod              pg.enum(CashbackYieldPeriod)?
-    recurrenceId       VarChar(36)?
+    recurrenceId       Varchar(36)?
     recurrenceOccurrenceDate Date?
-    externalId           VarChar(200)?
+    externalId           Varchar(200)?
     createdAt            TimestampJsDate(3) @default(now())
     updatedAt            TimestampJsDate(3) @default(now())
     user                 User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CreditPurchaseRecord_userId_fkey", index: false)
@@ -1185,8 +1185,8 @@ namespace public {
   }
 
   model CreditPurchaseImportIdentity {
-    externalId VarChar(200) @id(map: "CreditPurchaseImportIdentity_pkey")
-    purchaseId VarChar(36)
+    externalId Varchar(200) @id(map: "CreditPurchaseImportIdentity_pkey")
+    purchaseId Varchar(36)
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
     purchase CreditPurchaseRecord @relation(fields: [purchaseId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CreditPurchaseImportIdentity_purchaseId_fkey", index: false)
@@ -1196,9 +1196,9 @@ namespace public {
   }
 
   model CreditInstallmentPlan {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    purchaseId       VarChar(36)
+    purchaseId       Varchar(36)
     number           SmallInt
     amount           Numeric(20, 6)
     hasImportedAmount Boolean @default(false)
@@ -1213,16 +1213,16 @@ namespace public {
   }
 
   model CreditInstallmentRecord {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                    VarChar(36) @id(map: "CreditInstallmentRecord_pkey")
-    purchaseId            VarChar(36)
-    statementId           VarChar(36)
+    id                    Varchar(36) @id(map: "CreditInstallmentRecord_pkey")
+    purchaseId            Varchar(36)
+    statementId           Varchar(36)
     number                SmallInt
     amount                Numeric(20, 6)
     occurrenceDate        Date
     hasImportedAmount     Boolean @default(false)
-    settledByPurchaseId   VarChar(36)?
+    settledByPurchaseId   Varchar(36)?
     isSettled             Boolean @default(false)
     settledByPurchase     CreditPurchaseRecord? @relation("SettledInstallments", fields: [settledByPurchaseId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "CreditInstallmentRecord_settledByPurchaseId_fkey", index: false)
     entryReference        CreditEntryReference? @relation("EntryInstallment")
@@ -1238,16 +1238,16 @@ namespace public {
   }
 
   model CreditRefundRecord {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                   VarChar(36) @id(map: "CreditRefundRecord_pkey")
-    purchaseId           VarChar(36)
-    statementId          VarChar(36)
+    id                   Varchar(36) @id(map: "CreditRefundRecord_pkey")
+    purchaseId           Varchar(36)
+    statementId          Varchar(36)
     creditDate           Date
     amount               Numeric(20, 6)
     policy               pg.enum(CreditRefundPolicy)
     time                 Time(precision: 3)?
-    externalId           VarChar(200)? @unique(map: "CreditRefundRecord_externalId_key")
+    externalId           Varchar(200)? @unique(map: "CreditRefundRecord_externalId_key")
     entryReference       CreditEntryReference? @relation("EntryRefund")
     cancellationEligible Boolean @default(false)
     canceledInstallmentNumbers Json?
@@ -1264,16 +1264,16 @@ namespace public {
   }
 
   model CreditStatementCharge {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id          VarChar(36) @id(map: "CreditStatementCharge_pkey")
-    statementId VarChar(36)
-    description VarChar(500)
+    id          Varchar(36) @id(map: "CreditStatementCharge_pkey")
+    statementId Varchar(36)
+    description Varchar(500)
     amount      Numeric(20, 6)
     chargeDate  Date
     time        Time(precision: 3)?
-    externalId  VarChar(200)? @unique(map: "CreditStatementCharge_externalId_key")
-    settledByPurchaseId VarChar(36)?
+    externalId  Varchar(200)? @unique(map: "CreditStatementCharge_externalId_key")
+    settledByPurchaseId Varchar(36)?
     settledByPurchase CreditPurchaseRecord? @relation("SettledCharges", fields: [settledByPurchaseId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "CreditStatementCharge_settledByPurchaseId_fkey", index: false)
     entryReference CreditEntryReference? @relation("EntryCharge")
     isSettled   Boolean @default(false)
@@ -1289,9 +1289,9 @@ namespace public {
   // Migration provenance and unresolved imported credits. Never used as purchase metadata.
   // Legacy reference IDs resolve through this record until the contract cutover remaps their FKs.
   model CreditRefundReview {
-    id VarChar(36) @id(map: "CreditRefundReview_pkey")
-    userId VarChar(36)
-    creditCardId VarChar(36)
+    id Varchar(36) @id(map: "CreditRefundReview_pkey")
+    userId Varchar(36)
+    creditCardId Varchar(36)
     original Json
     approvedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
@@ -1305,11 +1305,11 @@ namespace public {
 
   model CreditEntryReference {
     refundReview CreditRefundReview?
-    id             VarChar(36) @id(map: "CreditEntryReference_pkey")
-    purchaseId     VarChar(36)?
-    installmentId  VarChar(36)? @unique(map: "CreditEntryReference_installmentId_key")
-    refundId       VarChar(36)? @unique(map: "CreditEntryReference_refundId_key")
-    chargeId       VarChar(36)? @unique(map: "CreditEntryReference_chargeId_key")
+    id             Varchar(36) @id(map: "CreditEntryReference_pkey")
+    purchaseId     Varchar(36)?
+    installmentId  Varchar(36)? @unique(map: "CreditEntryReference_installmentId_key")
+    refundId       Varchar(36)? @unique(map: "CreditEntryReference_refundId_key")
+    chargeId       Varchar(36)? @unique(map: "CreditEntryReference_chargeId_key")
     requiresRefundReview Boolean @default(false)
     purchase       CreditPurchaseRecord? @relation(fields: [purchaseId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CreditEntryReference_purchaseId_fkey", index: false)
     installment    CreditInstallmentRecord? @relation("EntryInstallment", fields: [installmentId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "CreditEntryReference_installmentId_fkey", index: false)
@@ -1325,9 +1325,9 @@ namespace public {
   }
 
   model CreditPurchaseHistory {
-    id               VarChar(36)    @id(map: "CreditPurchaseHistory_pkey") @default(sql`cuid2()`)
-    creditPurchaseId VarChar(36)
-    field            VarChar(50)
+    id               Varchar(36)    @id(map: "CreditPurchaseHistory_pkey") @default(sql`cuid2()`)
+    creditPurchaseId Varchar(36)
+    field            Varchar(50)
     oldValue         String?
     newValue         String?
     changedAt        TimestampJsDate(3)   @default(now())
@@ -1337,11 +1337,11 @@ namespace public {
   }
 
   model DebtPerson {
-    id             VarChar(36)  @id(map: "DebtPerson_pkey") @default(sql`cuid2()`)
-    userId         VarChar(36)
-    name           VarChar(100)
-    normalizedName VarChar(100)
-    connectionId   VarChar(36)?
+    id             Varchar(36)  @id(map: "DebtPerson_pkey") @default(sql`cuid2()`)
+    userId         Varchar(36)
+    name           Varchar(100)
+    normalizedName Varchar(100)
+    connectionId   Varchar(36)?
     hiddenAt       TimestampJsDate(3)?
     createdAt      TimestampJsDate(3) @default(now())
     updatedAt      TimestampJsDate(3) @default(now())
@@ -1359,9 +1359,9 @@ namespace public {
   }
 
   model DebtConnection {
-    id          VarChar(36)                    @id(map: "DebtConnection_pkey") @default(sql`cuid2()`)
-    requesterId VarChar(36)
-    recipientId VarChar(36)
+    id          Varchar(36)                    @id(map: "DebtConnection_pkey") @default(sql`cuid2()`)
+    requesterId Varchar(36)
+    recipientId Varchar(36)
     status      pg.enum(DebtConnectionStatus) @default("PENDING")
     respondedAt TimestampJsDate(3)?
     createdAt   TimestampJsDate(3)                   @default(now())
@@ -1377,18 +1377,18 @@ namespace public {
   }
 
   model DebtEvent {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id              VarChar(36)             @id(map: "DebtEvent_pkey") @default(sql`cuid2()`)
-    debtPersonId    VarChar(36)?
-    connectionId    VarChar(36)?
-    createdByUserId VarChar(36)
+    id              Varchar(36)             @id(map: "DebtEvent_pkey") @default(sql`cuid2()`)
+    debtPersonId    Varchar(36)?
+    connectionId    Varchar(36)?
+    createdByUserId Varchar(36)
     kind            pg.enum(DebtEventKind)  @default("ORIGIN")
     amount          Numeric(20, 6)
     effect          Numeric(20, 6)
     date            Date?
     dueDate         Date?
-    description     VarChar(1000)?
+    description     Varchar(1000)?
     createdAt       TimestampJsDate(3)            @default(now())
     updatedAt       TimestampJsDate(3)            @default(now())
     deletedAt       TimestampJsDate(3)?
@@ -1407,9 +1407,9 @@ namespace public {
   }
 
   model DebtEventVisibility {
-    id        VarChar(36)  @id(map: "DebtEventVisibility_pkey") @default(sql`cuid2()`)
-    eventId   VarChar(36)
-    userId    VarChar(36)
+    id        Varchar(36)  @id(map: "DebtEventVisibility_pkey") @default(sql`cuid2()`)
+    eventId   Varchar(36)
+    userId    Varchar(36)
     hiddenAt  TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -1422,10 +1422,10 @@ namespace public {
   }
 
   model DebtTransactionLink {
-    id            VarChar(36)  @id(map: "DebtTransactionLink_pkey") @default(sql`cuid2()`)
-    eventId       VarChar(36)
-    transactionId VarChar(36)
-    userId        VarChar(36)
+    id            Varchar(36)  @id(map: "DebtTransactionLink_pkey") @default(sql`cuid2()`)
+    eventId       Varchar(36)
+    transactionId Varchar(36)
+    userId        Varchar(36)
     isCreator     Boolean      @default(false)
     createdAt     TimestampJsDate(3) @default(now())
     updatedAt     TimestampJsDate(3) @default(now())
@@ -1439,10 +1439,10 @@ namespace public {
   }
 
   model DebtPurchaseLink {
-    id               VarChar(36)    @id(map: "DebtPurchaseLink_pkey") @default(sql`cuid2()`)
-    eventId          VarChar(36)
-    creditPurchaseId VarChar(36)
-    userId           VarChar(36)
+    id               Varchar(36)    @id(map: "DebtPurchaseLink_pkey") @default(sql`cuid2()`)
+    eventId          Varchar(36)
+    creditPurchaseId Varchar(36)
+    userId           Varchar(36)
     isCreator        Boolean        @default(false)
     createdAt        TimestampJsDate(3)   @default(now())
     updatedAt        TimestampJsDate(3)   @default(now())
@@ -1456,19 +1456,19 @@ namespace public {
   }
 
   model DebtSplit {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                 VarChar(36)             @id(map: "DebtSplit_pkey") @default(sql`cuid2()`)
-    userId             VarChar(36)
+    id                 Varchar(36)             @id(map: "DebtSplit_pkey") @default(sql`cuid2()`)
+    userId             Varchar(36)
     mode               pg.enum(DebtSplitMode)
     ownerIncluded      Boolean                 @default(false)
     ownerShares        SmallInt?
-    remainderDebtPersonId VarChar(36)?
-    transactionId      VarChar(36)?            @unique(map: "DebtSplit_transactionId_key")
-    transactionImportItemId VarChar(36)?        @unique(map: "DebtSplit_transactionImportItemId_key")
-    creditCardImportItemId VarChar(36)?         @unique(map: "DebtSplit_creditCardImportItemId_key")
-    creditPurchaseId   VarChar(36)?
-    recurrenceId VarChar(36)?            @unique(map: "DebtSplit_recurrenceId_key")
+    remainderDebtPersonId Varchar(36)?
+    transactionId      Varchar(36)?            @unique(map: "DebtSplit_transactionId_key")
+    transactionImportItemId Varchar(36)?        @unique(map: "DebtSplit_transactionImportItemId_key")
+    creditCardImportItemId Varchar(36)?         @unique(map: "DebtSplit_creditCardImportItemId_key")
+    creditPurchaseId   Varchar(36)?
+    recurrenceId Varchar(36)?            @unique(map: "DebtSplit_recurrenceId_key")
     createdAt          TimestampJsDate(3)            @default(now())
     updatedAt          TimestampJsDate(3)            @default(now())
     user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "DebtSplit_userId_fkey", index: false)
@@ -1487,11 +1487,11 @@ namespace public {
   }
 
   model DebtSplitParticipant {
-    id           VarChar(36) @id(map: "DebtSplitParticipant_pkey") @default(sql`cuid2()`)
-    debtSplitId  VarChar(36)
-    debtPersonId VarChar(36)
+    id           Varchar(36) @id(map: "DebtSplitParticipant_pkey") @default(sql`cuid2()`)
+    debtSplitId  Varchar(36)
+    debtPersonId Varchar(36)
     sortOrder    SmallInt
-    description  VarChar(1000)?
+    description  Varchar(1000)?
     shares       SmallInt?
     percentage   Numeric(5, 2)?
     fixedAmount  Numeric(20, 6)?
@@ -1507,23 +1507,23 @@ namespace public {
   }
 
   model Loan {
-    institutionId VarChar(36)?
+    institutionId Varchar(36)?
     institution FinancialInstitution? @relation(fields: [institutionId], references: [id], onDelete: Restrict, index: false)
     contractBook Json?
-    recurrenceId VarChar(36)?
+    recurrenceId Varchar(36)?
     recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_recurrence_fkey", index: false)
-    debtPersonId VarChar(36)?
+    debtPersonId Varchar(36)?
     debtPerson DebtPerson? @relation(fields: [debtPersonId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_debtPersonId_fkey", index: false)
-    debtEventId VarChar(36)? @unique(map: "Loan_debtEventId_key")
+    debtEventId Varchar(36)? @unique(map: "Loan_debtEventId_key")
     debtEvent DebtEvent? @relation(fields: [debtEventId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_debtEventId_fkey", index: false)
     @@index([recurrenceId], map: "Loan_recurrenceId_idx")
     @@index([institutionId], map: "Loan_institutionId_idx")
     @@index([debtPersonId], map: "Loan_debtPersonId_idx")
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                VarChar(36)               @id(map: "Loan_pkey") @default(sql`cuid2()`)
-    userId            VarChar(36)
-    lender            VarChar(100)
+    id                Varchar(36)               @id(map: "Loan_pkey") @default(sql`cuid2()`)
+    userId            Varchar(36)
+    lender            Varchar(100)
     principalAmount   Numeric(20, 6)
     interestRate      Numeric(5, 4)
     totalInstallments SmallInt
@@ -1531,7 +1531,7 @@ namespace public {
     dueDay            SmallInt
     startDate         Date
     firstDueDate      Date
-    description       VarChar(500)?
+    description       Varchar(500)?
     amortization      pg.enum(AmortizationType) @default("PRICE")
     createdAt         TimestampJsDate(3)              @default(now())
     updatedAt         TimestampJsDate(3)              @default(now())
@@ -1544,9 +1544,9 @@ namespace public {
   }
 
   model LoanScenario {
-    id VarChar(36) @id @default(sql`cuid2()`)
-    userId VarChar(36)
-    name VarChar(150)
+    id Varchar(36) @id @default(sql`cuid2()`)
+    userId Varchar(36)
+    name Varchar(150)
     parameters Json
     summary Json
     createdAt TimestampJsDate(3) @default(now())
@@ -1557,9 +1557,9 @@ namespace public {
   }
 
   model LoanHistory {
-    id        VarChar(36)  @id(map: "LoanHistory_pkey") @default(sql`cuid2()`)
-    loanId    VarChar(36)
-    field     VarChar(50)
+    id        Varchar(36)  @id(map: "LoanHistory_pkey") @default(sql`cuid2()`)
+    loanId    Varchar(36)
+    field     Varchar(50)
     oldValue  String?
     newValue  String?
     changedAt TimestampJsDate(3) @default(now())
@@ -1570,16 +1570,16 @@ namespace public {
   }
 
   model LoanPayment {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
     accountAmount Numeric(20, 6)?
-    accountCurrency VarChar(3)?
-    transactionId VarChar(36)?
+    accountCurrency Varchar(3)?
+    transactionId Varchar(36)?
     transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "LoanPayment_transactionId_fkey", index: false)
     @@index([transactionId], map: "LoanPayment_transactionId_idx")
 
-    id                 VarChar(100)           @id(map: "LoanPayment_pkey") @default(sql`cuid2()`)
-    loanId             VarChar(36)
-    financialAccountId VarChar(36)?
+    id                 Varchar(100)           @id(map: "LoanPayment_pkey") @default(sql`cuid2()`)
+    loanId             Varchar(36)
+    financialAccountId Varchar(36)?
     installmentNumber  SmallInt
     principalPaid      Numeric(20, 6)
     interestPaid       Numeric(20, 6)
@@ -1600,10 +1600,10 @@ namespace public {
 
   // Upgrade-only provenance. Destination IDs survive deletion; deliberately no destination FK.
   model ApplicationUpgradeRecurrence {
-    userId VarChar(36)
-    source VarChar(20)
-    legacyId VarChar(36)
-    recurrenceId VarChar(36)
+    userId Varchar(36)
+    source Varchar(20)
+    legacyId Varchar(36)
+    recurrenceId Varchar(36)
     deletedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     updatedAt TimestampJsDate(3) @default(now())
@@ -1613,9 +1613,9 @@ namespace public {
   }
 
   model ApplicationUpgradeArchive {
-    source VarChar(80)
-    recordId VarChar(36)
-    userId VarChar(36)?
+    source Varchar(80)
+    recordId Varchar(36)
+    userId Varchar(36)?
     original Json
     archivedAt TimestampJsDate(3) @default(now())
     @@id([source, recordId], map: "ApplicationUpgradeArchive_pkey")
@@ -1624,24 +1624,24 @@ namespace public {
   }
 
   model Recurrence {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id VarChar(36) @id(map: "Recurrence_pkey") @default(sql`cuid2()`)
-    userId VarChar(36)
-    name VarChar(100)
+    id Varchar(36) @id(map: "Recurrence_pkey") @default(sql`cuid2()`)
+    userId Varchar(36)
+    name Varchar(100)
     amount Numeric(20, 6)
     installments SmallInt @default(1)
-    movement VarChar(20)
-    unit VarChar(5)
+    movement Varchar(20)
+    unit Varchar(5)
     interval Int @default(1)
     dayOfMonth SmallInt?
     dayOfWeek SmallInt?
     startDate Date
     endDate Date?
-    originFinancialAccountId VarChar(36)?
-    destinationFinancialAccountId VarChar(36)?
-    creditCardId VarChar(36)?
-    storeName VarChar(200)?
+    originFinancialAccountId Varchar(36)?
+    destinationFinancialAccountId Varchar(36)?
+    creditCardId Varchar(36)?
+    storeName Varchar(200)?
     isActive Boolean @default(true)
     materializedThrough Date @default(sql`(CURRENT_DATE - 1)`)
     createdAt TimestampJsDate(3) @default(now())
@@ -1661,9 +1661,9 @@ namespace public {
   }
 
   model RecurrenceHistory {
-    id VarChar(36) @id(map: "RecurrenceHistory_pkey") @default(sql`cuid2()`)
-    recurrenceId VarChar(36)
-    field VarChar(50)
+    id Varchar(36) @id(map: "RecurrenceHistory_pkey") @default(sql`cuid2()`)
+    recurrenceId Varchar(36)
+    field Varchar(50)
     oldValue String?
     newValue String?
     changedAt TimestampJsDate(3) @default(now())
@@ -1673,10 +1673,10 @@ namespace public {
   }
 
   model RecurrenceOccurrence {
-    recurrenceId VarChar(36)
+    recurrenceId Varchar(36)
     date Date
-    transactionId VarChar(36)?
-    purchaseId VarChar(36)?
+    transactionId Varchar(36)?
+    purchaseId Varchar(36)?
     deletedAt TimestampJsDate(3)?
     createdAt TimestampJsDate(3) @default(now())
     recurrence Recurrence @relation(fields: [recurrenceId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "RecurrenceOccurrence_recurrence_fkey", index: false)
@@ -1689,14 +1689,14 @@ namespace public {
 
 
   model Session {
-    id        VarChar(36)    @id(map: "session_pkey") @default(sql`cuid2()`)
+    id        Varchar(36)    @id(map: "session_pkey") @default(sql`cuid2()`)
     expiresAt TimestampJsDate(3)
-    token     VarChar(512)
+    token     Varchar(512)
     createdAt TimestampJsDate(3)   @default(now())
     updatedAt TimestampJsDate(3)   @default(now())
-    ipAddress VarChar(64)?
-    userAgent VarChar(1024)?
-    userId    VarChar(36)
+    ipAddress Varchar(64)?
+    userAgent Varchar(1024)?
+    userId    Varchar(36)
     user      User           @relation(fields: [userId], references: [id], onDelete: Cascade, map: "session_userId_fkey")
 
     @@index([token], map: "session_token_key", unique: true)
@@ -1707,38 +1707,38 @@ namespace public {
 
 
   model Transaction {
-    originNetworkId VarChar(36)?
-    destinationNetworkId VarChar(36)?
+    originNetworkId Varchar(36)?
+    destinationNetworkId Varchar(36)?
     originNetwork CryptoNetwork? @relation("TransactionOriginNetwork", fields: [originNetworkId], references: [id], onDelete: Restrict, map: "Transaction_originNetwork_fkey", index: false)
     destinationNetwork CryptoNetwork? @relation("TransactionDestinationNetwork", fields: [destinationNetworkId], references: [id], onDelete: Restrict, map: "Transaction_destinationNetwork_fkey", index: false)
-    bookingCurrency VarChar(12) @default("BRL")
+    bookingCurrency Varchar(12) @default("BRL")
     destinationAmount Numeric(38, 18)?
-    destinationCurrency VarChar(12)?
+    destinationCurrency Varchar(12)?
     paymentAmount Numeric(38, 18)?
-    paymentCurrency VarChar(12)?
-    conversionSource VarChar(20) @default("DAILY")
+    paymentCurrency Varchar(12)?
+    conversionSource Varchar(20) @default("DAILY")
 
-    currency VarChar(12) @default("BRL")
+    currency Varchar(12) @default("BRL")
     originalAmount Numeric(38, 18)?
     exchangeRate Numeric(38, 18)?
     fees Json @default(sql`'[]'::json`)
-    id                            VarChar(36)              @id(map: "Transaction_pkey") @default(sql`cuid2()`)
-    userId                        VarChar(36)
+    id                            Varchar(36)              @id(map: "Transaction_pkey") @default(sql`cuid2()`)
+    userId                        Varchar(36)
     amount                        Numeric(38, 18)
     date                          Date
     time                          Time(precision: 3)?
-    description                   VarChar(1000)?
-    storeName                     VarChar(200)?
+    description                   Varchar(1000)?
+    storeName                     Varchar(200)?
     isHidden                      Boolean                  @default(false)
     type                          pg.enum(TransactionType) @default("EXPENSE")
-    recurrenceId                  VarChar(36)?
+    recurrenceId                  Varchar(36)?
     recurrenceOccurrenceDate      Date?
-    paymentCreditCardId         VarChar(36)?
-    originFinancialAccountId      VarChar(36)?
-    destinationFinancialAccountId VarChar(36)?
-    counterpartFinancialAccountId VarChar(36)?
-    counterpartTransactionId      VarChar(36)?
-    linkedByUserId                VarChar(36)?
+    paymentCreditCardId         Varchar(36)?
+    originFinancialAccountId      Varchar(36)?
+    destinationFinancialAccountId Varchar(36)?
+    counterpartFinancialAccountId Varchar(36)?
+    counterpartTransactionId      Varchar(36)?
+    linkedByUserId                Varchar(36)?
     createdAt                     TimestampJsDate(3)             @default(now())
     updatedAt                     TimestampJsDate(3)             @default(now())
     transactionHistories          TransactionHistory[]
@@ -1765,10 +1765,10 @@ namespace public {
   }
 
   model TransactionExternalReference {
-    id                 VarChar(36)  @id(map: "TransactionExternalReference_pkey") @default(sql`cuid2()`)
-    transactionId      VarChar(36)
-    financialAccountId VarChar(36)
-    externalId         VarChar(200)
+    id                 Varchar(36)  @id(map: "TransactionExternalReference_pkey") @default(sql`cuid2()`)
+    transactionId      Varchar(36)
+    financialAccountId Varchar(36)
+    externalId         Varchar(200)
     createdAt          TimestampJsDate(3) @default(now())
     updatedAt          TimestampJsDate(3) @default(now())
     transaction        Transaction  @relation(fields: [transactionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "TransactionExternalReference_transactionId_fkey", index: false)
@@ -1780,14 +1780,14 @@ namespace public {
   }
 
   model CreditCardImport {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id            VarChar(36)                   @id(map: "CreditCardImport_pkey") @default(sql`cuid2()`)
-    userId        VarChar(36)
-    creditCardId  VarChar(36)
+    id            Varchar(36)                   @id(map: "CreditCardImport_pkey") @default(sql`cuid2()`)
+    userId        Varchar(36)
+    creditCardId  Varchar(36)
     provider      pg.enum(CreditCardImportProvider)
     status        pg.enum(TransactionImportStatus) @default("PENDING")
-    fileName      VarChar(255)
+    fileName      Varchar(255)
     statementDate Date
     reportedPreviousBalance Numeric(20, 6)?
     dueDate       Date
@@ -1803,15 +1803,15 @@ namespace public {
   }
 
   model CreditCardImportItem {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                 VarChar(36)     @id(map: "CreditCardImportItem_pkey") @default(sql`cuid2()`)
-    creditCardImportId VarChar(36)
-    externalId         VarChar(200)
+    id                 Varchar(36)     @id(map: "CreditCardImportItem_pkey") @default(sql`cuid2()`)
+    creditCardImportId Varchar(36)
+    externalId         Varchar(200)
     purchaseDate       Date
     time               Time(precision: 3)?
-    description        VarChar(500)
-    storeName          VarChar(200)?
+    description        Varchar(500)
+    storeName          Varchar(200)?
     totalAmount        Numeric(20, 6)
     originalAmount     Numeric(20, 6)?
     installments       SmallInt        @default(1)
@@ -1821,7 +1821,7 @@ namespace public {
     isSelected         Boolean         @default(true)
     metadataMissing Json @default(json`"[]"`)
     editedFields Json @default(sql`'[]'::json`)
-    reconciledCreditPurchaseId VarChar(36)?
+    reconciledCreditPurchaseId Varchar(36)?
     refundReview Json?
     taxSourceExternalIds Json @default(sql`'[]'::json`)
     taxes Json @default(sql`'[]'::json`)
@@ -1837,14 +1837,14 @@ namespace public {
   }
 
   model TransactionImport {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                 VarChar(36)                         @id(map: "TransactionImport_pkey") @default(sql`cuid2()`)
-    userId             VarChar(36)
-    financialAccountId VarChar(36)
+    id                 Varchar(36)                         @id(map: "TransactionImport_pkey") @default(sql`cuid2()`)
+    userId             Varchar(36)
+    financialAccountId Varchar(36)
     provider           pg.enum(TransactionImportProvider)
     status             pg.enum(TransactionImportStatus)     @default("PENDING")
-    fileName           VarChar(255)
+    fileName           Varchar(255)
     periodStart        Date?
     periodEnd          Date?
     createdAt          TimestampJsDate(3)                         @default(now())
@@ -1859,28 +1859,28 @@ namespace public {
   }
 
   model TransactionImportItem {
-    currency VarChar(3) @default("BRL")
+    currency Varchar(3) @default("BRL")
 
-    id                  VarChar(36)              @id(map: "TransactionImportItem_pkey") @default(sql`cuid2()`)
-    transactionImportId VarChar(36)
-    externalId          VarChar(200)?
-    transferCounterpartExternalId VarChar(200)?
+    id                  Varchar(36)              @id(map: "TransactionImportItem_pkey") @default(sql`cuid2()`)
+    transactionImportId Varchar(36)
+    externalId          Varchar(200)?
+    transferCounterpartExternalId Varchar(200)?
     amount              Numeric(20, 6)
     destinationAmount   Numeric(38, 18)?
     fees                Json                     @default(sql`'[]'::json`)
     date                Date
     time                Time(precision: 3)?
-    description         VarChar(1000)?
-    storeName           VarChar(200)?
+    description         Varchar(1000)?
+    storeName           Varchar(200)?
     type                pg.enum(TransactionImportItemType)
-    paymentCreditCardId         VarChar(36)?
-    originFinancialAccountId      VarChar(36)?
-    destinationFinancialAccountId VarChar(36)?
+    paymentCreditCardId         Varchar(36)?
+    originFinancialAccountId      Varchar(36)?
+    destinationFinancialAccountId Varchar(36)?
     isHidden            Boolean                  @default(false)
     isDuplicateIgnored  Boolean                  @default(false)
     isReconciled        Boolean                  @default(false)
-    reconciledTransactionId VarChar(36)?
-    reconciledImportItemId VarChar(36)?
+    reconciledTransactionId Varchar(36)?
+    reconciledImportItemId Varchar(36)?
     isSelected          Boolean                  @default(true)
     balanceAfter        Numeric(20, 6)?
     createdAt           TimestampJsDate(3)             @default(now())
@@ -1905,12 +1905,12 @@ namespace public {
   }
 
   model TransactionImportTransferSuggestionRejection {
-    id                         VarChar(36)  @id(map: "TransactionImportTransferSuggestionRejection_pkey") @default(sql`cuid2()`)
-    userId                     VarChar(36)
-    outgoingFinancialAccountId VarChar(36)
-    outgoingExternalId         VarChar(200)
-    incomingFinancialAccountId VarChar(36)
-    incomingExternalId         VarChar(200)
+    id                         Varchar(36)  @id(map: "TransactionImportTransferSuggestionRejection_pkey") @default(sql`cuid2()`)
+    userId                     Varchar(36)
+    outgoingFinancialAccountId Varchar(36)
+    outgoingExternalId         Varchar(200)
+    incomingFinancialAccountId Varchar(36)
+    incomingExternalId         Varchar(200)
     createdAt                  TimestampJsDate(3) @default(now())
     updatedAt                  TimestampJsDate(3) @default(now())
     user                       User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "TransactionImportTransferSuggestionRejection_userId_fkey", index: false)
@@ -1922,10 +1922,10 @@ namespace public {
   }
 
   model TransactionTransferSuggestionRejection {
-    id                  VarChar(36)  @id(map: "TransactionTransferSuggestionRejection_pkey") @default(sql`cuid2()`)
-    userId              VarChar(36)
-    firstTransactionId  VarChar(36)
-    secondTransactionId VarChar(36)
+    id                  Varchar(36)  @id(map: "TransactionTransferSuggestionRejection_pkey") @default(sql`cuid2()`)
+    userId              Varchar(36)
+    firstTransactionId  Varchar(36)
+    secondTransactionId Varchar(36)
     createdAt           TimestampJsDate(3) @default(now())
     updatedAt           TimestampJsDate(3) @default(now())
     user                User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "TransactionTransferSuggestionRejection_userId_fkey", index: false)
@@ -1937,9 +1937,9 @@ namespace public {
   }
 
   model TransactionHistory {
-    id            VarChar(36)  @id(map: "TransactionHistory_pkey") @default(sql`cuid2()`)
-    transactionId VarChar(36)
-    field         VarChar(50)
+    id            Varchar(36)  @id(map: "TransactionHistory_pkey") @default(sql`cuid2()`)
+    transactionId Varchar(36)
+    field         Varchar(50)
     oldValue      String?
     newValue      String?
     changedAt     TimestampJsDate(3) @default(now())
@@ -1949,8 +1949,8 @@ namespace public {
   }
 
   model Verification {
-    id         VarChar(36)  @id(map: "verification_pkey") @default(sql`cuid2()`)
-    identifier VarChar(320)
+    id         Varchar(36)  @id(map: "verification_pkey") @default(sql`cuid2()`)
+    identifier Varchar(320)
     value      String
     expiresAt  TimestampJsDate(3)
     createdAt  TimestampJsDate(3) @default(now())
