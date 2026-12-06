@@ -44,7 +44,10 @@ export function DashboardViewSelect({ mobile }: { mobile: boolean }) {
 				<button
 					aria-label="Visualização"
 					className={cn(
-						"flex h-11 cursor-pointer items-center gap-2 rounded-2xl border border-white/10 bg-white/4 px-3.5 text-[13px] leading-[normal] backdrop-blur-lg transition-colors hover:border-white/25",
+						"flex h-11 cursor-pointer items-center gap-2 rounded-2xl border px-3.5 text-[13px] leading-[normal] backdrop-blur-lg transition-[border-color,background] duration-250",
+						open
+							? "border-[oklch(0.7_0.18_285/.5)] bg-[oklch(0.6_0.2_285/.12)]"
+							: "border-white/10 bg-white/4 hover:border-white/25",
 						mobile ? "w-full" : "w-auto",
 					)}
 					style={{ color: dashboardColors.muted }}
@@ -59,27 +62,55 @@ export function DashboardViewSelect({ mobile }: { mobile: boolean }) {
 						aria-hidden="true"
 						className={cn(mobile && "ml-auto")}
 						size={14}
-						style={{ color: dashboardColors.dim }}
+						style={{
+							color: dashboardColors.dim,
+							transform: open ? "rotate(180deg)" : "none",
+							transition: "transform .35s cubic-bezier(.34,1.56,.64,1)",
+						}}
 					/>
 				</button>
 			</PopoverTrigger>
-			<PopoverContent align="start" className="w-64 gap-1 p-2">
-				{options.map(option => (
-					<button
-						className={cn(
-							"cursor-pointer rounded-xl px-3 py-2 text-left text-[14px] transition-colors hover:bg-white/8",
-							option.value === scope && "bg-white/10 font-semibold",
-						)}
-						key={option.value}
-						onClick={() => {
-							setActiveViewScope(option.value as ViewScope);
-							setOpen(false);
-						}}
-						type="button"
-					>
-						{option.label}
-					</button>
-				))}
+			<PopoverContent
+				align="start"
+				className="zc-panel w-64 max-w-[calc(100vw-2rem)] gap-1 rounded-3xl border border-white/10 p-2 ring-0"
+				onOpenAutoFocus={event => event.preventDefault()}
+				sideOffset={10}
+				style={{
+					background: "rgba(16,16,22,.86)",
+					boxShadow: "inset 0 1px 0 rgba(255,255,255,.08), 0 30px 60px -20px rgba(0,0,0,.85)",
+					fontFamily: '"Figtree",ui-sans-serif,system-ui,sans-serif',
+				}}
+			>
+				{options.map(option => {
+					const on = option.value === scope;
+					return (
+						<button
+							className="zc-preset cursor-pointer whitespace-nowrap"
+							data-on={on || undefined}
+							key={option.value}
+							onClick={() => {
+								setActiveViewScope(option.value as ViewScope);
+								setOpen(false);
+							}}
+							style={{
+								background: on ? "oklch(0.6 0.2 285 / .18)" : "transparent",
+								border: `1px solid ${on ? "oklch(0.7 0.18 285 / .45)" : "transparent"}`,
+								borderRadius: 11,
+								color: on ? "#fff" : "#a3a3b4",
+								font: "inherit",
+								fontSize: 13,
+								fontWeight: on ? 700 : 500,
+								height: 36,
+								padding: "0 12px",
+								textAlign: "left",
+								transition: "background .2s, color .2s, border-color .2s",
+							}}
+							type="button"
+						>
+							{option.label}
+						</button>
+					);
+				})}
 			</PopoverContent>
 		</Popover>
 	);
