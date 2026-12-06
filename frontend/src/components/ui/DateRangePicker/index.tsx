@@ -1,196 +1,262 @@
-import { addMonths, format, parseISO, startOfMonth, subMonths } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { useState } from "react";
-import { LuCalendarDays, LuChevronLeft, LuChevronRight } from "react-icons/lu";
-import { Button } from "@/components/ui/Button";
-import { inputControlClassName } from "@/components/ui/input-styles";
+import { LuCalendarDays, LuChevronDown, LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
-import { toast } from "@/lib/toast";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
-import { ActionGroup } from "../ActionGroup";
-import { CalendarMonth } from "./CalendarMonth";
+import { calendarShimmer } from "./calendar-skeleton";
 import { formatDateRange } from "./date-range-label";
-import { DateBoundaryButton } from "./DateBoundaryButton";
-import { MonthYearPicker } from "./MonthYearPicker";
-import { type DateRangeBoundary, selectDateRangeBoundary, selectDateRangePair } from "./range-selection";
+import { type CalendarRange, dayKey, makeDate, MONTHS, pickDate } from "./range-calendar";
+import { RangeFooter } from "./RangeFooter";
+import { RangeMonthGrid } from "./RangeMonthGrid";
+import { RangePresets } from "./RangePresets";
 import type { DateRangeValue } from "./types";
 
 interface DateRangePickerProps {
 	className?: string;
+	/** Renders the calendar placeholders (presets, month and footer) instead of its content. */
+	loading?: boolean;
 	onChange: (value: DateRangeValue) => void;
 	triggerLabel?: string;
 	value: DateRangeValue;
 }
 
-export function DateRangePicker({ className, onChange, triggerLabel, value }: DateRangePickerProps) {
+const toRange = ({ endDate, startDate }: DateRangeValue): CalendarRange => ({
+	end: endDate ? parseISO(endDate) : null,
+	start: startDate ? parseISO(startDate) : null,
+});
+const toIso = (date: Date) => format(date, "yyyy-MM-dd");
+
+const navButtonStyle = {
+	alignItems: "center",
+	background: "rgba(255,255,255,.03)",
+	border: "1px solid rgba(255,255,255,.08)",
+	borderRadius: 11,
+	color: "#c4c4d2",
+	cursor: "pointer",
+	display: "flex",
+	height: 36,
+	justifyContent: "center",
+	padding: 0,
+	transition: "background .2s, color .2s, transform .15s",
+	width: 36,
+} as const;
+
+export function DateRangePicker({
+	className,
+	loading = false,
+	onChange,
+	triggerLabel,
+	value,
+}: DateRangePickerProps) {
+	const mobile = useMediaQuery("(max-width: 640px)");
 	const [open, setOpen] = useState(false);
-	const [draftRange, setDraftRange] = useState(value);
-	const [activeBoundary, setActiveBoundary] = useState<DateRangeBoundary>();
-	const [hoveredDate, setHoveredDate] = useState<Date>();
-	const [rangeStart, setRangeStart] = useState<string>();
-	const [visibleMonth, setVisibleMonth] = useState(() => getVisibleMonth(value));
-	const startDate = draftRange.startDate ? parseISO(draftRange.startDate) : undefined;
-	const endDate = draftRange.endDate ? parseISO(draftRange.endDate) : undefined;
+	const [range, setRange] = useState<CalendarRange>(() => toRange(value));
+	const [hover, setHover] = useState<Date | null>(null);
+	const [view, setView] = useState(() => {
+		const base = toRange(value).start ?? new Date();
+		return { month: base.getMonth(), year: base.getFullYear() };
+	});
+	const [slide, setSlide] = useState({ count: 0, direction: "Next" as "Next" | "Prev" });
+	const [pop, setPop] = useState<{ count: number; key: number | null }>({ count: 0, key: null });
+	const today = (() => {
+		const now = new Date();
+		return makeDate(now.getFullYear(), now.getMonth(), now.getDate());
+	})();
 
-	const handleOpenChange = (nextOpen: boolean) => {
-		if (nextOpen) {
-			setDraftRange(value);
-			setVisibleMonth(getVisibleMonth(value));
+	const handleOpenChange = (next: boolean) => {
+		if (next) {
+			const draft = toRange(value);
+			const base = draft.start ?? new Date();
+			setRange(draft);
+			setView({ month: base.getMonth(), year: base.getFullYear() });
+			setSlide({ count: 0, direction: "Next" });
+			setPop({ count: 0, key: null });
 		}
-		setActiveBoundary(undefined);
-		setHoveredDate(undefined);
-		setRangeStart(undefined);
-		setOpen(nextOpen);
+		setHover(null);
+		setOpen(next);
 	};
-	const handleDateSelect = (date: Date) => {
-		const selectedDate = format(date, "yyyy-MM-dd");
-
-		if (activeBoundary) {
-			setDraftRange(currentRange =>
-				selectDateRangeBoundary(currentRange, activeBoundary, selectedDate),
-			);
-			setActiveBoundary(undefined);
-			return;
-		}
-
-		if (rangeStart) {
-			setDraftRange(selectDateRangePair(rangeStart, selectedDate));
-			setRangeStart(undefined);
-			return;
-		}
-
-		setDraftRange({ startDate: selectedDate });
-		setRangeStart(selectedDate);
+	const go = (delta: number) => {
+		setView(current => {
+			const next = makeDate(current.year, current.month + delta, 1);
+			return { month: next.getMonth(), year: next.getFullYear() };
+		});
+		setSlide(current => ({ count: current.count + 1, direction: delta > 0 ? "Next" : "Prev" }));
 	};
-	const handleClearBoundary = (boundary: DateRangeBoundary) => {
-		setDraftRange(current => ({
-			...current,
-			[boundary === "start" ? "startDate" : "endDate"]: undefined,
+	const jumpTo = (date: Date) => {
+		const forward = date.getFullYear() * 12 + date.getMonth() >= view.year * 12 + view.month;
+		const same = date.getFullYear() === view.year && date.getMonth() === view.month;
+		setView({ month: date.getMonth(), year: date.getFullYear() });
+		setSlide(current => ({
+			count: same ? current.count : current.count + 1,
+			direction: forward ? "Next" : "Prev",
 		}));
-		setActiveBoundary(boundary);
-		setRangeStart(undefined);
-		setHoveredDate(undefined);
-		toast.info(
-			boundary === "start"
-				? "Data inicial removida. Aplique para confirmar."
-				: "Data final removida. Aplique para confirmar.",
-		);
+	};
+	const handlePick = (date: Date) => {
+		setRange(current => pickDate(current, date));
+		setHover(null);
+		setPop(current => ({ count: current.count + 1, key: dayKey(date) }));
+	};
+	const handlePreset = (preset: { end: Date; start: Date }) => {
+		setRange({ end: preset.end, start: preset.start });
+		setPop(current => ({ count: current.count + 1, key: dayKey(preset.end) }));
+		jumpTo(preset.end);
 	};
 	const handleApply = () => {
-		onChange(draftRange);
+		if (!range.start || !range.end) return;
+		onChange({ endDate: toIso(range.end), startDate: toIso(range.start) });
 		setOpen(false);
 	};
-	const handleClear = () => {
-		onChange({});
-		setOpen(false);
-	};
+	const hasValue = !!(value.startDate || value.endDate);
+	const slideAnimation = slide.count
+		? `zc${slide.direction}${slide.count % 2 ? "A" : "B"} .32s cubic-bezier(.22,.8,.3,1)`
+		: undefined;
+
 	return (
 		<Popover onOpenChange={handleOpenChange} open={open}>
 			<PopoverTrigger asChild>
-				<Button
-					className={cn(inputControlClassName, "cursor-pointer justify-start", className)}
-					variant="outline"
+				<button
+					className={cn(
+						"zc-trigger flex h-11 min-w-0 cursor-pointer items-center gap-2.5 rounded-[14px] border px-3.5 text-sm font-semibold text-[#f4f4f8] transition-[border-color,background] duration-250",
+						open
+							? "border-[oklch(0.7_0.18_285/.5)] bg-[oklch(0.6_0.2_285/.12)]"
+							: "border-white/10 bg-white/4 hover:border-white/24",
+						className,
+					)}
+					type="button"
 				>
-					<LuCalendarDays />
+					<LuCalendarDays className="size-4 shrink-0" />
 					<span className="min-w-0 truncate">{triggerLabel ?? formatDateRange(value)}</span>
-				</Button>
+					<LuChevronDown
+						className="size-3.5 shrink-0 text-[#8b8b9e]"
+						style={{
+							transform: open ? "rotate(180deg)" : "none",
+							transition: "transform .35s cubic-bezier(.34,1.56,.64,1)",
+						}}
+					/>
+				</button>
 			</PopoverTrigger>
 			<PopoverContent
-				align="end"
-				className="w-[24rem] gap-5 p-4"
+				align="start"
+				aria-label="Selecionar período"
+				className="zc-panel w-auto gap-0 rounded-3xl border border-white/10 p-0 ring-0"
 				onOpenAutoFocus={event => event.preventDefault()}
+				sideOffset={10}
+				style={{
+					background: "rgba(16,16,22,.86)",
+					boxShadow: "inset 0 1px 0 rgba(255,255,255,.08), 0 30px 60px -20px rgba(0,0,0,.85)",
+					fontFamily: '"Figtree",ui-sans-serif,system-ui,sans-serif',
+					width: mobile ? "calc(100vw - 2rem)" : undefined,
+				}}
 			>
-				<div className="grid grid-cols-[auto_1fr_1fr_auto] items-center gap-2">
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
+				<div
+					style={{
+						display: "flex",
+						flexDirection: mobile ? "column" : "row",
+						gap: mobile ? 14 : 18,
+						padding: mobile ? 16 : 20,
+					}}
+				>
+					<RangePresets
+						loading={loading}
+						mobile={mobile}
+						onSelect={handlePreset}
+						range={range}
+						today={today}
+					/>
+					<div
+						style={{
+							alignSelf: "stretch",
+							background: "rgba(255,255,255,.07)",
+							display: mobile ? "none" : "block",
+							width: 1,
+						}}
+					/>
+					<div style={{ display: "flex", flex: 1, flexDirection: "column", gap: 12, minWidth: 0 }}>
+						<div
+							style={{
+								alignItems: "center",
+								display: "flex",
+								gap: 8,
+								justifyContent: "space-between",
+							}}
+						>
+							<button
 								aria-label="Mês anterior"
-								className="cursor-pointer"
-								onClick={() => setVisibleMonth(month => subMonths(month, 1))}
-								size="icon-sm"
+								className="zc-nav"
+								onClick={() => go(-1)}
+								style={navButtonStyle}
 								type="button"
-								variant="outline"
 							>
-								<LuChevronLeft />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>Mês anterior</TooltipContent>
-					</Tooltip>
-					<DateBoundaryButton
-						active={activeBoundary === "start"}
-						displayValue={formatBoundary(draftRange.startDate)}
-						label="De"
-						onClear={draftRange.startDate ? () => handleClearBoundary("start") : undefined}
-						onClick={() => {
-							setActiveBoundary("start");
-							setRangeStart(undefined);
-						}}
-					/>
-					<DateBoundaryButton
-						active={activeBoundary === "end"}
-						displayValue={formatBoundary(draftRange.endDate)}
-						label="Até"
-						onClear={draftRange.endDate ? () => handleClearBoundary("end") : undefined}
-						onClick={() => {
-							setActiveBoundary("end");
-							setRangeStart(undefined);
-						}}
-					/>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
+								<LuChevronLeft className="size-4" strokeWidth={2.2} />
+							</button>
+							{loading ? (
+								<span
+									style={{
+										...calendarShimmer,
+										borderRadius: 6,
+										display: "block",
+										height: 16,
+										width: 120,
+									}}
+								/>
+							) : (
+								<p
+									key={`${view.year}-${view.month}`}
+									style={{
+										animation: slideAnimation,
+										color: "#f4f4f8",
+										fontSize: 15,
+										fontWeight: 700,
+										letterSpacing: "-0.01em",
+										margin: 0,
+									}}
+								>
+									{MONTHS[view.month]} {view.year}
+								</p>
+							)}
+							<button
 								aria-label="Próximo mês"
-								className="cursor-pointer"
-								onClick={() => setVisibleMonth(month => addMonths(month, 1))}
-								size="icon-sm"
+								className="zc-nav"
+								onClick={() => go(1)}
+								style={navButtonStyle}
 								type="button"
-								variant="outline"
 							>
-								<LuChevronRight />
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent>Próximo mês</TooltipContent>
-					</Tooltip>
+								<LuChevronRight className="size-4" strokeWidth={2.2} />
+							</button>
+						</div>
+						<RangeMonthGrid
+							animation={slideAnimation}
+							hover={hover}
+							loading={loading}
+							mobile={mobile}
+							month={view.month}
+							onHover={setHover}
+							onPick={handlePick}
+							pop={pop.key}
+							popCount={pop.count}
+							range={range}
+							today={today}
+							year={view.year}
+						/>
+					</div>
 				</div>
-				<MonthYearPicker month={visibleMonth} onMonthChange={setVisibleMonth} />
-				<div onMouseLeave={() => setHoveredDate(undefined)}>
-					<CalendarMonth
-						activeBoundary={rangeStart ? "end" : activeBoundary}
-						endDate={endDate}
-						hoveredDate={hoveredDate}
-						month={visibleMonth}
-						onDateHover={setHoveredDate}
-						onDateSelect={handleDateSelect}
-						onMonthChange={month => {
-							setHoveredDate(undefined);
-							setVisibleMonth(month);
-						}}
-						startDate={startDate}
-					/>
-				</div>
-				<ActionGroup className="gap-3 border-t pt-4">
-					<Button
-						className="cursor-pointer"
-						onClick={handleClear}
-						size="sm"
-						type="button"
-						variant="outline"
-					>
-						Limpar
-					</Button>
-					<Button className="cursor-pointer" onClick={handleApply} size="sm" type="button">
-						Aplicar
-					</Button>
-				</ActionGroup>
+				<RangeFooter
+					loading={loading}
+					mobile={mobile}
+					onApply={handleApply}
+					onCancel={() => setOpen(false)}
+					onClear={
+						hasValue
+							? () => {
+									onChange({});
+									setOpen(false);
+								}
+							: undefined
+					}
+					range={range}
+				/>
 			</PopoverContent>
 		</Popover>
 	);
-}
-
-function formatBoundary(value?: string) {
-	return value ? format(parseISO(value), "dd/MM/yyyy") : "Sem limite";
-}
-
-function getVisibleMonth({ endDate, startDate }: DateRangeValue) {
-	return startOfMonth(parseISO(startDate ?? endDate ?? format(new Date(), "yyyy-MM-dd")));
 }

@@ -573,3 +573,141 @@
 .z-shell-icon:hover {
 	background: rgba(255, 255, 255, 0.06);
 }
+
+/* Date range picker (calendar redesign) */
+@keyframes zcShim {
+	0% {
+		background-position: 150% 0;
+	}
+	100% {
+		background-position: -50% 0;
+	}
+}
+@keyframes zcPopA {
+	0% {
+		box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.65);
+		transform: scale(0.72);
+	}
+	55% {
+		transform: scale(1.1);
+	}
+	100% {
+		box-shadow: 0 0 0 12px rgba(167, 139, 250, 0);
+		transform: scale(1);
+	}
+}
+@keyframes zcPopB {
+	0% {
+		box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.65);
+		transform: scale(0.72);
+	}
+	55% {
+		transform: scale(1.1);
+	}
+	100% {
+		box-shadow: 0 0 0 12px rgba(167, 139, 250, 0);
+		transform: scale(1);
+	}
+}
+@keyframes zcNextA {
+	from {
+		opacity: 0;
+		transform: translateX(28px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zcNextB {
+	from {
+		opacity: 0;
+		transform: translateX(28px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zcPrevA {
+	from {
+		opacity: 0;
+		transform: translateX(-28px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zcPrevB {
+	from {
+		opacity: 0;
+		transform: translateX(-28px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zcFade {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes zcOpen {
+	from {
+		opacity: 0;
+		filter: blur(4px);
+		transform: translateY(-10px) scale(0.95);
+	}
+	to {
+		opacity: 1;
+		filter: blur(0);
+		transform: none;
+	}
+}
+@keyframes zcClose {
+	from {
+		opacity: 1;
+		filter: blur(0);
+		transform: none;
+	}
+	to {
+		opacity: 0;
+		filter: blur(4px);
+		transform: translateY(-10px) scale(0.95);
+	}
+}
+[data-slot="popover-content"].zc-panel {
+	backdrop-filter: blur(28px) saturate(140%);
+	transform-origin: top left;
+}
+[data-slot="popover-content"].zc-panel[data-state="open"] {
+	animation: zcOpen 0.42s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+[data-slot="popover-content"].zc-panel[data-state="closed"] {
+	animation: zcClose 0.2s ease both;
+}
+.zc-preset:hover:not([data-on]) {
+	color: #f4f4f8 !important;
+	background: rgba(255, 255, 255, 0.06) !important;
+}
+.zc-nav:hover {
+	color: #fff !important;
+	background: rgba(255, 255, 255, 0.08) !important;
+}
+.zc-nav:active,
+.zc-footer-btn:active:not(:disabled) {
+	transform: scale(0.9);
+}
+.zc-footer-btn:active:not(:disabled) {
+	transform: scale(0.96);
+}
+.zc-footer-btn:not(:disabled):hover {
+	background-color: rgba(255, 255, 255, 0.06);
+}
