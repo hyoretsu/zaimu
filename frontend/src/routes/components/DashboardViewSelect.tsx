@@ -95,7 +95,7 @@ export function DashboardViewSelect({ mobile }: { mobile: boolean }) {
 							style={{
 								background: on ? "oklch(0.6 0.2 285 / .18)" : "transparent",
 								border: `1px solid ${on ? "oklch(0.7 0.18 285 / .45)" : "transparent"}`,
-								borderRadius: 11,
+								borderRadius: 16,
 								color: on ? "#fff" : "#a3a3b4",
 								font: "inherit",
 								fontSize: 13,
