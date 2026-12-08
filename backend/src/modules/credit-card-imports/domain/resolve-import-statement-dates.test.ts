@@ -49,6 +49,13 @@ test("explicit dates can correct an existing cycle without replacing absent date
 	});
 });
 
+test("a single registered cycle in the month adopts a differing reported due date", () => {
+	expect(resolveImportStatementDates({ dueDate: "2026-02-22" }, book)).toEqual({
+		dueDate: "2026-02-22",
+		statementDate: "2026-02-12",
+	});
+});
+
 test("new cycles use card calendar, never copy due date into closing", () => {
 	expect(resolveImportStatementDates({ dueDate: "2026-02-25" }, { ...book, statements: [] })).toEqual({
 		dueDate: "2026-02-25",

@@ -18,9 +18,13 @@ function resolveDates(
 		) ?? candidates.find(statement => dates.dueDate && statement.dueDate === dates.dueDate);
 	const field = dates.statementDate ? "statementDate" : "dueDate";
 	const sameMonth = candidates.filter(statement => statement[field].slice(0, 7) === reference.slice(0, 7));
-	if (!statementId && !exact && (!dates.statementDate || !dates.dueDate) && sameMonth.length > 0)
+	const partial = !statementId && !exact && (!dates.statementDate || !dates.dueDate);
+	if (partial && sameMonth.length > 1)
 		throw new HttpException("Mais de uma fatura corresponde ao período importado", 409);
-	const cycle = statementId ? candidates.find(item => item.id === statementId) : exact;
+	// A statement reporting one date adopts the only registered cycle of that month.
+	const cycle = statementId
+		? candidates.find(item => item.id === statementId)
+		: (exact ?? (partial ? sameMonth[0] : undefined));
 	if (statementId && !cycle) throw new HttpException("Fatura não encontrada", 400);
 	if (!cycle) {
 		const [year, month] = reference.split("-").map(Number);
