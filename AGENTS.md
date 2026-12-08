@@ -38,6 +38,10 @@ Always do in parallel whatever can be done in parallel: issue independent tool c
 
 Delegate unrelated tasks to subagents: when a request contains tasks with no dependency on each other (different projects, packages or concerns), hand each one to its own subagent and launch them concurrently in a single batch instead of working through them one by one in the main session. Give every subagent a self-contained prompt with the context it needs, keep file ownership disjoint, and verify and integrate their results yourself.
 
+## Optimization
+
+When a clearly more optimized way to do something exists, do it, whether or not the cost it removes is the measured bottleneck. Do not skip a better algorithm, batching, fewer round trips or less repeated work because the time is spent elsewhere or because the current version is "fast enough". Preserve behavior exactly, cover the equivalence with tests where the project has them, and say in the final report what was optimized.
+
 ## Commits
 
 After every completed task, commit with the local Git user as author and committer and a `Co-authored-by:` trailer for the agent:
