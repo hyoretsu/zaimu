@@ -15,7 +15,7 @@ A global import job manager outside the dialogs. Phase 2 (Android foreground ser
 
 1. **Job store** (`lib/import-jobs/import-job-store.ts`, zustand, in memory): jobs with kind, label, status (`queued | running | completed`), progress, per-file failures and imported count.
 2. **Runner** (`lib/import-jobs/start-import-job.ts`):
-    - `startImportJob` runs the work independently of any component. Jobs of the same kind run one after another, since each credit card import reconciles against the previous one.
+    - `startImportJob` runs the work independently of any component. Jobs of the same kind and card/account run one after another, since each import reconciles against the previous one; other scopes run in parallel.
     - It refuses a job whose dedupe key is already queued or running.
     - A loading toast shows progress. Completion shows a success toast (with "Revisar" for a single imported file) or an error toast with "Ver erros".
     - Cache refresh goes through `captureCacheMutation` + `invalidateMutationCache`, so it works after the dialog has unmounted.

@@ -29,6 +29,8 @@ export interface StartImportJobOptions {
 	/** Set when resuming a batch the API already accepted. */
 	persistedBatchId?: string;
 	queryClient: QueryClient;
+	/** Card or account the files go to: only jobs of the same scope must wait for each other. */
+	scopeId?: string;
 	run: (context: ImportJobContext) => Promise<{ results: ImportJobFileResult[] }>;
 }
 
@@ -36,8 +38,8 @@ const trackedBatches = new Set<string>();
 /** True while this page already follows the batch, so a resume must not start a second job for it. */
 export const isBatchTracked = (batchId: string) => trackedBatches.has(batchId);
 
-// Credit card imports reconcile against the previous one, so jobs of a kind never overlap.
-const tails = new Map<ImportJobKind, Promise<unknown>>();
+// Imports reconcile against the previous one of the same card/account, so only those never overlap.
+const tails = new Map<string, Promise<unknown>>();
 
 export function startImportJob(options: StartImportJobOptions): { started: boolean } {
 	const { jobs, patch, showErrors, upsert } = useImportJobsStore.getState();
@@ -61,7 +63,8 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 	upsert(job);
 	const progressMessage = (completed: number, total: number) =>
 		`${options.label}: ${completed} de ${total}`;
-	const previous = tails.get(options.kind);
+	const tailKey = `${options.kind}:${options.scopeId ?? ""}`;
+	const previous = tails.get(tailKey);
 	toast.loading(previous ? `${options.label}: na fila` : progressMessage(0, options.fileCount), { id });
 
 	const execute = async () => {
@@ -136,6 +139,6 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 			if (options.persistedBatchId) forgetBatch(options.persistedBatchId);
 		}
 	};
-	tails.set(options.kind, (previous ?? Promise.resolve()).then(execute, execute));
+	tails.set(tailKey, (previous ?? Promise.resolve()).then(execute, execute));
 	return { started: true };
 }

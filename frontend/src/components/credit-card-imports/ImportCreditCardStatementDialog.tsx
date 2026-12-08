@@ -130,6 +130,7 @@ export function ImportCreditCardStatementDialog({
 					provider,
 					statementId: importStatementId,
 				}),
+			scopeId: creditCardId,
 		});
 		// The import keeps running in the background; progress and errors are reported by toast.
 		if (started) onOpenChange(false);

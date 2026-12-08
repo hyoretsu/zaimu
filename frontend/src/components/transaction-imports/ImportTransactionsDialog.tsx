@@ -116,6 +116,7 @@ export function ImportTransactionsDialog({
 					onProgress,
 					provider: provider as TransactionImportProvider,
 				}),
+			scopeId: financialAccountId,
 		});
 		// The import keeps running in the background; progress and errors are reported by toast.
 		if (started) onOpenChange(false);
