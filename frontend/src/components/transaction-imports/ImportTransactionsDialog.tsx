@@ -104,7 +104,7 @@ export function ImportTransactionsDialog({
 			dedupeKey: `transaction:${financialAccountId}:${importFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`,
 			fileCount: importFiles.length,
 			kind: "transaction",
-			label: importFiles.length === 1 ? `Extrato ${importFiles[0]!.name}` : "Importação de extratos",
+			label: "Importação de extratos",
 			needsDevice: false,
 			onReview: onImported,
 			queryClient,

@@ -116,7 +116,7 @@ export function ImportCreditCardStatementDialog({
 			dedupeKey: `credit-card:${creditCardId}:${importFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`,
 			fileCount: importFiles.length,
 			kind: "credit-card",
-			label: importFiles.length === 1 ? `Fatura ${importFiles[0]!.name}` : "Importação de faturas",
+			label: "Importação de faturas",
 			// PDFs are read on this device, so the app must stay open until the job ends.
 			needsDevice: true,
 			onReview: onImported,
