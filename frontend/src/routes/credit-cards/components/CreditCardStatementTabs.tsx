@@ -144,6 +144,7 @@ export function CreditCardStatementTabs({
 									}
 								: getCreditCardStatementStatus(statement);
 						const StatusIcon = status.icon;
+						const hasPendingImport = pendingImportsFor(statement).length > 0;
 						return (
 							<TabsTrigger
 								aria-label={`${statementLabel(statement, statements)}${status.label ? ` - ${status.label}` : ""}`}
@@ -184,10 +185,8 @@ export function CreditCardStatementTabs({
 												/>
 											}
 										</strong>
-										{pendingImportsFor(statement).length > 0 && (
-											<PendingImportIndicator />
-										)}
-										{statement.isFullySynced && (
+										{hasPendingImport ? <PendingImportIndicator /> : null}
+										{!hasPendingImport && statement.isFullySynced && (
 											<span
 												aria-label="Sincronizada"
 												className="shrink-0 text-emerald-600"

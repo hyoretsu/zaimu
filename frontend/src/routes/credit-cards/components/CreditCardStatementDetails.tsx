@@ -291,7 +291,7 @@ export function CreditCardStatementDetails({
 										<span>Importação pendente</span>
 									</AppBadge>
 								)}
-								{statement.isFullySynced && (
+								{!hasPendingImport && statement.isFullySynced && (
 									<AppBadge variant="outline">
 										<LuCloudDownload aria-hidden="true" className="text-emerald-600" />
 										<span>Sincronizada</span>
