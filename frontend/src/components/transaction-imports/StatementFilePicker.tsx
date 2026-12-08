@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { LuFileUp } from "react-icons/lu";
+import { useEffect, useRef, useState } from "react";
+import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { inputControlClassName } from "@/components/ui/input-styles";
 import { Label } from "@/components/ui/Label";
@@ -22,6 +22,26 @@ export function StatementFilePicker({
 	disabled?: boolean;
 }) {
 	const [error, setError] = useState("");
+	// The system picker gives no signal between confirming a selection and `change` firing (large or remote files take a while), so waiting starts when it opens.
+	const [picking, setPicking] = useState(false);
+	const pickingTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const inputRef = useRef<HTMLInputElement>(null);
+	const stopPicking = () => {
+		clearTimeout(pickingTimeout.current);
+		setPicking(false);
+	};
+	useEffect(() => {
+		const input = inputRef.current;
+		const cancel = () => {
+			clearTimeout(pickingTimeout.current);
+			setPicking(false);
+		};
+		input?.addEventListener("cancel", cancel);
+		return () => {
+			input?.removeEventListener("cancel", cancel);
+			clearTimeout(pickingTimeout.current);
+		};
+	}, []);
 	const addFiles = (selected: File[]) => {
 		if (disabled) return;
 		if (
@@ -59,17 +79,30 @@ export function StatementFilePicker({
 				multiple
 				name="statement"
 				onChange={event => {
+					stopPicking();
 					addFiles(Array.from(event.currentTarget.files ?? []));
 					event.currentTarget.value = "";
 				}}
+				onClick={() => {
+					setPicking(true);
+					// Engines without the `cancel` event never report a dismissed picker.
+					clearTimeout(pickingTimeout.current);
+					pickingTimeout.current = setTimeout(() => setPicking(false), 60_000);
+				}}
+				ref={inputRef}
 				type="file"
 			/>
 			<Label
+				aria-busy={picking}
 				className={`${inputControlClassName} hover:bg-input/50 cursor-pointer gap-2`}
 				htmlFor={inputId}
 			>
-				<LuFileUp className="shrink-0" />
-				<span>Selecionar arquivos</span>
+				{picking ? (
+					<LuLoaderCircle className="shrink-0 animate-spin" />
+				) : (
+					<LuFileUp className="shrink-0" />
+				)}
+				<span>{picking ? "Carregando arquivos…" : "Selecionar arquivos"}</span>
 			</Label>
 			<ul className="grid gap-1">
 				{files.map((file, index) => (
