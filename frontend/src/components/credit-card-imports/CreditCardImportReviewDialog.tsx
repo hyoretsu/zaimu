@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { importedAnticipation } from "@zaimu/finance/imported-anticipation";
 import { useRef, useState } from "react";
-import { LuCircleAlert, LuFileCheck2, LuTrash2 } from "react-icons/lu";
+import { LuCircleAlert, LuFileCheck2, LuLink, LuTrash2 } from "react-icons/lu";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import type { PendingImportRecurrence } from "@/components/recurrences/AssociateImportedRecurrenceDialog";
 import { isForeign } from "@/components/sharing";
@@ -104,6 +104,7 @@ export function CreditCardImportReviewDialog({
 	} | null>(null);
 	const [recurrences, setRecurrences] = useState<Record<string, PendingImportRecurrence>>({});
 	const [discardConfirmationOpen, setDiscardConfirmationOpen] = useState(false);
+	const [approvalModeOpen, setApprovalModeOpen] = useState(false);
 	const [discardingItem, setDiscardingItem] = useState<CreditCardImportItem | null>(null);
 	const creditCardImport = useInfiniteQuery<
 		CreditCardImport,
@@ -187,7 +188,7 @@ export function CreditCardImportReviewDialog({
 
 	const approve = useMutation({
 		meta: { cacheOperations: ["statement"] },
-		mutationFn: async (variables: { itemIds: string[] }) => {
+		mutationFn: async (variables: { includeUnmatched: boolean; itemIds: string[] }) => {
 			const targetImportId = importId!;
 			let created = 0;
 			// Items with a chosen recurrence go one by one so the recurrence data is applied to them.
@@ -202,7 +203,10 @@ export function CreditCardImportReviewDialog({
 			}
 			if (created && !(await dataService.creditCardImports.get(targetImportId)).pendingItemCount)
 				return { created };
-			const rest = await dataService.creditCardImports.approve(targetImportId, true);
+			const rest = await dataService.creditCardImports.approve(
+				targetImportId,
+				variables.includeUnmatched,
+			);
 			return { ...rest, created: rest.created + created };
 		},
 		onError: error => showToast(error.message, "negative"),
@@ -282,6 +286,25 @@ export function CreditCardImportReviewDialog({
 		key.startsWith(`${identity}:credit-card-import:${importId}:`),
 	);
 
+	const startApproval = (includeUnmatched: boolean) => {
+		setApprovalModeOpen(false);
+		approve.mutate({
+			includeUnmatched,
+			itemIds: items
+				.filter(
+					item =>
+						item.duplicates.length === 0 &&
+						(item.installmentAmount >= 0 || Boolean(item.refundReview)) &&
+						!item.metadataMissing?.length &&
+						(item.installmentAmount < 0 ||
+							!importedAnticipation(item.description) ||
+							Boolean(item.reconciledCreditPurchaseId)) &&
+						(includeUnmatched || Boolean(item.reconciledCreditPurchaseId)),
+				)
+				.map(item => item.id),
+		});
+	};
+
 	return (
 		<>
 			<ImportDialog
@@ -290,6 +313,7 @@ export function CreditCardImportReviewDialog({
 					reviewingRefund ||
 					reconcilingImport ||
 					discardConfirmationOpen ||
+					approvalModeOpen ||
 					discardingItem,
 				)}
 				onOpenChange={onOpenChange}
@@ -379,35 +403,64 @@ export function CreditCardImportReviewDialog({
 						<Button
 							className="cursor-pointer disabled:cursor-not-allowed"
 							disabled={reviewBusy || hasApprovingItems || items.length === 0}
-							onClick={() =>
-								approve.mutate({
-									itemIds: items
-										.filter(
-											item =>
-												item.duplicates.length === 0 &&
-												(item.installmentAmount >= 0 || Boolean(item.refundReview)) &&
-												!item.metadataMissing?.length &&
-												(item.installmentAmount < 0 ||
-													!importedAnticipation(item.description) ||
-													Boolean(item.reconciledCreditPurchaseId)),
-										)
-										.map(item => item.id),
-								})
-							}
+							onClick={() => setApprovalModeOpen(true)}
 						>
-							<LuFileCheck2 />{" "}
-							{approve.isPending ? (
-								"Aprovando…"
-							) : (
-								<span>
-									Aprovar itens<span className="hidden sm:inline"> sem pendências</span>
-								</span>
-							)}
+							<LuFileCheck2 /> {approve.isPending ? "Aprovando…" : <span>Aprovar itens</span>}
 						</Button>
 					</DialogFooter>
 				</ImportDialogContent>
 			</ImportDialog>
 
+			<ImportDialog onOpenChange={setApprovalModeOpen} open={approvalModeOpen}>
+				<ImportDialogContent showCloseButton={false}>
+					<DialogHeader>
+						<DialogTitle>Como aprovar os itens?</DialogTitle>
+						<DialogDescription>
+							Itens com pendências (duplicatas, metadados faltando ou reembolsos sem revisão)
+							nunca são aprovados em lote.
+						</DialogDescription>
+					</DialogHeader>
+					<DialogBody>
+						<div className="grid gap-3">
+							<Button
+								className="h-auto cursor-pointer flex-col items-start gap-1 py-3 text-left whitespace-normal"
+								onClick={() => startApproval(true)}
+								variant="outline"
+							>
+								<span className="flex items-center gap-2 font-medium">
+									<LuFileCheck2 /> Todos sem pendências
+								</span>
+								<span className="text-muted-foreground text-sm font-normal">
+									Aprova todos os itens sem pendências, inclusive compras sem
+									correspondência conciliada.
+								</span>
+							</Button>
+							<Button
+								className="h-auto cursor-pointer flex-col items-start gap-1 py-3 text-left whitespace-normal"
+								onClick={() => startApproval(false)}
+								variant="outline"
+							>
+								<span className="flex items-center gap-2 font-medium">
+									<LuLink /> Apenas conciliados
+								</span>
+								<span className="text-muted-foreground text-sm font-normal">
+									Aprova só os itens já conciliados com uma compra existente; os demais
+									continuam pendentes.
+								</span>
+							</Button>
+						</div>
+					</DialogBody>
+					<DialogFooter>
+						<Button
+							className="cursor-pointer"
+							onClick={() => setApprovalModeOpen(false)}
+							variant="outline"
+						>
+							Cancelar
+						</Button>
+					</DialogFooter>
+				</ImportDialogContent>
+			</ImportDialog>
 			<ImportDialog onOpenChange={setDiscardConfirmationOpen} open={discardConfirmationOpen}>
 				<ImportDialogContent showCloseButton={false}>
 					<DialogHeader>
