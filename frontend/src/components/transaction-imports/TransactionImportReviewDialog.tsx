@@ -172,6 +172,9 @@ export function TransactionImportReviewDialog({
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const reviewedImportId = useRef<string | null>(importId);
+	// Settled requests only close the dialog while it still shows the import they acted on.
+	const openImportId = useRef<string | null>(null);
+	openImportId.current = open ? importId : null;
 	const [filters, setFilters] = useState<ImportReviewFilters>(initialImportReviewFilters);
 	const [collapsedDateKeys, setCollapsedDateKeys] = useState<Set<string>>(new Set());
 	const [recurrences, setRecurrences] = useState<Record<string, PendingImportRecurrence>>({});
@@ -270,16 +273,15 @@ export function TransactionImportReviewDialog({
 			queryKeys.transactionImports.pending(identity!),
 			queryKeys.transactionImports.detail(identity!, targetImportId),
 		]);
-	const closeFinishedReview = async () => {
-		const targetImportId = getReviewedImportId();
-		onOpenChange(false);
+	const closeFinishedReview = async (targetImportId: string) => {
+		if (openImportId.current === targetImportId) onOpenChange(false);
 		await closeImportReview(queryClient, identity!, "transaction", targetImportId);
 	};
 
 	const approve = useMutation({
 		meta: { cacheOperations: ["transaction"] },
-		mutationFn: async () => {
-			const targetImportId = getReviewedImportId();
+		// The target import travels with the variables: the dialog may close or switch imports before the request settles.
+		mutationFn: async (targetImportId: string) => {
 			let created = 0;
 			// Items with a chosen recurrence go one by one so the recurrence data is applied to them.
 			for (const item of items) {
@@ -295,11 +297,11 @@ export function TransactionImportReviewDialog({
 			return { ...rest, created: rest.created + created };
 		},
 		onError: error => showToast(error.message, "negative"),
-		onSuccess: async result => {
+		onSuccess: async (result, targetImportId) => {
 			const reviewFinished = result.finished;
 
-			if (reviewFinished) await closeFinishedReview();
-			else await invalidate();
+			if (reviewFinished) await closeFinishedReview(targetImportId);
+			else await invalidate(targetImportId);
 			showToast(
 				reviewFinished
 					? "Revisão finalizada."
@@ -496,7 +498,7 @@ export function TransactionImportReviewDialog({
 		});
 	};
 	const finishImport = () => {
-		approve.mutate();
+		if (importId) approve.mutate(importId);
 	};
 	const resolveDuplicate = async (
 		item: TransactionImportItem,

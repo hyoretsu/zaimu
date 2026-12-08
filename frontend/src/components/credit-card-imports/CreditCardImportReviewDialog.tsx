@@ -188,8 +188,9 @@ export function CreditCardImportReviewDialog({
 
 	const approve = useMutation({
 		meta: { cacheOperations: ["statement"] },
-		mutationFn: async (variables: { includeUnmatched: boolean; itemIds: string[] }) => {
-			const targetImportId = importId!;
+		// The target import travels with the variables: the dialog may close (and clear its state) before the request settles.
+		mutationFn: async (variables: { importId: string; includeUnmatched: boolean; itemIds: string[] }) => {
+			const targetImportId = variables.importId;
 			let created = 0;
 			// Items with a chosen recurrence go one by one so the recurrence data is applied to them.
 			for (const itemId of variables.itemIds) {
@@ -210,8 +211,8 @@ export function CreditCardImportReviewDialog({
 			return { ...rest, created: rest.created + created };
 		},
 		onError: error => showToast(error.message, "negative"),
-		onSuccess: async result => {
-			const reviewFinished = await refreshReview(importId!);
+		onSuccess: async (result, variables) => {
+			const reviewFinished = await refreshReview(variables.importId);
 			showToast(
 				reviewFinished
 					? "Revisão finalizada."
@@ -288,7 +289,9 @@ export function CreditCardImportReviewDialog({
 
 	const startApproval = (includeUnmatched: boolean) => {
 		setApprovalModeOpen(false);
+		if (!importId) return;
 		approve.mutate({
+			importId,
 			includeUnmatched,
 			itemIds: items
 				.filter(
