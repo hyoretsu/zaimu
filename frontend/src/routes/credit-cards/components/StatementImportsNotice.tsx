@@ -1,9 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { LuFileClock, LuFileSearch } from "react-icons/lu";
+import { usePendingStatementImports } from "@/components/credit-card-imports/use-pending-statement-imports";
 import { ActionNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
-import { dataService } from "@/lib/dataService";
-import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 
 export function StatementImportsNotice({
 	cardId,
@@ -16,18 +14,12 @@ export function StatementImportsNotice({
 	dueDate: string;
 	statementDate: string;
 }) {
-	const identity = useCacheIdentity();
-	const imports = useQuery({
-		enabled: identity?.startsWith("user:") ?? false,
-		queryFn: dataService.creditCardImports.getPending,
-		queryKey: queryKeys.creditCardImports.pending(identity!),
+	const matching = usePendingStatementImports()({
+		creditCardId: cardId,
+		dueDate,
+		statementDate,
 	});
-	const matching = imports.data?.filter(
-		item =>
-			item.creditCardId === cardId &&
-			(item.statementDate === statementDate.slice(0, 10) || item.dueDate === dueDate.slice(0, 10)),
-	);
-	if (!matching?.length) return null;
+	if (!matching.length) return null;
 	return (
 		<ActionNotice
 			action={

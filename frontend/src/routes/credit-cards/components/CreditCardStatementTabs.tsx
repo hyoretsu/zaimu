@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { LuCloudDownload, LuReceiptText } from "react-icons/lu";
+import { PendingImportIndicator } from "@/components/credit-card-imports/PendingImportIndicator";
+import { usePendingStatementImports } from "@/components/credit-card-imports/use-pending-statement-imports";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { TabsList, TabsTrigger } from "@/components/ui/Tabs";
@@ -31,6 +33,7 @@ export function CreditCardStatementTabs({
 	selectedId: string;
 	statements: CreditCardStatement[];
 }) {
+	const pendingImportsFor = usePendingStatementImports();
 	const scrollAreaRef = useRef<HTMLDivElement>(null);
 	const pendingPrepend = useRef(false);
 	const scrollAnchor = useRef<{ element: HTMLElement; left: number } | null>(null);
@@ -181,6 +184,9 @@ export function CreditCardStatementTabs({
 												/>
 											}
 										</strong>
+										{pendingImportsFor(statement).length > 0 && (
+											<PendingImportIndicator />
+										)}
 										{statement.isFullySynced && (
 											<span
 												aria-label="Sincronizada"

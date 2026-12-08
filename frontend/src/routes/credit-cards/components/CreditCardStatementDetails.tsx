@@ -4,6 +4,7 @@ import {
 	LuCalendarCheck,
 	LuCalendarClock,
 	LuCloudDownload,
+	LuFileClock,
 	LuFileUp,
 	LuPencil,
 	LuPlus,
@@ -14,6 +15,7 @@ import {
 	CreditCardImportReviewDialog,
 	ImportCreditCardStatementDialog,
 } from "@/components/credit-card-imports";
+import { usePendingStatementImports } from "@/components/credit-card-imports/use-pending-statement-imports";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { AppBadge } from "@/components/ui/AppBadge";
@@ -64,6 +66,7 @@ export function CreditCardStatementDetails({
 	const readOnly = card.access === "VIEW";
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
+	const hasPendingImport = usePendingStatementImports()(statement).length > 0;
 	const [editingStatement, setEditingStatement] = useState(false);
 	const [isImportOpen, setIsImportOpen] = useState(false);
 	const [isAdjustingCard, setIsAdjustingCard] = useState(false);
@@ -282,6 +285,12 @@ export function CreditCardStatementDetails({
 								}).replace(/^./, letter => letter.toLocaleUpperCase("pt-BR"))}
 							</h3>
 							<div className="flex flex-wrap gap-2">
+								{hasPendingImport && (
+									<AppBadge variant="outline">
+										<LuFileClock aria-hidden="true" className="text-amber-700" />
+										<span>Importação pendente</span>
+									</AppBadge>
+								)}
 								{statement.isFullySynced && (
 									<AppBadge variant="outline">
 										<LuCloudDownload aria-hidden="true" className="text-emerald-600" />
