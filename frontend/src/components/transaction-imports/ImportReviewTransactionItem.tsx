@@ -152,7 +152,7 @@ export function ImportReviewTransactionItem({
 								{
 									color: "default" as const,
 									disabled,
-									icon: <LuCheck />,
+									icon: pending ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />,
 									onClick: onApprove,
 									text: "Aprovar",
 								},
@@ -160,9 +160,9 @@ export function ImportReviewTransactionItem({
 						: []),
 					{
 						disabled: disabled || isIgnoringDuplicate,
-						icon: pending ? <LuLoaderCircle className="animate-spin" /> : <LuPencil />,
+						icon: <LuPencil />,
 						onClick: onEdit,
-						text: pending ? "Processando..." : "Editar",
+						text: "Editar",
 					},
 					{
 						ariaLabel: collapseLabel,

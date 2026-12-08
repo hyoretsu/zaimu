@@ -163,7 +163,7 @@ export function CreditCardImportItemRow({
 						) : (
 							<ImportAction
 								disabled={disabled}
-								icon={pending ? <LuLoaderCircle className="animate-spin" /> : <LuPencil />}
+								icon={<LuPencil />}
 								onClick={onEdit}
 								text="Editar"
 							/>
@@ -184,7 +184,7 @@ export function CreditCardImportItemRow({
 							}
 							icon={pending ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />}
 							onClick={onApprove}
-							text={pending ? "Processando..." : "Aprovar"}
+							text="Aprovar"
 						/>
 					</>
 				}
