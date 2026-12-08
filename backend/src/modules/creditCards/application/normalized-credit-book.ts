@@ -267,6 +267,29 @@ async function upsert(
 	return upsertMany(query, table, columns, [values], key);
 }
 
+/**
+ * In-memory statement normalization every save applies before diffing: drops redundant manual
+ * totals and statements that are plain projections of the card calendar. Idempotent, so a caller
+ * that keeps several mutations in memory can apply it between them exactly as repeated saves would.
+ */
+export function normalizeBookStatements(book: CreditBook) {
+	removeRedundantStatementAmounts(book);
+	// Empty statements are projections: they are derived from the card calendar, never stored.
+	const occupied = new Set([
+		...book.installments.map(item => item.statementId),
+		...book.refunds.map(item => item.creditStatementId),
+		...book.charges.map(item => item.statementId),
+	]);
+	book.statements = book.statements.filter(
+		item =>
+			item.isFullySynced ||
+			item.isPaid ||
+			item.paidAmount > 0 ||
+			item.manualTotalAmount != null ||
+			occupied.has(item.id),
+	);
+}
+
 export async function saveCreditBook(
 	query: RawQuery,
 	book: CreditBook,
@@ -284,21 +307,7 @@ export async function saveCreditBook(
 	book.card.currency ??= previous.card.currency ?? "BRL";
 	if (book.card.currency !== (previous.card.currency ?? "BRL"))
 		throw new HttpException("Moeda do livro não pode ser alterada pelo sync", 409);
-	removeRedundantStatementAmounts(book);
-	// Empty statements are projections: they are derived from the card calendar, never stored.
-	const occupied = new Set([
-		...book.installments.map(item => item.statementId),
-		...book.refunds.map(item => item.creditStatementId),
-		...book.charges.map(item => item.statementId),
-	]);
-	book.statements = book.statements.filter(
-		item =>
-			item.isFullySynced ||
-			item.isPaid ||
-			item.paidAmount > 0 ||
-			item.manualTotalAmount != null ||
-			occupied.has(item.id),
-	);
+	normalizeBookStatements(book);
 	const delta = creditBookDelta(book, previous);
 	const purchasesById = new Map(book.purchases.map(p => [p.id, p]));
 	const previousPurchases = new Map(previous.purchases.map(p => [p.id, p]));

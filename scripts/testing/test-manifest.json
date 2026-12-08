@@ -25,6 +25,7 @@
 		"backend/src/modules/credit-card-imports/tests/import-purchase-taxes.integration.test.ts",
 		"backend/src/modules/credit-card-imports/tests/discard-import-item.integration.test.ts",
 		"backend/src/modules/credit-card-imports/tests/shared-import-writes.integration.test.ts",
+		"backend/src/modules/credit-card-imports/tests/parsed-batch-import.integration.test.ts",
 		"backend/src/modules/recurring/tests/time-zone-materialization.test.ts",
 		"backend/src/modules/credit-card-imports/tests/credit-card-refunds.test.ts",
 		"backend/src/modules/credit-card-imports/tests/import-refund-parity.test.ts",

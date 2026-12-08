@@ -73,23 +73,36 @@ export const ParsedStatementPurchaseDTO = t.Object({
 	statementPurchaseDate: t.Optional(t.String({ maxLength: 40 })),
 	totalAmount: t.Number(),
 });
+const ParsedCreditCardStatementDTO = t.Object({
+	dueDate: t.Optional(statementDate),
+	nextStatementDate: t.Optional(statementDate),
+	provider: t.Union([
+		t.Literal("MERCADO_PAGO"),
+		t.Literal("BRADESCO"),
+		t.Literal("INTER"),
+		t.Literal("NUBANK"),
+		t.Literal("PICPAY"),
+		t.Literal("WILL_BANK"),
+	]),
+	purchases: t.Array(ParsedStatementPurchaseDTO, { maxItems: 5000 }),
+	reportedPreviousBalance: t.Optional(t.Number()),
+	statementDate: t.Optional(statementDate),
+});
 export const CreateParsedCreditCardImportBody = t.Object({
 	creditCardId: t.String({ maxLength: 36, minLength: 1 }),
 	fileName: t.String({ maxLength: 255, minLength: 1 }),
-	statement: t.Object({
-		dueDate: t.Optional(statementDate),
-		nextStatementDate: t.Optional(statementDate),
-		provider: t.Union([
-			t.Literal("MERCADO_PAGO"),
-			t.Literal("BRADESCO"),
-			t.Literal("INTER"),
-			t.Literal("NUBANK"),
-			t.Literal("PICPAY"),
-			t.Literal("WILL_BANK"),
-		]),
-		purchases: t.Array(ParsedStatementPurchaseDTO, { maxItems: 5000 }),
-		reportedPreviousBalance: t.Optional(t.Number()),
-		statementDate: t.Optional(statementDate),
-	}),
+	statement: ParsedCreditCardStatementDTO,
+	statementId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
+});
+/** Statements of one card, in the order they must be applied. */
+export const CreateParsedCreditCardImportsBody = t.Object({
+	creditCardId: t.String({ maxLength: 36, minLength: 1 }),
+	files: t.Array(
+		t.Object({
+			fileName: t.String({ maxLength: 255, minLength: 1 }),
+			statement: ParsedCreditCardStatementDTO,
+		}),
+		{ maxItems: 100, minItems: 1 },
+	),
 	statementId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 });

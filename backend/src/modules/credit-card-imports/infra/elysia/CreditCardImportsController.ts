@@ -36,6 +36,7 @@ import { approveReviewedRefund, saveRefundReview } from "../../application/refun
 import {
 	CreateCreditCardImportBody,
 	createParsedCreditCardImport,
+	createParsedCreditCardImports,
 	createUploadedCreditCardImport,
 } from "../../application/upload";
 import { getEditedInstallmentAmount } from "../../domain/edited-installment-amount";
@@ -55,6 +56,7 @@ import {
 } from "../../domain/pending-purchase-reference";
 import {
 	CreateParsedCreditCardImportBody,
+	CreateParsedCreditCardImportsBody,
 	CreditCardImportItemReconcileDTO,
 	CreditCardImportItemUpdateDTO,
 	RefundImportReviewDTO,
@@ -201,6 +203,24 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 		{
 			body: CreateParsedCreditCardImportBody,
 			detail: { operationId: "postCreditCardImportsParsed" },
+		},
+	)
+	.post(
+		"/parsed-batch",
+		async ({ body, request }) => {
+			const userId = await requireUserId(request);
+			const ownerId = await requireEditableOwner(
+				"CreditCard",
+				body.creditCardId,
+				userId,
+				"Cartão não encontrado",
+			);
+			return createParsedCreditCardImports(ownerId, body);
+		},
+		{
+			body: CreateParsedCreditCardImportsBody,
+			detail: { operationId: "postCreditCardImportsParsedBatch" },
+			response: BatchUploadReturn,
 		},
 	)
 	.patch(

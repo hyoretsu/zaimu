@@ -215,9 +215,17 @@ individual failure recovery. Closing a dialog must not discard its queued action
 Credit card invoice PDFs are parsed on the device, never uploaded: the frontend reads the text
 with `pdf-parse` (PDF.js worker bundled from this origin, so it also works offline), runs the
 shared layouts from `@zaimu/finance/statement-parsing` and sends only the extracted purchases
-to `POST /credit-card-imports/parsed`. Files are parsed in parallel through
-`runConcurrently` (at most `statementParseConcurrency()` at once) while uploads stay sequential
-and in file order, because each import reconciles against the previous ones. Parsers are pure
+to `POST /credit-card-imports/parsed-batch`. Files are parsed in parallel through
+`runConcurrently` (at most `statementParseConcurrency()` at once) and then sent in one request.
+The server (`createParsedCreditCardImports`) applies them in file order inside one transaction
+against a single locked copy of the card's book, which it loads and saves once: each import
+reconciles against the previous ones (statement cycles, pending items), so the files are never
+applied concurrently, but they no longer reload the book, the `CreditEntry` view and the import
+detail per file. Every file runs under its own savepoint, so one failing file is reported without
+stopping the others, and imports are returned by id only (opening one normalizes it as usual).
+`POST /credit-card-imports/parsed` (one file, full import returned) runs the same core.
+Keep `settleBook` and `normalizeBookStatements` between files: they are what a save plus a reload
+would have done to the book. Parsers are pure
 and must not import backend or browser APIs; the server PDF path (`parse-statement-pdf.ts`) only
 serves the queued `/credit-card-imports/batch` endpoint.
 
