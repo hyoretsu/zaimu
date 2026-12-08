@@ -1,6 +1,7 @@
 import { type CreditBook, synchronizeImportedStatementDates } from "@zaimu/finance/credit-book";
 import { statementDueDate } from "@zaimu/finance/credit-card";
 import { purchaseStatementDates } from "@zaimu/finance/credit-purchase";
+import { HttpException } from "~/shared/errors";
 
 /** Missing PDF dates retain the registered cycle, or the card calendar for a new cycle. */
 function resolveDates(
@@ -9,7 +10,7 @@ function resolveDates(
 	statementId?: string,
 ) {
 	const reference = dates.statementDate ?? dates.dueDate;
-	if (!reference) throw new Error("Não foi possível identificar o período da fatura");
+	if (!reference) throw new HttpException("Não foi possível identificar o período da fatura", 400);
 	const candidates = book.statements.filter(statement => !statement.isForecast);
 	const exact =
 		candidates.find(
@@ -18,9 +19,9 @@ function resolveDates(
 	const field = dates.statementDate ? "statementDate" : "dueDate";
 	const sameMonth = candidates.filter(statement => statement[field].slice(0, 7) === reference.slice(0, 7));
 	if (!statementId && !exact && (!dates.statementDate || !dates.dueDate) && sameMonth.length > 0)
-		throw new Error("Mais de uma fatura corresponde ao período importado");
+		throw new HttpException("Mais de uma fatura corresponde ao período importado", 409);
 	const cycle = statementId ? candidates.find(item => item.id === statementId) : exact;
-	if (statementId && !cycle) throw new Error("Fatura não encontrada");
+	if (statementId && !cycle) throw new HttpException("Fatura não encontrada", 400);
 	if (!cycle) {
 		const [year, month] = reference.split("-").map(Number);
 		const calendars = [-2, -1, 0, 1, 2].map(offset =>
@@ -30,7 +31,7 @@ function resolveDates(
 			),
 		);
 		const nominal = calendars.find(calendar => calendar[field].slice(0, 7) === reference.slice(0, 7));
-		if (!nominal) throw new Error("Não foi possível identificar o calendário da fatura");
+		if (!nominal) throw new HttpException("Não foi possível identificar o calendário da fatura", 400);
 		// The card calendar may have changed since this cycle, so one reported date cannot be
 		// paired with the other nominal date blindly: due must never precede closing.
 		if (dates.statementDate && !dates.dueDate) {
@@ -48,7 +49,7 @@ function resolveDates(
 				.filter(date => date <= dates.dueDate!)
 				.toSorted()
 				.at(-1);
-			if (!closing) throw new Error("Não foi possível identificar o calendário da fatura");
+			if (!closing) throw new HttpException("Não foi possível identificar o calendário da fatura", 400);
 			return { dueDate: dates.dueDate, statementDate: closing };
 		}
 		return {
@@ -97,8 +98,9 @@ export function resolveImportStatementDates(
 ) {
 	const resolved = resolveDates(dates, book, statementId);
 	if (resolved.dueDate < resolved.statementDate)
-		throw new Error(
+		throw new HttpException(
 			`Datas da fatura inconsistentes: vencimento ${resolved.dueDate} anterior ao fechamento ${resolved.statementDate}`,
+			400,
 		);
 	return resolved;
 }
