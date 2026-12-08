@@ -82,7 +82,6 @@ export const CreateConnectionReturn = t.Object({
 	connection: ConnectionReturn,
 });
 export const SuccessReturn = t.Object({ success: t.Boolean() });
-export const WebhookErrorReturn = t.Object({ error: t.String() });
 export const SyncStartReturn = t.Object({ runId: nullableString });
 export const SyncStatusReturn = t.Object({
 	reviews: t.Array(t.Object({ count: t.Number(), importId: t.String(), kind: t.String() })),

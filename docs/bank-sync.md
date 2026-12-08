@@ -12,9 +12,11 @@ Credenciais pertencem à instância, não ao usuário. Defina no backend e no wo
 | `POLP_SANDBOX`                        | `true` usa `/api/v2/sandbox`: consentimentos nascem autorizados, com dados fictícios, sem custo.          |
 | `POLP_WEBHOOK_SECRET`                 | Signing secret do webhook (HMAC-SHA256), exibido uma única vez pela Polp. Sem ele o webhook responde 404. |
 
-No Dashboard Polp, em Webhooks (provider Celcoin), cadastre `https://<backend>/bank-sync/webhooks/polp` com **Assinatura HMAC-SHA256** ativada e copie o secret exibido para `POLP_WEBHOOK_SECRET` (ele só aparece nessa hora; perdeu, rotacione). Pode assinar todos os eventos: hoje consumimos `consents`, `accounts`, `credit_cards`, `bills`, `accounts.transactions` e `credit_cards.transactions`; os demais (investimentos, empréstimos, financiamentos) são confirmados com 200 e ignorados.
+No Dashboard Polp, em Webhooks (provider Celcoin), cadastre `https://<backend>/webhooks/polp` com **Assinatura HMAC-SHA256** ativada e copie o secret exibido para `POLP_WEBHOOK_SECRET` (ele só aparece nessa hora; perdeu, rotacione). Pode assinar todos os eventos: hoje consumimos `consents`, `accounts`, `credit_cards`, `bills`, `accounts.transactions` e `credit_cards.transactions`; os demais (investimentos, empréstimos, financiamentos) são confirmados com 200 e ignorados.
 
 O handler segue [Webhooks Assinados](https://polp.com.br/docs/webhooks/signed): recebe o corpo como texto, compara `X-Webhook-Signature: sha256=<hex>` com o HMAC-SHA256 do corpo bruto em tempo constante e responde 401 sem processar nada quando o header falta ou não bate. Só depois o corpo é validado pelos schemas de `@zaimu/polp-api/webhooks` (`packages/polp-api`, que reúne o que é da API Polp: URL base, sandbox, autenticação e webhooks), que tipam os 18 eventos documentados em [Webhook Events](https://polp.com.br/docs/celcoin/webhooks/events). O corpo é só dica: o handler identifica o dono pelo nosso banco, ignora ids desconhecidos e busca os dados na Polp com as credenciais da instância. Entregas duplicadas ou fora de ordem são idempotentes. A assinatura não cobre timestamp, então um replay é possível, mas inofensivo pelo mesmo motivo.
+
+A rota pertence ao módulo genérico `backend/src/modules/webhooks`: `POST /webhooks/<origem>` escolhe o handler pelo segmento do caminho em `infra/handlers.ts`, entrega o corpo bruto, responde 404 para origem desconhecida ou não configurada e 401 quando a verificação da origem falha. A origem fica no caminho, não num header: provedores nem sempre permitem headers customizados e um header de roteamento não autentica nada. O handler da Polp fica em `bank-sync/infra/polp-webhook.ts`; um novo provedor (ex.: Pluggy) só implementa `WebhookHandler` e se registra no mapa.
 
 Rotação: desative e reative a assinatura no Dashboard (ou `PATCH /api/webhooks/{id}` com `signing_enabled` `false` e depois `true`) e atualize `POLP_WEBHOOK_SECRET` no backend e no worker; entregas assinadas com o secret antigo recebem 401 durante a troca.
 
@@ -56,7 +58,7 @@ Desconectar revoga o consentimento na Polp e remove vínculos, preservando hist�
 - `PUT /bank-sync/connections/:id/bindings`: configura, pausa ou remove vínculo; valida proprietário e compatibilidade.
 - `DELETE /bank-sync/connections/:id` e `DELETE /bank-sync`: desconectam.
 - `POST /bank-sync/sync` / `GET /bank-sync/sync?runId=...`: busca completa e progresso.
-- `POST /bank-sync/webhooks/polp`: público, autenticado pela assinatura HMAC da Polp.
+- `POST /webhooks/polp`: público, autenticado pela assinatura HMAC da Polp (módulo `webhooks`, ver abaixo).
 
 Execuções simultâneas por usuário são serializadas; sinais de webhook ficam em fila. Lease expirado volta à fila pelo worker. A API nunca devolve segredos. Falha da Polp (inclusive 429) não encerra a sessão Zaimu.
 

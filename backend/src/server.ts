@@ -31,6 +31,7 @@ import { TaxesController } from "./modules/taxes/TaxesController";
 import { TransactionImportsController } from "./modules/transaction-imports/infra";
 import { TransactionsController } from "./modules/transactions/infra";
 import { UpgradeController } from "./modules/upgrades/UpgradeController";
+import { WebhooksController } from "./modules/webhooks";
 import { YieldCalendarController } from "./modules/yield-calendar/YieldCalendarController";
 import { app } from "./shared/infra/elysia";
 
@@ -65,6 +66,7 @@ export const server = app.use([
 	SyncController,
 	UpgradeController,
 	RealtimeController,
+	WebhooksController,
 ]);
 
 server.use(createBatchController(request => server.handle(request), inheritAuthSession));

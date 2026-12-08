@@ -168,7 +168,7 @@
 		"backend/src/modules/bank-sync/domain/normalize.test.ts",
 		"backend/src/modules/bank-sync/infra/providers/polp/mapping.test.ts",
 		"backend/src/modules/bank-sync/infra/providers/polp/polp-client.test.ts",
-		"backend/src/modules/bank-sync/infra/webhook.test.ts",
+		"backend/src/modules/webhooks/infra/webhooks.test.ts",
 		"backend/src/modules/financial-history/application/financial-coverage.test.ts",
 		"backend/src/modules/financial-history/application/history-collections.test.ts",
 		"backend/src/modules/financial-history/application/provider-slots.test.ts",

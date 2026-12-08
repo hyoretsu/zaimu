@@ -44,8 +44,13 @@ const exceptions: Exception[] = [
 		reason: "Catálogo de redes cripto (nomes e metadados); o dashboard só carrega o id da rede.",
 	},
 	{
-		pattern: /^\/bank-sync\/(?:connections|webhooks)(?:\/|$)|^\/bank-sync\/$/,
+		pattern: /^\/bank-sync\/connections(?:\/|$)|^\/bank-sync\/$/,
 		reason: "Conexões e vínculos com o provedor; nenhum dado do dashboard. Os registros importados são gravados pelo worker com cerca (withWorkerCacheWrite).",
+	},
+	{
+		method: "POST",
+		pattern: /^\/webhooks\/[^/]+$/,
+		reason: "Webhooks de provedores só enfileiram sinais (outbox); a gravação ocorre no worker, cercada e invalidada ao terminar.",
 	},
 	{
 		method: "POST",
