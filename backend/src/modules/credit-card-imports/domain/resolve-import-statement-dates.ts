@@ -61,6 +61,23 @@ function resolveDates(
 			statementDate: dates.statementDate ?? nominal.statementDate,
 		};
 	}
+	// A due-only import must not inherit a registered closing that falls after the reported due
+	// date (the card calendar changed): derive the latest calendar closing on or before it.
+	if (dates.dueDate && !dates.statementDate && cycle.statementDate > dates.dueDate) {
+		const [year, month] = dates.dueDate.split("-").map(Number);
+		const closing = [-2, -1, 0, 1]
+			.map(
+				offset =>
+					purchaseStatementDates(
+						book.card,
+						new Date(Date.UTC(year!, month! - 1 + offset, 1, 12)).toISOString().slice(0, 10),
+					).statementDate,
+			)
+			.filter(date => date <= dates.dueDate!)
+			.toSorted()
+			.at(-1);
+		if (closing) return { dueDate: dates.dueDate, statementDate: closing };
+	}
 	return {
 		dueDate: dates.dueDate ?? cycle.dueDate,
 		statementDate: dates.statementDate ?? cycle.statementDate,
