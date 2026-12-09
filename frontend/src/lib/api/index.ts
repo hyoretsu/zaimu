@@ -8,3 +8,5 @@ export * from "./account-transfers";
 export * from "./loan-contracts";
 
 export * from "./reserved-institutions";
+
+export * from "./ai";

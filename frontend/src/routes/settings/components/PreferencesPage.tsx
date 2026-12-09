@@ -1,4 +1,5 @@
 import { PageHeader } from "@/components/ui/PageHeader";
+import { AiSettings } from "./AiSettings";
 import { CountrySettings } from "./CountrySettings";
 import { CryptoPrecisionSettings } from "./CryptoPrecisionSettings";
 import { CurrencySettings } from "./CurrencySettings";
@@ -25,6 +26,10 @@ export function PreferencesPage() {
 				<TimeFormatSettings />
 				<InvoicePaymentSettings />
 				<ThemeSettings />
+				<div className="animate-fade-in" style={{ animationDelay: "0.1s" }}>
+					<p className="section-header">Inteligência artificial</p>
+					<AiSettings />
+				</div>
 				<div className="animate-fade-in" style={{ animationDelay: "0.15s" }}>
 					<p className="section-header">Notificações</p>
 					<PushNotificationsToggle />
