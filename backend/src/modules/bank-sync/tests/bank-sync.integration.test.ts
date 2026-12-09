@@ -47,6 +47,8 @@ const polpMock = (handler: (request: PolpRequest) => Response | null) =>
 				{ item: "remote", "item-two": "remote-two" }[consent[1]] ?? `${consent[1]}-account`;
 			return Response.json({ data: [{ currency: "BRL", id: accountId, number: "1" }], meta: {} });
 		}
+		if (/^\/consents\/[^/]+\/(bank|credit)-fixed-incomes$/.test(request.path))
+			return Response.json({ data: [], meta: {} });
 		throw new Error("Unexpected outbound request blocked");
 	}) as unknown as typeof fetch;
 const accountTransaction = (id: string, amount: string) => ({
