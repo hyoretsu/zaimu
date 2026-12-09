@@ -1,11 +1,16 @@
 import type { PlannerInput, PlannerResult } from "@zaimu/finance/loan-planner";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormSection } from "@/components/ui/FormSection";
 import { ScrollArea } from "@/components/ui/ScrollArea";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { formatCurrency } from "./loan-format";
-import { LoanPlannerChart } from "./LoanPlannerChart";
 import { LoanPlannerDailyBalances } from "./LoanPlannerDailyBalances";
+
+// Recharts stays out of the loans route chunk until a result is shown.
+const LoanPlannerChart = lazy(() =>
+	import("./LoanPlannerChart").then(module => ({ default: module.LoanPlannerChart })),
+);
 export function LoanPlannerResults({
 	baseline,
 	ranked,
@@ -84,7 +89,9 @@ export function LoanPlannerResults({
 					</table>
 				</div>
 			</ScrollArea>
-			<LoanPlannerChart baseline={baseline} currency={currency} result={selected} />
+			<Suspense fallback={<Skeleton className="h-72 w-full" />}>
+				<LoanPlannerChart baseline={baseline} currency={currency} result={selected} />
+			</Suspense>
 			<div className="grid gap-2 sm:grid-cols-2">
 				<p>Economia contratual: {formatCurrency(selected.discount, currency)}</p>
 				<p>Rendimento líquido perdido: {formatCurrency(selected.lostYield, currency)}</p>

@@ -19,7 +19,7 @@ export function CreditPurchaseListItem({
 	title: ReactNode;
 }) {
 	return (
-		<div className="bg-card grid min-w-0 gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+		<div className="bg-card grid min-w-0 gap-3 rounded-xl border p-3 [contain-intrinsic-size:auto_96px] [content-visibility:auto] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
 			<div className="flex min-w-0 items-start gap-3">
 				{icon}
 				<div className="min-w-0 flex-1">

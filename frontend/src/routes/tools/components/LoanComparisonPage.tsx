@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { compareLoanOffers, type ComparisonRanking } from "@zaimu/finance/loan-comparison";
 import type { LoanContractTerms } from "@zaimu/finance/loan-contract";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { LuEraser, LuLink, LuPlus, LuSmartphone } from "react-icons/lu";
 import { z } from "zod";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
@@ -11,6 +11,7 @@ import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { NumericField } from "@/components/ui/NumericField";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PercentageField } from "@/components/ui/PercentageField";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import {
@@ -31,11 +32,15 @@ import { showToast } from "@/stores";
 import { formatComparisonRate } from "./comparison-format";
 import { existingLoanOffer } from "./existing-loan-offer";
 import { ExistingLoanPicker } from "./ExistingLoanPicker";
-import { LoanComparisonChart } from "./LoanComparisonChart";
 import { LoanComparisonTable } from "./LoanComparisonTable";
 import { LoanOfferCard } from "./LoanOfferCard";
 import { PixCreditOfferCard } from "./PixCreditOfferCard";
 import { useLoanComparisonContext } from "./use-loan-comparison-context";
+
+// Recharts stays out of the tools route chunk until a comparison is shown.
+const LoanComparisonChart = lazy(() =>
+	import("./LoanComparisonChart").then(module => ({ default: module.LoanComparisonChart })),
+);
 
 const rankings = z.enum(["CET", "NET_COST", "TOTAL_PAID"]);
 const payoffMonths = z.number().int().min(0).max(600);
@@ -313,7 +318,11 @@ export function LoanComparisonPage() {
 						names={names}
 						payoffMonth={payoffMonth || null}
 					/>
-					<LoanComparisonChart names={names} results={comparison.results} />
+					{comparison.results.some(row => row.status === "OK") && (
+						<Suspense fallback={<Skeleton className="h-72 w-full" />}>
+							<LoanComparisonChart names={names} results={comparison.results} />
+						</Suspense>
+					)}
 					<p className="text-muted-foreground text-xs">
 						Simulação para comparação. CET calculado pela convenção da Resolução CMN 3.517 sobre
 						os valores informados; confirme o CET oficial na proposta do credor. Indexadores usam

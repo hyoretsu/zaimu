@@ -9,7 +9,6 @@ export { LoanContractDialog } from "./LoanContractDialog";
 export { LoanOperationForm } from "./LoanOperationForm";
 export { LoanPlannerContent } from "./LoanPlannerContent";
 export { LoanPlannerResults } from "./LoanPlannerResults";
-export { LoanPlannerChart } from "./LoanPlannerChart";
 export { LoanPlannerAccountRow } from "./LoanPlannerAccountRow";
 export { LoanPlannerTransfers } from "./LoanPlannerTransfers";
 export { LoanInstallmentRow } from "./LoanInstallmentRow";
