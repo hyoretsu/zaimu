@@ -42,7 +42,7 @@ export function FlowFooter({
 				/>
 				{hint}
 			</span>
-			<div className="flex items-center gap-2">
+			<div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
 				{onBack ? (
 					<button className={secondaryButton} onClick={onBack} type="button">
 						<LuChevronLeft aria-hidden="true" className="size-4" />
@@ -56,17 +56,16 @@ export function FlowFooter({
 				<span className="flex-1" />
 				{onNext && nextLabel ? (
 					<button
-						aria-label={nextLabel}
 						className="flex h-11 cursor-pointer items-center gap-1.5 rounded-[13px] border border-white/12 bg-white/6 px-3.5 text-sm font-semibold whitespace-nowrap text-[#f4f4f8] transition-colors hover:bg-white/10"
 						onClick={onNext}
 						type="button"
 					>
-						<span className="hidden sm:inline">{nextLabel}</span>
+						{nextLabel}
 						<LuChevronRight aria-hidden="true" className="size-4" />
 					</button>
 				) : null}
 				<button
-					className="h-11 cursor-pointer rounded-[13px] px-[18px] text-sm font-bold whitespace-nowrap transition-[background,color,transform] duration-200 active:scale-[.97] disabled:cursor-not-allowed"
+					className="h-11 basis-full cursor-pointer rounded-[13px] px-[18px] text-sm font-bold whitespace-nowrap transition-[background,color,transform] duration-200 active:scale-[.97] disabled:cursor-not-allowed sm:basis-auto"
 					data-submit-primary
 					disabled={pending}
 					style={{
