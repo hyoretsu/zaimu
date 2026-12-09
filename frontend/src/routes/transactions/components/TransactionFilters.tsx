@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { memo, useState } from "react";
 import { LuSearch, LuX } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -12,10 +13,7 @@ import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import type { Transaction } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
-import {
-	compareFinancialAccountsByOptionLabel,
-	getFinancialAccountOptionLabel,
-} from "@/lib/financial-account";
+import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import {
 	countActiveTransactionFilters,
@@ -38,6 +36,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 	const isMobile = useMediaQuery("(max-width: 639px)");
 	const identity = useCacheIdentity();
 	const [accountsRequested, setAccountsRequested] = useState(false);
+	const accountLabel = useAccountOptionLabel();
 	const accountsQuery = useQuery({
 		enabled: identity !== null && (accountsRequested || filters.accountId !== "all"),
 		queryFn: () => dataService.accounts.getAll(),
@@ -149,7 +148,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 						...(accountsQuery.data ?? [])
 							.toSorted(compareFinancialAccountsByOptionLabel)
 							.map(account => ({
-								label: getFinancialAccountOptionLabel(account),
+								label: accountLabel(account),
 								value: account.id,
 							})),
 					]}

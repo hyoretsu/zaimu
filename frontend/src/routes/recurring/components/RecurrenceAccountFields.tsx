@@ -53,7 +53,12 @@ export function RecurrenceAccountFields({
 		? accounts.find(account => account.creditCard?.id === draft.creditCardId)
 		: undefined;
 	const currentCardOption = currentCardAccount
-		? [{ label: getFinancialAccountOptionLabel(currentCardAccount), value: draft.creditCardId }]
+		? [
+				{
+					label: ownerLabel(getFinancialAccountOptionLabel(currentCardAccount), currentCardAccount),
+					value: draft.creditCardId,
+				},
+			]
 		: [];
 	const cardOptions = sameOwnerRows(
 		ownedRows(cards.data ?? []),
