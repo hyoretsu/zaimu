@@ -1,30 +1,27 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuCreditCard, LuFileUp, LuLightbulb, LuPlus, LuScale } from "react-icons/lu";
 import {
 	CreditCardImportReviewDialog,
 	ImportCreditCardStatementDialog,
 } from "@/components/credit-card-imports";
-import { NativeMoneyTotals } from "@/components/currency/NativeMoneyTotals";
-import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { CreateCreditCardDialog } from "@/components/credit-cards";
 import { HiddenAccountsList } from "@/components/hidden-accounts";
 import { SuggestionHubDialog, type SuggestionType } from "@/components/institution-suggestions";
 import { PendingNotices } from "@/components/pending-notices";
-import { groupRowsByOwner, OwnerTotalLine } from "@/components/sharing";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { groupRowsByOwner } from "@/components/sharing";
+import { PageActions } from "@/components/ui/PageActions";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
-import type { CreditCard } from "@/lib/api";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { viewNullableId } from "@/lib/view-state";
-import { CreateFinancialAccountDialog } from "@/routes/accounts/components";
+import { dashboardListButtonClass, DashboardListCard } from "@/routes/components/DashboardListCard";
 import {
 	CardAdjustmentsDialog,
 	CreatePurchaseDialog,
@@ -32,11 +29,11 @@ import {
 	CreditCardStatementsDialog,
 } from "@/routes/credit-cards/components";
 import { showToast, useAuthStore } from "@/stores";
+import { CardStrip, CreditLimitHero, EmptyWallet } from "./CreditCardsSummary";
 import type { StatementActionRecovery } from "./statement-action-recovery";
 import { findStatementCard, statementViewParameters } from "./statement-modal-context";
 
 export function CreditCardsPage() {
-	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const hasAccess = useAuthStore(state => state.isAuthenticated || state.isGuestMode);
 	const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -113,14 +110,6 @@ export function CreditCardsPage() {
 			showToast("Compra registrada e faturas recalculadas.", "positive");
 		},
 	});
-	const createCard = useMutation({
-		meta: { cacheOperations: ["creditCard"] },
-		mutationFn: dataService.accounts.create,
-		onError: error => showToast(error.message, "negative"),
-		onSuccess: async () => {
-			showToast("Cartão cadastrado.", "positive");
-		},
-	});
 	const updateCard = useMutation({
 		meta: { cacheOperations: ["creditCard"] },
 		mutationFn: ({ data, id }: { id: string; data: Parameters<typeof dataService.accounts.update>[1] }) =>
@@ -147,19 +136,22 @@ export function CreditCardsPage() {
 		},
 	});
 
-	// Logos are institution-level: each card shows its account's institution logo.
-	const institutionLogoUrls = useMemo(
-		() =>
-			new Map((accounts.data ?? []).map(account => [account.id, account.institution?.logoUrl ?? null])),
-		[accounts.data],
+	// Card faces take the institution brand (art, logo, name) from the card's full account.
+	const fullAccounts = useQuery({
+		enabled: hasAccess,
+		queryFn: () => dataService.accounts.getAll(),
+		queryKey: queryKeys.accounts.list(identity!),
+	});
+	const accountsById = useMemo(
+		() => new Map((fullAccounts.data ?? []).map(account => [account.id, account])),
+		[fullAccounts.data],
 	);
 	const cardsByOwner = useMemo(() => groupRowsByOwner(cards.data ?? []), [cards.data]);
 	const ownCards = cardsByOwner.find(group => group.ownerId === "")?.items ?? [];
+	const desktop = useMediaQuery("(min-width: 1024px)");
+	const hasCards = Boolean(cards.data?.length);
+	const openCreateCard = useCallback(() => setIsCreateCardOpen(true), []);
 	const sharedCards = cardsByOwner.filter(group => group.ownerId !== "");
-	const cardLimit = (card: CreditCard) => ({
-		amount: card.limit.effectiveLimit,
-		currency: card.currency ?? "BRL",
-	});
 	const handleDelete = useCallback((id: string) => deleteCard.mutateAsync(id), [deleteCard.mutateAsync]);
 	const handleHide = useCallback((id: string) => hideCard.mutateAsync(id), [hideCard.mutateAsync]);
 	const handleUpdate = useCallback(
@@ -170,33 +162,83 @@ export function CreditCardsPage() {
 	const selectedCard = cards.data?.find(card => card.id === selectedCardId) ?? null;
 	const statementsCard = cards.data?.find(card => card.id === statementsCardId) ?? null;
 
+	const secondaryButton =
+		"flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/10 bg-white/4 px-4 text-sm font-semibold text-[#e4e4ee] transition-colors hover:border-white/28 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-white/10";
+
 	return (
-		<PageContainer className="grid gap-8">
-			<PageHeader
+		<PageContainer className="flex max-w-[1264px] flex-col gap-6 lg:gap-8">
+			<header
+				className="flex flex-wrap items-end justify-between gap-5"
+				style={{ animation: "zIn .6s cubic-bezier(.22,.8,.3,1) both" }}
+			>
+				<div className="flex min-w-0 flex-col gap-1.5">
+					<p className="m-0 text-xs font-bold tracking-[.14em] text-[oklch(0.76_0.17_285)] uppercase">
+						Crédito
+					</p>
+					<h1 className="m-0 text-[30px] leading-[1.05] font-bold tracking-[-0.035em] text-[#f4f4f8] lg:text-[38px]">
+						Cartões e compras
+					</h1>
+					<p className="m-0 text-[15px] text-pretty text-[#8b8b9e]">
+						Acompanhe limite, previsão de fatura e parcelamentos.
+					</p>
+				</div>
+				{desktop ? (
+					<div className="flex gap-2.5">
+						<button
+							className={secondaryButton}
+							disabled={!hasCards}
+							onClick={() => setIsImportOpen(true)}
+							title={hasCards ? undefined : "Cadastre um cartão primeiro"}
+							type="button"
+						>
+							<LuFileUp aria-hidden="true" className="size-4" />
+							Importar fatura
+						</button>
+						<button
+							className={secondaryButton}
+							disabled={!hasCards}
+							onClick={() => setIsCreatePurchaseOpen(true)}
+							title={hasCards ? undefined : "Cadastre um cartão primeiro"}
+							type="button"
+						>
+							<LuCreditCard aria-hidden="true" className="size-4" />
+							Nova compra
+						</button>
+						<button
+							className="flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/22 px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-transform duration-200 hover:-translate-y-px"
+							onClick={openCreateCard}
+							style={{ background: "oklch(0.55 0.21 285)" }}
+							type="button"
+						>
+							<LuPlus aria-hidden="true" className="size-[17px]" strokeWidth={2.4} />
+							Novo cartão
+						</button>
+					</div>
+				) : null}
+			</header>
+			<PageActions
 				actions={[
+					...(desktop
+						? []
+						: [
+								{
+									disabled: !hasCards,
+									icon: LuCreditCard,
+									label: "Nova compra",
+									onClick: () => setIsCreatePurchaseOpen(true),
+								},
+								{
+									disabled: !hasCards,
+									icon: LuFileUp,
+									label: "Importar fatura",
+									onClick: () => setIsImportOpen(true),
+								},
+							]),
 					{
-						icon: LuPlus,
-						label: "Novo cartão",
-						onClick: () => setIsCreateCardOpen(true),
-						variant: "default",
-					},
-					{
-						disabled: !cards.data?.length,
-						icon: LuCreditCard,
-						label: "Nova compra",
-						onClick: () => setIsCreatePurchaseOpen(true),
-					},
-					{
-						disabled: !cards.data?.length,
+						disabled: !hasCards,
 						icon: LuScale,
 						label: "Ajustes de cartões",
 						onClick: () => setIsCardAdjustmentsOpen(true),
-					},
-					{
-						disabled: !cards.data?.length,
-						icon: LuFileUp,
-						label: "Importar fatura",
-						onClick: () => setIsImportOpen(true),
 					},
 					{
 						icon: LuLightbulb,
@@ -204,9 +246,6 @@ export function CreditCardsPage() {
 						onClick: () => setIsSuggestionOpen(true),
 					},
 				]}
-				description="Acompanhe limite, previsão de fatura e parcelamentos."
-				subtitle="Crédito"
-				title="Cartões e compras"
 			/>
 			<SuggestionHubDialog
 				onOpenChange={setIsSuggestionOpen}
@@ -218,33 +257,14 @@ export function CreditCardsPage() {
 				paymentSuggestions
 				shareInvitations
 			/>
-			<section className="grid gap-4 sm:grid-cols-2">
-				<div className="bg-brand-yellow text-brand-ink shadow-card rounded-2xl p-5">
-					<p className="text-brand-ink/60 text-sm">Limite total</p>
-					{cards.isPending ? (
-						<Skeleton className="bg-brand-ink/10 mt-2 h-9 w-40" />
-					) : (
-						<NativeMoneyTotals
-							error={cards.isError && cards.data === undefined}
-							pending={cards.isPending}
-							values={ownCards.map(cardLimit)}
-						/>
-					)}
-					{sharedCards.map(({ items, ownerId }) => (
-						<OwnerTotalLine key={ownerId} ownerId={ownerId}>
-							<PreferredMoneyAmount values={items.map(cardLimit)} />
-						</OwnerTotalLine>
-					))}
-				</div>
-				<div className="bg-card shadow-card rounded-2xl border p-5">
-					<p className="text-muted-foreground text-sm">Seus cartões</p>
-					<p className="mt-2 text-3xl font-bold">{ownCards.length}</p>
-					{sharedCards.map(({ items, ownerId }) => (
-						<OwnerTotalLine key={ownerId} ownerId={ownerId}>
-							{items.length}
-						</OwnerTotalLine>
-					))}
-				</div>
+			<section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+				<CreditLimitHero cards={ownCards} loading={cards.isPending} sharedCards={sharedCards} />
+				<CardStrip
+					accounts={accountsById}
+					cards={cards.data ?? []}
+					loading={cards.isPending}
+					onAddCard={openCreateCard}
+				/>
 			</section>
 			<QueryRefreshStatus
 				error={
@@ -254,65 +274,62 @@ export function CreditCardsPage() {
 				onRetry={() => Promise.all([cards.refetch(), accounts.refetch()])}
 				pending={cards.isFetching && !cards.isPending}
 			/>
-			{cards.isPending || accounts.isPending || (restoreStatement && statementOwner.isPending) ? (
-				<div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-					{[1, 2, 3].map(item => (
-						<Skeleton className="h-72" key={item} />
-					))}
-				</div>
-			) : (cards.isError && cards.data === undefined) ||
-			  (accounts.isError && accounts.data === undefined) ? (
-				<EmptyState
-					action={
-						<Button
-							className="cursor-pointer"
-							onClick={() => Promise.all([cards.refetch(), accounts.refetch()])}
-							variant="outline"
-						>
-							Tentar novamente
-						</Button>
-					}
-					description="Tente novamente em instantes."
-					icon={<LuCreditCard className="size-7" />}
-					title="Não foi possível carregar cartões"
-				/>
-			) : restoreStatement && (statementOwner.isError || statementOwner.data === null) ? (
-				<EmptyState
-					action={
-						<Button onClick={() => statementOwner.refetch()} variant="outline">
-							Tentar novamente
-						</Button>
-					}
-					description="Confira o link ou tente carregar novamente."
-					icon={<LuCreditCard className="size-7" />}
-					title={
-						statementOwner.isError
-							? "Não foi possível restaurar a fatura"
-							: "Fatura não encontrada"
-					}
-				/>
-			) : cards.data?.length ? (
-				<CreditCardsGrid
-					cards={cards.data}
-					institutionLogoUrls={institutionLogoUrls}
-					onAddPurchase={setSelectedCardId}
-					onDelete={handleDelete}
-					onHide={handleHide}
-					onUpdate={handleUpdate}
-					onViewStatements={setStatementsCardId}
-				/>
-			) : (
-				<EmptyState
-					action={
-						<Button onClick={() => setIsCreateCardOpen(true)}>
-							<LuPlus /> Cadastrar cartão
-						</Button>
-					}
-					description="Cadastre seu cartão sem sair desta tela."
-					icon={<LuCreditCard className="size-7" />}
-					title={hiddenCards.length ? "Nenhum cartão visível" : "Nenhum cartão cadastrado"}
-				/>
-			)}
+			<DashboardListCard
+				action={
+					hasCards ? (
+						<button className={dashboardListButtonClass} onClick={openCreateCard} type="button">
+							<LuPlus aria-hidden="true" className="size-[15px]" strokeWidth={2.4} />
+							Adicionar
+						</button>
+					) : undefined
+				}
+				description={
+					hasCards
+						? "Toque em um cartão para ver faturas e compras."
+						: "Seus cartões aparecem aqui."
+				}
+				icon={LuCreditCard}
+				title="Carteira"
+			>
+				{cards.isPending || accounts.isPending || (restoreStatement && statementOwner.isPending) ? (
+					<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+						{[1, 2, 3].map(item => (
+							<Skeleton className="h-[420px] rounded-[22px] bg-white/5" key={item} />
+						))}
+					</div>
+				) : (cards.isError && cards.data === undefined) ||
+				  (accounts.isError && accounts.data === undefined) ? (
+					<WalletNotice
+						actionLabel="Tentar novamente"
+						description="Tente novamente em instantes."
+						onAction={() => Promise.all([cards.refetch(), accounts.refetch()])}
+						title="Não foi possível carregar cartões"
+					/>
+				) : restoreStatement && (statementOwner.isError || statementOwner.data === null) ? (
+					<WalletNotice
+						actionLabel="Tentar novamente"
+						description="Confira o link ou tente carregar novamente."
+						onAction={() => statementOwner.refetch()}
+						title={
+							statementOwner.isError
+								? "Não foi possível restaurar a fatura"
+								: "Fatura não encontrada"
+						}
+					/>
+				) : hasCards ? (
+					<CreditCardsGrid
+						accounts={accountsById}
+						cards={cards.data ?? []}
+						onAddPurchase={setSelectedCardId}
+						onDelete={handleDelete}
+						onHide={handleHide}
+						onUpdate={handleUpdate}
+						onViewStatements={setStatementsCardId}
+					/>
+				) : (
+					<EmptyWallet hiddenCount={hiddenCards.length} onAddCard={openCreateCard} />
+				)}
+			</DashboardListCard>
 			<HiddenAccountsList accounts={hiddenCards} title="Cartões escondidos" />
 
 			<CreatePurchaseDialog
@@ -341,17 +358,7 @@ export function CreditCardsPage() {
 				onOpenChange={setIsCardAdjustmentsOpen}
 				open={isCardAdjustmentsOpen}
 			/>
-			{isCreateCardOpen && (
-				<CreateFinancialAccountDialog
-					cardOnly
-					defaultType="CREDIT_CARD"
-					onCreate={data => createCard.mutateAsync(data)}
-					onOpenChange={setIsCreateCardOpen}
-					open={isCreateCardOpen}
-					pending={createCard.isPending}
-					showTrigger={false}
-				/>
-			)}
+			<CreateCreditCardDialog onOpenChange={setIsCreateCardOpen} open={isCreateCardOpen} />
 			<ImportCreditCardStatementDialog
 				cards={cards.data ?? []}
 				onImported={setReviewingImportId}
@@ -364,5 +371,28 @@ export function CreditCardsPage() {
 				open={reviewingImportId !== null}
 			/>
 		</PageContainer>
+	);
+}
+
+/** Load or restore failure inside the wallet, with a retry. */
+function WalletNotice({
+	actionLabel,
+	description,
+	onAction,
+	title,
+}: {
+	actionLabel: string;
+	description: string;
+	onAction: () => unknown;
+	title: string;
+}) {
+	return (
+		<div className="flex flex-col items-center gap-3 rounded-[18px] border border-dashed border-white/12 bg-white/2 px-6 py-10 text-center">
+			<p className="m-0 text-lg font-bold text-[#f4f4f8]">{title}</p>
+			<p className="m-0 text-sm text-[#8b8b9e]">{description}</p>
+			<button className={dashboardListButtonClass} onClick={() => void onAction()} type="button">
+				{actionLabel}
+			</button>
+		</div>
 	);
 }
