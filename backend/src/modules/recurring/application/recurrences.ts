@@ -46,6 +46,7 @@ import { financialDate, userFinancialDate } from "~/shared/application/financial
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction, withTransaction } from "~/shared/infra/sql";
 import type { RecurrenceBody, UpdateRecurrenceBody } from "../infra/elysia/RecurrenceDTO";
+import { adoptSyncedTransaction } from "./adopt-synced-transaction";
 import { deleteLinkedRecurrencePurchases } from "./delete-linked-recurrence-purchases";
 import { getRecurrencePeriodOccurrence } from "./recurrence-period-occurrence";
 
@@ -404,6 +405,11 @@ export async function materializeRecurrence(
 					through,
 				);
 			} else {
+				// A record the bank already reported for this occurrence is that occurrence: no second entry.
+				if (!advance && (await adoptSyncedTransaction(userId, recurrence, date, tags, debtSplit))) {
+					created++;
+					continue;
+				}
 				const type = recurrence.movement === "CARD_PAYMENT" ? "EXPENSE" : recurrence.movement;
 				const accountId =
 					recurrence.movement === "INCOME"
