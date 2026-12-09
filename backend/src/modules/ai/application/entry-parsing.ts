@@ -96,7 +96,7 @@ const loadAccounts = async (userId: string) =>
 		.map(account => ({ id: account.id, name: account.name as string }));
 
 const loadCards = (userId: string) =>
-	queryRaw<EntryCard>(
+	queryRaw<EntryCard & Record<string, unknown>>(
 		`SELECT a."id", a."name", c."id" AS "creditCardId"
  FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id"=c."financialAccountId"
  WHERE a."userId"=$1 AND a."type"='CREDIT_CARD' AND a."name" IS NOT NULL
