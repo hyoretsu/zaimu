@@ -1,0 +1,22 @@
+# k3s ships Traefik, so no controller is installed. Hosts and TLS are set per overlay.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: zaimu
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: web.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: zaimu-frontend, port: { name: http } }
+    - host: api.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: { name: zaimu-backend, port: { name: http } }

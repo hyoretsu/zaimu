@@ -21,7 +21,7 @@ Delivery is split by trigger, so each run only contains what applies to it:
 
 There is no `latest` tag. Library packages never become container targets. No workflow
 deploys containers to a server or runs database migrations: deploys are manual for now
-(Argo CD later) and production migrations run on the server through the `migrate` service
+(Argo CD on Kubernetes: see [Kubernetes and Argo CD](#kubernetes-and-argo-cd)) and production migrations run on the server through the `migrate` service
 in `compose.production.yaml` (see [Migrations on deploy](#migrations-on-deploy)).
 
 Releasing: bump `version` in `frontend/src-tauri/tauri.conf.json` to the version being released
@@ -256,3 +256,18 @@ or publishing. Cross-platform signing, Xcode, Android SDK and real registry/stor
 uploads require their respective runners and configured credentials.
 
 `stable.yml` ends with a `bump` job: `tauri.conf.json` holds the upcoming release, so after `vX.Y.Z` is published it commits `X.Y.(Z+1)` to `main` (`[skip ci]`, no-op if the file no longer holds the released version). Branch protection must allow `github-actions[bot]` to push to `main`; bump minor/major by hand.
+
+## Kubernetes and Argo CD
+
+Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
+Ingress (Traefik, the k3s default); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
+`staging.zaimu.me` / `api.staging.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
+`zaimu.me` / `api.zaimu.me`, 2 replicas of backend and frontend) only patch tag, hosts and replicas.
+`deploy/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
+Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migrate:deploy`, equivalent to
+the compose `migrate` service. Both environments read one Secret, `zaimu-env`, with the variables of
+`backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is never committed.
+
+Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
+the API URL baked into the image (see [Same API for both channels](#same-api-for-both-channels)).
+Pin a tag by digest or `sha-<commit>` in the overlay when a rollout must be reproducible.

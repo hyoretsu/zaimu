@@ -1,0 +1,14 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: zaimu
+  namespace: argocd
+spec:
+  description: Zaimu
+  sourceRepos:
+    - https://github.com/hyoretsu/zaimu
+  destinations:
+    - { server: https://kubernetes.default.svc, namespace: zaimu-staging }
+    - { server: https://kubernetes.default.svc, namespace: zaimu-prod }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }

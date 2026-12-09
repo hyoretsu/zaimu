@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zaimu-worker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zaimu-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: zaimu-worker
+    spec:
+      containers:
+        - name: worker
+          image: ghcr.io/hyoretsu/zaimu_backend
+          command: ["bun", "dist/worker.js"]
+          envFrom:
+            - secretRef:
+                name: zaimu-env
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 512Mi }
