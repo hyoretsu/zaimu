@@ -14,6 +14,7 @@ import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
 import { applyRemoteConnection, lockConfiguration } from "./configuration";
 import { processRecord } from "./process-record";
+import { YieldRecalculations } from "./yield-recalculations";
 
 /** Narrows a run to one remote account (and optionally a time window); set by webhook signals. */
 export interface RunScope {
@@ -155,6 +156,7 @@ async function processBinding(input: {
 	window: TransactionWindow | null;
 	renew: () => Promise<void>;
 	errors: SyncError[];
+	yields: YieldRecalculations;
 }) {
 	const { userId, runId, token, provider, binding, account, renew } = input;
 	const [local] = await queryRaw<{ currency: string | null; countryCode: string | null }>(
@@ -216,7 +218,7 @@ async function processBinding(input: {
 					currentBinding.creditCardId !== binding.creditCardId
 				)
 					return;
-				const result = await processRecord(userId, binding, remote);
+				const result = await processRecord(userId, binding, remote, input.yields);
 				await executeRaw(
 					`UPDATE "BankSyncRun" SET "processed"="processed"+1, "imported"="imported"+$2, "linked"="linked"+$3, "pending"="pending"+$4, "lockedUntil"=${lease} WHERE "id"=$1 AND "workerToken"=$5`,
 					[
@@ -238,6 +240,7 @@ async function processConnection(
 	connection: { id: string; provider: string; externalId: string; remoteAccounts: RemoteAccount[] },
 	scope: RunScope | null,
 	errors: SyncError[],
+	yields: YieldRecalculations,
 ) {
 	const provider = findProvider(connection.provider);
 	if (!provider?.available())
@@ -278,6 +281,7 @@ async function processConnection(
 			token,
 			userId,
 			window: scope?.window ?? null,
+			yields,
 		});
 	}
 }
@@ -301,6 +305,8 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 	}
 	const scope = claimed.scope;
 	const errors: SyncError[] = [];
+	const yields = new YieldRecalculations();
+	const yieldCause = `bank-sync:${runId}`;
 	try {
 		const connections = await queryRaw<{
 			id: string;
@@ -315,7 +321,7 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 		);
 		for (const connection of connections) {
 			try {
-				await processConnection(userId, runId, token, connection, scope, errors);
+				await processConnection(userId, runId, token, connection, scope, errors, yields);
 			} catch (error) {
 				errors.push({
 					connectionId: connection.id,
@@ -323,11 +329,14 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 				});
 			}
 		}
+		await yields.flush(yieldCause);
 		await executeRaw(
 			`UPDATE "BankSyncRun" SET "status"=$3, "errors"=$4::jsonb, "finishedAt"=now(), "lockedUntil"=NULL WHERE "id"=$1 AND "workerToken"=$2`,
 			[runId, token, errors.length ? "PARTIAL" : "COMPLETED", JSON.stringify(errors)],
 		);
 	} catch (error) {
+		// Records already committed still need their yields replayed.
+		await yields.flush(yieldCause).catch(() => undefined);
 		await executeRaw(
 			`UPDATE "BankSyncRun" SET "status"='FAILED', "finishedAt"=now(), "lockedUntil"=NULL, "errors"=$3::jsonb WHERE "id"=$1 AND "workerToken"=$2`,
 			[

@@ -23,6 +23,7 @@ import { type Binding, findCandidates } from "./candidates";
 import { type LocalKind, localSnapshot, sameSnapshot } from "./local-snapshot";
 import { nativeReviewMoney } from "./native-review-money";
 import { refreshUntouchedReview, reviewSnapshot } from "./review-snapshot";
+import type { YieldRecalculations } from "./yield-recalculations";
 
 interface ExternalRecord extends Record<string, unknown> {
 	id: string;
@@ -185,7 +186,12 @@ async function applyRemote(
 	localId?: string | null,
 	correcting = false,
 	localKind?: LocalKind | null,
+	yields?: YieldRecalculations,
 ) {
+	const requestYieldRecalculation = (date: Date, cause: string) =>
+		yields && binding.financialAccountId
+			? yields.add(binding.financialAccountId, date)
+			: enqueueAccountYieldRecalculation(binding.financialAccountId!, date, cause);
 	const reference = externalReference(userId, binding.remoteAccountId, remote.identity);
 	if (!binding.creditCardId) {
 		const input = transactionInput(binding, remote, reference);
@@ -216,8 +222,7 @@ async function applyRemote(
 					binding.financialAccountId!,
 				),
 			);
-			await enqueueAccountYieldRecalculation(
-				binding.financialAccountId!,
+			await requestYieldRecalculation(
 				new Date(`${remote.date}T00:00:00`),
 				`bank-sync:${localId}:${crypto.randomUUID()}`,
 			);
@@ -236,11 +241,7 @@ async function applyRemote(
 			persistImportItem(tx, input, [], binding.financialAccountId!, userId),
 		);
 		if (input.type !== "YIELD")
-			await enqueueAccountYieldRecalculation(
-				binding.financialAccountId!,
-				new Date(`${remote.date}T00:00:00`),
-				`bank-sync:${id}`,
-			);
+			await requestYieldRecalculation(new Date(`${remote.date}T00:00:00`), `bank-sync:${id}`);
 		if (input.type === "YIELD") {
 			const [saved] = await queryRaw<{ id: string }>(
 				`SELECT "id" FROM "FinancialAccountYield" WHERE "financialAccountId"=$1 AND "date"=$2`,
@@ -299,6 +300,7 @@ async function safelyApplyRemote(
 	remote: NormalizedRecord,
 	localId?: string | null,
 	correcting = false,
+	yields?: YieldRecalculations,
 ) {
 	await executeRaw("SAVEPOINT bank_sync_apply");
 	try {
@@ -310,7 +312,15 @@ async function safelyApplyRemote(
 				? "YIELD"
 				: "TRANSACTION";
 		const before = localId ? await localSnapshot(kind, localId, userId) : null;
-		const result = await applyRemote(userId, binding, remote, localId, correcting, record.localKind);
+		const result = await applyRemote(
+			userId,
+			binding,
+			remote,
+			localId,
+			correcting,
+			record.localKind,
+			yields,
+		);
 		if (before && localId) {
 			const siblings = await queryRaw<{ id: string; appliedSnapshot: Record<string, unknown> }>(
 				`SELECT "id", "appliedSnapshot" FROM "BankSyncRecord" WHERE "userId"=$1 AND "localId"=$2 AND "state"='APPLIED'`,
@@ -344,6 +354,7 @@ export async function processRecord(
 	userId: string,
 	binding: Binding,
 	remote: NormalizedRecord,
+	yields?: YieldRecalculations,
 ): Promise<ProcessOutcome> {
 	const existing = await queryRaw<ExternalRecord>(
 		`SELECT DISTINCT ON (r."id") r.* FROM "BankSyncRecord" r JOIN "BankSyncIdentity" i ON i."recordId"=r."id" WHERE i."userId"=$1 AND i."remoteAccountId"=$2 AND i."externalId"=ANY($3::text[]) ORDER BY r."id"`,
@@ -434,7 +445,7 @@ export async function processRecord(
 				record,
 				remote,
 			);
-		const result = await safelyApplyRemote(userId, binding, record, remote, record.localId, true);
+		const result = await safelyApplyRemote(userId, binding, record, remote, record.localId, true, yields);
 		if (!result) return "pending";
 		await bindLocal(record.id, userId, binding, remote, result.kind, result.id);
 		return "imported";
@@ -477,7 +488,7 @@ export async function processRecord(
 		await bindLocal(record.id, userId, binding, remote, "TRANSACTION", candidate.id);
 		return "linked";
 	}
-	const result = await safelyApplyRemote(userId, binding, record, remote, candidate?.id);
+	const result = await safelyApplyRemote(userId, binding, record, remote, candidate?.id, false, yields);
 	if (!result) return "pending";
 	await bindLocal(record.id, userId, binding, remote, result.kind, result.id);
 	return candidate ? "linked" : "imported";
