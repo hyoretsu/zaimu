@@ -104,7 +104,11 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 			});
 			const failures = outcome.results
 				.filter(item => !item.success)
-				.map(item => ({ error: item.error ?? "Erro desconhecido", fileName: item.fileName }));
+				.map(item => ({
+					aiRetry: item.aiRetry,
+					error: item.error ?? "Erro desconhecido",
+					fileName: item.fileName,
+				}));
 			patch(id, { failures, needsPage: false, status: "completed" });
 			if (batchId) forgetBatch(batchId);
 			toast.dismiss(id);

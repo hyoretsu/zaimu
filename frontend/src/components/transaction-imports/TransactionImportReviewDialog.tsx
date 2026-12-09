@@ -39,6 +39,7 @@ import { formatLocalDate } from "@/lib/date";
 import { closeImportReview, invalidateQueryKeys, queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { sortTransactionsByMostRecent } from "@/lib/transaction-sort";
 import { showToast } from "@/stores";
+import { AiExtractedNotice } from "./AiExtractedNotice";
 import { DuplicateResolutionDialog, type DuplicateResolutionSources } from "./DuplicateResolutionDialog";
 import { EditImportedTransactionDialog } from "./EditImportedTransactionDialog";
 import {
@@ -231,6 +232,8 @@ export function TransactionImportReviewDialog({
 		onLoadMore: transactionImport.fetchNextPage,
 	});
 	const transactionImportData = transactionImport.data?.pages[0];
+	// Batches read by AI (provider GENERIC) are approved item by item only.
+	const aiExtracted = transactionImportData?.provider === "GENERIC";
 	const items = transactionImport.data?.pages.flatMap(page => page.items) ?? [];
 	const approvingItemIds = new Set(
 		items
@@ -597,6 +600,7 @@ export function TransactionImportReviewDialog({
 							/>
 						) : transactionImportData ? (
 							<div className="">
+								{aiExtracted && <AiExtractedNotice />}
 								{aiSuggestions.toolbar}
 								<ImportReviewFiltersBar
 									accountOptions={accountOptions}
@@ -624,6 +628,7 @@ export function TransactionImportReviewDialog({
 									).map(([date, items]) => (
 										<ImportReviewDateSection
 											approveAllDisabled={
+												aiExtracted ||
 												approve.isPending ||
 												discardPending ||
 												items.some(item => approvingItemIds.has(item.id)) ||
@@ -742,6 +747,7 @@ export function TransactionImportReviewDialog({
 						<Button
 							className="cursor-pointer disabled:cursor-not-allowed"
 							disabled={
+								aiExtracted ||
 								approve.isPending ||
 								hasPendingItems ||
 								approvingItemIds.size > 0 ||

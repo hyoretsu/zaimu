@@ -27,6 +27,8 @@ import {
 	type TransactionImportProvider,
 } from "./transaction-import-institutions";
 
+const isPdfFile = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+
 export function ImportTransactionsDialog({
 	defaultFinancialAccountId,
 	defaultInstitutionId,
@@ -110,14 +112,24 @@ export function ImportTransactionsDialog({
 			needsDevice: false,
 			onReview: onImported,
 			queryClient,
-			run: ({ accepted, onProgress }) =>
-				dataService.transactionImports.createBatch({
+			run: async ({ accepted, onProgress }) => {
+				const outcome = await dataService.transactionImports.createBatch({
 					files: importFiles,
 					financialAccountId,
 					onAccepted: accepted,
 					onProgress,
 					provider: provider as TransactionImportProvider,
-				}),
+				});
+				// A PDF the deterministic reader could not read may be offered to the opt-in AI reader.
+				return {
+					results: outcome.results.map(result => {
+						const file = importFiles[result.index];
+						return result.success || !file || !isPdfFile(file)
+							? result
+							: { ...result, aiRetry: { file, financialAccountId, onReview: onImported } };
+					}),
+				};
+			},
 			scopeId: financialAccountId,
 		});
 		// The import keeps running in the background; progress and errors are reported by toast.

@@ -2,7 +2,15 @@ import { create } from "zustand";
 
 export type ImportJobKind = "credit-card" | "transaction";
 
+/** Lets the user retry a failed statement file through the opt-in AI reader. */
+export interface ImportJobAiRetry {
+	file: File;
+	financialAccountId: string;
+	onReview?: (importId: string) => void;
+}
+
 export interface ImportJobFileResult {
+	aiRetry?: ImportJobAiRetry;
 	error: string | null;
 	fileName: string;
 	importId: string | null;
@@ -11,6 +19,7 @@ export interface ImportJobFileResult {
 }
 
 export interface ImportJobFailure {
+	aiRetry?: ImportJobAiRetry;
 	error: string;
 	fileName: string;
 }
