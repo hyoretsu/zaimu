@@ -426,5 +426,47 @@
         ]
       }
     ]
+  },
+  {
+    "id": "trigger.zaimu_ownership_guard.AiUsage",
+    "label": "Create trigger \"zaimu_ownership_guard\" on \"AiUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create ownership guard trigger on AiUsage",
+        "sql": "CREATE TRIGGER zaimu_ownership_guard BEFORE INSERT OR DELETE OR UPDATE ON public.\"AiUsage\" FOR EACH ROW EXECUTE FUNCTION zaimu_ownership_guard()"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Ownership guard trigger exists on AiUsage",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'zaimu_ownership_guard' AND tgrelid = 'public.\"AiUsage\"'::regclass) AS result"
+      }
+    ]
+  },
+  {
+    "id": "trigger.zaimu_ownership_guard.AiSuggestionCache",
+    "label": "Create trigger \"zaimu_ownership_guard\" on \"AiSuggestionCache\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create ownership guard trigger on AiSuggestionCache",
+        "sql": "CREATE TRIGGER zaimu_ownership_guard BEFORE INSERT OR DELETE OR UPDATE ON public.\"AiSuggestionCache\" FOR EACH ROW EXECUTE FUNCTION zaimu_ownership_guard()"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Ownership guard trigger exists on AiSuggestionCache",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'zaimu_ownership_guard' AND tgrelid = 'public.\"AiSuggestionCache\"'::regclass) AS result"
+      }
+    ]
   }
 ]

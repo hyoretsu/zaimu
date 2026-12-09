@@ -10,6 +10,7 @@ import {
   fn,
   lit,
   primaryKey,
+  rawSql,
   sql,
 } from '@prisma/orm-postgres/migration';
 
@@ -140,6 +141,27 @@ export default class M extends Migration<Start, End> {
           onUpdate: 'cascade',
         },
       }),
+      ...['AiUsage', 'AiSuggestionCache'].map((table) =>
+        rawSql({
+          id: `trigger.zaimu_ownership_guard.${table}`,
+          label: `Create trigger "zaimu_ownership_guard" on "${table}"`,
+          operationClass: 'additive',
+          target: { id: 'postgres' },
+          precheck: [],
+          execute: [
+            {
+              description: `Create ownership guard trigger on ${table}`,
+              sql: `CREATE TRIGGER zaimu_ownership_guard BEFORE INSERT OR DELETE OR UPDATE ON public."${table}" FOR EACH ROW EXECUTE FUNCTION zaimu_ownership_guard()`,
+            },
+          ],
+          postcheck: [
+            {
+              description: `Ownership guard trigger exists on ${table}`,
+              sql: `SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'zaimu_ownership_guard' AND tgrelid = 'public."${table}"'::regclass) AS result`,
+            },
+          ],
+        }),
+      ),
     ];
   }
 }
