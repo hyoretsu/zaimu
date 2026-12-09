@@ -10,6 +10,7 @@
 		"dev:worker": "bun --preload ./scripts/otel-preload.ts --watch src/worker.ts",
 		"performance:benchmark": "bun run performance/benchmark.ts",
 		"performance:seed": "bun run performance/seed.ts",
+		"bank-sync:resync": "bun run src/scripts/resync-bank-sync.ts",
 		"cache:invalidate": "bun run src/scripts/invalidate-cache.ts",
 		"rates:repair": "bun run src/scripts/repair-reference-rates.ts",
 		"schedule:repair": "bun run src/scripts/replay-missing-recurrences.ts",
