@@ -71,6 +71,8 @@ export const GlobalPlugin = new Elysia({ name: "GlobalPlugin" })
 		if (new URL(request.url).pathname.startsWith("/bank-sync")) {
 			if (error && typeof error === "object" && "retryAfterSeconds" in error)
 				set.headers["retry-after"] = String(error.retryAfterSeconds);
+			if (code === "VALIDATION")
+				console.error("bank-sync validation failed", new URL(request.url).pathname, error.message);
 			set.status =
 				code === "HttpException"
 					? (error as HttpException).statusCode
