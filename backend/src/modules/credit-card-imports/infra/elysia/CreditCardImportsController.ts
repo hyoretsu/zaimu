@@ -19,6 +19,7 @@ import {
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
 import { rejectLegacyFinancialFields } from "~/shared/infra/elysia/strict-json-body";
+import { userEventBus } from "~/shared/infra/realtime";
 import { db, executeStatement, queryFirst, queryRaw, queryRows } from "~/shared/infra/sql";
 import { approveWithRecurrence } from "../../application/approve-with-recurrence";
 import { associateImportedTax } from "../../application/associate-import-tax";
@@ -32,6 +33,7 @@ import {
 	getPotentialDuplicates,
 	requireImportOwner,
 } from "../../application/import-service";
+import { pendingImportSummaries } from "../../application/pending-import-summaries";
 import { approveReviewedRefund, saveRefundReview } from "../../application/refund-review";
 import {
 	CreateCreditCardImportBody,
@@ -80,29 +82,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				userId,
 				"imports:pending",
 				{ domain: "credit-card-imports", format: 3 },
-				() =>
-					queryRaw<
-						{
-							creditCardId: string;
-							dueDate: string;
-							fileName: string;
-							id: string;
-							pendingItemCount: number;
-							statementDate: string;
-						} & Record<string, unknown>
-					>(
-						`SELECT import."id", import."fileName", import."creditCardId",
-				to_char(import."statementDate", 'YYYY-MM-DD') AS "statementDate",
-				to_char(import."dueDate", 'YYYY-MM-DD') AS "dueDate",
-				count(item."id")::integer AS "pendingItemCount"
-			 FROM "CreditCardImport" import
-			 LEFT JOIN "CreditCardImportItem" item ON item."creditCardImportId" = import."id"
-			 JOIN "CreditCard" card ON card."id" = import."creditCardId"
-			 WHERE (import."userId" = $1 OR public.zaimu_shared_access($1, 'CreditCard', to_jsonb(card))) AND import."status" = 'PENDING'
-			 GROUP BY import."id", import."fileName", import."createdAt"
-			 ORDER BY "pendingItemCount" ASC, import."createdAt" DESC`,
-						[userId],
-					),
+				() => pendingImportSummaries(userId),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -215,7 +195,27 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				userId,
 				"Cartão não encontrado",
 			);
-			return createParsedCreditCardImports(ownerId, body);
+			// The caller follows each file as it lands through the realtime stream, keyed by its correlation id.
+			const progressId = request.headers.get("x-correlation-id")?.slice(0, 36);
+			return createParsedCreditCardImports(
+				ownerId,
+				body,
+				progressId
+					? async file => {
+							const [summary] = file.importId
+								? await pendingImportSummaries(ownerId, [file.importId])
+								: [];
+							void userEventBus
+								.publish([userId], {
+									aggregateId: progressId,
+									aggregateType: "creditCardImportFile",
+									eventType: file.success ? "imported" : "failed",
+									payload: { ...file, summary: summary ?? null },
+								})
+								.catch(error => console.warn("Failed to publish import progress", error));
+						}
+					: undefined,
+			);
 		},
 		{
 			body: CreateParsedCreditCardImportsBody,

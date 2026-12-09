@@ -145,10 +145,16 @@ test("importing the statements of a card as one batch equals importing them one 
 		}
 	}
 
-	const batch = await importer.createParsedCreditCardImports(user, {
-		creditCardId: "pbi-batch",
-		files,
-	});
+	const reported: Awaited<ReturnType<typeof importer.createParsedCreditCardImports>>["results"] = [];
+	const batch = await importer.createParsedCreditCardImports(
+		user,
+		{ creditCardId: "pbi-batch", files },
+		async file => {
+			reported.push(file);
+		},
+	);
+	// Each file is reported as soon as it is processed, with the result the batch returns at the end.
+	expect(reported).toEqual(batch.results);
 
 	expect(
 		batch.results.map(result => ({

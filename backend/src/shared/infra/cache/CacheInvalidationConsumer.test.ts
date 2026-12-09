@@ -41,6 +41,34 @@ test("invalidates every user affected by a shared debt event", async () => {
 	});
 });
 
+test("only request events carry the correlation id the requesting client uses to skip its echo", async () => {
+	const cache = { finishWrite: mock(async () => {}) } as unknown as DistributedCache;
+	const publish = mock(async () => {});
+	const consumer = new CacheInvalidationConsumer(cache, { publish });
+	const event = (payload: unknown) =>
+		createEventEnvelope({
+			aggregateId: "transaction-1",
+			aggregateType: "transaction",
+			correlationId: "request-1",
+			eventType: "created",
+			payload,
+			userIds: ["user-1"],
+		});
+	await consumer.handle(event({ method: "POST", pathname: "/transactions" }));
+	await consumer.handle(event({ asOf: "2026-12-09" }));
+	expect(publish).toHaveBeenNthCalledWith(1, ["user-1"], {
+		aggregateId: "transaction-1",
+		aggregateType: "transaction",
+		correlationId: "request-1",
+		eventType: "created",
+	});
+	expect(publish).toHaveBeenNthCalledWith(2, ["user-1"], {
+		aggregateId: "transaction-1",
+		aggregateType: "transaction",
+		eventType: "created",
+	});
+});
+
 test("a global invalidation event retires the whole cache without touching per-user fences", async () => {
 	const finishWrite = mock(async () => {});
 	const invalidateAll = mock(async () => {});

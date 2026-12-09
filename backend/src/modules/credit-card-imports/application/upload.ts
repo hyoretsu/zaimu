@@ -143,23 +143,39 @@ export async function createParsedCreditCardImport(
 export async function createParsedCreditCardImports(
 	userId: string,
 	body: { creditCardId: string; files: ParsedStatementFile[]; statementId?: string },
+	/** Runs inside the transaction right after each file, so callers can report it before the batch ends. */
+	onFile?: (result: ParsedBatchFileResult) => Promise<void>,
 ) {
+	const result = (outcome: ParsedStatementOutcome, index: number): ParsedBatchFileResult => ({
+		error: outcome.error,
+		fileName: body.files[index]!.fileName,
+		ignoredCount: outcome.ignoredCount,
+		importId: outcome.importId,
+		index,
+		status: outcome.error === null ? "SUCCEEDED" : "FAILED",
+		success: outcome.error === null,
+	});
 	const outcomes = await withRawTransaction(() =>
-		importStatementsIntoCard(userId, body.creditCardId, body.files, body.statementId, true),
+		importStatementsIntoCard(
+			userId,
+			body.creditCardId,
+			body.files,
+			body.statementId,
+			true,
+			onFile && ((outcome, index) => onFile(result(outcome, index))),
+		),
 	);
-	return {
-		batchId: crypto.randomUUID(),
-		results: outcomes.map((outcome, index) => ({
-			error: outcome.error,
-			fileName: body.files[index]!.fileName,
-			ignoredCount: outcome.ignoredCount,
-			importId: outcome.importId,
-			index,
-			status: outcome.error === null ? ("SUCCEEDED" as const) : ("FAILED" as const),
-			success: outcome.error === null,
-		})),
-		status: "COMPLETED" as const,
-	};
+	return { batchId: crypto.randomUUID(), results: outcomes.map(result), status: "COMPLETED" as const };
+}
+
+export interface ParsedBatchFileResult {
+	error: string | null;
+	fileName: string;
+	ignoredCount: number;
+	importId: string | null;
+	index: number;
+	status: "FAILED" | "SUCCEEDED";
+	success: boolean;
 }
 
 interface ImportContext {
@@ -197,6 +213,7 @@ async function importStatementsIntoCard(
 	files: ParsedStatementFile[],
 	statementId: string | undefined,
 	isolate: boolean,
+	onOutcome?: (outcome: ParsedStatementOutcome, index: number) => Promise<void>,
 ): Promise<ParsedStatementOutcome[]> {
 	const asOf = await userFinancialDate(userId);
 	return withRawTransaction(async query => {
@@ -251,6 +268,7 @@ async function importStatementsIntoCard(
 					importId: null,
 				});
 			}
+			await onOutcome?.(outcomes.at(-1)!, outcomes.length - 1);
 		}
 		await flush();
 		return outcomes;

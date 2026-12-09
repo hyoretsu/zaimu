@@ -9,6 +9,16 @@ export const GLOBAL_INVALIDATION_WINDOW_MS = 5_000;
 const isGlobalInvalidation = (event: EventEnvelope) =>
 	event.aggregateType === "cache" && event.eventType === "invalidate-all";
 
+/**
+ * Events appended by the HTTP data-consistency hook (payload carries the request's method and path). Only
+ * these echo a write the client already applied; derived worker events reuse correlation ids too.
+ */
+const isRequestEcho = (event: EventEnvelope) =>
+	typeof event.payload === "object" &&
+	event.payload !== null &&
+	"pathname" in event.payload &&
+	"method" in event.payload;
+
 export class CacheInvalidationConsumer {
 	private window: { pending: boolean; timer: ReturnType<typeof setTimeout> } | undefined;
 	constructor(
@@ -58,6 +68,7 @@ export class CacheInvalidationConsumer {
 			.publish(event.userIds, {
 				aggregateId: event.aggregateId,
 				aggregateType: event.aggregateType,
+				...(isRequestEcho(event) && { correlationId: event.correlationId }),
 				eventType: event.eventType,
 			})
 			.catch(error => console.warn("Failed to publish realtime event", error));

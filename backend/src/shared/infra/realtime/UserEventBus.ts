@@ -4,7 +4,11 @@ import { cacheKey } from "../service-namespace";
 export interface RealtimeMessage {
 	aggregateId?: string;
 	aggregateType: string;
+	/** Lets the client that made the request skip the echo of a change it already applied. */
+	correlationId?: string;
 	eventType: string;
+	/** Data the client can apply directly instead of refetching. */
+	payload?: unknown;
 }
 
 type Listener = (message: RealtimeMessage) => void;
