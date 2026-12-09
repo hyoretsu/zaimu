@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { LuPlus } from "react-icons/lu";
+import { CreateCreditCardDialog } from "@/components/credit-cards";
 import { NewTransactionDialog } from "@/components/transactions";
 import { HoverIcon } from "./HoverIcon";
 import { type MobileTabId, type MobileTabRoutes, resolveMobileTabDestination } from "./mobile-tabs";
@@ -15,6 +16,9 @@ interface MobileNavigationProps {
 
 export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }: MobileNavigationProps) {
 	const [transactionOpen, setTransactionOpen] = useState(false);
+	const [cardOpen, setCardOpen] = useState(false);
+	// On the cards screen the main action registers a new card.
+	const registersCard = activeTab === "creditCards";
 	return (
 		<div
 			style={{
@@ -91,8 +95,8 @@ export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }
 				})}
 			</nav>
 			<button
-				aria-label="Nova transação"
-				onClick={() => setTransactionOpen(true)}
+				aria-label={registersCard ? "Novo cartão" : "Nova transação"}
+				onClick={() => (registersCard ? setCardOpen(true) : setTransactionOpen(true))}
 				style={{
 					alignItems: "center",
 					backdropFilter: "blur(16px)",
@@ -116,6 +120,7 @@ export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }
 				<LuPlus size={22} strokeWidth={2.4} />
 			</button>
 			<NewTransactionDialog onOpenChange={setTransactionOpen} open={transactionOpen} />
+			<CreateCreditCardDialog onOpenChange={setCardOpen} open={cardOpen} />
 		</div>
 	);
 }
