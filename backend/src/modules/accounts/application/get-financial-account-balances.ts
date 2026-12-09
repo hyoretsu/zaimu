@@ -282,6 +282,36 @@ export async function loadFinancialAccountBalanceInput(
 	} as const;
 }
 
+/**
+ * Fiat asset code of each account that holds exactly one fiat asset (what `resolveAccountAsset` with
+ * `fiatOnly` and the account's owner returns). One query for all accounts instead of one per account;
+ * accounts with none or several fiat assets (e.g. crypto wallets) are left out, as before.
+ */
+export async function selectFiatAssetCodes(accounts: ReadonlyArray<{ id: string; userId: string }>) {
+	const selected = new Map<string, string>();
+	if (!accounts.length) return selected;
+	const owners = new Map(accounts.map(account => [account.id, account.userId]));
+	const holdings = await queryRaw<{ assetCode: string; financialAccountId: string; userId: string }>(
+		`SELECT holding."financialAccountId",holding."assetCode",account."userId" FROM (
+  SELECT "financialAccountId","assetCode" FROM "FinancialAccountAsset"
+  UNION ALL SELECT "financialAccountId","assetCode" FROM "CryptoAccountHolding"
+ ) holding
+ JOIN "Asset" asset ON asset."code"=holding."assetCode" AND asset."kind"='FIAT'
+ JOIN "FinancialAccount" account ON account."id"=holding."financialAccountId"
+ WHERE holding."financialAccountId"=ANY($1::text[])`,
+		[[...owners.keys()]],
+	);
+	const byAccount = new Map<string, string[]>();
+	for (const holding of holdings) {
+		if (holding.userId !== owners.get(holding.financialAccountId)) continue;
+		const codes = byAccount.get(holding.financialAccountId) ?? [];
+		codes.push(holding.assetCode);
+		byAccount.set(holding.financialAccountId, codes);
+	}
+	for (const [accountId, codes] of byAccount) if (codes.length === 1) selected.set(accountId, codes[0]!);
+	return selected;
+}
+
 export async function getFinancialAccountBalances(
 	accountIds: string[],
 	asOf = businessNow(),
@@ -296,34 +326,30 @@ export async function getFinancialAccountBalances(
 				.where((f, fn) => fn.in(f.id, accountIds))
 				.build(),
 		));
-	const selectedAssets = new Map<string, string>();
-	for (const account of accounts.filter(
-		account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS",
-	)) {
-		// Accounts without a single fiat asset (e.g. crypto wallets) have no scalar fiat balance.
-		const asset = await resolveAccountAsset(account.id, undefined, {
-			fiatOnly: true,
-			userId: account.userId,
-		}).catch(() => null);
-		if (asset) selectedAssets.set(account.id, asset.assetCode);
-	}
+	const selectedAssets = await selectFiatAssetCodes(
+		accounts.filter(account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS"),
+	);
 	const monetary = accounts.filter(account =>
 		["CHECKING", "CASH", "SAVINGS", "INVESTMENT"].includes(account.type),
 	);
 	const userIds = [...new Set(monetary.map(account => account.userId))];
-	for (const userId of userIds) {
-		const rows = await queryRawDecimal<{ accountId: string; assetCode: string; balance: string }>(
-			monetaryBalancesSqlFor('account."id"=ANY($3::text[])'),
-			[
-				userId,
-				[asOf.toISOString().slice(0, 10)],
-				monetary.filter(account => account.userId === userId).map(account => account.id),
-			],
-		);
+	// One independent read per owner: run them together instead of one after another.
+	const balanceRows = await Promise.all(
+		userIds.map(userId =>
+			queryRawDecimal<{ accountId: string; assetCode: string; balance: string }>(
+				monetaryBalancesSqlFor('account."id"=ANY($3::text[])'),
+				[
+					userId,
+					[asOf.toISOString().slice(0, 10)],
+					monetary.filter(account => account.userId === userId).map(account => account.id),
+				],
+			),
+		),
+	);
+	for (const rows of balanceRows)
 		for (const row of rows)
 			if (row.assetCode === selectedAssets.get(row.accountId))
 				balances.set(row.accountId, Number(row.balance));
-	}
 	const rewards = accounts.filter(account => account.type === "REWARDS").map(account => account.id);
 	if (rewards.length) {
 		const rewardRows = await queryRows(

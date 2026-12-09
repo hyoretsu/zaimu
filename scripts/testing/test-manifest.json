@@ -15,6 +15,7 @@
 		"backend/src/shared/infra/compute/tests/standby-worker.integration.test.ts",
 		"backend/src/modules/currencies/tests/currency-default-cache.integration.test.ts",
 		"backend/src/modules/accounts/tests/account-options.integration.test.ts",
+		"backend/src/modules/accounts/tests/account-balances-batching.integration.test.ts",
 		"backend/src/modules/accounts/tests/shared-reads.integration.test.ts",
 		"backend/src/modules/accounts/tests/shared-writes.integration.test.ts",
 		"backend/src/modules/accounts/tests/balance-adjustments.integration.test.ts",
