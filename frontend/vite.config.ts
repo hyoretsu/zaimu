@@ -3,11 +3,33 @@ import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 import { ocrAssetsPlugin } from "./vite.ocr-assets";
 
 const host = process.env.TAURI_DEV_HOST || "0.0.0.0";
 const port = Number(process.env.PORT || 5173);
+
+// API_PROXY_TARGET points the local app at a remote API through this dev server: requests stay same-origin, so
+// neither the remote CORS list nor its cookie domain has to know localhost. The Origin header is rewritten to the
+// API's own origin, which Better Auth always trusts.
+const apiProxyTarget = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+if (apiProxyTarget) process.env.VITE_API_URL = `http://localhost:${port}/api`;
+const apiProxy: Record<string, ProxyOptions> | undefined = apiProxyTarget
+	? {
+			"/api": {
+				changeOrigin: true,
+				configure: proxy => {
+					proxy.on("proxyReq", request =>
+						request.setHeader("origin", new URL(apiProxyTarget).origin),
+					);
+				},
+				cookieDomainRewrite: { "*": "" },
+				rewrite: path => path.replace(/^\/api/, ""),
+				target: apiProxyTarget,
+				ws: true,
+			},
+		}
+	: undefined;
 
 const publicWebUrl = process.env.VITE_PUBLIC_WEB_URL ? new URL(process.env.VITE_PUBLIC_WEB_URL) : undefined;
 
@@ -85,6 +107,7 @@ export default defineConfig(({ command }) => ({
 		hmr,
 		host,
 		port,
+		proxy: apiProxy,
 		strictPort: true,
 		watch: {
 			ignored: ["**/src-tauri/**"],
