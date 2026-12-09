@@ -141,13 +141,16 @@ export class PolpClient implements BankSyncProvider {
 			return new ConnectionConflict("LINK_ACTIVE", externalId, availableAt);
 		if (code.includes("CREATION_IN_PROGRESS"))
 			return new ConnectionConflict("IN_PROGRESS", externalId, null);
-		// Diagnostic only: provider code and a masked, truncated message. Never the raw body or any tax id.
+		// Diagnostic only: never the raw body or any tax id. Logged with console.error because, with the
+		// collector active, warn records are exported without values and never echoed locally.
 		const detail = pick("message") ?? pick("detail") ?? pick("title");
 		const safeCode = /^[A-Z0-9_.-]{2,64}$/.test(code) ? code : null;
-		console.warn(
+		console.error(
 			JSON.stringify({
 				code: safeCode,
-				message: detail?.replace(/\d[\d.\-/\s]{4,}\d/g, "***").slice(0, 200) ?? null,
+				...(process.env.NODE_ENV !== "production"
+					? { message: detail?.replace(/\d[\d.\-/\s]{4,}\d/g, "***").slice(0, 200) ?? null }
+					: {}),
 				method,
 				path: path.split("?")[0]!.replace(/\d{6,}/g, "***"),
 				status: 409,

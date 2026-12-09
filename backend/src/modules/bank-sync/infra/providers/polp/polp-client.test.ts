@@ -161,9 +161,9 @@ describe("PolpClient consents", () => {
 		expect(await conflict("CONSENT_CREATION_IN_PROGRESS")).toMatchObject({ reason: "IN_PROGRESS" });
 	});
 	test("unknown 409 surfaces the provider code and logs a masked diagnostic", async () => {
-		const warn = console.warn;
+		const original = console.error;
 		const logs: string[] = [];
-		console.warn = (line: string) => logs.push(line);
+		console.error = (line: string) => logs.push(line);
 		try {
 			const error = await make(async () =>
 				Response.json(
@@ -179,7 +179,7 @@ describe("PolpClient consents", () => {
 			expect(logs[0]).toContain("CONSENT_SOMETHING_NEW");
 			expect(logs[0]).not.toContain("12345678901");
 		} finally {
-			console.warn = warn;
+			console.error = original;
 		}
 	});
 	test("authorised consents list bank accounts and cards; others stay empty", async () => {
