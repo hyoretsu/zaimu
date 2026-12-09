@@ -1,13 +1,15 @@
 import { isPolpWebhookPayload } from "@zaimu/polp-api/webhooks";
-import type {
-	Institution,
-	RemoteAccount,
-	RemoteBill,
-	RemoteCategory,
-	RemoteTransaction,
-	TransactionWindow,
-	WebhookKind,
-	WebhookSignal,
+import {
+	FIXED_INCOME_ACCOUNT_PREFIX,
+	type Institution,
+	type RemoteAccount,
+	type RemoteBill,
+	type RemoteCategory,
+	type RemotePosition,
+	type RemoteTransaction,
+	type TransactionWindow,
+	type WebhookKind,
+	type WebhookSignal,
 } from "../../../domain/remote";
 
 export type Raw = Record<string, unknown>;
@@ -56,6 +58,40 @@ export function mapBankAccount(raw: Raw, bankName: string | null): RemoteAccount
 		kind: "BANK",
 		name: [bankName, identification].filter(Boolean).join(" ") || "Conta bancária",
 	};
+}
+const BR_DAY = new Intl.DateTimeFormat("en-CA", {
+	day: "2-digit",
+	month: "2-digit",
+	timeZone: "America/Sao_Paulo",
+	year: "numeric",
+});
+/** Fixed-income positions of one consent as a single investment account (one per bank, not one per title). */
+export function mapFixedIncomeAccount(consentId: string, bankName: string | null): RemoteAccount {
+	return {
+		currencyCode: "BRL",
+		id: `${FIXED_INCOME_ACCOUNT_PREFIX}${consentId}`,
+		kind: "INVESTMENT",
+		name: [bankName, "Renda fixa"].filter(Boolean).join(" "),
+	};
+}
+/**
+ * Sums the gross balance of every BRL title: the linked account applies its own taxes (daily or on
+ * redemption), so the bank's net amount is not stored. Dated by the freshest reading.
+ */
+export function mapFixedIncomePosition(rows: Raw[]): RemotePosition | null {
+	let cents = 0;
+	let latest: Date | null = null;
+	for (const row of rows) {
+		if (!isRaw(row.balance)) continue;
+		const value = money(row.balance.gross_amount);
+		if (!value || (value.currency ?? "BRL") !== "BRL") continue;
+		cents += Math.round(value.amount * 100);
+		const at = new Date(text(row.balance.reference_date_time ?? row.balance.updated_at) ?? "");
+		if (!Number.isNaN(at.valueOf()) && (!latest || at > latest)) latest = at;
+	}
+	return latest
+		? { amount: (cents / 100).toFixed(2), currencyCode: "BRL", date: BR_DAY.format(latest) }
+		: null;
 }
 export function mapCreditCard(raw: Raw): RemoteAccount | null {
 	const id = text(raw.id);
@@ -181,6 +217,8 @@ const KINDS: readonly WebhookKind[] = [
 	"consents",
 	"accounts",
 	"credit_cards",
+	"bank_fixed_incomes",
+	"credit_fixed_incomes",
 	"bills",
 	"accounts.transactions",
 	"credit_cards.transactions",

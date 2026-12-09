@@ -5,6 +5,7 @@ import type {
 	RemoteAccount,
 	RemoteBill,
 	RemoteConnection,
+	RemotePosition,
 	RemoteTransaction,
 	TransactionWindow,
 	WebhookSignal,
@@ -40,6 +41,8 @@ export interface BankSyncProvider {
 		account: Pick<RemoteAccount, "id" | "kind">,
 		window?: TransactionWindow | null,
 	): AsyncIterable<RemoteTransaction[]>;
+	/** Gross value of an aggregated investment account, or null when the provider has no reading. */
+	positionBalance(account: Pick<RemoteAccount, "id">): Promise<RemotePosition | null>;
 	bills(card: Pick<RemoteAccount, "id">): Promise<RemoteBill[]>;
 	/** The instance has a webhook signing secret; without it the webhook route stays disabled. */
 	webhookEnabled(): boolean;

@@ -3,16 +3,18 @@ import { POLP_SIGNATURE_HEADER, verifyPolpWebhook } from "@zaimu/polp-api/webhoo
 import { HttpException } from "~/shared/errors";
 import { ConnectionConflict, RemoteNotFound, RemoteRateLimited } from "../../../domain/errors";
 import type { BankSyncProvider } from "../../../domain/provider";
-import type {
-	ConnectInput,
-	ConnectResult,
-	Institution,
-	RemoteAccount,
-	RemoteBill,
-	RemoteConnection,
-	RemoteTransaction,
-	TransactionWindow,
-	WebhookSignal,
+import {
+	type ConnectInput,
+	type ConnectResult,
+	FIXED_INCOME_ACCOUNT_PREFIX,
+	type Institution,
+	type RemoteAccount,
+	type RemoteBill,
+	type RemoteConnection,
+	type RemotePosition,
+	type RemoteTransaction,
+	type TransactionWindow,
+	type WebhookSignal,
 } from "../../../domain/remote";
 import {
 	isRaw,
@@ -21,6 +23,8 @@ import {
 	mapBill,
 	mapCardTransaction,
 	mapCreditCard,
+	mapFixedIncomeAccount,
+	mapFixedIncomePosition,
 	mapInstitution,
 	parseWebhookBody,
 	type Raw,
@@ -256,6 +260,9 @@ export class PolpClient implements BankSyncProvider {
 				const card = mapCreditCard(raw);
 				if (card) accounts.push(card);
 			}
+			// Banks that expose no fixed income answer with an empty list; unconsented products are skipped.
+			if ((await this.fixedIncomes(id)).length)
+				accounts.push(mapFixedIncomeAccount(externalId, bankName));
 		}
 		return {
 			accounts,
@@ -265,6 +272,22 @@ export class PolpClient implements BankSyncProvider {
 			status,
 			updatedAt: text(consent.updated_at ?? consent.status_updated_at),
 		};
+	}
+	private async fixedIncomes(encodedConsentId: string) {
+		const rows: Raw[] = [];
+		for (const product of ["bank-fixed-incomes", "credit-fixed-incomes"])
+			try {
+				rows.push(...(await this.collect(`/consents/${encodedConsentId}/${product}`)));
+			} catch (error) {
+				const missing = error instanceof RemoteNotFound;
+				if (!missing && !(error instanceof HttpException && error.statusCode === 422)) throw error;
+			}
+		return rows;
+	}
+	async positionBalance(account: Pick<RemoteAccount, "id">): Promise<RemotePosition | null> {
+		if (!account.id.startsWith(FIXED_INCOME_ACCOUNT_PREFIX)) return null;
+		const consentId = encodeURIComponent(account.id.slice(FIXED_INCOME_ACCOUNT_PREFIX.length));
+		return mapFixedIncomePosition(await this.fixedIncomes(consentId));
 	}
 	async revoke(externalId: string) {
 		try {
@@ -277,6 +300,8 @@ export class PolpClient implements BankSyncProvider {
 		account: Pick<RemoteAccount, "id" | "kind">,
 		window?: TransactionWindow | null,
 	): AsyncGenerator<RemoteTransaction[]> {
+		// Investments carry a balance only; there is no per-account transaction feed to import.
+		if (account.kind === "INVESTMENT") return;
 		const card = account.kind === "CREDIT";
 		const query = new URLSearchParams(Object.entries(window ?? {}).filter(([, value]) => value));
 		const base = `/${card ? "credit-cards" : "accounts"}/${encodeURIComponent(account.id)}/transactions`;

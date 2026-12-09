@@ -1,5 +1,7 @@
 // Provider-neutral shapes. Every bank-sync provider maps its own API into these before anything else runs.
-export type RemoteAccountKind = "BANK" | "CREDIT";
+export type RemoteAccountKind = "BANK" | "CREDIT" | "INVESTMENT";
+/** Id prefix of the synthetic account that aggregates a consent's fixed-income positions. */
+export const FIXED_INCOME_ACCOUNT_PREFIX = "fixed-income:";
 export type RemoteCategory = "YIELD" | "PAYMENT" | "CHARGE" | "REFUND" | null;
 
 export interface Institution {
@@ -22,6 +24,12 @@ export interface RemoteConnection {
 	bankName: string | null;
 	updatedAt: string | null;
 	accounts: RemoteAccount[];
+}
+/** Aggregated position value; `date` is the calendar day of the freshest reading in the provider's country. */
+export interface RemotePosition {
+	amount: string;
+	currencyCode: string;
+	date: string;
 }
 export interface RemoteBill {
 	id: string;
@@ -56,6 +64,8 @@ export type WebhookKind =
 	| "consents"
 	| "accounts"
 	| "credit_cards"
+	| "bank_fixed_incomes"
+	| "credit_fixed_incomes"
 	| "bills"
 	| "accounts.transactions"
 	| "credit_cards.transactions";

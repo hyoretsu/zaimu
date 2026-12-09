@@ -278,6 +278,8 @@ export async function saveBinding(
 		const remote = connection?.remoteAccounts.find(a => a.id === input.remoteAccountId);
 		if (!remote) throw new HttpException("Conta remota não encontrada", 404);
 		const card = remote.kind === "CREDIT";
+		// Fixed income lands in a savings (renda fixa) account, never in a checking or cash one.
+		const investment = remote.kind === "INVESTMENT";
 		if (!input.financialAccountId && !input.creditCardId) {
 			await executeRaw(
 				'DELETE FROM "BankSyncBinding" WHERE "connectionId"=$1 AND "remoteAccountId"=$2',
@@ -289,14 +291,14 @@ export async function saveBinding(
 		const [destination] = await queryRaw<{ id: string; currency: string; countryCode: string | null }>(
 			card
 				? `SELECT c."id", c."currency", a."countryCode" FROM "CreditCard" c JOIN "FinancialAccount" a ON a."id"=c."financialAccountId" WHERE c."id"=$1 AND a."userId"=$2`
-				: `SELECT "id", "countryCode" FROM "FinancialAccount" WHERE "id"=$1 AND "userId"=$2 AND "type" IN ('CHECKING','SAVINGS','CASH')`,
+				: `SELECT "id", "countryCode" FROM "FinancialAccount" WHERE "id"=$1 AND "userId"=$2 AND "type" IN (${investment ? "'SAVINGS'" : "'CHECKING','SAVINGS','CASH'"})`,
 			[card ? input.creditCardId : input.financialAccountId, userId],
 		);
 		if (
 			!destination ||
 			(card && destination.currency !== currency) ||
 			(card ? Boolean(input.financialAccountId) : Boolean(input.creditCardId)) ||
-			(!card && remote.kind !== "BANK")
+			(!card && remote.kind !== "BANK" && !investment)
 		)
 			throw new HttpException("Selecione um destino compatível pertencente à sua conta", 422);
 		if (!card) await assertFiatHolding(destination.id, currency, userId);

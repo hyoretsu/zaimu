@@ -37,7 +37,7 @@ export const ConnectionReturn = t.Object({
 		t.Object({
 			currencyCode: t.String(),
 			id: t.String(),
-			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT")]),
+			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT"), t.Literal("INVESTMENT")]),
 			name: t.String(),
 		}),
 	),

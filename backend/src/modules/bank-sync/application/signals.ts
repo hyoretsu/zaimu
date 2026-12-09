@@ -2,7 +2,7 @@ import { createEventEnvelope, type EventEnvelope } from "~/shared/application/ev
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import type { BankSyncProvider } from "../domain/provider";
-import type { WebhookSignal } from "../domain/remote";
+import { FIXED_INCOME_ACCOUNT_PREFIX, type WebhookSignal } from "../domain/remote";
 import { findProvider } from "../infra/providers";
 import { applyRemoteConnection } from "./configuration";
 import { enqueueScopedRun } from "./sync";
@@ -60,6 +60,14 @@ export async function handleBankSyncSignal(event: EventEnvelope) {
 	if (!isTransactions(signal.kind) && signal.kind !== "bills") {
 		const remote = await provider.connection(owner.externalId);
 		await applyRemoteConnection(owner.userId, owner.connectionId, remote);
+		if (signal.kind === "bank_fixed_incomes" || signal.kind === "credit_fixed_incomes") {
+			const positions = await queryRaw<{ remoteAccountId: string }>(
+				`SELECT b."remoteAccountId" FROM "BankSyncBinding" b WHERE b."connectionId"=$1 AND NOT b."paused" AND b."remoteAccountId" LIKE $2`,
+				[owner.connectionId, `${FIXED_INCOME_ACCOUNT_PREFIX}%`],
+			);
+			for (const position of positions)
+				await enqueueScopedRun(owner.userId, { remoteAccountId: position.remoteAccountId });
+		}
 		return;
 	}
 	const card = signal.kind !== "accounts.transactions";

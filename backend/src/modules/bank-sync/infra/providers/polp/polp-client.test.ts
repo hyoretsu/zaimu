@@ -195,6 +195,7 @@ describe("PolpClient consents", () => {
 					data: [{ branch_code: "0001", currency: "BRL", id: "a1", number: "123" }],
 					meta: {},
 				});
+			if (path.endsWith("fixed-incomes")) return Response.json({ data: [], meta: {} });
 			return Response.json({
 				data: [
 					{
@@ -249,5 +250,68 @@ describe("PolpClient webhook", () => {
 			client.parseWebhook({ event: "funds.transactions", resource: "funds", resource_id: "fund-1" }),
 		).toBeNull();
 		expect(client.parseWebhook("nope")).toBeNull();
+	});
+	describe("fixed income", () => {
+		const title = (gross: string, reference: string, currency = "BRL") => ({
+			balance: { gross_amount: { amount: gross, currency }, reference_date_time: reference },
+			investment_type: "CDB",
+		});
+		const respond =
+			(bank: object[], credit: object[] = []) =>
+			async (url: string) => {
+				if (url.includes("/bank-fixed-incomes"))
+					return Response.json({ data: bank, meta: { next_cursor: null } });
+				if (url.includes("/credit-fixed-incomes"))
+					return Response.json({ data: credit, meta: { next_cursor: null } });
+				if (url.endsWith("/consents/c1"))
+					return Response.json({ data: { institution: { name: "PicPay" }, status: "AUTHORISED" } });
+				return Response.json({ data: [], meta: { next_cursor: null } });
+			};
+		test("aggregates the titles of a consent into one investment account", async () => {
+			const client = make(respond([title("1.5", "2026-12-01T03:00:00Z")]));
+			const connection = await client.connection("c1");
+			expect(connection.accounts).toEqual([
+				{ currencyCode: "BRL", id: "fixed-income:c1", kind: "INVESTMENT", name: "PicPay Renda fixa" },
+			]);
+		});
+		test("a bank without fixed income exposes no investment account", async () => {
+			expect((await make(respond([])).connection("c1")).accounts).toEqual([]);
+		});
+		test("sums gross balances of BRL titles dated by the freshest reading", async () => {
+			const client = make(
+				respond(
+					[
+						title("0.5286", "2026-12-01T03:00:00Z"),
+						title("3.5018", "2026-12-08T19:19:45Z"),
+						title("9", "2026-12-09T10:00:00Z", "USD"),
+					],
+					[title("10.10", "2026-12-02T12:00:00Z")],
+				),
+			);
+			expect(await client.positionBalance({ id: "fixed-income:c1" })).toEqual({
+				amount: "14.13",
+				currencyCode: "BRL",
+				date: "2026-12-08",
+			});
+			expect(await client.positionBalance({ id: "acc-1" })).toBeNull();
+		});
+		test("investment accounts never request a transaction feed", async () => {
+			const urls: string[] = [];
+			const client = make(async url => {
+				urls.push(url);
+				return Response.json({ data: [], meta: { next_cursor: null } });
+			});
+			for await (const _ of client.transactions({ id: "fixed-income:c1", kind: "INVESTMENT" })) void _;
+			expect(urls).toEqual([]);
+		});
+		test("fixed income webhooks become consent signals", () => {
+			expect(
+				make(async () => Response.json({})).parseWebhook({
+					event: "bank_fixed_incomes",
+					resource: "consents",
+					resource_id: "c1",
+				}),
+			).toEqual({ kind: "bank_fixed_incomes", provider: "POLP", resourceId: "c1", window: null });
+		});
 	});
 });

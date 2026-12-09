@@ -1,4 +1,5 @@
 import { assertFiatHolding } from "~/modules/accounts/application/account-assets";
+import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
 import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
@@ -149,6 +150,44 @@ export async function enqueueScopedRun(userId: string, scope: RunScope) {
 const failureMessage = (error: unknown, fallback: string) =>
 	error instanceof HttpException ? error.message : fallback;
 
+/** Records a fixed-income position as a balance checkpoint; the yield job drops it once the ledger already matches. */
+async function syncPosition(input: {
+	userId: string;
+	runId: string;
+	token: string;
+	provider: BankSyncProvider;
+	accountId: string;
+	remoteAccountId: string;
+	currency: string;
+	namespaces: CacheNamespace[];
+}) {
+	const { userId, accountId } = input;
+	const position = await input.provider.positionBalance({ id: input.remoteAccountId });
+	if (!position || position.currencyCode !== input.currency) return;
+	await withWorkerCacheWrite(await withShareRecipients([userId]), input.namespaces, async () => {
+		const [current] = await queryRaw<{ id: string }>(
+			`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
+			[input.runId, input.token],
+		);
+		if (!current) throw new Error("Busca perdeu bloqueio");
+		const params = [userId, accountId, position.currencyCode, position.amount, position.date];
+		const updated = await queryRaw<{ id: string }>(
+			`UPDATE "BalanceAdjustment" SET "balance"=$4::numeric, "updatedAt"=now() WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date RETURNING "id"`,
+			params,
+		);
+		if (!updated.length)
+			await executeRaw(
+				`INSERT INTO "BalanceAdjustment" ("id","userId","financialAccountId","assetCode","balance","date","createdAt","updatedAt") VALUES ($6,$1,$2,$3,$4::numeric,$5::date,now(),now())`,
+				[...params, crypto.randomUUID()],
+			);
+		await enqueueAccountYieldRecalculation(
+			accountId,
+			new Date(`${position.date}T12:00:00Z`),
+			`bank-sync-position:${input.runId}`,
+		);
+	});
+}
+
 async function processBinding(input: {
 	userId: string;
 	runId: string;
@@ -175,6 +214,24 @@ async function processBinding(input: {
 		if (!currency) throw new Error("Moeda do destino indisponível");
 		await ensureAccountCoverage(currency, local.countryCode);
 	}
+	const namespaces: CacheNamespace[] = [...SYNC_NAMESPACES];
+	if (account.kind === "INVESTMENT") {
+		// An investment account has no transaction feed: its checkpoint is the aggregated position.
+		if (local && binding.financialAccountId) {
+			await renew();
+			await syncPosition({
+				accountId: binding.financialAccountId,
+				currency: (await assertFiatHolding(binding.financialAccountId, "BRL", userId)).assetCode,
+				namespaces,
+				provider,
+				remoteAccountId: binding.remoteAccountId,
+				runId,
+				token,
+				userId,
+			});
+		}
+		return;
+	}
 	let bills: RemoteBill[] = [];
 	if (binding.creditCardId) {
 		try {
@@ -187,10 +244,9 @@ async function processBinding(input: {
 			});
 		}
 	}
-	const namespaces: CacheNamespace[] = [...SYNC_NAMESPACES];
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	for await (const page of provider.transactions(
-		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : "BANK" },
+		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : account.kind },
 		input.window,
 	)) {
 		await renew();
@@ -272,7 +328,12 @@ async function processConnection(
 	);
 	for (const binding of bindings) {
 		const account = accounts.find(a => a.id === binding.remoteAccountId);
-		if (!account || account.kind !== (binding.creditCardId ? "CREDIT" : "BANK"))
+		if (
+			!account ||
+			(binding.creditCardId
+				? account.kind !== "CREDIT"
+				: account.kind !== "BANK" && account.kind !== "INVESTMENT")
+		)
 			throw new Error("Conta remota indisponível");
 		await processBinding({
 			account,
