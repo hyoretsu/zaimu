@@ -794,6 +794,7 @@ Complementa a varredura de 2026-11-14/16. Números são diagnósticos: host com 
 - Ressalva: a janela "ocioso" depois da mudança não pega mais a animação de entrada (ela termina antes da medição). A animação de entrada continua igual para quem não pediu movimento reduzido.
 - Evidência visual: capturas desktop (1440x900) e mobile (390x844) da seção "Evolução por período" inspecionadas em `/tmp/rm/c/` e `/tmp/rm/c390x844/`; geometria e marcação inalteradas (gráfico estático após a entrada). Não foi possível verificar visualmente o `prefers-reduced-motion` ativo; a lógica é só a condição do hook.
 - Limites: o spec ainda falha na parte de transações (botão "Adicionar" do menu "Ações da tela" não existe mais; por isso o filtro `RENDER_PROFILE_ONLY`). `frontend/src/routes/credit-cards/**` não foi tocado.
+- Atualização: o spec voltou a cobrir transações; o diálogo de criação abre por "Ações da tela" > "Nova transação" (o botão "Adicionar" foi substituído), o viewport padrão passou a 1440x900 (o popover de período não cabia em 1280x720) e a espera por skeletons do dashboard ganhou 30 s; `bun run performance:render` completo (transações e dashboard) passa.
 
 ### Comparação do dashboard: worker pré-iniciado (standby) x spawn por job x thread principal (2026-12-03)
 

@@ -196,8 +196,9 @@ test("React commits and component renders on transactions and dashboard (guest, 
 		),
 	);
 	// Optional visual evidence: RENDER_PROFILE_VIEWPORT=390x844 RENDER_PROFILE_SCREENSHOTS=/tmp/dir
-	const viewport = process.env.RENDER_PROFILE_VIEWPORT?.split("x").map(Number);
-	if (viewport?.length === 2) await page.setViewportSize({ height: viewport[1]!, width: viewport[0]! });
+	// Default 1440x900: the period picker popover does not fit in the 1280x720 default viewport.
+	const viewport = (process.env.RENDER_PROFILE_VIEWPORT ?? "1440x900").split("x").map(Number);
+	if (viewport.length === 2) await page.setViewportSize({ height: viewport[1]!, width: viewport[0]! });
 	const screenshots = process.env.RENDER_PROFILE_SCREENSHOTS;
 	const shot = async (name: string) => {
 		if (screenshots) await page.screenshot({ path: `${screenshots}/${name}.png` });
@@ -237,7 +238,7 @@ test("React commits and component renders on transactions and dashboard (guest, 
 			async () => {
 				for (let round = 0; round < 3; round++) {
 					await page.getByRole("button", { name: "Ações da tela" }).click();
-					await page.getByRole("button", { exact: true, name: "Adicionar" }).click();
+					await page.getByRole("button", { exact: true, name: "Nova transação" }).click();
 					await expect(page.getByRole("dialog")).toBeVisible();
 					await page.getByRole("button", { exact: true, name: "Fechar" }).click();
 					await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -278,7 +279,7 @@ test("React commits and component renders on transactions and dashboard (guest, 
 	await expect(page.getByRole("heading", { exact: true, name: "Visão geral" })).toBeVisible({
 		timeout: 45000,
 	});
-	await expect(page.locator(".animate-pulse")).toHaveCount(0);
+	await expect(page.locator(".animate-pulse")).toHaveCount(0, { timeout: 30000 });
 	await page.waitForTimeout(800);
 	await shot("dashboard");
 	if (screenshots) {
