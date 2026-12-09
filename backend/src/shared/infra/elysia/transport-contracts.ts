@@ -1565,6 +1565,7 @@ export const TransactionImportReturn = t.Object({
 		t.Literal("BANCO_PAN"),
 		t.Literal("BANCO_DO_BRASIL"),
 		t.Literal("BTG_PACTUAL"),
+		t.Literal("GENERIC"),
 	]),
 	status: t.Union([t.Literal("PENDING"), t.Literal("APPROVED")]),
 	updatedAt: t.String(),
