@@ -12,15 +12,16 @@ import { resolveInstitutionBrand } from "@/lib/institution-brand";
 import { formatAmount } from "./amount-format";
 import type { PickerOption } from "./OptionPicker";
 
-/** Brand of an account's institution, falling back to its own name. */
+/** Brand of an account's institution, falling back to its own name; the logo the backend stores wins. */
 export function accountBrand(account: FinancialAccount | undefined) {
-	return resolveInstitutionBrand(
+	const brand = resolveInstitutionBrand(
 		account?.institution?.canonicalName,
 		account?.institution?.name,
 		...(account?.institution?.aliases ?? []),
 		account?.institutionAlias,
 		account?.name,
 	);
+	return { ...brand, logoUrl: account?.institution?.logoUrl || brand.logoUrl };
 }
 
 function accountBalance(account: FinancialAccount) {
