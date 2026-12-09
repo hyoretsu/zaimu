@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RecurrenceMovement, RecurrenceUnit } from "@zaimu/finance/recurrence";
 import { useEffect, useRef, useState } from "react";
+import { AiEntryField } from "@/components/ai/AiEntryField";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
 import { CreateForField, rowsOwnedBy } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
@@ -20,6 +21,13 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { primaryCurrency } from "@/lib/account-assets";
+import {
+	type AiEntryCandidate,
+	type AiEntrySlot,
+	type AiEntryValues,
+	debtPersonIndex,
+	setDebtParticipant,
+} from "@/lib/ai-entry";
 import type { DebtSplitInput } from "@/lib/api";
 import { runBackgroundModalAction } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
@@ -166,6 +174,73 @@ export function CreateRecurringDialog({
 				? { ...next, startDate: normalizeRecurrenceStartDate(next.unit, next.startDate) }
 				: next;
 		});
+	// "Descrever com IA" only pre-fills the form; the recurrence is saved by the normal submit.
+	const applyAiEntry = (values: AiEntryValues) => {
+		if (values.amount) amountEntered.current = true;
+		const movement: RecurrenceMovement =
+			values.kind === "RECURRENCE"
+				? values.creditCardId
+					? "CARD_PURCHASE"
+					: values.accountId && values.destinationAccountId
+						? "TRANSFER"
+						: draft.movement
+				: values.kind;
+		setDraft(current => {
+			const changed = movement !== current.movement;
+			const unit = values.recurrence?.unit ?? current.unit;
+			const date = values.date || current.startDate;
+			const next: UnifiedRecurringDraft = {
+				...current,
+				amount: values.amount || current.amount,
+				creditCardId: changed ? "" : current.creditCardId,
+				currency: values.currency ?? current.currency,
+				currencyExplicit: values.currency ? true : current.currencyExplicit,
+				dayOfMonth: ["MONTH", "YEAR"].includes(unit)
+					? String(Number(date.slice(8, 10)))
+					: current.dayOfMonth,
+				destinationFinancialAccountId: changed ? "" : current.destinationFinancialAccountId,
+				installments: values.installments
+					? String(Math.min(values.installments, 48))
+					: current.installments,
+				interval: values.recurrence ? String(values.recurrence.interval) : current.interval,
+				movement,
+				name: values.description || current.name,
+				originFinancialAccountId: changed ? "" : current.originFinancialAccountId,
+				startDate: normalizeRecurrenceStartDate(unit, date),
+				tags: values.tags.length > 0 ? values.tags : current.tags,
+				unit,
+			};
+			if (movement === "INCOME") {
+				if (values.accountId) next.destinationFinancialAccountId = values.accountId;
+			} else if (values.accountId) next.originFinancialAccountId = values.accountId;
+			if (movement === "TRANSFER" && values.destinationAccountId)
+				next.destinationFinancialAccountId = values.destinationAccountId;
+			if (movement === "CARD_PURCHASE" && values.creditCardId) next.creditCardId = values.creditCardId;
+			return next;
+		});
+		if (values.debtSplit && !["TRANSFER", "CARD_PAYMENT"].includes(movement)) {
+			setDebtEnabled(true);
+			setDebtSplit(values.debtSplit);
+		}
+	};
+	const pickAiCandidate = (slot: AiEntrySlot, candidate: AiEntryCandidate) => {
+		const personIndex = debtPersonIndex(slot);
+		if (personIndex !== null) {
+			setDebtSplit(current => setDebtParticipant(current, personIndex, candidate.id));
+			return;
+		}
+		if (slot === "card") {
+			const cardId = accounts.data?.find(account => account.id === candidate.id)?.creditCard?.id;
+			if (cardId) set("creditCardId", cardId);
+			return;
+		}
+		set(
+			slot === "destinationAccount" || draft.movement === "INCOME"
+				? "destinationFinancialAccountId"
+				: "originFinancialAccountId",
+			candidate.id,
+		);
+	};
 	const debtAllowed = !["TRANSFER", "CARD_PAYMENT"].includes(draft.movement);
 	const creating = !recurrence && !resumeRecurrenceId;
 	const save = (recovery: RecurringRecovery) =>
@@ -300,6 +375,21 @@ export function CreateRecurringDialog({
 						}}
 					>
 						<DialogBody>
+							{creating && (
+								<div className="mb-5">
+									<AiEntryField
+										accepts={[
+											"CARD_PURCHASE",
+											"EXPENSE",
+											"INCOME",
+											"RECURRENCE",
+											"TRANSFER",
+										]}
+										onApply={applyAiEntry}
+										onPick={pickAiCandidate}
+									/>
+								</div>
+							)}
 							{validationError && (
 								<p className="text-destructive text-sm" role="alert">
 									{validationError}

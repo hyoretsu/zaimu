@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { AiEntryField } from "@/components/ai/AiEntryField";
 import {
 	PurchaseFormLayout,
 	PurchaseStatementField,
@@ -31,6 +32,13 @@ import { TimeField } from "@/components/ui/TimeField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
+import {
+	type AiEntryCandidate,
+	type AiEntrySlot,
+	type AiEntryValues,
+	debtPersonIndex,
+	setDebtParticipant,
+} from "@/lib/ai-entry";
 import type { CreditCard, DebtSplitInput, FinancialFee } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
@@ -187,6 +195,32 @@ export function CreatePurchaseDialog({
 		onOpenChange(nextOpen);
 	};
 
+	// "Descrever com IA" only pre-fills the form; the purchase is saved by the normal submit.
+	const applyAiEntry = (values: AiEntryValues) => {
+		if (values.description) setDescription(values.description);
+		if (values.currency) setCurrencyCode(values.currency);
+		if (values.amount) setAmount(values.amount);
+		if (values.date) setDate(values.date);
+		if (values.installments) setCount(String(Math.min(values.installments, 48)));
+		if (values.tags.length > 0) setTags(values.tags);
+		if (values.creditCardId && writableCards.some(card => card.id === values.creditCardId))
+			setCardId(values.creditCardId);
+		if (values.debtSplit) {
+			setIsDebt(true);
+			setIsStatementCharge(false);
+			setDebtSplit(values.debtSplit);
+		}
+	};
+	const pickAiCandidate = (slot: AiEntrySlot, candidate: AiEntryCandidate) => {
+		const personIndex = debtPersonIndex(slot);
+		if (personIndex !== null) {
+			setDebtSplit(current => setDebtParticipant(current, personIndex, candidate.id));
+			return;
+		}
+		const card = writableCards.find(item => item.financialAccountId === candidate.id);
+		if (card) setCardId(card.id);
+	};
+
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		if (
@@ -230,6 +264,13 @@ export function CreatePurchaseDialog({
 				</DialogHeader>
 				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={submit}>
 					<DialogBody>
+						<div className="mb-4 px-1">
+							<AiEntryField
+								accepts={["CARD_PURCHASE", "EXPENSE"]}
+								onApply={applyAiEntry}
+								onPick={pickAiCandidate}
+							/>
+						</div>
 						<PurchaseFormLayout
 							amount={
 								<MoneyField
