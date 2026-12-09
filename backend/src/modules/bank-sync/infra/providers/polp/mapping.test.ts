@@ -139,3 +139,18 @@ test("maps the card network and the last four digits of a credit card", () => {
 		name: "Cartão de crédito",
 	});
 });
+
+test("reads the provider's counterparty (alias first) and category reference", () => {
+	const counterparty = { alias: null, name: "Rida Lanches LTDA", tax_id: "1" };
+	expect(
+		mapCardTransaction(card({ category_ref: "FOOD_AND_DRINK_FAST_FOOD", counterparty }), "a"),
+	).toMatchObject({ categoryRef: "FOOD_AND_DRINK_FAST_FOOD", counterpartyName: "Rida Lanches LTDA" });
+	expect(
+		mapAccountTransaction(account({ counterparty: { ...counterparty, alias: "Rida" } }), "a")
+			?.counterpartyName,
+	).toBe("Rida");
+	expect(mapAccountTransaction(account({ counterparty: null }), "a")).toMatchObject({
+		categoryRef: null,
+		counterpartyName: null,
+	});
+});

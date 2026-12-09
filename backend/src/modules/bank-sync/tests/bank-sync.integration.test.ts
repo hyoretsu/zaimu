@@ -232,6 +232,51 @@ describe("bank sync local integration", () => {
 		expect(local.amount).toBe(120);
 		expect(await processRemote(remote("first", { amount: -130 }))).toBe("unchanged");
 	});
+	test("provider enrichment names the store and tags new entries, and only fills blanks of existing ones", async () => {
+		const enriched = (id: string, amount: number) =>
+			normalizeTransaction(
+				{
+					accountId: "remote",
+					amount,
+					categoryRef: "FOOD_AND_DRINK_FAST_FOOD",
+					counterpartyName: "KFC",
+					date: "2026-03-11",
+					description: `IFD*${id}`,
+					id,
+					provider: "POLP",
+				},
+				false,
+				[],
+				"BR",
+			);
+		expect(await processRemote(enriched("enriched-new", -37.11))).toBe("imported");
+		const [created] = await sql.queryRaw<{ id: string; storeName: string | null; tags: string[] }>(
+			`SELECT t."id", t."storeName", COALESCE((SELECT array_agg(a."tag") FROM "TagAssignment" a WHERE a."entityId"=t."id"), '{}') AS "tags" FROM "Transaction" t JOIN "BankSyncRecord" r ON r."localId"=t."id" WHERE r."identity"='polp:enriched-new'`,
+		);
+		expect(created).toMatchObject({ storeName: "KFC", tags: ["Alimentação"] });
+
+		// A record stored before enrichment existed, on an entry the user edited and tagged by hand.
+		const legacy = { ...enriched("enriched-legacy", -41.22), storeName: null, tags: [] as string[] };
+		expect(await processRemote(legacy)).toBe("imported");
+		const [{ localId }] = await sql.queryRaw<{ localId: string }>(
+			`SELECT "localId" FROM "BankSyncRecord" WHERE "identity"='polp:enriched-legacy'`,
+		);
+		await sql.executeRaw('UPDATE "Transaction" SET "description"=$2 WHERE "id"=$1', [localId, "Almoço"]);
+		await sql.executeRaw(
+			`INSERT INTO "TagAssignment" ("id","userId","tag","entityType","entityId") VALUES ('manual-tag','owner','Trabalho','TRANSACTION',$1)`,
+			[localId],
+		);
+		expect(await processRemote(enriched("enriched-legacy", -41.22))).toBe("unchanged");
+		const [kept] = await sql.queryRaw<{ description: string; storeName: string | null; tags: string[] }>(
+			`SELECT t."description", t."storeName", COALESCE((SELECT array_agg(a."tag") FROM "TagAssignment" a WHERE a."entityId"=t."id"), '{}') AS "tags" FROM "Transaction" t WHERE t."id"=$1`,
+			[localId],
+		);
+		expect(kept).toEqual({ description: "Almoço", storeName: "KFC", tags: ["Trabalho"] });
+		const reviews = await sql.queryRaw<{ id: string }>(
+			`SELECT "id" FROM "BankSyncRecord" WHERE "identity"='polp:enriched-legacy' AND "state"='REVIEW'`,
+		);
+		expect(reviews).toHaveLength(0);
+	});
 	test("PDF pending exact matches link and multiple candidates stay in review", async () => {
 		await sql.executeRaw(`INSERT INTO "TransactionImport" ("id","userId","financialAccountId","provider","fileName") VALUES ('pdf','owner','account','NUBANK','PDF');
    INSERT INTO "TransactionImportItem" ("id","transactionImportId","amount","date","description","type","originFinancialAccountId") VALUES ('pdf-item','pdf',45,'2026-02-01','PDF market','EXPENSE','account');`);

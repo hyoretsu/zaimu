@@ -14,7 +14,7 @@ import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/rem
 import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
 import { fillCardIdentity } from "./card-identity";
-import { applyRemoteConnection, lockConfiguration } from "./configuration";
+import { applyRemoteConnection, lockConfiguration, userCountry } from "./configuration";
 import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
 import { YieldRecalculations } from "./yield-recalculations";
@@ -255,6 +255,7 @@ async function processBinding(input: {
 	}
 	// Entries bound during this run: identical records of the bank (same value, a minute apart) stay distinct.
 	const claimed = new Set<string>();
+	const country = await userCountry(userId);
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	for await (const page of provider.transactions(
 		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : account.kind },
@@ -265,7 +266,7 @@ async function processBinding(input: {
 			if (transaction.accountId !== binding.remoteAccountId)
 				throw new Error("Transação de conta incompatível");
 		const remotes = page.map(transaction =>
-			normalizeTransaction(transaction, Boolean(binding.creditCardId), bills),
+			normalizeTransaction(transaction, Boolean(binding.creditCardId), bills, country),
 		);
 		const twinsOf = indexTwins(remotes);
 		for (const remote of remotes) {

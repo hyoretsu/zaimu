@@ -107,3 +107,32 @@ describe("bank matching helpers", () => {
 		expect(recurrenceOccurrenceMatch(bank(59.9, "2026-04-10"), local)).toBe(false);
 	});
 });
+
+describe("provider enrichment", () => {
+	const enriched = {
+		...tx,
+		amount: -50,
+		categoryRef: "FOOD_AND_DRINK_FAST_FOOD",
+		counterpartyName: " KFC ",
+	};
+	test("carries the establishment name and the category tag in the user's language", () => {
+		expect(normalizeTransaction(enriched, false, [], "BR")).toMatchObject({
+			storeName: "KFC",
+			tags: ["Alimentação"],
+		});
+		expect(normalizeTransaction(enriched, false, [], "US")).toMatchObject({ tags: ["Food"] });
+		expect(normalizeTransaction(enriched, false)).toMatchObject({ tags: ["Food"] });
+	});
+	test("leaves them empty without enrichment, for transfers and for invoice payments", () => {
+		expect(normalizeTransaction(tx, false, [], "BR")).toMatchObject({ storeName: null, tags: [] });
+		expect(
+			normalizeTransaction(
+				{ ...enriched, categoryRef: "TRANSFER_OUT_ACCOUNT_TRANSFER" },
+				false,
+				[],
+				"BR",
+			).tags,
+		).toEqual([]);
+		expect(normalizeTransaction({ ...enriched, category: "PAYMENT" }, false, [], "BR").tags).toEqual([]);
+	});
+});

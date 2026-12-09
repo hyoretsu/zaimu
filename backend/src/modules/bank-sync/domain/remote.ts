@@ -52,6 +52,10 @@ export interface RemoteTransaction {
 	currencyCode?: string;
 	pending?: boolean;
 	category?: RemoteCategory;
+	/** Provider's spending category (e.g. FOOD_AND_DRINK_FAST_FOOD); distinct from `category`, which drives the operation. */
+	categoryRef?: string | null;
+	/** Standardised establishment/company name the provider resolved for the other side of the transaction. */
+	counterpartyName?: string | null;
 	installmentNumber?: number;
 	totalInstallments?: number;
 	totalAmount?: number;

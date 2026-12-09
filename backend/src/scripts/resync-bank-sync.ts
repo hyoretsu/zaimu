@@ -6,8 +6,11 @@ import { closeDatabase, executeRaw, queryRaw } from "~/shared/infra/sql";
 const help = `Refaz a busca completa do open finance de todos os usuários com as regras atuais (somente dev).
 Uso: bun run bank-sync:resync [--user <id>]
 Para cada usuário com vínculo ativo cria uma busca completa e a executa neste processo, sem
-depender do RabbitMQ. Registros cujo snapshot normalizado mudou (ex.: horário, datas de fatura)
-são reaplicados pelo fluxo normal; edições do usuário continuam indo para revisão.
+depender do RabbitMQ. Registros cujo snapshot normalizado mudou (ex.: horário, datas de fatura,
+enriquecimento do provedor) são reaplicados pelo fluxo normal; edições do usuário continuam indo para revisão.
+Enriquecimento: o nome padronizado do estabelecimento (contraparte) vira a loja e a categoria do provedor
+vira tag no idioma do país do usuário (ex.: BR → "Alimentação", demais → "Food"). Em lançamentos já
+existentes só são preenchidos loja e tags vazias; o que o usuário informou nunca é sobrescrito.
 Recusa rodar com NODE_ENV=production. Usa DATABASE_URL e REDIS_URL do ambiente configurado.`;
 
 async function main() {

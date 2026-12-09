@@ -20,7 +20,7 @@ export async function refreshUntouchedReview(
 	if (!sameSnapshot(await reviewSnapshot(record.reviewItemId, card), record.appliedSnapshot)) return;
 	if (card) {
 		await executeRaw(
-			`UPDATE "CreditCardImportItem" SET "purchaseDate"=$2, "time"=$3, "description"=$4, "totalAmount"=$5, "installments"=$6, "currentInstallment"=$7, "installmentAmount"=$8, "isStatementCharge"=$9, "metadataMissing"=$10::jsonb, "updatedAt"=now() WHERE "id"=$1`,
+			`UPDATE "CreditCardImportItem" SET "purchaseDate"=$2, "time"=$3, "description"=$4, "totalAmount"=$5, "installments"=$6, "currentInstallment"=$7, "installmentAmount"=$8, "isStatementCharge"=$9, "metadataMissing"=$10::jsonb, "storeName"=$11, "updatedAt"=now() WHERE "id"=$1`,
 			[
 				record.reviewItemId,
 				remote.date,
@@ -32,6 +32,7 @@ export async function refreshUntouchedReview(
 				remote.amount,
 				remote.operation === "CHARGE",
 				JSON.stringify(remote.incomplete),
+				remote.storeName,
 			],
 		);
 		await executeRaw(
@@ -40,7 +41,7 @@ export async function refreshUntouchedReview(
 		);
 	} else {
 		await executeRaw(
-			`UPDATE "TransactionImportItem" SET "amount"=$2, "date"=$3, "time"=$4, "description"=$5, "type"=$6, "originFinancialAccountId"=$7, "destinationFinancialAccountId"=$8, "updatedAt"=now() WHERE "id"=$1`,
+			`UPDATE "TransactionImportItem" SET "amount"=$2, "date"=$3, "time"=$4, "description"=$5, "type"=$6, "originFinancialAccountId"=$7, "destinationFinancialAccountId"=$8, "storeName"=$9, "updatedAt"=now() WHERE "id"=$1`,
 			[
 				record.reviewItemId,
 				Math.abs(remote.amount),
@@ -58,6 +59,7 @@ export async function refreshUntouchedReview(
 						(record.appliedSnapshot.review as Record<string, unknown>)
 							.destinationFinancialAccountId)
 					: null,
+				remote.amount < 0 ? remote.storeName : null,
 			],
 		);
 	}

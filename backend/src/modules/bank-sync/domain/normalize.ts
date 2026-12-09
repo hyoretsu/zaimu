@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { roundMoney } from "@zaimu/finance/money";
+import { categoryTags } from "./category-tags";
 import type { RemoteBill, RemoteTransaction } from "./remote";
 
 export type Operation = "YIELD" | "TRANSACTION" | "PURCHASE" | "PAYMENT" | "REFUND" | "CHARGE";
@@ -19,6 +20,10 @@ export interface NormalizedRecord {
 	statementDate: string | null;
 	dueDate: string | null;
 	incomplete: string[];
+	/** Establishment name resolved by the provider; null when it has none. */
+	storeName: string | null;
+	/** Spending tags derived from the provider's category, already in the user's language. */
+	tags: string[];
 }
 export const normalizeDescription = (value: string) =>
 	value
@@ -65,6 +70,7 @@ export function normalizeTransaction(
 	tx: RemoteTransaction,
 	card: boolean,
 	bills: RemoteBill[] = [],
+	country: string | null = null,
 ): NormalizedRecord {
 	if (!tx.id || !Number.isFinite(tx.amount) || !tx.description?.trim())
 		throw new Error("Transação bancária inválida");
@@ -104,6 +110,8 @@ export function normalizeTransaction(
 		operation,
 		pending: tx.pending === true,
 		statementDate: bill?.closingDate ? bankDate(bill.closingDate) : null,
+		storeName: tx.counterpartyName?.trim().slice(0, 100) || null,
+		tags: operation === "PAYMENT" ? [] : categoryTags(tx.categoryRef, country),
 		time: bankTime(tx.purchaseTime),
 		totalAmount,
 	};

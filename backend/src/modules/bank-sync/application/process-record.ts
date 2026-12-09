@@ -6,7 +6,8 @@ import { recalculateStatementPayments } from "~/modules/creditCards/application/
 import { creditCardCurrency } from "~/modules/currencies/application/financial-money";
 import { getDebtSplitInput, replaceDebtSplit } from "~/modules/debts/application";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
-import { getTagsByEntity } from "~/modules/tags/application/tag-assignments";
+import { resolveStore } from "~/modules/stores/application/resolve-store";
+import { getTagsByEntity, replaceEntityTags } from "~/modules/tags/application/tag-assignments";
 import {
 	createCreditCardBatch,
 	createTransactionBatch,
@@ -37,6 +38,15 @@ interface ExternalRecord extends Record<string, unknown> {
 	state: string;
 }
 export type ProcessOutcome = "imported" | "linked" | "pending" | "unchanged";
+/** A store can only be named on outflows; the provider's counterparty fills it when the user has not. */
+const storeFor = (remote: NormalizedRecord) => (remote.amount < 0 ? remote.storeName : null);
+const enrichmentless = (value: object) => ({
+	...value,
+	aliases: [],
+	identity: "",
+	storeName: null,
+	tags: [],
+});
 const dateObject = (date: string) => new Date(`${date}T00:00:00Z`);
 function transactionInput(
 	binding: Binding,
@@ -56,7 +66,7 @@ function transactionInput(
 		paymentCreditCardId: null,
 		reconciledImportItemId: null,
 		reconciledTransactionId: null,
-		storeName: null,
+		storeName: remote.operation === "YIELD" ? null : storeFor(remote),
 		time: remote.time,
 		transferCounterpartExternalId: null,
 		type: remote.operation === "YIELD" ? "YIELD" : remote.amount < 0 ? "EXPENSE" : "INCOME",
@@ -128,7 +138,7 @@ async function createReview(
 		});
 		importId = batch.id;
 		await executeRaw(
-			`INSERT INTO "CreditCardImportItem" ("id", "creditCardImportId", "externalId", "purchaseDate", "time", "description", "totalAmount", "installments", "currentInstallment", "installmentAmount", "isStatementCharge", "metadataMissing") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`,
+			`INSERT INTO "CreditCardImportItem" ("id", "creditCardImportId", "externalId", "purchaseDate", "time", "description", "totalAmount", "installments", "currentInstallment", "installmentAmount", "isStatementCharge", "metadataMissing", "storeName") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13)`,
 			[
 				itemId,
 				importId,
@@ -142,6 +152,7 @@ async function createReview(
 				remote.amount,
 				remote.operation === "CHARGE",
 				JSON.stringify(remote.incomplete),
+				remote.storeName,
 			],
 		);
 	} else {
@@ -154,7 +165,7 @@ async function createReview(
 		importId = batch.id;
 		const item = transactionInput(binding, remote, reference);
 		await executeRaw(
-			`INSERT INTO "TransactionImportItem" ("id", "transactionImportId", "externalId", "amount", "date", "time", "description", "type", "originFinancialAccountId", "destinationFinancialAccountId") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+			`INSERT INTO "TransactionImportItem" ("id", "transactionImportId", "externalId", "amount", "date", "time", "description", "type", "originFinancialAccountId", "destinationFinancialAccountId", "storeName") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
 			[
 				itemId,
 				importId,
@@ -166,9 +177,16 @@ async function createReview(
 				item.type,
 				item.originFinancialAccountId,
 				item.destinationFinancialAccountId,
+				item.type === "EXPENSE" ? item.storeName : null,
 			],
 		);
 	}
+	await replaceEntityTags({
+		entityIds: [itemId],
+		entityType: binding.creditCardId ? "CREDIT_CARD_IMPORT_ITEM" : "TRANSACTION_IMPORT_ITEM",
+		tags: remote.tags,
+		userId,
+	});
 	await executeRaw(
 		`UPDATE "BankSyncRecord" SET "state"='REVIEW', "reviewItemId"=$2, "importId"=$3, "appliedSnapshot"=$4::jsonb, "updatedAt"=now() WHERE "id"=$1`,
 		[
@@ -210,6 +228,12 @@ async function applyRemote(
 				'SELECT "description", "isHidden", "storeName", "paymentCreditCardId" FROM "Transaction" WHERE "id"=$1 AND "userId"=$2',
 				[localId, userId],
 			);
+			// The user's own store and tags always win; the provider's enrichment only fills what is empty.
+			const kept = {
+				storeName: old?.storeName ?? (input.type === "EXPENSE" ? input.storeName : null),
+				tags: tags.get(localId)?.length ? tags.get(localId)! : remote.tags,
+			};
+			if (kept.storeName) await resolveStore(userId, kept.storeName);
 			await withTransaction(tx =>
 				persistReconciledImportItem(
 					tx,
@@ -222,9 +246,9 @@ async function applyRemote(
 						isHidden: old?.isHidden ?? false,
 						paymentCreditCardId: old?.paymentCreditCardId ?? null,
 						reconciledTransactionId: localId,
-						storeName: old?.storeName ?? null,
+						storeName: kept.storeName,
 					},
-					tags.get(localId) ?? [],
+					kept.tags,
 					binding.financialAccountId!,
 				),
 			);
@@ -250,8 +274,16 @@ async function applyRemote(
 						[binding.financialAccountId, input.date],
 					)
 				: [];
+		if (input.storeName && input.type === "EXPENSE") await resolveStore(userId, input.storeName);
+		else input.storeName = null;
 		const id = await withTransaction(tx =>
-			persistImportItem(tx, input, [], binding.financialAccountId!, userId),
+			persistImportItem(
+				tx,
+				input,
+				input.type === "YIELD" ? [] : remote.tags,
+				binding.financialAccountId!,
+				userId,
+			),
 		);
 		if (input.type !== "YIELD")
 			await requestYieldRecalculation(new Date(`${remote.date}T00:00:00`), `bank-sync:${id}`);
@@ -294,6 +326,10 @@ async function applyRemote(
 	}
 	const previous = localId ? await localSnapshot("PURCHASE", localId, userId) : null;
 	const tags = localId ? await getTagsByEntity("CREDIT_PURCHASE", [localId]) : new Map();
+	const keptStore =
+		(previous?.entity as { storeName?: string } | undefined)?.storeName ??
+		(remote.amount > 0 ? remote.storeName : null);
+	if (keptStore) await resolveStore(userId, keptStore);
 	const id = await materializeImportedPurchase(card, {
 		...remote,
 		allowBankCorrection: correcting,
@@ -305,11 +341,68 @@ async function applyRemote(
 		isStatementCharge: remote.operation === "CHARGE",
 		purchaseDate: dateObject(remote.date),
 		statementDate: dateObject(remote.statementDate!),
-		storeName: (previous?.entity as { storeName?: string } | undefined)?.storeName ?? null,
-		tags: tags.get(localId ?? "") ?? [],
+		storeName: keptStore,
+		tags: tags.get(localId ?? "")?.length ? tags.get(localId ?? "")! : remote.tags,
 		totalAmount: remote.totalAmount!,
 	});
 	return { id, kind: remote.operation === "CHARGE" ? ("CHARGE" as const) : ("PURCHASE" as const) };
+}
+
+/** Records bound to the same local entry follow it when none of them had diverged from it. */
+async function refreshSiblingSnapshots(
+	userId: string,
+	localId: string,
+	before: Record<string, unknown>,
+	after: Record<string, unknown> | null,
+) {
+	const siblings = await queryRaw<{ id: string; appliedSnapshot: Record<string, unknown> }>(
+		`SELECT "id", "appliedSnapshot" FROM "BankSyncRecord" WHERE "userId"=$1 AND "localId"=$2 AND "state"='APPLIED'`,
+		[userId, localId],
+	);
+	for (const sibling of siblings)
+		if (sameSnapshot(sibling.appliedSnapshot, before))
+			await executeRaw(`UPDATE "BankSyncRecord" SET "appliedSnapshot"=$2::jsonb WHERE "id"=$1`, [
+				sibling.id,
+				JSON.stringify(after),
+			]);
+}
+/** The provider's enrichment only fills what the user left empty, so it is safe on entries the user has edited. */
+async function enrichApplied(
+	userId: string,
+	binding: Binding,
+	remote: NormalizedRecord,
+	kind: LocalKind,
+	localId: string,
+) {
+	if (!remote.storeName && !remote.tags.length) return;
+	const before = await localSnapshot(kind, localId, userId);
+	if (!before) return;
+	const entity = before.entity as { storeName?: string | null };
+	const hasTags = ((before.tags as unknown[] | undefined) ?? []).length > 0;
+	const store = !entity.storeName && remote.amount < 0 ? remote.storeName : null;
+	const tags = hasTags ? [] : remote.tags;
+	if (kind === "TRANSACTION") {
+		if (store) {
+			await resolveStore(userId, store);
+			await executeRaw(
+				`UPDATE "Transaction" SET "storeName"=$2, "updatedAt"=now() WHERE "id"=$1 AND "userId"=$3`,
+				[localId, store, userId],
+			);
+		}
+		if (tags.length)
+			await replaceEntityTags({ entityIds: [localId], entityType: "TRANSACTION", tags, userId });
+	} else if (kind === "PURCHASE" && binding.creditCardId) {
+		const cardStore = !entity.storeName && remote.amount > 0 ? remote.storeName : null;
+		if (!cardStore && !tags.length) return;
+		if (cardStore) await resolveStore(userId, cardStore);
+		await mutateCreditBook(userId, binding.creditCardId, book => {
+			const purchase = book.purchases.find(p => p.id === localId);
+			if (!purchase) return;
+			if (cardStore) purchase.storeName = cardStore;
+			if (tags.length) purchase.tags = [...tags];
+		});
+	} else return;
+	await refreshSiblingSnapshots(userId, localId, before, await localSnapshot(kind, localId, userId));
 }
 
 async function safelyApplyRemote(
@@ -342,19 +435,13 @@ async function safelyApplyRemote(
 			yields,
 			keepDescription,
 		);
-		if (before && localId) {
-			const siblings = await queryRaw<{ id: string; appliedSnapshot: Record<string, unknown> }>(
-				`SELECT "id", "appliedSnapshot" FROM "BankSyncRecord" WHERE "userId"=$1 AND "localId"=$2 AND "state"='APPLIED'`,
-				[userId, localId],
+		if (before && localId)
+			await refreshSiblingSnapshots(
+				userId,
+				localId,
+				before,
+				await localSnapshot(result.kind, result.id, userId),
 			);
-			const after = await localSnapshot(result.kind, result.id, userId);
-			for (const sibling of siblings)
-				if (sameSnapshot(sibling.appliedSnapshot, before))
-					await executeRaw(
-						`UPDATE "BankSyncRecord" SET "appliedSnapshot"=$2::jsonb WHERE "id"=$1`,
-						[sibling.id, JSON.stringify(after)],
-					);
-		}
 		await executeRaw("RELEASE SAVEPOINT bank_sync_apply");
 		return result;
 	} catch (error) {
@@ -398,7 +485,10 @@ async function dissolveResolvableReview(
 	if (!fresh?.reviewItemId || !applied?.review) return false;
 	const untouched =
 		!("creditCardImportId" in (applied.review as Record<string, unknown>)) &&
-		(applied.tags as unknown[] | undefined)?.length === 0 &&
+		sameSnapshot(
+			((applied.tags as Array<{ tag: string }> | undefined) ?? []).map(row => row.tag).sort(),
+			[...remote.tags].sort(),
+		) &&
 		(applied.debt as unknown[] | undefined)?.length === 0 &&
 		sameSnapshot(await reviewSnapshot(fresh.reviewItemId, false), applied);
 	if (!untouched) return false;
@@ -418,6 +508,10 @@ async function dissolveResolvableReview(
 	await executeRaw(
 		`UPDATE "BankSyncRecord" SET "state"='NEW', "reviewItemId"=NULL, "importId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "id"=$1`,
 		[recordId],
+	);
+	await executeRaw(
+		`DELETE FROM "TagAssignment" WHERE "entityType"='TRANSACTION_IMPORT_ITEM' AND "entityId"=$1`,
+		[fresh.reviewItemId],
 	);
 	await executeRaw(`DELETE FROM "TransactionImportItem" WHERE "id"=$1`, [fresh.reviewItemId]);
 	await executeRaw(
@@ -495,6 +589,11 @@ export async function processRecord(
 				entity.destinationFinancialAccountId === binding.financialAccountId ||
 				entity.financialAccountId === binding.financialAccountId;
 		if (unchangedRemote) return "unchanged";
+		// Only the provider's enrichment changed (e.g. the record predates it): fill the blanks, never review.
+		if (accountCompatible && sameSnapshot(enrichmentless(record.snapshot), enrichmentless(remote))) {
+			await enrichApplied(userId, binding, remote, record.localKind, record.localId);
+			return "unchanged";
+		}
 		if (
 			!accountCompatible ||
 			!sameSnapshot(current, record.appliedSnapshot) ||

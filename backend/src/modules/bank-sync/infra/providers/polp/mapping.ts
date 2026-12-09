@@ -131,6 +131,14 @@ export function mapBill(raw: Raw): RemoteBill | null {
 	return { closingDate: text(raw.bill_closing_date) ?? undefined, dueDate, id };
 }
 
+/** Polp's enrichment: the standardised counterparty (alias preferred over legal name) and a category reference. */
+const enrichment = (raw: Raw) => ({
+	categoryRef: text(raw.category_ref),
+	counterpartyName: isRaw(raw.counterparty)
+		? (text(raw.counterparty.alias) ?? text(raw.counterparty.name))
+		: null,
+});
+
 const PENDING_STATUS = new Set(["LANCAMENTO_FUTURO", "TRANSACAO_PROCESSANDO"]);
 const sign = (kind: unknown) => {
 	const value = text(kind)?.toUpperCase();
@@ -188,6 +196,7 @@ export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransa
 		date,
 		description,
 		id,
+		...enrichment(raw),
 		pending: status ? PENDING_STATUS.has(status) : false,
 		provider: "POLP",
 		purchaseTime: transactionTime(raw),
@@ -221,6 +230,7 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 		date,
 		description,
 		id,
+		...enrichment(raw),
 		// The API documents these names swapped: identificator is the current installment, number the total.
 		installmentNumber: integer(raw.charge_identificator),
 		provider: "POLP",
