@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { bankDate, bankTime, classifyOperation, exactMatch, normalizeTransaction } from "./normalize";
+import {
+	bankDate,
+	bankTime,
+	classifyOperation,
+	compatibleTimes,
+	exactMatch,
+	normalizeTransaction,
+	recurrenceOccurrenceMatch,
+	relatedDescriptions,
+} from "./normalize";
 import type { RemoteTransaction } from "./remote";
 
 const tx: RemoteTransaction = {
@@ -69,4 +78,32 @@ test("identifies account yield credits without changing card charges", () => {
 	expect(classifyOperation({ ...tx, category: "YIELD" }, false)).toBe("YIELD");
 	expect(classifyOperation({ ...tx, amount: -100, description: "Rendimentos" }, false)).toBe("TRANSACTION");
 	expect(classifyOperation({ ...tx, category: "CHARGE" }, true)).toBe("CHARGE");
+});
+describe("bank matching helpers", () => {
+	test("times only contradict when both exist and differ beyond the tolerance", () => {
+		expect(compatibleTimes(null, "10:00:00")).toBe(true);
+		expect(compatibleTimes("19:52:00", "19:58:30")).toBe(true);
+		expect(compatibleTimes("19:52:00", "20:30:00")).toBe(false);
+		expect(compatibleTimes("19:52:00", "21:30:00", 7200)).toBe(true);
+	});
+	test("related descriptions ignore case and accents but not unrelated names", () => {
+		expect(relatedDescriptions("Pagamento com Pix NETFLIX COM", "Netflix")).toBe(true);
+		expect(relatedDescriptions("Pix enviado Imobiliária", "imobiliaria")).toBe(true);
+		expect(relatedDescriptions("Pix enviado Padaria", "Netflix")).toBe(false);
+		expect(relatedDescriptions("abc", "abc")).toBe(false);
+	});
+	test("recurrence entries match the bank by value near the date or by closeness on the same day", () => {
+		const local = { amount: -55.9, date: "2026-04-10", description: "Netflix" };
+		const bank = (amount: number, date: string, description = "Pix Loja") => ({
+			amount,
+			date,
+			description,
+		});
+		expect(recurrenceOccurrenceMatch(bank(-55.9, "2026-04-12"), local)).toBe(true);
+		expect(recurrenceOccurrenceMatch(bank(-55.9, "2026-04-14"), local)).toBe(false);
+		expect(recurrenceOccurrenceMatch(bank(-59.9, "2026-04-10"), local)).toBe(true);
+		expect(recurrenceOccurrenceMatch(bank(-12, "2026-04-10"), local)).toBe(false);
+		expect(recurrenceOccurrenceMatch(bank(-12, "2026-04-10", "NETFLIX COM"), local)).toBe(true);
+		expect(recurrenceOccurrenceMatch(bank(59.9, "2026-04-10"), local)).toBe(false);
+	});
 });

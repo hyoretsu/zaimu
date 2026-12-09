@@ -1,6 +1,14 @@
 import { matchesExistingCreditPurchase } from "~/modules/credit-card-imports/domain/credit-card-import-reconciliation";
 import { queryRaw } from "~/shared/infra/sql";
-import { bankDate, bankTime, exactMatch, type NormalizedRecord } from "../domain/normalize";
+import {
+	bankDate,
+	bankTime,
+	compatibleTimes,
+	exactMatch,
+	type NormalizedRecord,
+	recurrenceOccurrenceMatch,
+} from "../domain/normalize";
+import type { RecordContext } from "./record-context";
 export interface Binding extends Record<string, unknown> {
 	id: string;
 	connectionId: string;
@@ -14,15 +22,36 @@ export interface Candidate {
 	source: "LOCAL" | "REVIEW";
 	importId: string | null;
 	exact: boolean;
+	/** Safe to link without review: exact, or the single same-day, same-value entry of this account. */
+	auto: boolean;
+	/** Created by a recurrence and not yet confirmed by the bank: the bank values replace the generated ones. */
+	recurrence: boolean;
 	amount: number;
 	raw: Record<string, unknown>;
 }
+const NO_CONTEXT: RecordContext = { claimed: new Set(), twins: [] };
 export async function findCandidates(
 	userId: string,
 	binding: Binding,
 	remote: NormalizedRecord,
+	options: { context?: RecordContext; recordId?: string } = {},
 ): Promise<Candidate[]> {
 	const card = Boolean(binding.creditCardId);
+	const { claimed, twins } = options.context ?? NO_CONTEXT;
+	// An entry already bound to an identical sibling of this fetch is another real transaction, never this one.
+	const twinClaims =
+		!card && twins.length
+			? await queryRaw<{ localId: string | null; reviewItemId: string | null }>(
+					`SELECT "localId", "reviewItemId" FROM "BankSyncRecord" WHERE "userId"=$1 AND "remoteAccountId"=$2 AND "identity"=ANY($3::text[]) AND "state" IN ('APPLIED','REVIEW')`,
+					[userId, binding.remoteAccountId, twins],
+				)
+			: [];
+	const taken = new Set([
+		...claimed,
+		...twinClaims.flatMap(claim =>
+			[claim.localId, claim.reviewItemId].filter((id): id is string => !!id),
+		),
+	]);
 	const rows =
 		remote.operation === "YIELD"
 			? []
@@ -34,7 +63,11 @@ export async function findCandidates(
    FROM "CreditPurchaseRecord" p LEFT JOIN "CreditInstallmentPlan" e ON e."purchaseId"=p."id" AND e."number"=$3
    WHERE p."userId"=$1 AND p."creditCardId"=$2
 `
-							: `SELECT t.*, 'LOCAL' AS "source", NULL::text AS "importId" FROM "Transaction" t WHERE t."userId"=$1 AND (t."originFinancialAccountId"=$2 OR t."destinationFinancialAccountId"=$2)`,
+							: `SELECT t.*, 'LOCAL' AS "source", NULL::text AS "importId",
+   EXISTS (SELECT 1 FROM "TransactionExternalReference" x WHERE x."transactionId"=t."id" AND x."externalId" LIKE 'banksync:%') AS "bankSynced",
+   (t."recurrenceId" IS NOT NULL OR EXISTS (SELECT 1 FROM "RecurrenceOccurrence" o WHERE o."transactionId"=t."id")
+    OR EXISTS (SELECT 1 FROM "RecurrenceOccurrence" o JOIN "Recurrence" r ON r."id"=o."recurrenceId" WHERE r."userId"=t."userId" AND r."movement"='INCOME' AND o."transactionId" IS NULL AND o."date"=t."date" AND r."name"=t."description")) AS "fromRecurrence"
+   FROM "Transaction" t WHERE t."userId"=$1 AND (t."originFinancialAccountId"=$2 OR t."destinationFinancialAccountId"=$2)`,
 					card
 						? remote.operation === "CHARGE"
 							? [userId, binding.creditCardId]
@@ -43,12 +76,13 @@ export async function findCandidates(
 				);
 	const pending = await queryRaw<Record<string, unknown>>(
 		card
-			? `SELECT i.*, i."purchaseDate" AS "date", 'REVIEW' AS "source", b."id" AS "importId" FROM "CreditCardImportItem" i JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE b."userId"=$1 AND b."creditCardId"=$2 AND b."status"='PENDING'`
-			: `SELECT i.*, 'REVIEW' AS "source", b."id" AS "importId" FROM "TransactionImportItem" i JOIN "TransactionImport" b ON b."id"=i."transactionImportId" WHERE b."userId"=$1 AND b."financialAccountId"=$2 AND b."status"='PENDING' AND NOT i."isReconciled"`,
-		[userId, card ? binding.creditCardId : binding.financialAccountId],
+			? `SELECT i.*, i."purchaseDate" AS "date", 'REVIEW' AS "source", b."id" AS "importId" FROM "CreditCardImportItem" i JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE b."userId"=$1 AND b."creditCardId"=$2 AND b."status"='PENDING' AND NOT EXISTS (SELECT 1 FROM "BankSyncRecord" x WHERE x."reviewItemId"=i."id" AND x."id"<>$3)`
+			: `SELECT i.*, 'REVIEW' AS "source", b."id" AS "importId" FROM "TransactionImportItem" i JOIN "TransactionImport" b ON b."id"=i."transactionImportId" WHERE b."userId"=$1 AND b."financialAccountId"=$2 AND b."status"='PENDING' AND NOT i."isReconciled" AND NOT EXISTS (SELECT 1 FROM "BankSyncRecord" x WHERE x."reviewItemId"=i."id" AND x."id"<>$3)`,
+		[userId, card ? binding.creditCardId : binding.financialAccountId, options.recordId ?? ""],
 	);
 	const candidates: Candidate[] = [];
 	for (const raw of [...rows, ...pending]) {
+		if (taken.has(String(raw.id))) continue;
 		if (!card && (raw.type === "YIELD") !== (remote.operation === "YIELD")) continue;
 		if (
 			card &&
@@ -98,14 +132,33 @@ export async function findCandidates(
 						totalAmount: Number(raw.totalAmount),
 					},
 				)
-			: date === remote.date && Math.abs(amount) === Math.abs(remote.amount);
-		if (exact || suggested)
+			: date === remote.date &&
+				Math.abs(amount) === Math.abs(remote.amount) &&
+				// Purchases hours apart are different purchases, not an approximation to review.
+				compatibleTimes(remote.time, candidate.time, 2 * 3600);
+		const plain = !card && (raw.type === "EXPENSE" || raw.type === "INCOME") && !raw.paymentCreditCardId;
+		const sameShape =
+			plain &&
+			remote.operation === "TRANSACTION" &&
+			date === remote.date &&
+			amount === remote.amount &&
+			compatibleTimes(remote.time, candidate.time);
+		const recurrence =
+			plain &&
+			remote.operation === "TRANSACTION" &&
+			raw.source === "LOCAL" &&
+			raw.fromRecurrence === true &&
+			raw.bankSynced !== true &&
+			recurrenceOccurrenceMatch(remote, { amount, date, description: candidate.description });
+		if (exact || suggested || recurrence)
 			candidates.push({
 				amount,
+				auto: exact || sameShape || recurrence,
 				exact,
 				id: String(raw.id),
 				importId: raw.importId ? String(raw.importId) : null,
 				raw,
+				recurrence: recurrence && !exact && !sameShape,
 				source: raw.source as Candidate["source"],
 			});
 	}

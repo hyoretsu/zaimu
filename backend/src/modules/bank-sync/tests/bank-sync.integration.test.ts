@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { createEventEnvelope } from "~/shared/application/events";
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
 import type { Binding } from "../application/candidates";
+import type { RecordContext } from "../application/record-context";
 import { normalizeTransaction } from "../domain/normalize";
 import type { WebhookSignal } from "../domain/remote";
 
@@ -88,10 +89,10 @@ const remote = (id = "first", changes = {}) =>
 		},
 		false,
 	);
-async function processRemote(input = remote(), target = binding, userId = "owner") {
+async function processRemote(input = remote(), target = binding, userId = "owner", context?: RecordContext) {
 	return sql.withRawTransaction(async () => {
 		await sql.queryRaw('SELECT "userId" FROM "BankSyncConfig" WHERE "userId"=$1 FOR UPDATE', [userId]);
-		return processRecord(userId, target, input);
+		return processRecord(userId, target, input, undefined, context);
 	});
 }
 describe("bank sync local integration", () => {
@@ -236,7 +237,7 @@ describe("bank sync local integration", () => {
 			),
 		).toBe("linked");
 		await sql.executeRaw(
-			`INSERT INTO "Transaction" ("userId","amount","date","description","type","originFinancialAccountId") VALUES ('owner',45,'2026-02-01','PDF market','EXPENSE','account');`,
+			`INSERT INTO "Transaction" ("userId","amount","date","description","type","originFinancialAccountId") VALUES ('owner',45,'2026-02-01','PDF market','EXPENSE','account'),('owner',45,'2026-02-01','PDF market','EXPENSE','account');`,
 		);
 		expect(
 			await processRemote(
@@ -840,6 +841,212 @@ describe("bank sync local integration", () => {
 			globalThis.fetch = previousFetch;
 		}
 	}, 120000);
+	test("identical bank records fetched together stay distinct transactions, with or without times", async () => {
+		const description = "Pagamento com Pix HOSTGATOR";
+		const first = remote("twin-a", { amount: -98.99, date: "2026-04-08", description });
+		const second = remote("twin-b", { amount: -98.99, date: "2026-04-08", description });
+		const claimed = new Set<string>();
+		expect(await processRemote(first, binding, "owner", { claimed, twins: [second.identity] })).toBe(
+			"imported",
+		);
+		expect(await processRemote(second, binding, "owner", { claimed, twins: [first.identity] })).toBe(
+			"imported",
+		);
+		const count = async () =>
+			(
+				await sql.queryRaw<{ count: number }>(
+					`SELECT count(*)::integer AS "count" FROM "Transaction" WHERE "description"=$1`,
+					[description],
+				)
+			)[0].count;
+		expect(await count()).toBe(2);
+		expect(
+			await processRemote(first, binding, "owner", { claimed: new Set(), twins: [second.identity] }),
+		).toBe("unchanged");
+		expect(await count()).toBe(2);
+		// Another fetch where the first twin is only known from the database must not take over its entry.
+		const third = remote("twin-c", { amount: -98.99, date: "2026-04-08", description });
+		expect(
+			await processRemote(third, binding, "owner", {
+				claimed: new Set(),
+				twins: [first.identity, second.identity],
+			}),
+		).toBe("imported");
+		expect(await count()).toBe(3);
+	});
+	test("a single same-day, same-value entry links on its own; a clearly different time does not", async () => {
+		await sql.executeRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","time","description","type","originFinancialAccountId") VALUES ('manual-a','owner',10,'2026-04-01','19:52:00','2 espetinhos','EXPENSE','account'),('manual-b','owner',11,'2026-04-02','19:30:00','Espetinho','EXPENSE','account'),('manual-c','owner',12,'2026-04-03','19:30:00','Lanche','INCOME','account')`,
+		);
+		expect(
+			await processRemote(
+				remote("unambiguous", {
+					amount: -10,
+					date: "2026-04-01",
+					description: "Pagamento com Pix Fabio",
+				}),
+			),
+		).toBe("linked");
+		const [linked] = await sql.queryRaw<{ localId: string; state: string }>(
+			`SELECT "localId","state" FROM "BankSyncRecord" WHERE "identity"='polp:unambiguous'`,
+		);
+		expect(linked).toMatchObject({ localId: "manual-a", state: "APPLIED" });
+		expect(
+			await processRemote(
+				remote("other-time", {
+					amount: -11,
+					date: "2026-04-02",
+					description: "Pagamento com Pix Alan",
+					purchaseTime: "08:00:00",
+				}),
+			),
+		).toBe("imported");
+		expect(
+			await processRemote(
+				remote("close-time", {
+					amount: -11,
+					date: "2026-04-02",
+					description: "Pagamento com Pix Alan",
+					purchaseTime: "19:35:00",
+				}),
+			),
+		).toBe("linked");
+		// An income of the same value is not the expense, whatever the description says.
+		expect(
+			await processRemote(
+				remote("opposite", { amount: 12, date: "2026-04-03", description: "Lanche" }),
+			),
+		).toBe("linked");
+		expect(
+			await processRemote(
+				remote("opposite-sign", { amount: -12, date: "2026-04-03", description: "Lanche" }),
+			),
+		).toBe("pending");
+	});
+	test("a recurrence entry the bank confirms takes the bank's value and keeps its name", async () => {
+		await sql.executeRaw(
+			`INSERT INTO "Recurrence" ("id","userId","name","amount","movement","unit","interval","dayOfMonth","startDate","materializedThrough","originFinancialAccountId") VALUES ('rec-net','owner','Netflix',55.9,'EXPENSE','MONTH',1,10,'2026-04-01','2026-04-30','account');
+   INSERT INTO "Transaction" ("id","userId","amount","date","description","type","originFinancialAccountId","recurrenceId","recurrenceOccurrenceDate") VALUES ('rec-net-tx','owner',55.9,'2026-04-10','Netflix','EXPENSE','account','rec-net','2026-04-10');
+   INSERT INTO "RecurrenceOccurrence" ("recurrenceId","date","transactionId") VALUES ('rec-net','2026-04-10','rec-net-tx');`,
+		);
+		expect(
+			await processRemote(
+				remote("netflix", {
+					amount: -59.9,
+					date: "2026-04-10",
+					description: "Pagamento com Pix NETFLIX COM",
+				}),
+			),
+		).toBe("linked");
+		const [saved] = await sql.queryRaw<{ amount: string; description: string; recurrenceId: string }>(
+			`SELECT "amount"::text AS "amount","description","recurrenceId" FROM "Transaction" WHERE "id"='rec-net-tx'`,
+		);
+		expect(saved).toMatchObject({ description: "Netflix", recurrenceId: "rec-net" });
+		expect(Number(saved.amount)).toBe(59.9);
+		expect(
+			(
+				await sql.queryRaw<{ localId: string }>(
+					`SELECT "localId" FROM "BankSyncRecord" WHERE "identity"='polp:netflix' AND "state"='APPLIED'`,
+				)
+			)[0].localId,
+		).toBe("rec-net-tx");
+		// The bank repeating the same record changes nothing and a later correction still applies.
+		expect(
+			await processRemote(
+				remote("netflix", {
+					amount: -59.9,
+					date: "2026-04-10",
+					description: "Pagamento com Pix NETFLIX COM",
+				}),
+			),
+		).toBe("unchanged");
+		expect(
+			await processRemote(
+				remote("netflix", {
+					amount: -60.9,
+					date: "2026-04-10",
+					description: "Pagamento com Pix NETFLIX COM",
+				}),
+			),
+		).toBe("imported");
+	});
+	test("a bank record that arrives before the schedule is adopted instead of duplicated", async () => {
+		await sql.executeRaw(
+			`INSERT INTO "Recurrence" ("id","userId","name","amount","movement","unit","interval","dayOfMonth","startDate","materializedThrough","originFinancialAccountId") VALUES ('rec-rent','owner','Aluguel',1500,'EXPENSE','MONTH',1,5,'2026-05-01','2026-04-30','account')`,
+		);
+		expect(
+			await processRemote(
+				remote("rent", {
+					amount: -1500,
+					date: "2026-05-04",
+					description: "Pix enviado Imobiliaria Centro",
+				}),
+			),
+		).toBe("imported");
+		const { materializeRecurrence } = await import("~/modules/recurring/application/recurrences");
+		await materializeRecurrence("owner", "rec-rent", "2026-05-31");
+		const rows = await sql.queryRaw<{ id: string; description: string; recurrenceId: string | null }>(
+			`SELECT "id","description","recurrenceId" FROM "Transaction" WHERE "originFinancialAccountId"='account' AND "date">='2026-05-02' AND "date"<='2026-05-31'`,
+		);
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({
+			description: "Pix enviado Imobiliaria Centro",
+			recurrenceId: "rec-rent",
+		});
+		const [occurrence] = await sql.queryRaw<{ transactionId: string }>(
+			`SELECT "transactionId" FROM "RecurrenceOccurrence" WHERE "recurrenceId"='rec-rent' AND "date"='2026-05-05'`,
+		);
+		expect(occurrence.transactionId).toBe(rows[0].id);
+		// The adoption is not a local edit: a later bank correction still applies by itself.
+		expect(
+			await processRemote(
+				remote("rent", {
+					amount: -1510,
+					date: "2026-05-04",
+					description: "Pix enviado Imobiliaria Centro",
+				}),
+			),
+		).toBe("imported");
+	});
+	test("untouched reviews that became unambiguous settle themselves, yields included", async () => {
+		await sql.executeRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","description","type","originFinancialAccountId") VALUES ('cafe-a','owner',30,'2026-04-20','Cafe A','EXPENSE','account'),('cafe-b','owner',30,'2026-04-20','Cafe B','EXPENSE','account')`,
+		);
+		const cafe = remote("settling", { amount: -30, date: "2026-04-20", description: "Padaria" });
+		expect(await processRemote(cafe)).toBe("pending");
+		const [review] = await sql.queryRaw<{ reviewItemId: string }>(
+			`SELECT "reviewItemId" FROM "BankSyncRecord" WHERE "identity"='polp:settling'`,
+		);
+		expect(await processRemote(cafe)).toBe("unchanged");
+		await sql.executeRaw(`DELETE FROM "Transaction" WHERE "id"='cafe-b'`);
+		expect(await processRemote(cafe)).toBe("linked");
+		expect(
+			await sql.queryRaw(`SELECT 1 FROM "TransactionImportItem" WHERE "id"=$1`, [review.reviewItemId]),
+		).toHaveLength(0);
+		expect(
+			(
+				await sql.queryRaw<{ localId: string; state: string }>(
+					`SELECT "localId","state" FROM "BankSyncRecord" WHERE "identity"='polp:settling'`,
+				)
+			)[0],
+		).toMatchObject({ localId: "cafe-a", state: "APPLIED" });
+		await sql.executeRaw(`INSERT INTO "TransactionImport" ("id","userId","financialAccountId","provider","fileName") VALUES ('yield-pdf','owner','account','NUBANK','PDF');
+   INSERT INTO "TransactionImportItem" ("id","transactionImportId","amount","date","description","type","destinationFinancialAccountId") VALUES ('yield-pdf-a','yield-pdf',2.5,'2026-04-21','Rendimentos','YIELD','account'),('yield-pdf-b','yield-pdf',2.5,'2026-04-21','Rendimentos','YIELD','account');`);
+		const income = {
+			...remote("legacy-yield", { amount: 2.5, date: "2026-04-21", description: "Rendimentos" }),
+			time: null,
+		};
+		expect(await processRemote(income)).toBe("pending");
+		await sql.executeRaw(`DELETE FROM "TransactionImportItem" WHERE "transactionImportId"='yield-pdf'`);
+		expect(await processRemote(income)).toBe("imported");
+		expect(
+			(
+				await sql.queryRaw<{ amount: string; kind: string; origin: string }>(
+					`SELECT "amount"::text AS "amount","kind","origin" FROM "FinancialAccountYield" WHERE "financialAccountId"='account' AND "date"='2026-04-21'`,
+				)
+			)[0],
+		).toMatchObject({ kind: "MANUAL", origin: "USER" });
+	});
 	test("disconnect revokes at the provider, removes connections and bindings, preserves history and aliases", async () => {
 		const previousFetch = globalThis.fetch;
 		const revoked: string[] = [];

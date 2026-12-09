@@ -122,3 +122,36 @@ export function exactMatch(a: NormalizedRecord, b: NormalizedRecord) {
 		a.installmentNumber === b.installmentNumber
 	);
 }
+
+const secondsOfDay = (time: string) => {
+	const [hours, minutes, seconds] = time.split(":").map(Number);
+	return hours * 3600 + minutes * 60 + (seconds ?? 0);
+};
+/** A missing time never contradicts; two real times must be within the tolerance (default 15 minutes). */
+export function compatibleTimes(a: string | null, b: string | null, toleranceSeconds = 15 * 60) {
+	return !a || !b || Math.abs(secondsOfDay(a) - secondsOfDay(b)) <= toleranceSeconds;
+}
+/** Amounts that differ at most by this fraction still describe the same recurring bill (e.g. a variable utility). */
+export const RECURRENCE_AMOUNT_TOLERANCE = 0.25;
+/** The remote description names the local one (or the reverse), ignoring case and accents. */
+export function relatedDescriptions(a: string, b: string) {
+	const left = normalizeDescription(a);
+	const right = normalizeDescription(b);
+	return left.length >= 4 && right.length >= 4 && (left.includes(right) || right.includes(left));
+}
+const dayNumber = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
+export const daysApart = (a: string, b: string) => Math.abs(dayNumber(a) - dayNumber(b));
+/** Whether a local entry created by a recurrence is plausibly the bank record of that same occurrence. */
+export function recurrenceOccurrenceMatch(
+	remote: Pick<NormalizedRecord, "amount" | "date" | "description">,
+	local: { amount: number; date: string; description: string },
+) {
+	if (Math.sign(remote.amount) !== Math.sign(local.amount)) return false;
+	const gap = daysApart(remote.date, local.date);
+	if (remote.amount === local.amount) return gap <= 3;
+	if (gap !== 0) return false;
+	return (
+		Math.abs(remote.amount - local.amount) <= Math.abs(local.amount) * RECURRENCE_AMOUNT_TOLERANCE ||
+		relatedDescriptions(remote.description, local.description)
+	);
+}

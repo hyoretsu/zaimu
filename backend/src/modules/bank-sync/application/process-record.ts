@@ -22,6 +22,7 @@ import { externalReference, type NormalizedRecord } from "../domain/normalize";
 import { type Binding, findCandidates } from "./candidates";
 import { type LocalKind, localSnapshot, sameSnapshot } from "./local-snapshot";
 import { nativeReviewMoney } from "./native-review-money";
+import type { RecordContext } from "./record-context";
 import { refreshUntouchedReview, reviewSnapshot } from "./review-snapshot";
 import type { YieldRecalculations } from "./yield-recalculations";
 
@@ -187,6 +188,7 @@ async function applyRemote(
 	correcting = false,
 	localKind?: LocalKind | null,
 	yields?: YieldRecalculations,
+	keepDescription = false,
 ) {
 	const requestYieldRecalculation = (date: Date, cause: string) =>
 		yields && binding.financialAccountId
@@ -200,11 +202,12 @@ async function applyRemote(
 			const tags = await getTagsByEntity("TRANSACTION", [localId]);
 			const split = await getDebtSplitInput({ transactionId: localId });
 			const [old] = await queryRaw<{
+				description: string | null;
 				isHidden: boolean;
 				storeName: string | null;
 				paymentCreditCardId: string | null;
 			}>(
-				'SELECT "isHidden", "storeName", "paymentCreditCardId" FROM "Transaction" WHERE "id"=$1 AND "userId"=$2',
+				'SELECT "description", "isHidden", "storeName", "paymentCreditCardId" FROM "Transaction" WHERE "id"=$1 AND "userId"=$2',
 				[localId, userId],
 			);
 			await withTransaction(tx =>
@@ -212,6 +215,9 @@ async function applyRemote(
 					tx,
 					{
 						...input,
+						// A recurrence names its occurrences; only the bank's value, date and time replace the generated ones.
+						description:
+							keepDescription && old?.description ? old.description : input.description,
 						externalId: null,
 						isHidden: old?.isHidden ?? false,
 						paymentCreditCardId: old?.paymentCreditCardId ?? null,
@@ -237,6 +243,13 @@ async function applyRemote(
 				});
 			return { id: localId, kind: "TRANSACTION" as const };
 		}
+		const [previousYield] =
+			input.type === "YIELD"
+				? await queryRaw<{ amount: string; origin: string }>(
+						`SELECT "amount"::text AS "amount", "origin" FROM "FinancialAccountYield" WHERE "financialAccountId"=$1 AND "date"=$2`,
+						[binding.financialAccountId, input.date],
+					)
+				: [];
 		const id = await withTransaction(tx =>
 			persistImportItem(tx, input, [], binding.financialAccountId!, userId),
 		);
@@ -247,6 +260,12 @@ async function applyRemote(
 				`SELECT "id" FROM "FinancialAccountYield" WHERE "financialAccountId"=$1 AND "date"=$2`,
 				[binding.financialAccountId, input.date],
 			);
+			// The bank's value replaced the calculated one, so the days after it compound on a different balance.
+			if (previousYield?.origin !== "USER" || Number(previousYield.amount) !== input.amount)
+				await requestYieldRecalculation(
+					new Date(`${remote.date}T00:00:00`),
+					`bank-sync:yield:${saved.id}`,
+				);
 			return { id: saved.id, kind: "YIELD" as const };
 		}
 		return { id: id!, kind: "TRANSACTION" as const };
@@ -301,6 +320,7 @@ async function safelyApplyRemote(
 	localId?: string | null,
 	correcting = false,
 	yields?: YieldRecalculations,
+	keepDescription = false,
 ) {
 	await executeRaw("SAVEPOINT bank_sync_apply");
 	try {
@@ -320,6 +340,7 @@ async function safelyApplyRemote(
 			correcting,
 			record.localKind,
 			yields,
+			keepDescription,
 		);
 		if (before && localId) {
 			const siblings = await queryRaw<{ id: string; appliedSnapshot: Record<string, unknown> }>(
@@ -349,12 +370,70 @@ async function safelyApplyRemote(
 	}
 }
 
+/**
+ * An untouched bank-sync draft is dropped when a fresh look finds nothing left to decide: a yield always settles,
+ * a transaction settles when exactly one entry of the account matches it. Drafts the user touched stay as they are.
+ */
+async function dissolveResolvableReview(
+	userId: string,
+	binding: Binding,
+	recordId: string,
+	remote: NormalizedRecord,
+	nativeCurrency: string,
+	context?: RecordContext,
+) {
+	if (
+		binding.creditCardId ||
+		remote.pending ||
+		remote.currency !== nativeCurrency ||
+		remote.incomplete.length ||
+		(remote.operation !== "TRANSACTION" && remote.operation !== "YIELD")
+	)
+		return false;
+	const [fresh] = await queryRaw<{
+		reviewItemId: string | null;
+		appliedSnapshot: Record<string, unknown> | null;
+	}>(`SELECT "reviewItemId", "appliedSnapshot" FROM "BankSyncRecord" WHERE "id"=$1`, [recordId]);
+	const applied = fresh?.appliedSnapshot;
+	if (!fresh?.reviewItemId || !applied?.review) return false;
+	const untouched =
+		!("creditCardImportId" in (applied.review as Record<string, unknown>)) &&
+		(applied.tags as unknown[] | undefined)?.length === 0 &&
+		(applied.debt as unknown[] | undefined)?.length === 0 &&
+		sameSnapshot(await reviewSnapshot(fresh.reviewItemId, false), applied);
+	if (!untouched) return false;
+	const [draft] = await queryRaw<{ provider: string; transactionImportId: string }>(
+		`SELECT b."provider", i."transactionImportId" FROM "TransactionImportItem" i JOIN "TransactionImport" b ON b."id"=i."transactionImportId" WHERE i."id"=$1 AND b."status"='PENDING'`,
+		[fresh.reviewItemId],
+	);
+	if (draft?.provider !== "BANK_SYNC") return false;
+	const candidates = (await findCandidates(userId, binding, remote, { context, recordId })).filter(
+		candidate => candidate.id !== fresh.reviewItemId,
+	);
+	const settled =
+		remote.operation === "YIELD"
+			? candidates.length === 0 || (candidates.length === 1 && candidates[0].auto)
+			: candidates.length === 1 && candidates[0].auto;
+	if (!settled) return false;
+	await executeRaw(
+		`UPDATE "BankSyncRecord" SET "state"='NEW', "reviewItemId"=NULL, "importId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "id"=$1`,
+		[recordId],
+	);
+	await executeRaw(`DELETE FROM "TransactionImportItem" WHERE "id"=$1`, [fresh.reviewItemId]);
+	await executeRaw(
+		`DELETE FROM "TransactionImport" b WHERE b."id"=$1 AND NOT EXISTS (SELECT 1 FROM "TransactionImportItem" i WHERE i."transactionImportId"=b."id")`,
+		[draft.transactionImportId],
+	);
+	return true;
+}
+
 // Caller holds a user/config row lock and wraps each record plus counters in one transaction.
 export async function processRecord(
 	userId: string,
 	binding: Binding,
 	remote: NormalizedRecord,
 	yields?: YieldRecalculations,
+	context?: RecordContext,
 ): Promise<ProcessOutcome> {
 	const existing = await queryRaw<ExternalRecord>(
 		`SELECT DISTINCT ON (r."id") r.* FROM "BankSyncRecord" r JOIN "BankSyncIdentity" i ON i."recordId"=r."id" WHERE i."userId"=$1 AND i."remoteAccountId"=$2 AND i."externalId"=ANY($3::text[]) ORDER BY r."id"`,
@@ -390,24 +469,20 @@ export async function processRecord(
 		await executeRaw(`UPDATE "BankSyncRecord" SET "state"='IGNORED' WHERE "id"=$1`, [record.id]);
 		return "unchanged";
 	}
-	if (record.state === "REVIEW") {
-		// Only untouched drafts follow bank corrections; user edits remain intact.
-		if (!unchangedRemote)
-			await refreshUntouchedReview(
-				record,
-				await nativeReviewMoney(
-					remote,
-					binding.creditCardId
-						? await creditCardCurrency(binding.creditCardId)
-						: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId),
-				),
-			);
-		return "unchanged";
-	}
 	const nativeCurrency = binding.creditCardId
 		? await creditCardCurrency(binding.creditCardId)
 		: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId);
+	if (record.state === "REVIEW") {
+		// Only untouched drafts follow bank corrections; user edits remain intact.
+		if (!unchangedRemote)
+			await refreshUntouchedReview(record, await nativeReviewMoney(remote, nativeCurrency));
+		// A draft that is now unambiguous (a single matching entry, or a yield) settles itself on the next fetch.
+		if (!(await dissolveResolvableReview(userId, binding, record.id, remote, nativeCurrency, context)))
+			return "unchanged";
+		record = { ...record, appliedSnapshot: null, importId: null, reviewItemId: null, state: "NEW" };
+	}
 	if (record.state === "APPLIED" && record.localId && record.localKind) {
+		context?.claimed.add(record.localId);
 		const current = await localSnapshot(record.localKind, record.localId, userId);
 		if (!current) {
 			await executeRaw(`UPDATE "BankSyncRecord" SET "state"='DISCARDED' WHERE "id"=$1`, [record.id]);
@@ -445,12 +520,25 @@ export async function processRecord(
 				record,
 				remote,
 			);
-		const result = await safelyApplyRemote(userId, binding, record, remote, record.localId, true, yields);
+		const result = await safelyApplyRemote(
+			userId,
+			binding,
+			record,
+			remote,
+			record.localId,
+			true,
+			yields,
+			// Recurrence entries keep the name the schedule gave them.
+			Boolean(entity.recurrenceId),
+		);
 		if (!result) return "pending";
 		await bindLocal(record.id, userId, binding, remote, result.kind, result.id);
 		return "imported";
 	}
-	const candidates = remote.operation === "REFUND" ? [] : await findCandidates(userId, binding, remote);
+	const candidates =
+		remote.operation === "REFUND"
+			? []
+			: await findCandidates(userId, binding, remote, { context, recordId: record.id });
 	if (
 		(remote.operation === "PAYMENT" &&
 			!candidates.some(candidate => candidate.exact && candidate.raw.paymentCreditCardId)) ||
@@ -458,7 +546,7 @@ export async function processRecord(
 		remote.incomplete.length ||
 		remote.operation === "REFUND" ||
 		candidates.length > 1 ||
-		(candidates.length === 1 && !candidates[0].exact)
+		(candidates.length === 1 && !candidates[0].auto)
 	)
 		return createReview(userId, binding, record, remote);
 	const candidate = candidates[0];
@@ -467,6 +555,7 @@ export async function processRecord(
 			`UPDATE "BankSyncRecord" SET "state"='REVIEW', "reviewItemId"=$2, "importId"=$3 WHERE "id"=$1`,
 			[record.id, candidate.id, candidate.importId],
 		);
+		context?.claimed.add(candidate.id);
 		return "linked";
 	}
 	if (
@@ -485,11 +574,29 @@ export async function processRecord(
 		return "linked";
 	}
 	if (candidate && !binding.creditCardId) {
-		await bindLocal(record.id, userId, binding, remote, "TRANSACTION", candidate.id);
+		let target = candidate.id;
+		if (candidate.recurrence) {
+			// The bank is always right: its value, date and time replace what the recurrence generated.
+			const result = await safelyApplyRemote(
+				userId,
+				binding,
+				record,
+				remote,
+				candidate.id,
+				false,
+				yields,
+				true,
+			);
+			if (!result) return "pending";
+			target = result.id;
+		}
+		await bindLocal(record.id, userId, binding, remote, "TRANSACTION", target);
+		context?.claimed.add(target);
 		return "linked";
 	}
 	const result = await safelyApplyRemote(userId, binding, record, remote, candidate?.id, false, yields);
 	if (!result) return "pending";
 	await bindLocal(record.id, userId, binding, remote, result.kind, result.id);
+	if (!binding.creditCardId) context?.claimed.add(result.id);
 	return candidate ? "linked" : "imported";
 }

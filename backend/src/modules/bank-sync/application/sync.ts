@@ -15,6 +15,7 @@ import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
 import { applyRemoteConnection, lockConfiguration } from "./configuration";
 import { processRecord } from "./process-record";
+import { indexTwins, type RecordContext } from "./record-context";
 import { YieldRecalculations } from "./yield-recalculations";
 
 /** Narrows a run to one remote account (and optionally a time window); set by webhook signals. */
@@ -22,7 +23,7 @@ export interface RunScope {
 	remoteAccountId: string;
 	window?: TransactionWindow | null;
 }
-const SYNC_NAMESPACES: CacheNamespace[] = [
+export const SYNC_NAMESPACES: CacheNamespace[] = [
 	"transactions:list",
 	"transactions:detail",
 	"imports:pending",
@@ -244,16 +245,23 @@ async function processBinding(input: {
 			});
 		}
 	}
+	// Entries bound during this run: identical records of the bank (same value, a minute apart) stay distinct.
+	const claimed = new Set<string>();
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	for await (const page of provider.transactions(
 		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : account.kind },
 		input.window,
 	)) {
 		await renew();
-		for (const transaction of page) {
+		for (const transaction of page)
 			if (transaction.accountId !== binding.remoteAccountId)
 				throw new Error("Transação de conta incompatível");
-			const remote = normalizeTransaction(transaction, Boolean(binding.creditCardId), bills);
+		const remotes = page.map(transaction =>
+			normalizeTransaction(transaction, Boolean(binding.creditCardId), bills),
+		);
+		const twinsOf = indexTwins(remotes);
+		for (const remote of remotes) {
+			const context: RecordContext = { claimed, twins: twinsOf(remote) };
 			const debtUsers = await queryRaw<{ userId: string }>(
 				`SELECT CASE WHEN "requesterId"=$1 THEN "recipientId" ELSE "requesterId" END AS "userId" FROM "DebtConnection" WHERE "status" IN ('PENDING','ACCEPTED') AND ("requesterId"=$1 OR "recipientId"=$1)`,
 				[userId],
@@ -278,7 +286,7 @@ async function processBinding(input: {
 					currentBinding.creditCardId !== binding.creditCardId
 				)
 					return;
-				const result = await processRecord(userId, binding, remote, input.yields);
+				const result = await processRecord(userId, binding, remote, input.yields, context);
 				await executeRaw(
 					`UPDATE "BankSyncRun" SET "processed"="processed"+1, "imported"="imported"+$2, "linked"="linked"+$3, "pending"="pending"+$4, "lockedUntil"=${lease} WHERE "id"=$1 AND "workerToken"=$5`,
 					[
@@ -380,7 +388,7 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 			remoteAccounts: RemoteAccount[];
 		}>(
 			scope
-				? `SELECT DISTINCT c."id", c."provider", c."externalId", c."remoteAccounts" FROM "BankSyncConnection" c JOIN "BankSyncBinding" b ON b."connectionId"=c."id" WHERE c."userId"=$1 AND b."remoteAccountId"=$2 AND c."status"='AUTHORISED'`
+				? `SELECT DISTINCT ON (c."id") c."id", c."provider", c."externalId", c."remoteAccounts" FROM "BankSyncConnection" c JOIN "BankSyncBinding" b ON b."connectionId"=c."id" WHERE c."userId"=$1 AND b."remoteAccountId"=$2 AND c."status"='AUTHORISED'`
 				: `SELECT "id", "provider", "externalId", "remoteAccounts" FROM "BankSyncConnection" WHERE "userId"=$1`,
 			scope ? [userId, scope.remoteAccountId] : [userId],
 		);
