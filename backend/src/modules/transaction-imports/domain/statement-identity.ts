@@ -12,7 +12,7 @@ export function assignStableExternalIds(
 		financialAccountId,
 		provider,
 		userId,
-	}: { financialAccountId: string; provider: StatementProvider; userId: string },
+	}: { financialAccountId: string; provider: StatementProvider | "GENERIC"; userId: string },
 ): IdentifiedStatementTransaction[] {
 	const occurrences = new Map<string, number>();
 	return transactions.map<IdentifiedStatementTransaction>(transaction => {

@@ -4,6 +4,7 @@ import { HttpException } from "~/shared/errors";
 import { db, executeStatement, queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { filterExistingTransactions } from "../domain/filter-existing-transactions";
 import { filterZeroValueTransactions } from "../domain/filter-zero-value-transactions";
+import type { Statement, StatementProvider } from "../domain/statement";
 import { assignStableExternalIds, statementImportId } from "../domain/statement-identity";
 import { parseStatementPdf } from "../domain/statement-parser";
 import { reconcileUniqueTransactions } from "./import-duplicates";
@@ -37,6 +38,27 @@ export async function createUploadedTransactionImport(
 	if (fileBytes.length < 5 || new TextDecoder().decode(fileBytes.slice(0, 5)) !== "%PDF-")
 		throw new HttpException("Envie um PDF válido", 400);
 	const statement = await parseStatementPdf(fileBytes.buffer, body.provider);
+	return createStatementImport(
+		userId,
+		{ fileName: body.file.name, financialAccountId: body.financialAccountId, statement },
+		guard,
+		complete,
+	);
+}
+
+/** Persists an already parsed statement as a pending batch (shared by the PDF readers and the AI fallback). */
+export async function createStatementImport(
+	userId: string,
+	input: {
+		fileName: string;
+		financialAccountId: string;
+		statement: Omit<Statement, "provider"> & { provider: StatementProvider | "GENERIC" };
+	},
+	guard?: () => Promise<void>,
+	complete?: (result: { importId: string | null; ignoredCount: number }) => Promise<void>,
+) {
+	const { statement } = input;
+	const body = { file: { name: input.fileName }, financialAccountId: input.financialAccountId };
 	const statementTransactions = assignStableExternalIds(
 		filterZeroValueTransactions(statement.transactions),
 		{

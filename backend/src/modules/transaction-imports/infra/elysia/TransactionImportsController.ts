@@ -366,11 +366,17 @@ async function forEachReviewedImport<T>(
 	userId: string,
 	importId: string,
 	run: (realImportId: string) => Promise<T>,
+	{ bulk = false }: { bulk?: boolean } = {},
 ): Promise<T[]> {
 	const accountId = accountIdFromImportId(importId);
 	if (!accountId) return [await run(importId)];
 	const results: T[] = [];
-	for (const pending of await getPendingImports(userId, accountId)) results.push(await run(pending.id));
+	const pendingImports = await getPendingImports(userId, accountId);
+	const eligible = bulk
+		? pendingImports.filter(pending => pending.provider !== aiExtractedProvider)
+		: pendingImports;
+	if (!eligible.length) assertBulkApprovable(aiExtractedProvider);
+	for (const pending of eligible) results.push(await run(pending.id));
 	return results;
 }
 
@@ -594,10 +600,18 @@ async function getImportReturn(
 	};
 }
 
+/** Batches read by AI (provider GENERIC) are reviewed item by item and never approved in bulk. */
+const aiExtractedProvider = "GENERIC";
+function assertBulkApprovable(provider: string) {
+	if (provider === aiExtractedProvider)
+		throw new HttpException("AI_EXTRACTED_BATCH_NOT_BULK_APPROVABLE", 400);
+}
+
 async function approveImport(userId: string, importId: string) {
 	const transactionImport = await getImport(userId, importId);
 	if (transactionImport.status !== "PENDING")
 		throw new HttpException("Esta importação já foi aprovada", 400);
+	assertBulkApprovable(transactionImport.provider);
 	const items = (
 		await queryRows(
 			db.sql.public.TransactionImportItem.select(
@@ -715,6 +729,7 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 	const transactionImport = await getImport(userId, importId);
 	if (transactionImport.status !== "PENDING")
 		throw new HttpException("Esta importação já foi aprovada", 400);
+	assertBulkApprovable(transactionImport.provider);
 	const items = await queryRows(
 		db.sql.public.TransactionImportItem.select(
 			"id",
@@ -1437,8 +1452,11 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 		async ({ params, request }) => {
 			const userId = await requireUserId(request);
 			const isAccountReview = accountIdFromImportId(params.id) !== null;
-			const results = await forEachReviewedImport(userId, params.id, realId =>
-				approveImportDay(userId, realId, params.date, isAccountReview),
+			const results = await forEachReviewedImport(
+				userId,
+				params.id,
+				realId => approveImportDay(userId, realId, params.date, isAccountReview),
+				{ bulk: true },
 			);
 			if (isAccountReview && results.every(result => result.created === 0))
 				throw new HttpException("Não há transações sem pendências para aprovar neste dia", 400);
@@ -1582,8 +1600,11 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 		"/:id/approve",
 		async ({ params, request }) => {
 			const userId = await requireUserId(request);
-			const results = await forEachReviewedImport(userId, params.id, realId =>
-				approveImport(userId, realId),
+			const results = await forEachReviewedImport(
+				userId,
+				params.id,
+				realId => approveImport(userId, realId),
+				{ bulk: true },
 			);
 			return {
 				created: results.reduce((sum, result) => sum + result.created, 0),
