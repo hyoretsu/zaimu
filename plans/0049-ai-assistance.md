@@ -106,7 +106,7 @@ AI_REQUEST_TIMEOUT_MS=60000
 
 Cada fase termina com commit atômico (`feat(backend)`, `feat(frontend)`, `docs`, `feat(sql)`), cada uma validada pelo hook de pré-commit. Marque `[x]` ao concluir.
 
-### Fase 0 - Fundação [ ]
+### Fase 0 - Fundação [x] (validação visual e teste de integração pendentes)
 
 - [ ] Schema + migração (`aiEnabled`, `aiConsentAt`, `AiUsage`, `AiSuggestionCache`).
 - [ ] Porta `LlmProvider`, `AiGateway`, `redact`, `ai-usage`, `ai-settings`, `ai-cache`.
@@ -115,7 +115,7 @@ Cada fase termina com commit atômico (`feat(backend)`, `feat(frontend)`, `docs`
 - [ ] Regeneração do SDK (`backend-endpoint-sdk`), `AiSettings` + `AiSuggestionBadge` no frontend.
 - [ ] Documentação: seção "Assistência por IA" em `docs/business-rules.md` e `docs/engineering-rules.md`; `docs/development/ai.md` (como adicionar tarefa/provedor).
 
-### Fase 1 - Tags e estabelecimentos [ ]
+### Fase 1 - Tags e estabelecimentos [x] parcial (falta job `ai-categorize-import`, lote na fatura de cartão e recorrências)
 
 Backend (`backend/src/modules/ai/application/tag-suggestions.ts`, `merchant-normalization.ts`):
 
@@ -127,21 +127,21 @@ Backend (`backend/src/modules/ai/application/tag-suggestions.ts`, `merchant-norm
 
 Frontend: chips de sugestão no seletor de tags do formulário de transação/compra e na revisão de importação (`frontend/src/routes/transactions/components`, componentes de importação), com "Aceitar todas" apenas para itens sem pendências; selo `AiSuggestionBadge`.
 
-### Fase 2 - Fallback de PDF não reconhecido [ ]
+### Fase 2 - Fallback de PDF não reconhecido [x] parcial (só extrato bancário; lote marcado com provider GENERIC; falta fatura de cartão)
 
 - Em `transaction-imports` e `credit-card-imports`, quando o leitor determinístico falha por layout não reconhecido **e** o usuário tem IA ativa, oferecer "Tentar leitura por IA" (nunca automático, nunca troca silenciosa de leitor).
 - `POST /ai/extract-statement` envia o PDF (após remoção de senha/metadados) ao provedor `smart`, com schema equivalente aos itens de importação.
 - **Verificação determinística obrigatória** (`ai-extraction-verifier.ts`): soma dos itens vs. total declarado no documento, datas dentro do período, valores em centavos, sem itens duplicados. Falhou: rejeita o lote com erro explicável; passou: cria lote pendente marcado `extractedByAi`, que **não participa de aprovação em lote**.
 - O fluxo posterior (conciliação, antecipação, reembolso) é o mesmo dos parsers existentes.
 
-### Fase 3 - Entrada em linguagem natural [ ]
+### Fase 3 - Entrada em linguagem natural [x]
 
 - `POST /ai/parse-entry` `{ text, locale, today, timezone }` -> rascunho tipado: `kind` (`EXPENSE | INCOME | TRANSFER | CARD_PURCHASE | RECURRENCE`), descrição, valor (string decimal), moeda, data, conta/cartão **como texto candidato** (resolvido contra as contas do usuário no servidor, ambíguo -> lista de candidatos), parcelas, rateio de dívida (pessoa + método), tags.
 - O servidor resolve nomes para IDs reais com as contas do próprio usuário; o cliente recebe o rascunho para pré-preencher o formulário existente. Salvar usa os endpoints atuais.
 - Entrada opcional por voz (Web Speech API no cliente, sem enviar áudio ao backend) e por foto de recibo (imagem -> mesmo endpoint com `image`).
 - Frontend: campo "Descrever com IA" no topo dos formulários de transação, compra no cartão e recorrência.
 
-### Fase 4 - Assistente de perguntas [ ]
+### Fase 4 - Assistente de perguntas [x]
 
 - `POST /ai/assistant` com `runTools` e ferramentas **somente leitura** sobre o escopo do usuário: `get_dashboard_summary`, `get_period_comparison`, `list_transactions(filters)`, `get_card_statements`, `get_forecast`, `get_debt_balances`. As ferramentas chamam os serviços/consultas já existentes, sem SQL novo.
 - Resposta: texto + `citations` (ferramenta, parâmetros, rota da tela). Todo número da resposta deve vir de resultado de ferramenta; o servidor rejeita respostas que citem valores ausentes dos resultados (verificação por extração de números).
@@ -190,3 +190,15 @@ Seguem as regras do repositório: unitários ao lado do arquivo, integração/E2
 - Operação: obter `OPENAI_API_KEY`, definir `AI_MODEL_FAST`/`AI_MODEL_SMART` e habilitar retenção zero na conta OpenAI (fora do repositório).
 - Revisão jurídica do texto de consentimento e da política de privacidade.
 - Validação manual das fases de interface com capturas de tela (`ui-screenshot-validation`).
+
+## Estado de execução (2026-12-09)
+
+Fases 0 a 4 implementadas em `feat/ai-assistance` (backend, frontend, SQL, docs), sem push. Pendente de validação humana:
+
+- Validação visual (`ui-screenshot-validation`) de AiSettings, "Descrever com IA", chips de tags, painel "Perguntar" e leitura de PDF por IA; exige backend, banco e provedor com chave.
+- Testes de integração do módulo `ai` e das rotas HTTP nunca rodaram contra banco (o runner precisa de `valkey/valkey:latest` local); só testes unitários e a integração da Fase 2 num Postgres descartável.
+- Conferir na documentação da OpenAI `text.format`, `usage` e `store` (escritos de memória em `OpenAiProvider`).
+- Decisão: manter `provider = "GENERIC"` como marca de lote lido por IA ou criar coluna `extractedByAi` (exige migração).
+- O cliente HTTP troca qualquer 429 por "Muitas solicitações"; a mensagem específica de cota diária (`AI_QUOTA_EXCEEDED`) não aparece.
+- O botão "Tentar leitura por IA" aparece para qualquer falha de PDF na importação de extrato, pois o backend não expõe um código estável de layout não reconhecido.
+- Fases 5 e 6 não iniciadas.
