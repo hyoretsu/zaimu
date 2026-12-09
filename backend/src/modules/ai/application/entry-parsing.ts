@@ -75,6 +75,7 @@ export interface EntryParsingDeps {
 	people: (userId: string) => Promise<NamedRecord[]>;
 }
 
+// A type alias (not an interface) so it satisfies queryRaw's Record<string, unknown> constraint.
 export interface EntryCard {
 	creditCardId: string;
 	id: string;
