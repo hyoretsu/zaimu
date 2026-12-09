@@ -185,6 +185,8 @@
 		"backend/src/modules/ai/domain/redact.test.ts",
 		"backend/src/modules/ai/application/ai-gateway.test.ts",
 		"backend/src/modules/ai/infra/openai/strict-schema.test.ts",
+		"backend/src/modules/ai/application/entry-parsing.test.ts",
+		"backend/src/modules/ai/domain/entry-resolution.test.ts",
 		"backend/src/modules/sync/SyncDTO.test.ts",
 		"backend/src/modules/sync/sync-events.test.ts",
 		"backend/src/modules/sync/sync-tax-settings.test.ts",
