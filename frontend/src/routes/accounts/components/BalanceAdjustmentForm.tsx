@@ -4,6 +4,7 @@ import { cryptoAssets } from "@zaimu/finance/crypto-assets";
 import { useState } from "react";
 import { CurrencySelect } from "@/components/currency";
 import { NetworkPicker } from "@/components/network-suggestions";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { AssetAmountField } from "@/components/ui/AssetAmountField";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -21,10 +22,7 @@ import { runBackgroundModalAction } from "@/lib/background-modal-actions";
 import type { BalanceAdjustment } from "@/lib/balance-adjustment";
 import { dataService } from "@/lib/dataService";
 import { getLocalDateKey, parseLocalDate } from "@/lib/date";
-import {
-	compareFinancialAccountsByOptionLabel,
-	getFinancialAccountOptionLabel,
-} from "@/lib/financial-account";
+import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 
 export interface BalanceAdjustmentDraft {
@@ -50,6 +48,7 @@ export function BalanceAdjustmentForm({
 	institutionId?: string | null;
 	onClose: () => void;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const identity = useCacheIdentity();
 	const queryClient = useQueryClient();
 	const [balance, setBalance] = useState(
@@ -198,7 +197,7 @@ export function BalanceAdjustmentForm({
 									}
 								}}
 								options={accounts.map(account => ({
-									label: getFinancialAccountOptionLabel(account),
+									label: accountLabel(account),
 									value: account.id,
 								}))}
 								placeholder="Selecione a conta"

@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { LuEyeOff } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { FinancialAccount } from "@/lib/api";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 
 export function TransferAccountSelection({
 	accounts,
@@ -30,6 +30,7 @@ export function TransferAccountSelection({
 	onRetry: () => void;
 	onSelect: (id: string, checked: boolean) => void;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const formId = useId();
 	const linked = accounts.filter(
 		account =>
@@ -52,7 +53,7 @@ export function TransferAccountSelection({
 									onCheckedChange={checked => onToggleBase?.(account.id, checked === true)}
 								/>
 								<span className="min-w-0 break-words">
-									{getFinancialAccountOptionLabel(account)}
+									{accountLabel(account)}
 									{account.isHidden ? (
 										<LuEyeOff
 											aria-label="Escondida"
@@ -67,7 +68,7 @@ export function TransferAccountSelection({
 							.filter(account => baseIds.includes(account.id))
 							.map(account => (
 								<p className="rounded-xl border p-3" key={account.id}>
-									{getFinancialAccountOptionLabel(account)}
+									{accountLabel(account)}
 									{account.isHidden ? (
 										<LuEyeOff
 											aria-label="Escondida"
@@ -111,7 +112,7 @@ export function TransferAccountSelection({
 							/>
 							<span className="min-w-0 break-words">
 								<span className="block">
-									{getFinancialAccountOptionLabel(account)}
+									{accountLabel(account)}
 									{account.isHidden ? (
 										<LuEyeOff
 											aria-label="Escondida"

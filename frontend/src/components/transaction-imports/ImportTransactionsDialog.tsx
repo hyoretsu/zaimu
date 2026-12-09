@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -14,10 +15,7 @@ import {
 } from "@/components/ui/Dialog";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { dataService } from "@/lib/dataService";
-import {
-	compareFinancialAccountsByOptionLabel,
-	getFinancialAccountOptionLabel,
-} from "@/lib/financial-account";
+import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
 import { institutionOption } from "@/lib/financial-institution";
 import { startImportJob } from "@/lib/import-jobs/start-import-job";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
@@ -42,6 +40,7 @@ export function ImportTransactionsDialog({
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [files, setFiles] = useState<File[]>([]);
@@ -194,7 +193,7 @@ export function ImportTransactionsDialog({
 									if (account?.institution) setInstitutionId(account.institution.id);
 								}}
 								options={selectableAccounts.map(account => ({
-									label: getFinancialAccountOptionLabel(account),
+									label: accountLabel(account),
 									value: account.id,
 								}))}
 								placeholder="Selecione a conta"

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuChevronRight, LuPlus } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import {
 	Dialog,
@@ -18,7 +19,6 @@ import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/backgroun
 import type { BalanceAdjustment } from "@/lib/balance-adjustment";
 import { dataService } from "@/lib/dataService";
 import { formatLocalDate, getLocalDateKey } from "@/lib/date";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { type BalanceAdjustmentDraft, BalanceAdjustmentForm } from "../BalanceAdjustmentForm";
 import { AccountAdjustmentsDialog } from "./AccountAdjustmentsDialog";
@@ -37,6 +37,7 @@ export function BalanceAdjustmentsDialog({
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const identity = useCacheIdentity();
 	const queryClient = useQueryClient();
 	const [selectedAccountId, setAccountId] = useState<string | null>(null);
@@ -61,7 +62,7 @@ export function BalanceAdjustmentsDialog({
 		queryKey: queryKeys.accounts.list(identity!),
 	});
 	const accountNames = new Map(
-		(accountsQuery.data ?? []).map(account => [account.id, getFinancialAccountOptionLabel(account)]),
+		(accountsQuery.data ?? []).map(account => [account.id, accountLabel(account)]),
 	);
 	const institutionAccountIds =
 		institutionId === undefined
@@ -126,7 +127,7 @@ export function BalanceAdjustmentsDialog({
 				isPending={id => !!pending[`${identity}:balance-adjustment:${id}`]}
 				loading={adjustmentsQuery.isPending || accountsQuery.isPending}
 				name={
-					(account ? getFinancialAccountOptionLabel(account) : undefined) ??
+					(account ? accountLabel(account) : undefined) ??
 					accountNames.get(accountId) ??
 					groups.find(([id]) => id === accountId)?.[1][0]?.name ??
 					"Conta"

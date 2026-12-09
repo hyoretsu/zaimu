@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuWalletCards } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { ActionNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import {
@@ -16,7 +17,6 @@ import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recover
 import type { PaymentSuggestion } from "@/lib/api";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { type PaymentSuggestionDraft, PaymentSuggestionForm } from "./PaymentSuggestionForm";
@@ -24,6 +24,7 @@ import { type PaymentSuggestionDraft, PaymentSuggestionForm } from "./PaymentSug
 const dateFormat = new Intl.DateTimeFormat("pt-BR");
 
 export function PendingPaymentSuggestions() {
+	const accountLabel = useAccountOptionLabel();
 	const identity = useCacheIdentity();
 	const [open, setOpen] = useState(false);
 	const [selected, setSelected] = useState<PaymentSuggestion | null>(null);
@@ -103,7 +104,7 @@ export function PendingPaymentSuggestions() {
 											{accounts.data?.find(
 												account => account.id === suggestion.financialAccountId,
 											)
-												? getFinancialAccountOptionLabel(
+												? accountLabel(
 														accounts.data.find(
 															account =>
 																account.id === suggestion.financialAccountId,

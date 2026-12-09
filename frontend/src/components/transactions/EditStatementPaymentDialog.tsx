@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -16,10 +17,7 @@ import { primaryCurrency } from "@/lib/account-assets";
 import type { Transaction } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { formatLocalTime } from "@/lib/date";
-import {
-	compareFinancialAccountsByOptionLabel,
-	getFinancialAccountOptionLabel,
-} from "@/lib/financial-account";
+import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { TransactionDetailsFields } from "./TransactionDetailsFields";
@@ -44,6 +42,7 @@ export function EditStatementPaymentDialog({
 	open: boolean;
 	transaction: Transaction | null;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 	const [draft, setDraft] = useState(() => (transaction ? createDraft(transaction) : null));
@@ -98,7 +97,7 @@ export function EditStatementPaymentDialog({
 			)
 			.toSorted(compareFinancialAccountsByOptionLabel) ?? [];
 	const accountOptions = balanceAccounts.map(account => ({
-		label: getFinancialAccountOptionLabel(account),
+		label: accountLabel(account),
 		value: account.id,
 	}));
 	if (

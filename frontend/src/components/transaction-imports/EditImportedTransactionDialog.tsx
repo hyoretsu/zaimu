@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { DebtSplitEditor } from "@/components/debts";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
+import { useAccountOptionLabel, useOwnerLabel } from "@/components/sharing";
 import { TransactionDetailsFields } from "@/components/transactions/TransactionDetailsFields";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -20,11 +21,7 @@ import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
 import { formatLocalTime } from "@/lib/date";
 import { calculateDebtSplit, debtSplitToInput } from "@/lib/debt-split";
-import {
-	compareFinancialAccountsByOptionLabel,
-	getFinancialAccountOptionLabel,
-	getTransactionSourceAccounts,
-} from "@/lib/financial-account";
+import { compareFinancialAccountsByOptionLabel, getTransactionSourceAccounts } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { getTransactionFormAccounts } from "@/lib/transaction-form-accounts";
 
@@ -83,6 +80,8 @@ export function EditImportedTransactionDialog({
 	open: boolean;
 	pending: boolean;
 }) {
+	const accountLabel = useAccountOptionLabel();
+	const ownerLabel = useOwnerLabel();
 	const identity = useCacheIdentity();
 	const [draft, setDraft] = useState<EditableItem | null>(() => (item ? toDraft(item) : null));
 	const [isDebt, setIsDebt] = useState(Boolean(item?.debtSplit));
@@ -102,7 +101,7 @@ export function EditImportedTransactionDialog({
 	}, [initialData, item, open, setDescription]);
 	if (!item || !draft) return null;
 	const paymentCardOptions = (payableStatementsQuery.data ?? []).map(card => ({
-		label: getCreditCardDisplayName(card),
+		label: ownerLabel(getCreditCardDisplayName(card), card),
 		value: card.id,
 	}));
 	if (
@@ -300,7 +299,7 @@ export function EditImportedTransactionDialog({
 									)
 								}
 								options={primaryAccounts.map(account => ({
-									label: getFinancialAccountOptionLabel(account),
+									label: accountLabel(account),
 									value: account.id,
 								}))}
 								placeholder="Selecione a conta"
@@ -325,7 +324,7 @@ export function EditImportedTransactionDialog({
 									options={balanceDestinationAccounts
 										.filter(account => account.id !== draft.originFinancialAccountId)
 										.map(account => ({
-											label: getFinancialAccountOptionLabel(account),
+											label: accountLabel(account),
 											value: account.id,
 										}))}
 									placeholder="Selecione o destino"

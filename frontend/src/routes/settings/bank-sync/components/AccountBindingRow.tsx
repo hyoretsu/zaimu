@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { LuPause, LuPlay, LuSave, LuUnplug } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { primaryCurrency } from "@/lib/account-assets";
 import { bankSyncApi, type FinancialAccount } from "@/lib/api";
-import { getFinancialAccountDisplayName } from "@/lib/financial-account";
 import { showToast } from "@/stores";
 import type { BankSyncConnectionSummary } from "./types";
 export function AccountBindingRow({
@@ -19,6 +19,7 @@ export function AccountBindingRow({
 	destinations: FinancialAccount[];
 	onSaved: () => Promise<void>;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const binding = connection.bindings.find(b => b.remoteAccountId === account.id);
 	const [destination, setDestination] = useState(
 		binding?.creditCardId ?? binding?.financialAccountId ?? "none",
@@ -33,7 +34,7 @@ export function AccountBindingRow({
 					(primaryCurrency(a) === account.currencyCode ||
 						a.assets?.some(asset => asset.assetCode === account.currencyCode)),
 		)
-		.map(a => ({ label: getFinancialAccountDisplayName(a), value: card ? a.creditCard!.id : a.id }));
+		.map(a => ({ label: accountLabel(a), value: card ? a.creditCard!.id : a.id }));
 	const save = async (target: string, paused = false) => {
 		setPending(true);
 		try {

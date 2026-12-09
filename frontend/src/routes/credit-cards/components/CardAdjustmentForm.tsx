@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useOwnerLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -38,6 +39,7 @@ export function CardAdjustmentForm({
 	initialDraft?: CardAdjustmentDraft;
 	onClose: () => void;
 }) {
+	const ownerLabel = useOwnerLabel();
 	const identity = useCacheIdentity();
 	const queryClient = useQueryClient();
 	const [cardId, setCardId] = useState(initialDraft?.cardId ?? card?.id ?? "");
@@ -111,7 +113,7 @@ export function CardAdjustmentForm({
 									item => item.access !== "VIEW" && (card || !item.ignoreStatementsBefore),
 								)
 								.map(item => ({
-									label: getCreditCardDisplayName(item),
+									label: ownerLabel(getCreditCardDisplayName(item), item),
 									value: item.id,
 								}))}
 							placeholder="Selecione o cartão"

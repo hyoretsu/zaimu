@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { suggestedInvoicePaymentDate } from "@zaimu/finance/payment-suggestions";
 import { useState } from "react";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { TransactionConversionPreview } from "@/components/transactions/TransactionConversionPreview";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -20,7 +21,6 @@ import { primaryCurrency } from "@/lib/account-assets";
 import type { PaymentSuggestion } from "@/lib/api";
 import { runBackgroundModalAction } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { invoicePaymentPreferenceKey, readInvoicePaymentPreference } from "@/lib/invoice-payment-preference";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 
@@ -41,6 +41,7 @@ export function PaymentSuggestionForm({
 	initialDraft?: PaymentSuggestionDraft;
 	onClose: () => void;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const [amount, setAmount] = useState(initialDraft?.amount ?? String(suggestion.amount));
 	const [accountAmount, setAccountAmount] = useState(initialDraft?.accountAmount ?? "");
 	const identity = useCacheIdentity();
@@ -216,7 +217,7 @@ export function PaymentSuggestionForm({
 											!["CREDIT_CARD", "REWARDS", "CRYPTO"].includes(account.type),
 									)
 									.map(account => ({
-										label: getFinancialAccountOptionLabel(account),
+										label: accountLabel(account),
 										value: account.id,
 									}))}
 								placeholder="Selecione a conta pagadora"

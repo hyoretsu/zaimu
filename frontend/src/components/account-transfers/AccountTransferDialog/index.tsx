@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuSend } from "react-icons/lu";
+import { useAccountOptionLabel } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -21,7 +22,6 @@ import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useGetAccountTransfersRelatedAccounts } from "@/lib/api";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
 import { dataService } from "@/lib/dataService";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
@@ -42,6 +42,7 @@ export function AccountTransferDialog({
 	onOpenChange?: (open: boolean) => void;
 	open?: boolean;
 }) {
+	const accountLabel = useAccountOptionLabel();
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
 	const open = controlledOpen ?? uncontrolledOpen;
 	const setOpen = (value: boolean) => {
@@ -214,7 +215,7 @@ export function AccountTransferDialog({
 														setSelection([]);
 													}}
 													options={(accounts.data ?? []).map(account => ({
-														label: getFinancialAccountOptionLabel(account),
+														label: accountLabel(account),
 														value: account.id,
 													}))}
 													placeholder="Selecione uma conta"

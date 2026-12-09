@@ -1,11 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
 import { LuEye } from "react-icons/lu";
-import { OwnerBadge, useOwnerAccent } from "@/components/sharing";
+import { OwnerBadge, useAccountOptionLabel, useOwnerAccent } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { dataService } from "@/lib/dataService";
 import type { FinancialAccountLabel } from "@/lib/financial-account";
-import { getFinancialAccountOptionLabel } from "@/lib/financial-account";
 import { showToast } from "@/stores";
 
 export type HiddenAccount = FinancialAccountLabel & {
@@ -15,6 +14,7 @@ export type HiddenAccount = FinancialAccountLabel & {
 };
 
 export function HiddenAccountRow({ account }: { account: HiddenAccount }) {
+	const accountLabel = useAccountOptionLabel();
 	const accentOf = useOwnerAccent();
 	const readOnly = account.access === "VIEW";
 	const shared = Boolean(account.ownerId) && account.access !== undefined && account.access !== "OWNER";
@@ -31,7 +31,7 @@ export function HiddenAccountRow({ account }: { account: HiddenAccount }) {
 			className={`bg-card flex items-center justify-between gap-3 rounded-xl border p-3 ${shared ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""}`}
 		>
 			<span className="flex min-w-0 flex-wrap items-center gap-2">
-				<span className="truncate">{getFinancialAccountOptionLabel(account)}</span>
+				<span className="truncate">{accountLabel(account)}</span>
 				{shared && <OwnerBadge access={account.access ?? "OWNER"} ownerId={account.ownerId ?? ""} />}
 			</span>
 			{readOnly ? (
@@ -47,7 +47,7 @@ export function HiddenAccountRow({ account }: { account: HiddenAccount }) {
 				</Tooltip>
 			) : (
 				<Button
-					aria-label={`Mostrar ${getFinancialAccountOptionLabel(account)}`}
+					aria-label={`Mostrar ${accountLabel(account)}`}
 					className="cursor-pointer"
 					disabled={restore.isPending}
 					onClick={() => restore.mutate()}
