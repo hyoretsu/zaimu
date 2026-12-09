@@ -27,12 +27,13 @@ export function AccountBindingRow({
 	);
 	const [pending, setPending] = useState(false);
 	const card = account.kind === "CREDIT";
+	const investment = account.kind === "INVESTMENT";
 	const options = sortByLabel(
 		destinations
 			.filter(a =>
 				card
 					? a.type === "CREDIT_CARD" && a.creditCard?.currency === account.currencyCode
-					: ["CHECKING", "SAVINGS", "CASH"].includes(a.type) &&
+					: (investment ? ["SAVINGS"] : ["CHECKING", "SAVINGS", "CASH"]).includes(a.type) &&
 						(primaryCurrency(a) === account.currencyCode ||
 							a.assets?.some(asset => asset.assetCode === account.currencyCode)),
 			)
@@ -67,15 +68,19 @@ export function AccountBindingRow({
 				<p className="text-muted-foreground text-xs">
 					{card
 						? "Cartão de crédito"
-						: account.kind === "BANK"
-							? "Conta bancária"
-							: "Tipo indisponível"}{" "}
+						: investment
+							? "Renda fixa"
+							: account.kind === "BANK"
+								? "Conta bancária"
+								: "Tipo indisponível"}{" "}
 					- {binding?.paused ? "Pausado" : binding ? "Vinculado" : "Sem vínculo"}
 				</p>
 			</div>
 			<CustomSelect
 				disabled={
-					pending || !["BANK", "CREDIT"].includes(account.kind) || account.currencyCode !== "BRL"
+					pending ||
+					!["BANK", "CREDIT", "INVESTMENT"].includes(account.kind) ||
+					account.currencyCode !== "BRL"
 				}
 				label="Destino local"
 				onValueChange={setDestination}
