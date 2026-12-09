@@ -6,7 +6,9 @@ import { cashbackReversalsSql } from "~/modules/accounts/application/cashback-re
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
 import { ownView, type ViewContext } from "~/modules/auth/view-context";
 import {
+	creditOverviewChargeJson,
 	creditOverviewPurchaseJson,
+	creditOverviewRefundJson,
 	replayOverviewStatements as replayDashboardStatements,
 } from "~/modules/creditCards/application/credit-overview";
 import { projectedYieldContext } from "~/modules/reference-rates/application/projected-yield-context";
@@ -226,13 +228,13 @@ JOIN "CreditPurchaseRecord" purchase ON purchase."id" = installment."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
 UNION ALL
-SELECT 'refund', to_jsonb(refund) || jsonb_build_object('creditCardId', purchase."creditCardId")
+SELECT 'refund', ${creditOverviewRefundJson}
 FROM "CreditRefundRecord" refund
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = refund."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 WHERE ${movementScopeSql(view, "purchase", s, "CREDIT_PURCHASE")}
 UNION ALL
-SELECT 'charge', to_jsonb(charge) || jsonb_build_object('creditCardId', statement."creditCardId")
+SELECT 'charge', ${creditOverviewChargeJson}
 FROM "CreditStatementCharge" charge
 JOIN "CreditCardStatement" statement ON statement."id" = charge."statementId"
 JOIN visible_cards card ON card."id" = statement."creditCardId"

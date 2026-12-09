@@ -2,7 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { Client } from "pg";
 import { ownView } from "~/modules/auth/view-context";
-import { creditOverviewPurchaseJson } from "~/modules/creditCards/application/credit-overview";
+import {
+	creditOverviewChargeJson,
+	creditOverviewPurchaseJson,
+	creditOverviewRefundJson,
+} from "~/modules/creditCards/application/credit-overview";
 import { closeDatabase, queryRaw } from "~/shared/infra/sql";
 import { installContractFixture } from "../../../../../packages/sql/tests/contract-fixture";
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
@@ -27,7 +31,19 @@ const ranges: DashboardDataRange[] = [
 	today: at(today!),
 }));
 const legacy = ((text: string, values?: unknown[]) =>
-	queryRaw(text.replaceAll(creditOverviewPurchaseJson, "to_jsonb(purchase)"), values)) as typeof queryRaw;
+	queryRaw(
+		text
+			.replaceAll(creditOverviewPurchaseJson, "to_jsonb(purchase)")
+			.replaceAll(
+				creditOverviewRefundJson,
+				`to_jsonb(refund) || jsonb_build_object('creditCardId', purchase."creditCardId")`,
+			)
+			.replaceAll(
+				creditOverviewChargeJson,
+				`to_jsonb(charge) || jsonb_build_object('creditCardId', statement."creditCardId")`,
+			),
+		values,
+	)) as typeof queryRaw;
 const sha = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const snapshot = (loaded: Awaited<ReturnType<typeof loadDashboardRows>>) => ({
 	...loaded,
@@ -53,7 +69,7 @@ afterAll(async () => {
 	await closeDatabase();
 });
 
-test("explicit purchase columns keep dashboard and comparison output byte-identical", async () => {
+test("explicit purchase, refund and charge columns keep dashboard and comparison output byte-identical", async () => {
 	let compared = 0;
 	for (const seedNumber of seeds) {
 		const userId = `user-${seedNumber}`;

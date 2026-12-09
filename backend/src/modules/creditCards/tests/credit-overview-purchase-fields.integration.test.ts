@@ -9,7 +9,9 @@ import { installContractFixture } from "../../../../../packages/sql/tests/contra
 import { requireFixtureUrl } from "../../../../../scripts/testing/fixture";
 import {
 	type CreditOverviewCard,
+	creditOverviewChargeJson,
 	creditOverviewPurchaseJson,
+	creditOverviewRefundJson,
 	type CreditOverviewRow,
 	creditOverviewSqlFor,
 	replayOverviewStatements,
@@ -48,7 +50,16 @@ afterAll(async () => {
 const overviewSql = (userId: string) => creditOverviewSqlFor(ownView(userId));
 const overviewValues = (userId: string) => [...scopeValues(ownView(userId))];
 const legacySqlFor = (userId: string) =>
-	overviewSql(userId).replace(creditOverviewPurchaseJson, "to_jsonb(purchase)");
+	overviewSql(userId)
+		.replace(creditOverviewPurchaseJson, "to_jsonb(purchase)")
+		.replace(
+			creditOverviewRefundJson,
+			`to_jsonb(refund) || jsonb_build_object('creditCardId', purchase."creditCardId")`,
+		)
+		.replace(
+			creditOverviewChargeJson,
+			`to_jsonb(charge) || jsonb_build_object('creditCardId', statement."creditCardId")`,
+		);
 const replay = (userId: string, rows: CreditOverviewRow[], asOf: string, through = asOf) =>
 	replayOverviewStatements(
 		userId,
@@ -66,7 +77,7 @@ const dates = [
 	["2026-10-04", "2027-04-04"],
 ];
 
-test("replacing to_jsonb(purchase) by explicit columns keeps every replay byte-identical", async () => {
+test("replacing to_jsonb(purchase/refund/charge) by explicit columns keeps every replay byte-identical", async () => {
 	expect(legacySqlFor("user-1")).not.toBe(overviewSql("user-1"));
 	let compared = 0;
 	for (const seedNumber of seeds) {
@@ -104,6 +115,51 @@ test("columns omitted from the purchase payload are never read by the replay", a
 			expect(sha(replay(userId, stripped, asOf, through))).toBe(
 				sha(replay(userId, rows, asOf, through)),
 			);
+	}
+});
+
+test("refund and charge columns omitted from the payload are never read by the replay", async () => {
+	const unreadRefund = ["currency"];
+	const unreadCharge = ["currency", "createdAt", "updatedAt"];
+	let refunds = 0;
+	let charges = 0;
+	for (const seedNumber of seeds) {
+		const userId = `user-${seedNumber}`;
+		const rows = await queryRaw<CreditOverviewRow>(legacySqlFor(userId), overviewValues(userId));
+		const stripped = rows.map(row => {
+			const unread = row.kind === "refund" ? unreadRefund : row.kind === "charge" ? unreadCharge : null;
+			if (!unread) return row;
+			if (row.kind === "refund") refunds += 1;
+			else charges += 1;
+			return {
+				...row,
+				data: Object.fromEntries(Object.entries(row.data).filter(([key]) => !unread.includes(key))),
+			};
+		});
+		for (const [asOf, through] of dates)
+			expect(sha(replay(userId, stripped, asOf, through))).toBe(
+				sha(replay(userId, rows, asOf, through)),
+			);
+	}
+	expect(refunds).toBeGreaterThan(0);
+	expect(charges).toBeGreaterThan(0);
+});
+
+test("the explicit refund and charge payloads carry exactly the consumed keys of the full rows", async () => {
+	for (const seedNumber of seeds) {
+		const userId = `user-${seedNumber}`;
+		const oldRows = await queryRaw<CreditOverviewRow>(legacySqlFor(userId), overviewValues(userId));
+		const newRows = await queryRaw<CreditOverviewRow>(overviewSql(userId), overviewValues(userId));
+		for (const kind of ["refund", "charge"]) {
+			const before = oldRows.filter(row => row.kind === kind).map(row => row.data);
+			const after = newRows.filter(row => row.kind === kind).map(row => row.data);
+			const byId = (rows: Record<string, unknown>[]) => new Map(rows.map(row => [String(row.id), row]));
+			const old = byId(before);
+			expect(after.length).toBe(before.length);
+			for (const row of after)
+				for (const [key, value] of Object.entries(row))
+					expect(old.get(String(row.id))?.[key]).toEqual(value);
+		}
 	}
 });
 

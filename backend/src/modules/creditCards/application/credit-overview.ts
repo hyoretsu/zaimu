@@ -78,6 +78,45 @@ export const creditOverviewPurchaseJson = `jsonb_build_object(${purchaseColumns
 	.join(", ")})`;
 
 /**
+ * Only the refund columns the finance replay reads (currency and the full-row remainder are not
+ * consumed). `creditCardId` comes from the purchase. Audited in credit-overview-purchase-fields.integration.test.ts.
+ */
+const refundColumns = [
+	"amount",
+	"canceledInstallmentNumbers",
+	"cancellationEligible",
+	"createdAt",
+	"creditDate",
+	"deletedAt",
+	"externalId",
+	"id",
+	"policy",
+	"purchaseId",
+	"statementId",
+	"time",
+	"updatedAt",
+];
+export const creditOverviewRefundJson = `jsonb_build_object(${refundColumns
+	.map(column => `'${column}', refund."${column}"`)
+	.join(", ")}, 'creditCardId', purchase."creditCardId")`;
+
+/** Only the charge columns the finance replay reads; `creditCardId` comes from the statement. */
+const chargeColumns = [
+	"amount",
+	"chargeDate",
+	"description",
+	"externalId",
+	"id",
+	"isSettled",
+	"settledByPurchaseId",
+	"statementId",
+	"time",
+];
+export const creditOverviewChargeJson = `jsonb_build_object(${chargeColumns
+	.map(column => `'${column}', charge."${column}"`)
+	.join(", ")}, 'creditCardId', statement."creditCardId")`;
+
+/**
  * Binds `$1` to the viewer, `$2` to `view.ownerIds` (see `scopeValues`). Cards come from the scoped
  * accounts; every dependent row belongs to those cards, payments to the card owner.
  */
@@ -140,17 +179,12 @@ FROM "CreditInstallmentRecord" installment
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = installment."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 UNION ALL
-SELECT 'refund', to_jsonb(refund) || jsonb_build_object('creditCardId', purchase."creditCardId")
+SELECT 'refund', ${creditOverviewRefundJson}
 FROM "CreditRefundRecord" refund
 JOIN "CreditPurchaseRecord" purchase ON purchase."id" = refund."purchaseId"
 JOIN visible_cards card ON card."id" = purchase."creditCardId"
 UNION ALL
-SELECT 'charge', jsonb_build_object(
-  'amount', charge."amount", 'chargeDate', charge."chargeDate", 'creditCardId', statement."creditCardId",
-  'description', charge."description", 'externalId', charge."externalId", 'id', charge."id",
-  'isSettled', charge."isSettled", 'settledByPurchaseId', charge."settledByPurchaseId",
-  'statementId', charge."statementId", 'time', charge."time"
-)
+SELECT 'charge', ${creditOverviewChargeJson}
 FROM "CreditStatementCharge" charge
 JOIN "CreditCardStatement" statement ON statement."id" = charge."statementId"
 JOIN visible_cards card ON card."id" = statement."creditCardId"
