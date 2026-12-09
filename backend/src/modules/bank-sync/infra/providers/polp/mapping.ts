@@ -85,6 +85,32 @@ const sign = (kind: unknown) => {
 };
 const day = (raw: Raw) =>
 	text(raw.transaction_date ?? raw.transaction_date_time ?? raw.booking_date ?? raw.date);
+const BANK_ZONE = new Intl.DateTimeFormat("en-GB", {
+	hour: "2-digit",
+	hourCycle: "h23",
+	minute: "2-digit",
+	second: "2-digit",
+	timeZone: "America/Sao_Paulo",
+});
+/**
+ * Wall-clock time of a transaction, when the bank supplies one. Timestamps with an explicit offset are
+ * converted to the banking timezone; offset-less ones are already local. Midnight is the technical
+ * serialization of a date-only value, not a real time, so it yields null.
+ */
+export function transactionTime(raw: Raw): string | undefined {
+	for (const value of [raw.transaction_date_time, raw.transaction_date, raw.booking_date, raw.date]) {
+		const stamp = text(value);
+		const parts = stamp
+			? /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.exec(stamp)
+			: null;
+		if (!stamp || !parts) continue;
+		const time = parts[2] ? BANK_ZONE.format(new Date(stamp)) : parts[1];
+		if (time.startsWith("Invalid")) continue;
+		const full = time.length === 5 ? `${time}:00` : time;
+		return full === "00:00:00" ? undefined : full;
+	}
+	return undefined;
+}
 
 export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransaction | null {
 	const value = money(raw.transaction_amount);
@@ -111,6 +137,7 @@ export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransa
 		id,
 		pending: status ? PENDING_STATUS.has(status) : false,
 		provider: "POLP",
+		purchaseTime: transactionTime(raw),
 	};
 }
 const CARD_PAYMENT = new Set(["PAGAMENTO", "PAGAMENTO_FATURA"]);
@@ -145,6 +172,7 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 		installmentNumber: integer(raw.charge_identificator),
 		provider: "POLP",
 		purchaseDate: date,
+		purchaseTime: transactionTime(raw),
 		totalInstallments: integer(raw.charge_number),
 	};
 }

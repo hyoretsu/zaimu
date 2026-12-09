@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { normalizeTransaction } from "../../../domain/normalize";
-import { mapAccountTransaction, mapBill, mapCardTransaction } from "./mapping";
+import { mapAccountTransaction, mapBill, mapCardTransaction, transactionTime } from "./mapping";
 
 const account = (changes: object = {}) => ({
 	completed_authorised_payment_type: "TRANSACAO_EFETIVADA",
@@ -94,4 +94,18 @@ test("card transaction resolves its bill calendar; no bill keeps the calendar in
 test("malformed rows are rejected instead of guessed", () => {
 	expect(mapAccountTransaction(account({ credit_debit_type: "?" }), "a")).toBeNull();
 	expect(mapCardTransaction(card({ amount: { amount: "abc" } }), "k")).toBeNull();
+});
+
+test("transaction time comes from the timestamp in the banking timezone and ignores midnight", () => {
+	expect(transactionTime({ transaction_date_time: "2026-02-01T11:30:15Z" })).toBe("08:30:15");
+	expect(transactionTime({ transaction_date_time: "2026-02-01T08:30:00" })).toBe("08:30:00");
+	expect(transactionTime({ transaction_date_time: "2026-02-01T03:00:00Z" })).toBeUndefined();
+	expect(transactionTime({ transaction_date: "2026-02-01T00:00:00" })).toBeUndefined();
+	expect(transactionTime({ transaction_date: "2026-02-01" })).toBeUndefined();
+	expect(
+		mapAccountTransaction(account({ transaction_date_time: "2026-02-01T14:05:00Z" }), "a")?.purchaseTime,
+	).toBe("11:05:00");
+	expect(mapCardTransaction(card({ transaction_date: "2026-01-10T19:20:00" }), "a")?.purchaseTime).toBe(
+		"19:20:00",
+	);
 });
