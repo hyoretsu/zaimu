@@ -329,6 +329,18 @@ const omitNullish = <Row extends Record<string, unknown>>(row: Row) =>
 		Object.entries(row).filter(([, value]) => value !== null && value !== undefined),
 	) as Row;
 
+/** Items per calendar day, keeping page order; replaces one full scan of the page per day. */
+export const groupItemsByDate = <Item extends { date: Date }>(items: readonly Item[]) => {
+	const byDate = new Map<string, Item[]>();
+	for (const item of items) {
+		const key = item.date.toISOString().slice(0, 10);
+		const group = byDate.get(key);
+		if (group) group.push(item);
+		else byDate.set(key, [item]);
+	}
+	return byDate;
+};
+
 export async function listTransactionsPage(
 	userId: string,
 	input: ListTransactionsPageInput,
@@ -515,12 +527,13 @@ export async function listTransactionsPage(
 			});
 		},
 	);
+	const itemsByDate = groupItemsByDate(items);
 	const last = page.at(-1);
 	return {
 		days: dates.map(date => ({
 			date,
 			...dailyBalanceSummary(accountBalances, date),
-			transactions: items.filter(item => item.date.toISOString().slice(0, 10) === date),
+			transactions: itemsByDate.get(date) ?? [],
 		})),
 		hasMore,
 		nextCursor:
