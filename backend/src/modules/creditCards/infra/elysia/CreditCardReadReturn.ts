@@ -1,6 +1,7 @@
 import { t } from "elysia";
 import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
 import { CardCalendarPeriodDTO } from "./CardCalendarPeriodDTO";
+import { cardIdentityReturn } from "./CardIdentityDTO";
 
 export const CreditStatementReturn = t.Object(
 	{
@@ -37,6 +38,7 @@ export const CreditStatementPageReturn = t.Object({
 });
 export const CreditCardOverviewReturn = t.Object(
 	{
+		...cardIdentityReturn,
 		access: DataAccess,
 		accountName: t.Nullable(t.String()),
 		calendarHistory: t.Optional(t.Nullable(t.Array(CardCalendarPeriodDTO))),

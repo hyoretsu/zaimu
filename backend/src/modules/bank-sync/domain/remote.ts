@@ -1,3 +1,5 @@
+import type { CardNetwork } from "@zaimu/finance/card-identity";
+
 // Provider-neutral shapes. Every bank-sync provider maps its own API into these before anything else runs.
 export type RemoteAccountKind = "BANK" | "CREDIT" | "INVESTMENT";
 /** Id prefix of the synthetic account that aggregates a consent's fixed-income positions. */
@@ -16,6 +18,9 @@ export interface RemoteAccount {
 	name: string;
 	kind: RemoteAccountKind;
 	currencyCode: string;
+	/** Credit cards only: the card network and the last four digits the bank reports, when it does. */
+	cardNetwork?: CardNetwork | null;
+	lastFourDigits?: string | null;
 }
 export interface RemoteConnection {
 	externalId: string;

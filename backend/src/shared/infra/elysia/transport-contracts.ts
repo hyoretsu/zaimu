@@ -1,6 +1,7 @@
 import { t } from "elysia";
 import { RefundImportReviewDTO } from "~/modules/credit-card-imports/infra/elysia/CreditCardImportsDTO";
 import { CardCalendarPeriodDTO } from "~/modules/creditCards/infra/elysia/CardCalendarPeriodDTO";
+import { cardIdentityReturn } from "~/modules/creditCards/infra/elysia/CardIdentityDTO";
 import { LoanContractBookDTO } from "~/modules/loans/infra/elysia/LoanContractDTO";
 import { sharedOwnership } from "./transport-ownership";
 
@@ -291,6 +292,7 @@ export const CreditCardStatementReturn = t.Object({
 export type CreditCardStatementReturn = typeof CreditCardStatementReturn.static;
 
 export const CreditCardReturn = t.Object({
+	...cardIdentityReturn,
 	...sharedOwnership,
 	accountName: t.Optional(t.Union([t.Null(), t.String()])),
 	calendarHistory: t.Optional(t.Nullable(t.Array(CardCalendarPeriodDTO))),

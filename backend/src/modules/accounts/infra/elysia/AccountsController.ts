@@ -40,6 +40,7 @@ import { requireEditableOwner, resolveCreateOwner } from "~/modules/auth/ownersh
 import { requireViewContext } from "~/modules/auth/view-context";
 import { recalculateCreditCardDueDates } from "~/modules/creditCards/application/normalized-credit-book";
 import { CardCalendarPeriodDTO } from "~/modules/creditCards/infra/elysia/CardCalendarPeriodDTO";
+import { cardIdentityInput } from "~/modules/creditCards/infra/elysia/CardIdentityDTO";
 import { supportedCurrencies } from "~/modules/currencies/application/currency-catalog";
 import { assertSupportedCurrency, defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import { CurrencyDTO } from "~/modules/currencies/application/financial-money";
@@ -113,6 +114,7 @@ const RewardsAccountCreate = t.Object({
 	kind: RewardsAccountKind,
 });
 const CreditCardCreate = t.Object({
+	...cardIdentityInput,
 	cashbackAccountId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 	cashbackRate: t.Optional(t.Number({ minimum: 0 })),
 	cashbackRewards: t.Optional(
@@ -524,6 +526,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 									"statementDay",
 									"dueDay",
 									"workingDueDate",
+									"cardNetwork",
+									"lastFourDigits",
 								)
 									.where((fields, functions) =>
 										functions.eq(fields.financialAccountId, account.id),
@@ -829,6 +833,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								...(body.creditCard.securityDeposit !== undefined && {
 									securityDeposit: String(body.creditCard.securityDeposit),
 								}),
+								cardNetwork: body.creditCard.cardNetwork ?? undefined,
+								lastFourDigits: body.creditCard.lastFourDigits ?? undefined,
 								statementDay: body.creditCard.statementDay,
 								workingDueDate: body.creditCard.workingDueDate ?? false,
 							},
@@ -850,6 +856,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								"statementDay",
 								"dueDay",
 								"workingDueDate",
+								"cardNetwork",
+								"lastFourDigits",
 								"createdAt",
 								"updatedAt",
 							)
@@ -1247,6 +1255,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"statementDay",
 							"dueDay",
 							"workingDueDate",
+							"cardNetwork",
+							"lastFourDigits",
 						)
 							.where((fields, functions) => functions.eq(fields.financialAccountId, params.id))
 							.limit(1)
@@ -1336,6 +1346,12 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							...(body.creditCard.workingDueDate !== undefined && {
 								workingDueDate: body.creditCard.workingDueDate,
 							}),
+							...(body.creditCard.cardNetwork !== undefined && {
+								cardNetwork: body.creditCard.cardNetwork,
+							}),
+							...(body.creditCard.lastFourDigits !== undefined && {
+								lastFourDigits: body.creditCard.lastFourDigits,
+							}),
 							...(body.creditCard.securityDeposit !== undefined && {
 								securityDeposit: String(body.creditCard.securityDeposit),
 							}),
@@ -1359,6 +1375,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								"statementDay",
 								"dueDay",
 								"workingDueDate",
+								"cardNetwork",
+								"lastFourDigits",
 								"createdAt",
 								"updatedAt",
 							)
@@ -1478,6 +1496,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				countryCode: t.Optional(t.String({ pattern: "^[A-Z]{2}$" })),
 				creditCard: t.Optional(
 					t.Object({
+						...cardIdentityInput,
 						calendarTransition: t.Optional(CardCalendarPeriodDTO),
 						cashbackAccountId: t.Optional(t.Nullable(t.String({ maxLength: 36, minLength: 1 }))),
 						cashbackRate: t.Optional(t.Nullable(t.Number({ minimum: 0 }))),

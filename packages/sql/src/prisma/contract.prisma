@@ -1060,6 +1060,8 @@ namespace public {
     statementDay         SmallInt
     dueDay               SmallInt
     workingDueDate       Boolean               @default(false)
+    lastFourDigits       Varchar(4)?
+    cardNetwork          Varchar(16)?
     cashbackRate         Numeric(5, 2)?
     cashbackAccountId    Varchar(36)?
     cashbackYieldReferenceRate       Numeric(7, 4)?

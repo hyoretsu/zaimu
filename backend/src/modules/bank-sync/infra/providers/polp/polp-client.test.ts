@@ -210,7 +210,7 @@ describe("PolpClient consents", () => {
 		});
 		expect((await client.connection("c1")).accounts).toEqual([
 			{ currencyCode: "BRL", id: "a1", kind: "BANK", name: "Banco 0001-123" },
-			{ currencyCode: "BRL", id: "k1", kind: "CREDIT", name: "Gold 1234" },
+			{ currencyCode: "BRL", id: "k1", kind: "CREDIT", lastFourDigits: "1234", name: "Gold 1234" },
 		]);
 		status.value = "AWAITING_AUTHORIZATION";
 		expect((await client.connection("c1")).accounts).toEqual([]);

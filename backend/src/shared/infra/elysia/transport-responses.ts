@@ -1,4 +1,5 @@
 import { t } from "elysia";
+import { cardIdentityReturn } from "~/modules/creditCards/infra/elysia/CardIdentityDTO";
 import { SyncReturn } from "~/modules/sync/SyncDTO";
 import * as contracts from "./transport-contracts";
 import { sharedOwnership } from "./transport-ownership";
@@ -65,6 +66,7 @@ export const transportResponses = {
 	"get /credit-cards": t.Array(contracts.CreditCardReturn),
 	"get /credit-cards/{}": t.Object({
 		...sharedOwnership,
+		...cardIdentityReturn,
 		accountName: t.String(),
 		cashbackAccountId: t.Union([t.Null(), t.String()]),
 		cashbackRate: t.Union([t.Null(), t.Number()]),

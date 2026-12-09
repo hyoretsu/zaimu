@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { normalizeTransaction } from "../../../domain/normalize";
-import { mapAccountTransaction, mapBill, mapCardTransaction, transactionTime } from "./mapping";
+import {
+	mapAccountTransaction,
+	mapBill,
+	mapCardTransaction,
+	mapCreditCard,
+	transactionTime,
+} from "./mapping";
 
 const account = (changes: object = {}) => ({
 	completed_authorised_payment_type: "TRANSACAO_EFETIVADA",
@@ -108,4 +114,28 @@ test("transaction time comes from the timestamp in the banking timezone and igno
 	expect(mapCardTransaction(card({ transaction_date: "2026-01-10T19:20:00" }), "a")?.purchaseTime).toBe(
 		"19:20:00",
 	);
+});
+
+test("maps the card network and the last four digits of a credit card", () => {
+	expect(
+		mapCreditCard({
+			credit_card_network: "MASTERCARD",
+			id: "k1",
+			name: "Ultravioleta",
+			payment_methods: [{ identification_number: "4821" }],
+		}),
+	).toEqual({
+		cardNetwork: "MASTERCARD",
+		currencyCode: "BRL",
+		id: "k1",
+		kind: "CREDIT",
+		lastFourDigits: "4821",
+		name: "Ultravioleta 4821",
+	});
+	expect(mapCreditCard({ credit_card_network: "BANDEIRA_DESCONHECIDA", id: "k2" })).toEqual({
+		currencyCode: "BRL",
+		id: "k2",
+		kind: "CREDIT",
+		name: "Cartão de crédito",
+	});
 });

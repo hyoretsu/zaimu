@@ -10,6 +10,7 @@
 		"./institution-card-rules": "./src/institution-card-rules.ts",
 		"./comparison-periods": "./src/comparison-periods.ts",
 		"./imported-anticipation": "./src/imported-anticipation.ts",
+		"./card-identity": "./src/card-identity.ts",
 		"./credit-card": "./src/credit-card.ts",
 		"./credit-purchase": "./src/credit-purchase.ts",
 		"./credit-refund": "./src/credit-refund.ts",

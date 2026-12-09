@@ -282,6 +282,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						accountName: string | null;
 						access: "EDIT" | "OWNER" | "VIEW";
 						calendarHistory: (typeof CreditCardOverviewReturn.static)["calendarHistory"];
+						cardNetwork: string | null;
 						cashbackAccountId: string | null;
 						cashbackRate: number | null;
 						cashbackYieldPeriod: string | null;
@@ -294,6 +295,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						financialAccountId: string;
 						id: string;
 						ignoreStatementsBefore: Date | string | null;
+						lastFourDigits: string | null;
 						ownerId: string;
 						paymentAccountId: string | null;
 						paymentSuggestionsEnabled: boolean;
@@ -302,7 +304,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						workingDueDate: boolean;
 					}>(
 						`SELECT COALESCE(account."name", institution."name", 'Cartão de crédito') AS "accountName",
-card."calendarHistory", card."cashbackAccountId", card."cashbackRate"::float8 AS "cashbackRate", card."cashbackYieldPeriod",
+card."calendarHistory", card."cardNetwork", card."lastFourDigits", card."cashbackAccountId", card."cashbackRate"::float8 AS "cashbackRate", card."cashbackYieldPeriod",
 card."cashbackYieldReferencePercentage"::float8 AS "cashbackYieldReferencePercentage", card."cashbackYieldReferenceRate"::float8 AS "cashbackYieldReferenceRate",
 card."creditLimit"::float8 AS "creditLimit", card."currency", card."dueDay", card."excludeFromTotals", card."financialAccountId", card."id",
 card."ignoreStatementsBefore", card."paymentAccountId", card."paymentSuggestionsEnabled", card."securityDeposit"::float8 AS "securityDeposit", card."statementDay", card."workingDueDate",
@@ -392,6 +394,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 								"sql/varchar@1",
 							),
 						calendarHistory: fields.CreditCard.calendarHistory,
+						cardNetwork: fields.CreditCard.cardNetwork,
 						cashbackAccountId: fields.CreditCard.cashbackAccountId,
 						cashbackRate: fields.CreditCard.cashbackRate,
 						cashbackYieldPeriod: fields.CreditCard.cashbackYieldPeriod,
@@ -404,6 +407,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						financialAccountId: fields.CreditCard.financialAccountId,
 						id: fields.CreditCard.id,
 						ignoreStatementsBefore: fields.CreditCard.ignoreStatementsBefore,
+						lastFourDigits: fields.CreditCard.lastFourDigits,
 						paymentAccountId: fields.CreditCard.paymentAccountId,
 						paymentSuggestionsEnabled: fields.CreditCard.paymentSuggestionsEnabled,
 						securityDeposit: fields.CreditCard.securityDeposit,

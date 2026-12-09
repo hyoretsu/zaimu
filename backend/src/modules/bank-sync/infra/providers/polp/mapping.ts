@@ -1,3 +1,4 @@
+import { cardLastFourDigits, normalizeCardNetwork } from "@zaimu/finance/card-identity";
 import { isPolpWebhookPayload } from "@zaimu/polp-api/webhooks";
 import {
 	FIXED_INCOME_ACCOUNT_PREFIX,
@@ -110,6 +111,8 @@ export function mapCreditCard(raw: Raw): RemoteAccount | null {
 	if (!id) return null;
 	const methods = Array.isArray(raw.payment_methods) ? raw.payment_methods : [];
 	const identification = isRaw(methods[0]) ? text(methods[0].identification_number) : null;
+	const lastFourDigits = cardLastFourDigits(identification);
+	const cardNetwork = normalizeCardNetwork(raw.credit_card_network ?? raw.network);
 	const limits = Array.isArray(raw.limits) ? raw.limits : [];
 	const currency = isRaw(limits[0]) ? money(limits[0].limit_amount)?.currency : null;
 	return {
@@ -117,6 +120,8 @@ export function mapCreditCard(raw: Raw): RemoteAccount | null {
 		id,
 		kind: "CREDIT",
 		name: [text(raw.name) ?? "Cartão de crédito", identification].filter(Boolean).join(" "),
+		...(cardNetwork && { cardNetwork }),
+		...(lastFourDigits && { lastFourDigits }),
 	};
 }
 export function mapBill(raw: Raw): RemoteBill | null {

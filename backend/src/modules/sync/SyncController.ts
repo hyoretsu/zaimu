@@ -1,4 +1,5 @@
 import { Value } from "@sinclair/typebox/value";
+import { cardLastFourDigits, normalizeCardNetwork } from "@zaimu/finance/card-identity";
 import { cardRuleValues } from "@zaimu/finance/institution-card-rules";
 import { type LoanContractBook, sameLoanContract, validateLoanTerms } from "@zaimu/finance/loan-contract";
 import { toMinorUnits } from "@zaimu/finance/money";
@@ -137,6 +138,8 @@ const accountColumns = [
 	"updatedAt",
 ] as const;
 const cardColumns = [
+	"cardNetwork",
+	"lastFourDigits",
 	"paymentAccountId",
 	"paymentSuggestionsEnabled",
 	"id",
@@ -754,6 +757,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 									entity,
 									"calendarHistory",
 								) ?? null,
+							cardNetwork: normalizeCardNetwork(value<unknown>(entity, "cardNetwork")),
 							cashbackAccountId,
 							cashbackRate: nullableNumeric<5, 2>(cashbackSettings.cashbackRate),
 							cashbackYieldPeriod: cashbackSettings.cashbackYieldPeriod,
@@ -767,6 +771,7 @@ export const SyncController = new Elysia({ prefix: "/sync" })
 							dueDay: Number(value<number>(entity, "dueDay")),
 							excludeFromTotals: value<boolean>(entity, "excludeFromTotals") ?? false,
 							financialAccountId,
+							lastFourDigits: cardLastFourDigits(value<unknown>(entity, "lastFourDigits")),
 							paymentSuggestionsEnabled:
 								value<boolean | undefined>(entity, "paymentSuggestionsEnabled") ?? true,
 							securityDeposit: nullableNumeric<12, 2>(

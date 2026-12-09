@@ -13,6 +13,7 @@ import type { BankSyncProvider } from "../domain/provider";
 import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
 import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
+import { fillCardIdentity } from "./card-identity";
 import { applyRemoteConnection, lockConfiguration } from "./configuration";
 import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
@@ -216,6 +217,13 @@ async function processBinding(input: {
 		await ensureAccountCoverage(currency, local.countryCode);
 	}
 	const namespaces: CacheNamespace[] = [...SYNC_NAMESPACES];
+	const creditCardId = binding.creditCardId;
+	if (local && creditCardId && (account.cardNetwork || account.lastFourDigits))
+		await withWorkerCacheWrite(
+			await withShareRecipients([userId]),
+			["credit-cards:overview", "accounts:list", "accounts:detail"],
+			() => fillCardIdentity(creditCardId, account),
+		);
 	if (account.kind === "INVESTMENT") {
 		// An investment account has no transaction feed: its checkpoint is the aggregated position.
 		if (local && binding.financialAccountId) {
