@@ -60,8 +60,9 @@ contract in a later release).
 
 ## CI gate and images
 
-CI (type-check, build, unit/integration/E2E tests of the affected packages) runs first on every
-main push. Backend and frontend are not built a second time by CI there, because their image builds
+CI (type-check and build of the affected packages) runs first on every
+main push; unit tests run only in pull request CI (and in the pre-commit hook), never in CD. Integration and E2E
+tests run only in the stable workflow, on every package, before the images are promoted. Backend and frontend are not built a second time by CI there, because their image builds
 compile them. Only then do images publish; any CI failure publishes nothing. CI computes the affected
 packages once, against the last successful CD run, and CD reuses that result.
 

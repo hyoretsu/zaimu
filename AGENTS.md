@@ -84,7 +84,7 @@ Name plans `NNNN-kebab-slug.md`, using the next sequential number across all thr
 
 ## Pre-PR / pre-merge
 
-Run type-check and build for affected packages before a PR or merge. Local validation type-checks affected packages and runs backend unit coverage when backend source is staged; CI uses affected-package detection and the disposable integration/E2E runner. No local check authorizes push, deploy or remote database operations.
+Run type-check and build for affected packages before a PR or merge. Local validation type-checks affected packages and runs backend unit coverage when backend source is staged; pull request CI runs the unit tests of affected packages; the stable release workflow alone runs the disposable integration/E2E runner (not beta). No local check authorizes push, deploy or remote database operations.
 
 ## Structure and naming
 

@@ -4,6 +4,19 @@ on:
   pull_request:
   # Called by beta.yml for every main push: the same checks gate publishing, so nothing is tested twice.
   workflow_call:
+    inputs:
+      tests:
+        description: Space-separated test categories to run (unit, integration, e2e), or `none`. Pull requests run only unit.
+        type: string
+        default: unit
+      checks:
+        description: Run type-check and build. Disabled by the stable release, which only runs tests.
+        type: boolean
+        default: true
+      full:
+        description: Plan every package instead of diffing against the last successful beta run.
+        type: boolean
+        default: false
     outputs:
       tasks:
         description: Affected packages per task, diffed against the last successful beta run.
@@ -52,9 +65,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          FULL: ${{ inputs.full }}
         run: |
           base=$PR_BASE
-          if [ -z "$base" ]; then
+          if [ "$FULL" = "true" ]; then
+            base=
+          elif [ -z "$base" ]; then
             base=$(gh run list --workflow beta.yml --branch "$GITHUB_REF_NAME" --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty' || true)
             base=${base:-$EVENT_BEFORE}
             if [ -n "$base" ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
@@ -75,8 +91,11 @@ jobs:
         env:
           TASKS: ${{ steps.affected.outputs.tasks }}
           EVENT: ${{ github.event_name }}
+          # Pull requests have no inputs: they run unit tests only. Integration and E2E belong to the stable release.
+          CATEGORIES: ${{ inputs.tests || 'unit' }}
+          CHECKS: ${{ inputs.checks != false }}
         run: |
-          node -e 'const tasks = JSON.parse(process.env.TASKS); const matrix = ["unit", "integration", "e2e"].flatMap(category => (tasks[`test:${category}`] ?? []).map(pkg => ({ package: pkg, category }))); const out = require("fs"); const built = tasks.build ?? []; const types = tasks["check-types"] ?? []; const imaged = ["backend", "frontend"]; out.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nfrontend=${built.includes("frontend")}\nbuild=${JSON.stringify(process.env.EVENT === "pull_request" ? built : built.filter(pkg => !imaged.includes(pkg)))}\n`);'
+          node -e 'const tasks = JSON.parse(process.env.TASKS); const categories = process.env.CATEGORIES.split(/\s+/); const checks = process.env.CHECKS === "true"; const matrix = ["unit", "integration", "e2e"].filter(category => categories.includes(category)).flatMap(category => (tasks[`test:${category}`] ?? []).map(pkg => ({ package: pkg, category }))); const out = require("fs"); const built = checks ? tasks.build ?? [] : []; const types = checks ? tasks["check-types"] ?? [] : []; const imaged = ["backend", "frontend"]; out.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nfrontend=${built.includes("frontend")}\ntypes=${JSON.stringify(types)}\nbuild=${JSON.stringify(process.env.EVENT === "pull_request" ? built : built.filter(pkg => !imaged.includes(pkg)))}\n`);'
 
   # On main the Docker image builds of backend and frontend compile them anyway: building them here too
   # would only spend the minutes twice.

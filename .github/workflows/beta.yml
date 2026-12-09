@@ -47,6 +47,9 @@ jobs:
       contents: read
       actions: read
     uses: ./.github/workflows/ci.yml
+    # Beta only type-checks and builds; unit tests run on pull requests, integration and E2E on the stable release.
+    with:
+      tests: none
 
   # ---- Images ----
 

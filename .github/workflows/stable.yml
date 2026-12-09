@@ -17,8 +17,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Integration and E2E run only here, on every package that has them (not diffed against beta), before anything is promoted.
+  tests:
+    name: Integration and E2E tests
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      tests: integration e2e
+      checks: false
+      full: true
+
   promote:
     name: Promote images to stable
+    needs: tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
