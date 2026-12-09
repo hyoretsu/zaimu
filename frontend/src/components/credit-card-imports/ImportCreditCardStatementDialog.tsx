@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { LuFileUp } from "react-icons/lu";
+import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
 import { useOwnerLabel } from "@/components/sharing";
 import { StatementFilePicker } from "@/components/transaction-imports";
 import { Button } from "@/components/ui/Button";
@@ -90,12 +90,14 @@ export function ImportCreditCardStatementDialog({
 	};
 	useEffect(() => {
 		if (!open) return;
+		setSubmitting(false);
 		setCreditCardId(defaultCardId ?? "");
 		setStatementId("new");
 		setFiles([]);
 		setPassword("");
 		setInstitutionId("");
 	}, [defaultCardId, open]);
+	const [submitting, setSubmitting] = useState(false);
 	const submit = () => {
 		try {
 			if (!provider) throw new Error("Selecione a instituição da fatura.");
@@ -112,6 +114,7 @@ export function ImportCreditCardStatementDialog({
 			showToast(error instanceof Error ? error.message : "Não foi possível importar.", "negative");
 			return;
 		}
+		setSubmitting(true);
 		const importFiles = files;
 		const importPassword = password || undefined;
 		const importStatementId = statementId === "new" ? undefined : statementId;
@@ -151,6 +154,7 @@ export function ImportCreditCardStatementDialog({
 		});
 		// The import keeps running in the background; progress and errors are reported by toast.
 		if (started) onOpenChange(false);
+		else setSubmitting(false);
 	};
 
 	return (
@@ -255,6 +259,7 @@ export function ImportCreditCardStatementDialog({
 					<Button
 						className="cursor-pointer disabled:cursor-not-allowed"
 						disabled={
+							submitting ||
 							!provider ||
 							!selectedCard ||
 							!files.length ||
@@ -263,7 +268,7 @@ export function ImportCreditCardStatementDialog({
 						}
 						onClick={submit}
 					>
-						<LuFileUp /> Importar
+						{submitting ? <LuLoaderCircle className="animate-spin" /> : <LuFileUp />} Importar
 					</Button>
 				</DialogFooter>
 			</DialogContent>

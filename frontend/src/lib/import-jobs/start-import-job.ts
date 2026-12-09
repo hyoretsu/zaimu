@@ -49,6 +49,13 @@ export const isBatchTracked = (batchId: string) => trackedBatches.has(batchId);
 // Imports reconcile against the previous one of the same card/account, so only those never overlap.
 const tails = new Map<string, Promise<unknown>>();
 
+/** Lets the browser paint the closed dialog and the progress toast before heavy work (PDF parsing) blocks the main thread. */
+const yieldToPaint = () =>
+	new Promise<void>(resolve => {
+		const timer = setTimeout(resolve, 100);
+		requestAnimationFrame(() => setTimeout(() => (clearTimeout(timer), resolve()), 0));
+	});
+
 export function startImportJob(options: StartImportJobOptions): { started: boolean } {
 	const { jobs, patch, showErrors, upsert } = useImportJobsStore.getState();
 	if (jobs.some(job => job.dedupeKey === options.dedupeKey && job.status !== "completed")) {
@@ -76,6 +83,7 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 	toast.loading(previous ? `${options.label}: na fila` : progressMessage(0, options.fileCount), { id });
 
 	const execute = async () => {
+		await yieldToPaint();
 		patch(id, { status: "running" });
 		let batchId = options.persistedBatchId;
 		if (batchId) trackedBatches.add(batchId);

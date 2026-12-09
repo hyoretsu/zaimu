@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { LuFileUp } from "react-icons/lu";
+import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
@@ -59,6 +59,7 @@ export function ImportTransactionsDialog({
 	});
 	useEffect(() => {
 		if (!open) return;
+		setSubmitting(false);
 		setFiles([]);
 		setFinancialAccountId(defaultFinancialAccountId ?? "");
 		setInstitutionId(defaultInstitutionId ?? "");
@@ -81,6 +82,7 @@ export function ImportTransactionsDialog({
 	const selectedInstitution = institutions.data?.find(institution => institution.id === institutionId);
 	const provider = getTransactionImportProvider(selectedInstitution) ?? "";
 	const handleOpenChange = onOpenChange;
+	const [submitting, setSubmitting] = useState(false);
 	const submit = () => {
 		try {
 			if (!files.length) return;
@@ -98,6 +100,7 @@ export function ImportTransactionsDialog({
 			showToast(error instanceof Error ? error.message : "Não foi possível importar.", "negative");
 			return;
 		}
+		setSubmitting(true);
 		const importFiles = files;
 		const { started } = startImportJob({
 			cacheOperations: ["transactionImport"],
@@ -120,6 +123,7 @@ export function ImportTransactionsDialog({
 		});
 		// The import keeps running in the background; progress and errors are reported by toast.
 		if (started) onOpenChange(false);
+		else setSubmitting(false);
 	};
 	// A preset account is fixed; its institution is filled in too, and only asked for when it has no import provider.
 	const accountPreset = !!defaultFinancialAccountId;
@@ -218,6 +222,7 @@ export function ImportTransactionsDialog({
 						<Button
 							className="cursor-pointer disabled:cursor-not-allowed"
 							disabled={
+								submitting ||
 								!files.length ||
 								!financialAccountId ||
 								!provider ||
@@ -226,7 +231,8 @@ export function ImportTransactionsDialog({
 							}
 							type="submit"
 						>
-							<LuFileUp /> Importar extrato
+							{submitting ? <LuLoaderCircle className="animate-spin" /> : <LuFileUp />} Importar
+							extrato
 						</Button>
 					</DialogFooter>
 				</form>
