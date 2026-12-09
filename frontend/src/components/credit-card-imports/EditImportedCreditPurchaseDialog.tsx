@@ -322,7 +322,13 @@ export function EditImportedCreditPurchaseDialog({
 								</>
 							}
 							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
-							tags={<TagPicker onValueChange={setTags} value={tags} />}
+							tags={
+								<TagPicker
+									aiContext={{ description, merchant: storeName }}
+									onValueChange={setTags}
+									value={tags}
+								/>
+							}
 							targetAmount={
 								isForeignCurrency ? (
 									<div className="space-y-2">

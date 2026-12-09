@@ -651,7 +651,14 @@ export function EditCreditPurchaseDialog({
 									</div>
 								) : null
 							}
-							tags={<TagPicker disabled={pending} onValueChange={setTags} value={tags} />}
+							tags={
+								<TagPicker
+									aiContext={{ description, merchant: storeName }}
+									disabled={pending}
+									onValueChange={setTags}
+									value={tags}
+								/>
+							}
 							targetAmount={
 								<PurchaseTargetAmountField
 									date={date}

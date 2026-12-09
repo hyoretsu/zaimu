@@ -336,7 +336,13 @@ export function TransactionDetailsFields({
 					value={time}
 				/>
 			</FormFieldRow>
-			{showTags ? <TagPicker onValueChange={onTagsChange} value={tags} /> : null}
+			{showTags ? (
+				<TagPicker
+					aiContext={{ currency: currencyCode, description, merchant: storeName }}
+					onValueChange={onTagsChange}
+					value={tags}
+				/>
+			) : null}
 			{onIsHiddenChange ? (
 				<CheckboxField
 					align="start"

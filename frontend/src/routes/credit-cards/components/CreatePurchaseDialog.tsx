@@ -453,7 +453,13 @@ export function CreatePurchaseDialog({
 									</div>
 								) : null
 							}
-							tags={<TagPicker onValueChange={setTags} value={tags} />}
+							tags={
+								<TagPicker
+									aiContext={{ currency: currencyCode, description, merchant: storeName }}
+									onValueChange={setTags}
+									value={tags}
+								/>
+							}
 							targetAmount={
 								<PurchaseTargetAmountField
 									date={date}

@@ -12,14 +12,17 @@ import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { TagPage } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { SelectedTags } from "./components";
+import { AiTagSuggestionsPanel, SelectedTags, type TagAiContext } from "./components";
 import { addTagText, maxTagLength, maxTagsPerRecord, normalizeTagText } from "./tag-text";
 
 export function TagPicker({
+	aiContext,
 	disabled,
 	onValueChange,
 	value,
 }: {
+	/** Description/merchant of the record; enables the opt-in "Sugerir tags com IA" action. */
+	aiContext?: TagAiContext;
 	disabled?: boolean;
 	onValueChange: (tags: string[]) => void;
 	value: string[];
@@ -169,6 +172,14 @@ export function TagPicker({
 					</ScrollArea>
 				</PopoverContent>
 			</Popover>
+			{aiContext ? (
+				<AiTagSuggestionsPanel
+					context={aiContext}
+					disabled={disabled}
+					onValueChange={onValueChange}
+					value={value}
+				/>
+			) : null}
 		</div>
 	);
 }
