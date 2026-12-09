@@ -104,7 +104,7 @@ export class PolpClient implements BankSyncProvider {
 		if (response.ok) return response;
 		// Never retain response bodies, headers or upstream error objects beyond the fields read below.
 		const status = response.status;
-		if (status === 409) throw await this.conflict(response);
+		if (status === 409) throw await this.conflict(response, init.method ?? "GET", path);
 		if (status === 429) {
 			const header = Number(response.headers.get("retry-after"));
 			throw new RemoteRateLimited(Number.isFinite(header) && header > 0 ? Math.ceil(header) : 60);
@@ -121,7 +121,7 @@ export class PolpClient implements BankSyncProvider {
 			throw new HttpException("Dados rejeitados pelo provedor bancário. Confira as informações.", 422);
 		throw new HttpException("Não foi possível consultar o provedor bancário", 502);
 	}
-	private async conflict(response: Response) {
+	private async conflict(response: Response, method: string, path: string) {
 		const body: unknown = await response.json().catch(() => null);
 		const root = isRaw(body) ? body : {};
 		const inner = isRaw(root.error) ? root.error : isRaw(root.data) ? root.data : {};
@@ -141,7 +141,25 @@ export class PolpClient implements BankSyncProvider {
 			return new ConnectionConflict("LINK_ACTIVE", externalId, availableAt);
 		if (code.includes("CREATION_IN_PROGRESS"))
 			return new ConnectionConflict("IN_PROGRESS", externalId, null);
-		return new HttpException("Conflito ao consultar o provedor bancário", 409);
+		// Diagnostic only: provider code and a masked, truncated message. Never the raw body or any tax id.
+		const detail = pick("message") ?? pick("detail") ?? pick("title");
+		const safeCode = /^[A-Z0-9_.-]{2,64}$/.test(code) ? code : null;
+		console.warn(
+			JSON.stringify({
+				code: safeCode,
+				message: detail?.replace(/\d[\d.\-/\s]{4,}\d/g, "***").slice(0, 200) ?? null,
+				method,
+				path: path.split("?")[0]!.replace(/\d{6,}/g, "***"),
+				status: 409,
+				type: "bank_sync_provider_conflict",
+			}),
+		);
+		return new HttpException(
+			safeCode
+				? `Conflito ao consultar o provedor bancário (${safeCode})`
+				: "Conflito ao consultar o provedor bancário",
+			409,
+		);
 	}
 	private async json(path: string, init?: RequestInit & { headers?: Record<string, string> }) {
 		const body: unknown = await (await this.send(path, init)).json().catch(() => null);
