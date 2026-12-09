@@ -69,13 +69,17 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 						</p>
 					))}
 					{status.data?.reviews.map(item => (
-						<ActionGroup className="ml-auto" key={item.importId}>
+						<ActionGroup className="ml-auto" key={`${item.kind}:${item.name}`}>
 							<Button
-								onClick={() => setReview({ id: item.importId, kind: item.kind })}
+								onClick={() => {
+									const [id] = item.importIds;
+									if (id) setReview({ id, kind: item.kind });
+								}}
 								variant="outline"
 							>
 								<LuFileCheck2 />
-								Revisar {item.count} {item.count === 1 ? "registro" : "registros"}
+								Revisar {item.kind === "PURCHASE" ? "cartão" : "conta"} {item.name} (
+								{item.count} {item.count === 1 ? "registro" : "registros"})
 							</Button>
 						</ActionGroup>
 					))}

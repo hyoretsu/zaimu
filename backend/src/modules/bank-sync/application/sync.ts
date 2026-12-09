@@ -94,10 +94,14 @@ export async function syncStatus(userId: string, runId?: string) {
 		runId ? [userId, runId] : [userId],
 	);
 	if (runId && !run) throw new HttpException("Busca não encontrada", 404);
-	const reviews = await queryRaw<{ importId: string; kind: string; count: number }>(
-		`SELECT r."importId", CASE WHEN c."id" IS NOT NULL THEN 'PURCHASE' ELSE 'TRANSACTION' END AS "kind", count(*)::integer AS "count"
+	const reviews = await queryRaw<{ count: number; importIds: string[]; kind: string; name: string }>(
+		`SELECT CASE WHEN c."id" IS NOT NULL THEN 'PURCHASE' ELSE 'TRANSACTION' END AS "kind", fa."name" AS "name",
+ array_agg(DISTINCT r."importId" ORDER BY r."importId") AS "importIds", count(*)::integer AS "count"
  FROM "BankSyncRecord" r LEFT JOIN "CreditCardImport" c ON c."id"=r."importId" LEFT JOIN "TransactionImport" t ON t."id"=r."importId"
- WHERE r."userId"=$1 AND r."state"='REVIEW' AND (c."status"='PENDING' OR t."status"='PENDING') GROUP BY r."importId", c."id"`,
+ LEFT JOIN "CreditCard" cc ON cc."id"=c."creditCardId"
+ JOIN "FinancialAccount" fa ON fa."id"=COALESCE(cc."financialAccountId", t."financialAccountId")
+ WHERE r."userId"=$1 AND r."state"='REVIEW' AND (c."status"='PENDING' OR t."status"='PENDING')
+ GROUP BY fa."id", fa."name", (c."id" IS NOT NULL) ORDER BY fa."name"`,
 		[userId],
 	);
 	return {
