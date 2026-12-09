@@ -1,4 +1,4 @@
-# 0049 - Assistência por IA (provedor abstrato, adaptador OpenAI)
+# 0051 - Assistência por IA (provedor abstrato, adaptador OpenAI)
 
 Status: em andamento. Branch de trabalho: `feat/ai-assistance`.
 

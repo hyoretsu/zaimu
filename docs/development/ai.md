@@ -1,6 +1,6 @@
 # AI assistance
 
-Rules: [business rules](../business-rules.md#assistência-por-ia), [engineering rules](../engineering-rules.md#ai-assistance), plan `plans/0049-ai-assistance.md`.
+Rules: [business rules](../business-rules.md#assistência-por-ia), [engineering rules](../engineering-rules.md#ai-assistance), plan `plans/0051-ai-assistance.md`.
 
 ## Layout
 
