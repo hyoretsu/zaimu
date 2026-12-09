@@ -3,7 +3,12 @@ import { namespacesForEvent } from "~/shared/application/cache-invalidation";
 import { createEventEnvelope } from "~/shared/application/events";
 import type { CacheGuard, CachePort } from "~/shared/application/ports";
 import { cacheKey } from "../service-namespace";
-import { CACHE_MAX_AGE_MS, DistributedCache, eventBoundedMaxAgeMs } from "./DistributedCache";
+import {
+	CACHE_MAX_AGE_MS,
+	cacheMetricNamespace,
+	DistributedCache,
+	eventBoundedMaxAgeMs,
+} from "./DistributedCache";
 import { RedisUnavailableError } from "./RedisBudget";
 
 class MemoryCache implements CachePort {
@@ -107,6 +112,16 @@ class FlakyCache extends MemoryCache {
 		return super.set(key, value, options);
 	}
 }
+
+describe("cache metric namespace label", () => {
+	test("keeps fixed namespaces and collapses per-entity ones to a bounded family", () => {
+		expect(cacheMetricNamespace("dashboard")).toBe("dashboard");
+		expect(cacheMetricNamespace("transactions:detail:abc")).toBe("transactions:detail");
+		expect(cacheMetricNamespace("imports:detail:abc")).toBe("imports:detail");
+		expect(cacheMetricNamespace("credit-cards:abc:statements")).toBe("credit-cards:statements");
+		expect(cacheMetricNamespace("credit-cards:statements")).toBe("credit-cards:statements");
+	});
+});
 
 describe("DistributedCache", () => {
 	test("contended distributed lock falls back without publishing or releasing another owner", async () => {

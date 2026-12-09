@@ -70,12 +70,24 @@ const localCoalescing = new Map<string, Promise<unknown>>();
 const LOCK_LEASE_MS = 10_000;
 const LOCK_WAIT_MS = 250;
 
+/**
+ * Metric label for a namespace. Dynamic namespaces (`transactions:detail:<id>`, `imports:detail:<id>`,
+ * `credit-cards:<id>:statements`) collapse to their fixed family so the label stays bounded.
+ */
+export const cacheMetricNamespace = (namespace: CacheNamespace): string => {
+	if (namespace.startsWith("transactions:detail:")) return "transactions:detail";
+	if (namespace.startsWith("imports:detail:")) return "imports:detail";
+	if (namespace.startsWith("credit-cards:") && namespace.endsWith(":statements"))
+		return "credit-cards:statements";
+	return namespace;
+};
+
 const logCacheOperation = (
 	namespace: CacheNamespace,
 	result: "bypass" | "hit" | "miss",
 	startedAt: number,
 ) => {
-	recordCacheResult(result);
+	recordCacheResult(result, cacheMetricNamespace(namespace));
 	console.info(
 		JSON.stringify({
 			durationMs: Number((performance.now() - startedAt).toFixed(2)),

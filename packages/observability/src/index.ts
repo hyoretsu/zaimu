@@ -279,6 +279,6 @@ export function observePool(read: () => { idle: number; total: number; waiting: 
 }
 
 /** Cache family labels must come from a finite application-defined allowlist. */
-export function recordCacheResult(result: "bypass" | "hit" | "miss") {
-	if (enabled()) metrics.getMeter("cache").createCounter("cache.operations").add(1, { result });
+export function recordCacheResult(result: "bypass" | "hit" | "miss", namespace: string) {
+	if (enabled()) metrics.getMeter("cache").createCounter("cache.operations").add(1, { namespace, result });
 }
