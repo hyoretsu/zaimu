@@ -1,11 +1,15 @@
 import { type PointerEvent, useRef } from "react";
 import { LuCheck, LuChevronLeft, LuChevronRight, LuPlus } from "react-icons/lu";
-import { useOwnerLabel } from "@/components/sharing";
+import { isForeign, useOwnerLabel } from "@/components/sharing";
 import { ScrollArea } from "@/components/ui/ScrollArea";
+import { useIncomingShares } from "@/hooks/use-data-shares";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
+import { asCardNetwork } from "@/lib/card-network";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
-import { normalizeInstitutionName } from "@/lib/institution-brand";
+import { useCurrencyStore } from "@/stores/currency";
 import { formatAmount } from "./amount-format";
+import { cardProductLabel } from "./card-face";
+import { CardNetworkMark } from "./CardNetworkMark";
 import { FieldLabel } from "./FieldLabel";
 import { ACCENT } from "./transaction-kinds";
 import { accountBrand } from "./use-account-options";
@@ -23,7 +27,7 @@ const shimmer = {
 	backgroundSize: "200% 100%",
 };
 
-/** Horizontal card wallet: each card shows its institution colors, name, due day and available limit. */
+/** Horizontal card wallet: each card shows its bank colors, network, product, last digits and available limit. */
 export function CardCarousel({
 	accounts,
 	cards,
@@ -46,6 +50,8 @@ export function CardCarousel({
 	value: string;
 }) {
 	const ownerLabel = useOwnerLabel();
+	const shares = useIncomingShares();
+	const userCurrency = useCurrencyStore(state => state.currency);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const drag = useRef<{ moved: boolean; scrollLeft: number; x: number } | null>(null);
 	const justDragged = useRef(false);
@@ -190,10 +196,16 @@ export function CardCarousel({
 								const brand = accountBrand(cardAccount);
 								const name = ownerLabel(getCreditCardDisplayName(card), card);
 								const bank = brand.label || cardAccount?.institution?.name || "Cartão";
-								const product =
-									normalizeInstitutionName(name) === normalizeInstitutionName(bank)
-										? "Cartão de crédito"
-										: name;
+								const product = cardProductLabel({
+									bank,
+									currency: card.currency,
+									name: getCreditCardDisplayName(card),
+									owner: isForeign(card)
+										? (shares.find(share => share.ownerId === card.ownerId)?.ownerName ??
+											null)
+										: null,
+									userCurrency,
+								});
 								const on = value === card.id;
 								const dim = Boolean(value) && !on;
 								return (
@@ -239,24 +251,14 @@ export function CardCarousel({
 												className="pointer-events-none absolute inset-0"
 												style={{
 													background:
-														"linear-gradient(0deg,rgba(18,18,24,.55) 0%,rgba(18,18,24,0) 55%)",
+														"linear-gradient(0deg,rgba(18,18,24,.92) 22%,rgba(18,18,24,0) 48%)",
 												}}
 											/>
-											<span className="relative flex items-start justify-between gap-2">
+											<span className="relative flex items-start justify-start gap-2">
 												<span className="truncate text-[13px] font-extrabold tracking-[-0.01em] text-white">
 													{bank}
 												</span>
-												{brand.logoUrl ? (
-													<img
-														alt=""
-														className="size-6 shrink-0 rounded-md bg-white object-cover"
-														draggable={false}
-														onError={event => {
-															event.currentTarget.style.display = "none";
-														}}
-														src={brand.logoUrl}
-													/>
-												) : null}
+												<CardNetworkMark network={asCardNetwork(card.cardNetwork)} />
 											</span>
 											<span
 												className="relative block h-[22px] w-[30px] rounded-[5px]"
@@ -270,8 +272,8 @@ export function CardCarousel({
 													<span className="truncate text-[10px] font-semibold text-white/70">
 														{product}
 													</span>
-													<span className="text-[13px] font-bold tracking-[.04em] text-white tabular-nums">
-														Vence dia {card.dueDay}
+													<span className="text-[13px] font-bold tracking-[.12em] text-white tabular-nums">
+														•••• {card.lastFourDigits ?? "••••"}
 													</span>
 												</span>
 												<span className="flex flex-col gap-0.5 text-right">
