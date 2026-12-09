@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 import { Activity, type ComponentType, lazy, Suspense, useEffect, useState } from "react";
+import { AiAssistantButton } from "@/components/ai/AiAssistantButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useCacheIdentity } from "@/lib/query-cache";
@@ -258,7 +259,13 @@ export function MobileAppShell() {
 				);
 			})}
 			{!(currentRoute.tabId === "overview" && currentRoute.screenPath === "/") && (
+				<>
+			{!(currentRoute.tabId === "overview" && currentRoute.screenPath === "/") && (
+				<AiAssistantButton className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-14 z-30 rounded-[14px] border-white/10 bg-[rgba(20,20,28,.62)] text-[#e4e4ee] backdrop-blur-xl hover:bg-white/10 hover:text-[#e4e4ee]" />
+			)}
+			{!(currentRoute.tabId === "overview" && currentRoute.screenPath === "/") && (
 				<NotificationCenter className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] right-3 z-30 rounded-[14px] border-white/10 bg-[rgba(20,20,28,.62)] text-[#e4e4ee] backdrop-blur-xl hover:bg-white/10 hover:text-[#e4e4ee]" />
+				</>
 			)}
 			<MobileNavigation
 				activeTab={currentRoute.tabId}

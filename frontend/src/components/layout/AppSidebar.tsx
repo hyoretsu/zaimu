@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { LuLogOut, LuPanelLeftClose } from "react-icons/lu";
+import { AiAssistantButton } from "@/components/ai/AiAssistantButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { toast } from "@/lib/toast";
 import { useAuthStore, useSidebarStore } from "@/stores";
@@ -231,6 +232,7 @@ export function AppSidebar() {
 							{isGuestMode ? "Dados salvos neste dispositivo" : user?.email}
 						</p>
 					</div>
+					<AiAssistantButton className="z-shell-icon size-8 shrink-0 rounded-[10px] border-white/[.08] bg-transparent p-0 text-[#c4c4d2] hover:bg-white/[.06] hover:text-[#c4c4d2]" />
 					<NotificationCenter className="z-shell-icon size-8 shrink-0 rounded-[10px] border-white/[.08] bg-transparent p-0 text-[#c4c4d2] hover:bg-white/[.06] hover:text-[#c4c4d2]" />
 					<Link
 						aria-label={settingsNavigation.label}
