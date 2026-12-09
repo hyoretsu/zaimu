@@ -18,6 +18,7 @@ import {
 } from "../../../domain/remote";
 import {
 	isRaw,
+	mapAccountBalance,
 	mapAccountTransaction,
 	mapBankAccount,
 	mapBill,
@@ -285,7 +286,8 @@ export class PolpClient implements BankSyncProvider {
 		return rows;
 	}
 	async positionBalance(account: Pick<RemoteAccount, "id">): Promise<RemotePosition | null> {
-		if (!account.id.startsWith(FIXED_INCOME_ACCOUNT_PREFIX)) return null;
+		if (!account.id.startsWith(FIXED_INCOME_ACCOUNT_PREFIX))
+			return mapAccountBalance(await this.one(`/accounts/${encodeURIComponent(account.id)}`));
 		const consentId = encodeURIComponent(account.id.slice(FIXED_INCOME_ACCOUNT_PREFIX.length));
 		return mapFixedIncomePosition(await this.fixedIncomes(consentId));
 	}

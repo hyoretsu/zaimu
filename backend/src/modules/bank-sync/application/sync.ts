@@ -151,7 +151,7 @@ export async function enqueueScopedRun(userId: string, scope: RunScope) {
 const failureMessage = (error: unknown, fallback: string) =>
 	error instanceof HttpException ? error.message : fallback;
 
-/** Records a fixed-income position as a balance checkpoint; the yield job drops it once the ledger already matches. */
+/** Records a fixed-income position or bank balance as a balance checkpoint; the yield job drops it once the ledger already matches. */
 async function syncPosition(input: {
 	userId: string;
 	runId: string;
@@ -300,7 +300,31 @@ async function processBinding(input: {
 			});
 		}
 	}
+	// After the history: the checkpoint is the provider's current balance, so partial history still ends right.
+	if (!binding.creditCardId && binding.financialAccountId && local) {
+		await renew();
+		try {
+			await syncPosition({
+				accountId: binding.financialAccountId,
+				currency: (
+					await assertFiatHolding(binding.financialAccountId, account.currencyCode ?? "BRL", userId)
+				).assetCode,
+				namespaces,
+				provider,
+				remoteAccountId: binding.remoteAccountId,
+				runId,
+				token,
+				userId,
+			});
+		} catch (error) {
+			input.errors.push({
+				connectionId: input.connectionId,
+				message: failureMessage(error, "Não foi possível consultar o saldo"),
+			});
+		}
+	}
 }
+
 async function processConnection(
 	userId: string,
 	runId: string,

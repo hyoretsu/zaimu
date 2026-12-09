@@ -293,7 +293,29 @@ describe("PolpClient webhook", () => {
 				currencyCode: "BRL",
 				date: "2026-12-08",
 			});
-			expect(await client.positionBalance({ id: "acc-1" })).toBeNull();
+		});
+		test("reads a bank account's available balance dated by the São Paulo calendar day", async () => {
+			const urls: string[] = [];
+			const client = make(async url => {
+				urls.push(url);
+				return Response.json({
+					data: {
+						balance: {
+							available_amount: { amount: "1500.5", currency: "BRL" },
+							update_date_time: "2026-12-10T01:30:00.000000Z",
+						},
+						id: "acc/1",
+					},
+				});
+			});
+			expect(await client.positionBalance({ id: "acc/1" })).toEqual({
+				amount: "1500.50",
+				currencyCode: "BRL",
+				date: "2026-12-09",
+			});
+			expect(urls).toEqual(["https://api.polp.com.br/api/v2/accounts/acc%2F1"]);
+			const empty = make(async () => Response.json({ data: { balance: null } }));
+			expect(await empty.positionBalance({ id: "a" })).toBeNull();
 		});
 		test("investment accounts never request a transaction feed", async () => {
 			const urls: string[] = [];
