@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { primaryCurrency } from "@/lib/account-assets";
 import { bankSyncApi, type FinancialAccount } from "@/lib/api";
+import { sortByLabel } from "@/lib/sort-by-label";
 import { showToast } from "@/stores";
 import type { BankSyncConnectionSummary } from "./types";
 export function AccountBindingRow({
@@ -26,15 +27,18 @@ export function AccountBindingRow({
 	);
 	const [pending, setPending] = useState(false);
 	const card = account.kind === "CREDIT";
-	const options = destinations
-		.filter(a =>
-			card
-				? a.type === "CREDIT_CARD" && a.creditCard?.currency === account.currencyCode
-				: ["CHECKING", "SAVINGS", "CASH"].includes(a.type) &&
-					(primaryCurrency(a) === account.currencyCode ||
-						a.assets?.some(asset => asset.assetCode === account.currencyCode)),
-		)
-		.map(a => ({ label: accountLabel(a), value: card ? a.creditCard!.id : a.id }));
+	const options = sortByLabel(
+		destinations
+			.filter(a =>
+				card
+					? a.type === "CREDIT_CARD" && a.creditCard?.currency === account.currencyCode
+					: ["CHECKING", "SAVINGS", "CASH"].includes(a.type) &&
+						(primaryCurrency(a) === account.currencyCode ||
+							a.assets?.some(asset => asset.assetCode === account.currencyCode)),
+			)
+			.map(a => ({ label: accountLabel(a), value: card ? a.creditCard!.id : a.id })),
+		option => option.label,
+	);
 	const save = async (target: string, paused = false) => {
 		setPending(true);
 		try {

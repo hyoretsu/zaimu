@@ -6,6 +6,7 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormField } from "@/components/ui/FormField";
 import { bankSyncApi, type BankSyncInstitution, type BankSyncProvider } from "@/lib/api";
+import { sortByLabel } from "@/lib/sort-by-label";
 import { InstitutionPicker } from "./InstitutionPicker";
 import type { PendingAuthorization } from "./types";
 
@@ -83,7 +84,10 @@ export function ConnectBankForm({
 						setProviderId(id);
 						setInstitution(null);
 					}}
-					options={providers.map(provider => ({ label: provider.name, value: provider.id }))}
+					options={sortByLabel(providers, provider => provider.name).map(provider => ({
+						label: provider.name,
+						value: provider.id,
+					}))}
 					placeholder="Selecione o provedor"
 					value={providerId}
 				/>

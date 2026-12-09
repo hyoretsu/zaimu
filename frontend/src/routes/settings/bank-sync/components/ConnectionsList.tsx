@@ -7,6 +7,7 @@ import { bankSyncApi, type BankSyncProvider } from "@/lib/api";
 import { bankSyncStatusLabel, isPendingAuthorization } from "@/lib/bank-sync-status";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { sortByLabel } from "@/lib/sort-by-label";
 import { showToast } from "@/stores";
 import { AccountBindingRow } from "./AccountBindingRow";
 import { PendingAuthorizationNotice } from "./PendingAuthorizationNotice";
@@ -42,7 +43,7 @@ export function ConnectionsList({
 		return <p role="alert">Não foi possível carregar destinos locais: {accounts.error.message}</p>;
 	return (
 		<div className="space-y-4">
-			{connections.map(connection => (
+			{sortByLabel(connections, connection => connection.bankName).map(connection => (
 				<section className="space-y-4 rounded-xl border p-4" key={connection.id}>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex min-w-0 items-center gap-3">
@@ -119,7 +120,7 @@ export function ConnectionsList({
 							onCheck={() => onCheckAuthorization(connection.id)}
 						/>
 					) : connection.remoteAccounts.length ? (
-						connection.remoteAccounts.map(account => (
+						sortByLabel(connection.remoteAccounts, account => account.name).map(account => (
 							<AccountBindingRow
 								account={account}
 								connection={connection}

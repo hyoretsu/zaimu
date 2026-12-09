@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useBankSyncInstitutions } from "@/hooks/use-bank-sync";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { BankSyncInstitution } from "@/lib/api";
+import { sortByLabel } from "@/lib/sort-by-label";
 import { cn } from "@/lib/utils";
 
 const OPERATIONAL = "OPERATIONAL";
@@ -21,8 +22,11 @@ export function InstitutionPicker({
 	const institutions = useBankSyncInstitutions(provider);
 	const [search, setSearch] = useDebouncedInput("", () => undefined);
 	const term = search.trim().toLocaleLowerCase("pt-BR");
-	const visible = (institutions.data ?? []).filter(
-		institution => !term || institution.name.toLocaleLowerCase("pt-BR").includes(term),
+	const visible = sortByLabel(
+		(institutions.data ?? []).filter(
+			institution => !term || institution.name.toLocaleLowerCase("pt-BR").includes(term),
+		),
+		institution => institution.name,
 	);
 	return (
 		<div className="space-y-3">
