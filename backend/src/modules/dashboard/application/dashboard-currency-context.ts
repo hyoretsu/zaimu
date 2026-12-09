@@ -33,6 +33,12 @@ type CurrencyDependencies = Omit<typeof defaultDependencies, "historicalMany"> &
 	historicalMany?: typeof getStoredCurrencyFactors;
 };
 
+function firstById<Row extends { id: string }>(rows: readonly Row[]) {
+	const map = new Map<string, Row>();
+	for (const row of rows) if (!map.has(row.id)) map.set(row.id, row);
+	return map;
+}
+
 /** Public reporting factors never modify a native book or a concrete booking. */
 export async function dashboardCurrencyContext(
 	loaded: Awaited<ReturnType<typeof loadDashboardData>>,
@@ -43,14 +49,16 @@ export async function dashboardCurrencyContext(
 	forecastThrough = `${today.getFullYear() + 2}-12-31`,
 ) {
 	const reference = dateKey(today);
+	// First-match lookups by id, built once instead of scanned per row.
+	const accountsById = firstById(loaded.accounts);
+	const cardsById = firstById(loaded.cards);
 	const assetBalances = new Map<string, number>();
 	const nonYieldBalances = new Map<string, number>();
 	for (const row of loaded.balanceRows) {
 		if (!row.assetCode) continue;
 		const date = row.date.localeCompare(reference) < 0 ? row.date : reference;
 		try {
-			const target =
-				loaded.accounts.find(account => account.id === row.accountId)?.currency ?? currency;
+			const target = accountsById.get(row.accountId)?.currency ?? currency;
 			const converted = await (dependencies.assetConvert ?? convertAssetAmount)(
 				String(row.balance),
 				row.assetCode,
@@ -59,7 +67,7 @@ export async function dashboardCurrencyContext(
 			);
 			const key = `${row.accountId}:${row.date}`;
 			assetBalances.set(key, (assetBalances.get(key) ?? 0) + Number(converted));
-			if (row.assetCode !== loaded.accounts.find(account => account.id === row.accountId)?.currency)
+			if (row.assetCode !== accountsById.get(row.accountId)?.currency)
 				nonYieldBalances.set(key, (nonYieldBalances.get(key) ?? 0) + Number(converted));
 		} catch {
 			throw new DashboardConversionUnavailable(row.assetCode, date);
@@ -110,7 +118,7 @@ export async function dashboardCurrencyContext(
 	for (const row of loaded.balanceRows) {
 		if (/^-?0(?:\.0+)?$/.test(String(row.balance)) || row.date !== reference) continue;
 		const source = row.assetCode
-			? (loaded.accounts.find(account => account.id === row.accountId)?.currency ?? currency)
+			? (accountsById.get(row.accountId)?.currency ?? currency)
 			: (accountCurrencies.get(row.accountId) ?? "BRL");
 		currentCurrencies.add(source);
 		forecastCurrencies.add(source);
@@ -149,7 +157,7 @@ export async function dashboardCurrencyContext(
 					row.originFinancialAccountId,
 					row.destinationFinancialAccountId,
 				);
-			const card = loaded.cards.find(card => card.id === row.creditCardId);
+			const card = cardsById.get(row.creditCardId as string);
 			if (card) forecastCurrencies.add(card.currency ?? "BRL");
 		}
 	for (const row of loaded.loanPayments)
@@ -168,7 +176,7 @@ export async function dashboardCurrencyContext(
 			dateKey(row.dueDate) > reference &&
 			dateKey(row.dueDate) <= forecastThrough
 		) {
-			const card = loaded.cards.find(card => card.id === row.creditCardId);
+			const card = cardsById.get(row.creditCardId);
 			forecastCurrencies.add(card?.currency ?? "BRL");
 			forecastCurrencies.add(accountCurrencies.get(card?.paymentAccountId ?? "") ?? primaryCurrency);
 		}
@@ -199,9 +207,7 @@ export async function dashboardCurrencyContext(
 			)
 		)
 			continue;
-		forecastCurrencies.add(
-			loaded.cards.find(card => card.id === statement.creditCardId)?.currency ?? "BRL",
-		);
+		forecastCurrencies.add(cardsById.get(statement.creditCardId)?.currency ?? "BRL");
 		forecastCurrencies.add(primaryCurrency);
 	}
 	const forecastForeign = [...forecastCurrencies].filter(source => source !== currency);
@@ -226,7 +232,7 @@ export async function dashboardCurrencyContext(
 	const needed = new Map<string, { source: string; date: string }>();
 	for (const row of loaded.balanceRows) {
 		const source = row.assetCode
-			? (loaded.accounts.find(account => account.id === row.accountId)?.currency ?? currency)
+			? (accountsById.get(row.accountId)?.currency ?? currency)
 			: (accountCurrencies.get(row.accountId) ?? "BRL");
 		if (source !== currency && row.date < reference && !/^-?0(?:\.0+)?$/.test(String(row.balance)))
 			needed.set(`${source}:${row.date}`, { date: row.date, source });
@@ -272,7 +278,7 @@ export async function dashboardCurrencyContext(
 		);
 		if (!budgets.length) continue;
 		const sources = [
-			loaded.cards.find(card => card.id === row.creditCardId)?.currency ?? "BRL",
+			cardsById.get(row.creditCardId)?.currency ?? "BRL",
 			...budgets.map(budget => budget.currency),
 		];
 		for (const source of sources) {

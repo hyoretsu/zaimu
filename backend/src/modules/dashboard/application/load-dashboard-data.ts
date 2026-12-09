@@ -481,9 +481,11 @@ export async function loadDashboardRows(
 	);
 	const projectedCardPaymentAmounts = new Map<string, number>();
 	let projectedStatements: ReturnType<typeof replayDashboardStatements> | undefined;
+	const cardCurrencies = new Map<string, string>();
+	for (const card of cards)
+		if (!cardCurrencies.has(card.id)) cardCurrencies.set(card.id, card.currency ?? "BRL");
 	const nativeRecurrences = recurrences.filter(
-		row =>
-			(row.currency ?? "BRL") === (cards.find(card => card.id === row.creditCardId)?.currency ?? "BRL"),
+		row => (row.currency ?? "BRL") === (cardCurrencies.get(row.creditCardId as string) ?? "BRL"),
 	);
 	const allNativeRecurrences = nativeRecurrences.length === recurrences.length;
 	const nativeStatements = () =>

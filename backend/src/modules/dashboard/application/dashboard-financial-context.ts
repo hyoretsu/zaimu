@@ -15,6 +15,12 @@ import { dateKey } from "./dashboard-calculations";
 import type { DashboardCurrencyContext } from "./dashboard-currency-context";
 import type { loadDashboardData } from "./load-dashboard-data";
 
+function firstById<Row extends { id: string }>(rows: readonly Row[]) {
+	const map = new Map<string, Row>();
+	for (const row of rows) if (!map.has(row.id)) map.set(row.id, row);
+	return map;
+}
+
 export function dashboardFinancialContext(
 	loaded: Awaited<ReturnType<typeof loadDashboardData>>,
 	range: { start: Date; end: Date },
@@ -29,6 +35,9 @@ export function dashboardFinancialContext(
 				(amount * money.factor(source, date)) / money.factor(target, date),
 		);
 	const { accounts, recurrences, loanPayments: payments } = loaded;
+	// First-match lookups by id, built once instead of scanned per statement/row.
+	const cardsById = firstById(loaded.cards);
+	const accountsById = firstById(accounts);
 	const monetaryAccounts = accounts.filter(
 		account => account.type !== "CREDIT_CARD" && account.type !== "REWARDS",
 	);
@@ -101,10 +110,10 @@ export function dashboardFinancialContext(
 			projectedMovements.push({
 				amount: outstanding,
 				cardPayment: true,
-				currency: loaded.cards.find(card => card.id === statement.creditCardId)?.currency ?? "BRL",
+				currency: cardsById.get(statement.creditCardId)?.currency ?? "BRL",
 				date: statement.dueDate,
 				originAccountId:
-					loaded.cards.find(card => card.id === statement.creditCardId)?.paymentAccountId ??
+					cardsById.get(statement.creditCardId)?.paymentAccountId ??
 					accounts.find(account => account.isDefaultForStatements && !account.isHidden)?.id ??
 					accounts.find(account => account.isPrimary && !account.isHidden)?.id,
 				recurringAmount: statement.recurringAmount,
@@ -125,7 +134,7 @@ export function dashboardFinancialContext(
 		const row = {
 			amount: statement.balanceAmount,
 			cardPayment: true,
-			currency: loaded.cards.find(card => card.id === statement.creditCardId)?.currency ?? "BRL",
+			currency: cardsById.get(statement.creditCardId)?.currency ?? "BRL",
 			date: dateKey(statement.dueDate),
 			id: `budget-overdue:${statement.id}`,
 			type: "EXPENSE" as const,
@@ -187,27 +196,25 @@ export function dashboardFinancialContext(
 		date: new Date(`${date}T12:00:00`),
 	}));
 	const rowsCurrency = (accountId: string, _date: string) =>
-		accounts.find(account => account.id === accountId)?.currency ?? money?.currency ?? "BRL";
+		accountsById.get(accountId)?.currency ?? money?.currency ?? "BRL";
+	// Dates come from a groupBy, so they are unique.
+	const historicalBalancesByDate = new Map(
+		historicalBalances.map(item => [dateKey(item.date), item.balances]),
+	);
 	const historicalMonetaryBalances = new Map(
-		historicalBalances.map(({ balances: dateBalances, date }) => [
-			dateKey(date),
+		[...historicalBalancesByDate].map(([key, dateBalances]) => [
+			key,
 			monetaryAccounts.reduce(
 				(sum, account) =>
 					sum +
-					(money?.convert(
-						dateBalances.get(account.id) ?? 0,
-						rowsCurrency(account.id, dateKey(date)),
-						dateKey(date),
-					) ??
+					(money?.convert(dateBalances.get(account.id) ?? 0, rowsCurrency(account.id, key), key) ??
 						dateBalances.get(account.id) ??
 						0),
 				0,
 			),
 		]),
 	);
-	const todayBalances =
-		historicalBalances.find(item => dateKey(item.date) === todayKey)?.balances ??
-		new Map<string, number>();
+	const todayBalances = historicalBalancesByDate.get(todayKey) ?? new Map<string, number>();
 	const nonYieldBalance = (accountId: string) =>
 		money?.nonYieldBalances.get(`${accountId}:${todayKey}`) ?? 0;
 	const virtualId = (id: string) => `${id}:non-yield-assets`;
@@ -319,7 +326,7 @@ export function dashboardFinancialContext(
 	const forecastByDate = new Map(forecastDays.map(day => [day.date, day]));
 	const balancesAtRangeEnd =
 		forecastByDate.get(dateKey(range.end))?.balances ??
-		historicalBalances.find(item => dateKey(item.date) === dateKey(range.end))?.balances ??
+		historicalBalancesByDate.get(dateKey(range.end)) ??
 		todayBalances;
 	const currentBalance = historicalMonetaryBalances.get(todayKey) ?? 0;
 	const balanceAt = (date: Date) => {
@@ -344,8 +351,7 @@ export function dashboardFinancialContext(
 				savingsBalance: projected.savingsBalance,
 				variableIncomeBalance: projected.variableIncomeBalance,
 			};
-		const balances =
-			historicalBalances.find(item => dateKey(item.date) === key)?.balances ?? todayBalances;
+		const balances = historicalBalancesByDate.get(key) ?? todayBalances;
 		const { totalBalance: _, ...breakdown } = forecastBreakdown(
 			forecastAccounts,
 			balances,

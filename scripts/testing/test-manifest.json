@@ -157,6 +157,7 @@
 		"backend/src/modules/dashboard/application/dashboard-currency-context.test.ts",
 		"backend/src/modules/dashboard/application/dashboard-dtos.test.ts",
 		"backend/src/modules/dashboard/application/dashboard-financial-context.test.ts",
+		"backend/src/modules/dashboard/application/dashboard-financial-context-lookups.test.ts",
 		"backend/src/modules/dashboard/application/get-dashboard-comparison.test.ts",
 		"backend/src/modules/dashboard/application/load-dashboard-data.test.ts",
 		"backend/src/modules/debts/application/debt-balance.test.ts",
