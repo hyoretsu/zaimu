@@ -26,16 +26,17 @@ Estende `bank-sync` (plano `done/0046-bank-sync-polp.md`) para trazer posições
 ## Etapas
 
 - [x] Leitura real dos consentimentos Mercado Pago e PicPay (ver Investigação).
-- [ ] Domínio: `RemoteAccountKind` ganha `"INVESTMENT"`; `RemoteAccount` ganha saldo opcional; `WebhookKind` ganha `bank_fixed_incomes`, `credit_fixed_incomes` e as respectivas `.transactions`.
-- [ ] `mapping.ts`: `mapFixedIncome` (nome `investment_type` + emissor/identificação, moeda BRL) e `mapFixedIncomeTransaction`, com testes de mapeamento.
-- [ ] `PolpClient`: coletar `/consents/{id}/bank-fixed-incomes` e `/credit-fixed-incomes` em `connection()`, e `transactions()` para `/bank-fixed-incomes/{id}/transactions`; tolerar 404/403 por produto não consentido.
-- [ ] `configuration.ts` e `sync.ts`: vincular `INVESTMENT` a `SAVINGS`; incluir `INVESTMENT` na checagem de tipo/compatibilidade do binding.
-- [ ] `process-record.ts`: tratar aplicação/resgate como transferência interna e juros como rendimento; ajuste de saldo pelo `balance` quando divergir; recálculo de rendimento via `YieldRecalculations`.
-- [ ] `signals.ts` e webhook: consumir os novos eventos.
-- [ ] Teste de integração em `backend/tests`/`bank-sync/tests`; frontend: rótulo "Investimento" na tela de vínculos e i18n (`en-US` e `pt-BR` se existirem).
-- [ ] Docs: `docs/bank-sync.md` e `docs/business-rules.md`.
+- [x] Domínio: `RemoteAccountKind` ganha `INVESTMENT`; `RemotePosition`; `WebhookKind` ganha `bank_fixed_incomes` e `credit_fixed_incomes`.
+- [x] `mapping.ts`: `mapFixedIncomeAccount` e `mapFixedIncomePosition` (soma bruta em BRL, data da leitura mais recente), com testes em `polp-client.test.ts`.
+- [x] `PolpClient`: lista renda fixa bancária e de crédito em `connection()`, `positionBalance()` e sem extrato para investimentos.
+- [x] `configuration.ts` e `sync.ts`: vínculo `INVESTMENT` só com poupança; ajuste de saldo por posição (`syncPosition`).
+- [x] `signals.ts`: eventos `bank_fixed_incomes`/`credit_fixed_incomes` disparam busca das posições vinculadas.
+- [x] Frontend: rótulo "Renda fixa" e destinos de poupança na tela de vínculos.
+- [x] Docs: `docs/bank-sync.md` e `docs/business-rules.md`.
+- Fora do escopo: movimentações (`*.transactions`: o `resource_id` é o do título, sem relação com o id sintético), fundos, Tesouro, renda variável e empréstimos (ver `0050-bank-sync-loans.md`).
 
 ## Pendências de validação humana
 
-- Mercado Pago não expõe caixinhas: decidir se o escopo continua só para PicPay (agregado) e se a alternativa abaixo vale a pena.
-- Alternativa para o Mercado Pago: capturar apenas os `RENDIMENTO_APLIC_FINANCEIRA` já recebidos na conta (hoje `YIELD`) e/ou importar o saldo por extrato.
+- Mercado Pago não expõe caixinhas: decidido não tratar (os `RENDIMENTO_APLIC_FINANCEIRA` da conta continuam como rendimento).
+- Conferir no app, com a conexão do PicPay, o saldo bruto gravado e o ajuste automático na conta de poupança vinculada.
+- Migração: nenhuma (sem mudança de schema).

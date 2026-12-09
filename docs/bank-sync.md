@@ -46,6 +46,8 @@ O consentimento não envia `products`: a Polp então pede todos os produtos (`AC
 4. O usuário vincula cada conta/cartão remoto a um destino local compatível. Contas sem vínculo ou pausadas não são importadas.
 5. Transações chegam por webhook (`*.transactions`, com a janela `fromUpdatedAt`…); o botão Buscar executa uma reconciliação completa e idempotente.
 
+**Renda fixa.** Se o banco expõe renda fixa (`GET /consents/{id}/bank-fixed-incomes` e `/credit-fixed-incomes`), os títulos do consentimento aparecem como **uma única conta remota "Renda fixa"** (`kind: INVESTMENT`, id sintético `fixed-income:{consent}`), vinculável apenas a uma conta local do tipo poupança (Renda fixa no dashboard). Não há extrato: cada busca (completa ou por sinal `bank_fixed_incomes`/`credit_fixed_incomes`) soma o saldo **bruto** (`balance.gross_amount`) dos títulos em BRL e grava um ajuste de saldo na data da leitura mais recente (dia civil em São Paulo), atualizando o da mesma data. Usa-se o bruto porque o sistema aplica os próprios impostos da conta (diários ou no resgate); o líquido do banco não é gravado. Bancos sem renda fixa (hoje o Mercado Pago não expõe as caixinhas) não geram a conta. Fundos, Tesouro e renda variável não são lidos.
+
 Desconectar revoga o consentimento na Polp e remove vínculos, preservando histórico, descartes e identidades externas.
 
 ## Contrato
