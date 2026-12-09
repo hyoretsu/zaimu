@@ -6,6 +6,7 @@ import {
 	FinancialAccountYieldsController,
 	InstitutionsController,
 } from "./modules/accounts/infra";
+import { AiController } from "./modules/ai/infra";
 import { inheritAuthSession } from "./modules/auth/session";
 import { BankSyncController } from "./modules/bank-sync/infra/BankSyncController";
 import { createBatchController } from "./modules/batch/infra/elysia/BatchController";
@@ -47,6 +48,7 @@ export const server = app.use([
 	CurrenciesController,
 	ReferenceRateController,
 	BankSyncController,
+	AiController,
 	AccountsController,
 	BalanceAdjustmentsController,
 	InstitutionsController,
