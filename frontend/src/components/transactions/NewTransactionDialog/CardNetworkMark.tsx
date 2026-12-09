@@ -9,8 +9,11 @@ const wordmark: Partial<Record<CardNetwork, string>> = {
 	VISA: "VISA",
 };
 
-/** Network mark printed on the card face: the Mastercard circles or the network's wordmark. */
-export function CardNetworkMark({ network }: { network: CardNetwork | null }) {
+/**
+ * Network mark printed on the card face: the Mastercard circles or the network's wordmark. `size` is the circle
+ * diameter; the wordmark scales with it.
+ */
+export function CardNetworkMark({ network, size = 20 }: { network: CardNetwork | null; size?: number }) {
 	if (!network || network === "OTHER") return null;
 	if (network === "MASTERCARD")
 		return (
@@ -19,15 +22,19 @@ export function CardNetworkMark({ network }: { network: CardNetwork | null }) {
 				className="flex shrink-0 items-center"
 				role="img"
 			>
-				<span className="size-5 rounded-full bg-[#eb001b]" />
-				<span className="-ml-2 size-5 rounded-full bg-[#f79e1b] opacity-90 mix-blend-screen" />
+				<span className="rounded-full bg-[#eb001b]" style={{ height: size, width: size }} />
+				<span
+					className="rounded-full bg-[#f79e1b] opacity-90 mix-blend-screen"
+					style={{ height: size, marginLeft: -Math.round(size * 0.4), width: size }}
+				/>
 			</span>
 		);
 	return (
 		<span
 			aria-label={CARD_NETWORK_LABELS[network]}
-			className="shrink-0 text-[17px] leading-none font-black tracking-[-0.02em] text-white italic"
+			className="shrink-0 leading-none font-black tracking-[-0.02em] text-white italic"
 			role="img"
+			style={{ fontSize: Math.round(size * 0.85) }}
 		>
 			{wordmark[network]}
 		</span>

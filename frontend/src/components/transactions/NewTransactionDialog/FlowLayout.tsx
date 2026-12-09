@@ -26,6 +26,7 @@ export function FlowLayout({
 	children,
 	flow,
 	hint,
+	nextLabels = NEXT_LABELS,
 	onDiscard,
 	onSubmit,
 	pending,
@@ -36,6 +37,8 @@ export function FlowLayout({
 	children: ReactNode;
 	flow: ReturnType<typeof useFlowSteps>;
 	hint: string;
+	/** Label of the "next" button on each step but the last. */
+	nextLabels?: string[];
 	onDiscard: () => void;
 	onSubmit: () => void;
 	pending: boolean;
@@ -57,7 +60,7 @@ export function FlowLayout({
 			<div className="shrink-0 px-[22px] pt-5">
 				<FlowStepper current={flow.step} onStepChange={flow.go} steps={steps} />
 			</div>
-			<DialogBody className="m-0 min-h-[200px] [&>[data-slot=scroll-area-viewport]>div>div]:gap-0">
+			<DialogBody className="m-0 min-h-[200px] flex-1 [&>[data-slot=scroll-area-viewport]>div>div]:gap-0">
 				<div className="flex flex-col gap-5 px-[22px] py-5" key={flow.step} style={{ animation }}>
 					{children}
 				</div>
@@ -65,7 +68,7 @@ export function FlowLayout({
 			<FlowFooter
 				canSave={canSave}
 				hint={hint}
-				nextLabel={NEXT_LABELS[flow.step - 1]}
+				nextLabel={nextLabels[flow.step - 1]}
 				onBack={flow.step > 1 ? () => flow.go(flow.step - 1) : undefined}
 				onDiscard={onDiscard}
 				onNext={flow.step < steps.length ? () => flow.go(flow.step + 1) : undefined}
