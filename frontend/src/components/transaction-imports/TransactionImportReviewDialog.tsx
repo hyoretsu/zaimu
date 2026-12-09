@@ -50,6 +50,7 @@ import { ImportReviewDateSection } from "./ImportReviewDateSection";
 import { ImportReviewFiltersBar } from "./ImportReviewFiltersBar";
 import { ImportReviewTransactionItem } from "./ImportReviewTransactionItem";
 import { TransferSuggestionDecisionDialog } from "./TransferSuggestionDecisionDialog";
+import { useImportAiSuggestions } from "./use-import-ai-suggestions";
 
 type TransactionAccountDetails = Pick<
 	FinancialAccount,
@@ -479,6 +480,15 @@ export function TransactionImportReviewDialog({
 		value: account.id,
 	}));
 	const visibleItems = filterImportItems(items, filters, accountNames);
+	const aiSuggestions = useImportAiSuggestions({
+		importId,
+		isItemBusy: item =>
+			Boolean(
+				pendingActions[`${identity}:transaction-import:${importId}:${item.id}`] ||
+				pendingActions[`${identity}:transaction-import-row:${item.id}`],
+			),
+		items: visibleItems,
+	});
 	const remainingItemCount = transactionImportData?.pendingItemCount ?? 0;
 	const remainingItemCountLabel = `${remainingItemCount} ${remainingItemCount === 1 ? "transação restante" : "transações restantes"}`;
 	const setDateCollapsed = (date: string, collapsed: boolean) => {
@@ -587,6 +597,7 @@ export function TransactionImportReviewDialog({
 							/>
 						) : transactionImportData ? (
 							<div className="">
+								{aiSuggestions.toolbar}
 								<ImportReviewFiltersBar
 									accountOptions={accountOptions}
 									filters={filters}
@@ -630,6 +641,7 @@ export function TransactionImportReviewDialog({
 											{items.map(item => (
 												<ImportReviewTransactionItem
 													accountNames={accountNames}
+													aiSuggestions={aiSuggestions.renderItem(item)}
 													collapsed={collapsedItemIds.has(item.id)}
 													disabled={
 														approve.isPending ||

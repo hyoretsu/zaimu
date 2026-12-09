@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
 	LuCheck,
 	LuChevronDown,
@@ -30,6 +30,7 @@ export function ImportReviewTransactionItem({
 	isIgnoringDuplicate,
 	item,
 	accountNames,
+	aiSuggestions,
 	onApprove,
 	recurrence,
 	onRecurrenceChange,
@@ -41,6 +42,7 @@ export function ImportReviewTransactionItem({
 	transaction,
 }: {
 	accountNames: Map<string, string>;
+	aiSuggestions?: ReactNode;
 	collapsed: boolean;
 	disabled: boolean;
 	importId?: string;
@@ -180,6 +182,7 @@ export function ImportReviewTransactionItem({
 							onView={onViewTransferSuggestion}
 							suggestions={item.transferSuggestions}
 						/>
+						{aiSuggestions}
 						<div className="flex flex-wrap items-center gap-1.5">
 							<ImportItemDateTime time={item.time} />
 							{recurrence ? (
