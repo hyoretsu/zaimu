@@ -127,4 +127,4 @@ Shared rules describe invariants; repository-specific sections describe the actu
 
 ## Development guides
 
-Find development guides under `docs/development/` and read those applicable to the change; keep discovery links here when adding new ones. CD setup and release operations: [continuous delivery guide](docs/development/cd.md).
+Find development guides under `docs/development/` and read those applicable to the change; keep discovery links here when adding new ones. CD setup and release operations: [continuous delivery guide](docs/development/cd.md). AI tasks, providers and configuration: [AI assistance guide](docs/development/ai.md).
