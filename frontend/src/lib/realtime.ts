@@ -8,7 +8,8 @@ import { createYieldRecalculationToast } from "./yield-recalculation-toast";
 
 const flushDelayMs = 300;
 
-type BatchListener = () => void;
+/** Called with the pushed data, or without it after a stream (re)connect, when pushes may have been lost. */
+type BatchListener = (payload?: unknown) => void;
 const batchListeners = new Map<string, Set<BatchListener>>();
 const allBatchListeners = () => [...batchListeners.values()].flatMap(listeners => [...listeners]);
 
@@ -22,6 +23,23 @@ export function onImportBatchProgress(batchId: string, listener: BatchListener) 
 		if (listeners.size === 0) batchListeners.delete(batchId);
 	};
 }
+
+// How long a request's echo may take to come back through the outbox, worker and stream.
+const localEchoTtlMs = 120_000;
+const localEchoes = new Map<string, number>();
+
+/**
+ * Marks a write whose result this client already put in its cache: the realtime event the server sends
+ * for it (same `x-correlation-id`) then refetches nothing here. Other tabs and devices still refetch.
+ */
+export function expectLocalEcho(correlationId: string) {
+	const now = Date.now();
+	for (const [id, expiresAt] of localEchoes) if (expiresAt <= now) localEchoes.delete(id);
+	localEchoes.set(correlationId, now + localEchoTtlMs);
+}
+
+const isLocalEcho = (correlationId: string | undefined) =>
+	!!correlationId && (localEchoes.get(correlationId) ?? 0) > Date.now();
 
 /** Refetch the domains touched by background work (worker jobs) that finish after the HTTP response. */
 export function connectRealtimeInvalidation(
@@ -49,12 +67,14 @@ export function connectRealtimeInvalidation(
 		for (const listener of allBatchListeners()) listener();
 	});
 	source.addEventListener("domain", event => {
-		const { aggregateId, aggregateType, eventType } = JSON.parse(
+		const { aggregateId, aggregateType, correlationId, eventType, payload } = JSON.parse(
 			(event as MessageEvent<string>).data,
 		) as {
 			aggregateId?: string;
 			aggregateType: string;
+			correlationId?: string;
 			eventType?: string;
+			payload?: unknown;
 		};
 		if (aggregateType === "yieldRecalculation") {
 			if (eventType === "started") yieldToast.start(aggregateId);
@@ -63,10 +83,11 @@ export function connectRealtimeInvalidation(
 		}
 		if (aggregateType === "financialAccount" && eventType === "yieldRecalculated")
 			yieldToast.finish(aggregateId);
-		if (aggregateType === "importBatch") {
-			for (const listener of batchListeners.get(aggregateId ?? "") ?? []) listener();
+		if (aggregateType === "importBatch" || aggregateType === "creditCardImportFile") {
+			for (const listener of batchListeners.get(aggregateId ?? "") ?? []) listener(payload);
 			return;
 		}
+		if (isLocalEcho(correlationId)) return;
 		for (const operation of realtimeCacheOperations(aggregateType)) pending.add(operation);
 		if (pending.size > 0) timer ??= setTimeout(flush, flushDelayMs);
 	});

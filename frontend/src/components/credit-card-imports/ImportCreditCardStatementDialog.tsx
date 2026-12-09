@@ -18,11 +18,15 @@ import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import type { CreditCard } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
+import {
+	refreshPendingCreditCardImports,
+	upsertPendingCreditCardImport,
+} from "@/lib/credit-card-import-cache";
 import { creditCardStatementPdfPasswordPlaceholder } from "@/lib/credit-card-imports";
 import { dataService } from "@/lib/dataService";
 import { institutionOption } from "@/lib/financial-institution";
 import { startImportJob } from "@/lib/import-jobs/start-import-job";
-import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { getCurrentCacheIdentity, queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { statementLabel } from "@/lib/statement-label";
 import { showToast } from "@/stores";
 import {
@@ -111,7 +115,10 @@ export function ImportCreditCardStatementDialog({
 		const importFiles = files;
 		const importPassword = password || undefined;
 		const importStatementId = statementId === "new" ? undefined : statementId;
+		const importIdentity = identity;
 		const { started } = startImportJob({
+			// Each file's pending import is put in the cache as the server reports it; the rest is only marked stale.
+			appliesResults: importIdentity !== null,
 			cacheOperations: ["statement"],
 			dedupeKey: `credit-card:${creditCardId}:${importFiles.map(file => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`,
 			fileCount: importFiles.length,
@@ -125,7 +132,17 @@ export function ImportCreditCardStatementDialog({
 				dataService.creditCardImports.createBatch({
 					creditCardId,
 					files: importFiles,
+					onImported: summary => {
+						if (importIdentity && getCurrentCacheIdentity() === importIdentity)
+							upsertPendingCreditCardImport(queryClient, importIdentity, summary);
+					},
 					onProgress,
+					onUnconfirmed: () => {
+						if (importIdentity && getCurrentCacheIdentity() === importIdentity)
+							void refreshPendingCreditCardImports(queryClient, importIdentity).catch(
+								() => undefined,
+							);
+					},
 					password: importPassword,
 					provider,
 					statementId: importStatementId,

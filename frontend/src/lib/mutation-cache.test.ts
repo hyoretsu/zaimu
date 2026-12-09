@@ -6,7 +6,7 @@ if (!globalThis.window)
 		configurable: true,
 		value: { location: { origin: "http://localhost" } },
 	});
-const { configureMutationInvalidation } = await import("./mutation-cache");
+const { configureMutationInvalidation, markMutationCacheStale } = await import("./mutation-cache");
 const { queryKeys } = await import("./query-cache");
 
 import type { CacheIdentity } from "./query-cache";
@@ -32,6 +32,29 @@ describe("mutation cache policies", () => {
 		expect(client.getQueryState(accounts)?.isInvalidated).toBe(true);
 		expect(client.getQueryState(transactions)?.isInvalidated).toBe(true);
 		expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
+		client.clear();
+	});
+	it("only marks related queries stale when the results were already applied", async () => {
+		const client = new QueryClient();
+		const identity: CacheIdentity = "user:test";
+		const statements = queryKeys.creditCardStatements.list(identity, "card");
+		const unrelated = queryKeys.stores.all(identity);
+		let fetches = 0;
+		const observer = client.getQueryCache().build(client, {
+			queryFn: async () => ++fetches,
+			queryKey: statements,
+		});
+		await observer.fetch();
+		client.setQueryData(unrelated, []);
+		await markMutationCacheStale(
+			client,
+			{ currency: "BRL", identity },
+			{ cacheOperations: ["statement"] },
+			() => identity,
+		);
+		expect(client.getQueryState(statements)?.isInvalidated).toBe(true);
+		expect(client.getQueryState(unrelated)?.isInvalidated).toBe(false);
+		expect(fetches).toBe(1);
 		client.clear();
 	});
 	it("does not interpret record IDs as currencies", async () => {

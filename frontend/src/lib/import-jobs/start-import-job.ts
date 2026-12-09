@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { type CacheMutationMeta, captureCacheMutation, invalidateMutationCache } from "../mutation-cache";
+import {
+	type CacheMutationMeta,
+	captureCacheMutation,
+	invalidateMutationCache,
+	markMutationCacheStale,
+} from "../mutation-cache";
 import { getCurrentCacheIdentity } from "../query-cache";
 import { toast } from "../toast";
 import {
@@ -17,7 +22,10 @@ export interface ImportJobContext {
 }
 
 export interface StartImportJobOptions {
+	/** Refetched when the job ends, or only marked stale when `run` already put its results in the cache. */
 	cacheOperations: CacheMutationMeta["cacheOperations"];
+	/** `run` updates the cache itself as each file lands, so the job's end refetches nothing. */
+	appliesResults?: boolean;
 	/** Same key = same work: a second start while the first is queued or running is refused. */
 	dedupeKey: string;
 	fileCount: number;
@@ -92,9 +100,11 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 			patch(id, { failures, needsPage: false, status: "completed" });
 			if (batchId) forgetBatch(batchId);
 			toast.dismiss(id);
-			void invalidateMutationCache(options.queryClient, cache, {
-				cacheOperations: options.cacheOperations,
-			});
+			void (options.appliesResults ? markMutationCacheStale : invalidateMutationCache)(
+				options.queryClient,
+				cache,
+				{ cacheOperations: options.cacheOperations },
+			);
 			const imported = outcome.results.filter(item => item.importId);
 			const doneId = `${id}:done`;
 			if (failures.length) {

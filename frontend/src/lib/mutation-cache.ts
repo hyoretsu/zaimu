@@ -1,4 +1,4 @@
-import type { MutationMeta, QueryClient } from "@tanstack/react-query";
+import type { MutationMeta, Query, QueryClient } from "@tanstack/react-query";
 import { activeCurrency } from "./currency-context";
 import {
 	type CacheIdentity,
@@ -133,11 +133,35 @@ export async function invalidateMutationCache(
 	else void pending.promise.catch(() => undefined);
 }
 
+/**
+ * For writes whose result the client already applied: the related queries are only marked stale, so they
+ * refetch when next used (mount, focus) instead of all at once now.
+ */
+export async function markMutationCacheStale(
+	client: QueryClient,
+	start: CacheMutationStart,
+	meta?: CacheMutationMeta,
+	identity: () => CacheIdentity | null = getCurrentCacheIdentity,
+): Promise<void> {
+	if (!start.identity || start.identity !== identity() || !meta?.cacheOperations?.length) return;
+	await client.invalidateQueries({
+		predicate: mutationCachePredicate(start, meta.cacheOperations),
+		refetchType: "none",
+	});
+}
+
 async function refreshMutationCache(
 	client: QueryClient,
 	start: CacheMutationStart,
 	cacheOperations: readonly MutationOperation[],
 ): Promise<void> {
+	await refreshQueries(client, {
+		predicate: mutationCachePredicate(start, cacheOperations),
+		refetchType: "active",
+	});
+}
+
+function mutationCachePredicate(start: CacheMutationStart, cacheOperations: readonly MutationOperation[]) {
 	const owner = start.identity!;
 	const domains = new Set(
 		cacheOperations.filter(isDomainOperation).flatMap(operation => [...cacheOperationDomains[operation]]),
@@ -149,27 +173,24 @@ async function refreshMutationCache(
 			? [...auxiliaryOperations[operation as keyof typeof auxiliaryOperations]]
 			: [],
 	);
-	await refreshQueries(client, {
-		predicate: query => {
-			const currency = query.meta?.cacheCurrency ?? queryCurrency(query.queryKey);
-			const relatedTag = !query.meta?.apiTags || query.meta.apiTags.some(tag => tags.has(tag));
-			const auxiliary = auxiliaryRoots.some(root => {
-				const publicCatalog = root === "tax-definitions" && query.queryKey.length === 1;
-				return (
-					(publicCatalog || query.meta?.cacheIdentity === owner) &&
-					(query.queryKey[0] === root ||
-						(query.queryKey[0] === "identity" &&
-							query.queryKey[1] === owner &&
-							query.queryKey[2] === root))
-				);
-			});
+	return (query: Query) => {
+		const currency = query.meta?.cacheCurrency ?? queryCurrency(query.queryKey);
+		const relatedTag = !query.meta?.apiTags || query.meta.apiTags.some(tag => tags.has(tag));
+		const auxiliary = auxiliaryRoots.some(root => {
+			const publicCatalog = root === "tax-definitions" && query.queryKey.length === 1;
 			return (
-				auxiliary ||
-				(relatedTag &&
-					(!currency || currency === start.currency) &&
-					roots.some(root => root.every((value, index) => query.queryKey[index] === value)))
+				(publicCatalog || query.meta?.cacheIdentity === owner) &&
+				(query.queryKey[0] === root ||
+					(query.queryKey[0] === "identity" &&
+						query.queryKey[1] === owner &&
+						query.queryKey[2] === root))
 			);
-		},
-		refetchType: "active",
-	});
+		});
+		return (
+			auxiliary ||
+			(relatedTag &&
+				(!currency || currency === start.currency) &&
+				roots.some(root => root.every((value, index) => query.queryKey[index] === value)))
+		);
+	};
 }

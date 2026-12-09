@@ -1442,7 +1442,9 @@ export const dataService = {
 			provider: CreditCardImport["provider"];
 			password?: string;
 			statementId?: string;
+			onImported?: (summary: CreditCardImportSummary) => void;
 			onProgress?: (progress: ImportProgress) => void;
+			onUnconfirmed?: () => void;
 		}) {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar arquivos.");
 			if (data.provider === "BANK_SYNC") throw new Error("Selecione um provedor de arquivo válido.");

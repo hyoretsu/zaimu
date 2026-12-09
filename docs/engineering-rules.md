@@ -223,6 +223,11 @@ reconciles against the previous ones (statement cycles, pending items), so the f
 applied concurrently, but they no longer reload the book, the `CreditEntry` view and the import
 detail per file. Every file runs under its own savepoint, so one failing file is reported without
 stopping the others, and imports are returned by id only (opening one normalizes it as usual).
+While the transaction runs, the server pushes each file's outcome and pending-import summary on the
+caller's realtime channel (`creditCardImportFile`, keyed by the request's `x-correlation-id`); the frontend
+upserts it into the pending-imports cache right away and, when the job ends, only marks the related
+queries stale (`markMutationCacheStale`) instead of refetching them. A missing push or a failed request
+re-reads the pending list. Pushes precede the commit by at most the rest of the batch.
 `POST /credit-card-imports/parsed` (one file, full import returned) runs the same core.
 Keep `settleBook` and `normalizeBookStatements` between files: they are what a save plus a reload
 would have done to the book. Parsers are pure
@@ -303,7 +308,10 @@ Work finished by the worker after the HTTP response (yield recalculation, statem
 open clients through `GET /realtime/stream` (SSE, cookie-authenticated, hidden from the SDK): the worker's
 `CacheInvalidationConsumer` publishes each domain event on a per-user Redis channel once the server cache is
 fresh, and the frontend (`lib/realtime.ts`) refetches the matching cache operations. A new asynchronous side
-effect needs its aggregate mapped in `lib/realtime-operations.ts`.
+effect needs its aggregate mapped in `lib/realtime-operations.ts`. Events appended by the HTTP write hook carry
+the request's `x-correlation-id`; a client that already applied that write's result calls `expectLocalEcho`
+with the id it sent, so its own echo refetches nothing (other tabs and devices still refetch). Derived worker
+events never carry it, since they may reuse a request's correlation id for changes the client did not apply.
 
 Every write that changes what the dashboard shows must retire the `dashboard` namespace of every user who reads
 it, otherwise the cached entry outlives the data. Pick the mechanism by who is affected:
