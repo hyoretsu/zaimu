@@ -184,6 +184,8 @@
 		"backend/src/modules/stores/domain/normalize-store-name.test.ts",
 		"backend/src/modules/ai/domain/redact.test.ts",
 		"backend/src/modules/ai/application/ai-gateway.test.ts",
+		"backend/src/modules/ai/application/merchant-normalization.test.ts",
+		"backend/src/modules/ai/application/tag-suggestions.test.ts",
 		"backend/src/modules/ai/infra/openai/strict-schema.test.ts",
 		"backend/src/modules/ai/application/entry-parsing.test.ts",
 		"backend/src/modules/ai/domain/entry-resolution.test.ts",
