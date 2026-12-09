@@ -13,6 +13,7 @@
 		"bank-sync:resync": "bun run src/scripts/resync-bank-sync.ts",
 		"cache:invalidate": "bun run src/scripts/invalidate-cache.ts",
 		"rates:repair": "bun run src/scripts/repair-reference-rates.ts",
+		"bank-sync:repair": "bun run src/scripts/repair-bank-sync-reconciliation.ts",
 		"schedule:repair": "bun run src/scripts/replay-missing-recurrences.ts",
 		"schedule:repair-integrity": "bun run src/scripts/repair-credit-recurrence-integrity.ts",
 		"schedule:replay": "bun run src/scripts/replay-schedule-materialization.ts",
