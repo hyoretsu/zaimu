@@ -1,0 +1,430 @@
+[
+  {
+    "id": "table.AiSuggestionCache",
+    "label": "Create table \"AiSuggestionCache\"",
+    "summary": "Creates table \"AiSuggestionCache\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "AiSuggestionCache"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AiSuggestionCache\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"AiSuggestionCache\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"AiSuggestionCache\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AiSuggestionCache\"",
+        "sql": "CREATE TABLE \"public\".\"AiSuggestionCache\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" character varying(36) DEFAULT (cuid2()) NOT NULL,\n  \"key\" character varying(500) NOT NULL,\n  \"result\" json NOT NULL,\n  \"task\" character varying(40) NOT NULL,\n  \"userId\" character varying(36) NOT NULL,\n  CONSTRAINT \"AiSuggestionCache_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AiSuggestionCache\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"AiSuggestionCache\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"AiSuggestionCache\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.AiUsage",
+    "label": "Create table \"AiUsage\"",
+    "summary": "Creates table \"AiUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "AiUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"AiUsage\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"AiUsage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"AiUsage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"AiUsage\"",
+        "sql": "CREATE TABLE \"public\".\"AiUsage\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" character varying(36) DEFAULT (cuid2()) NOT NULL,\n  \"inputTokens\" int4 NOT NULL,\n  \"latencyMs\" int4 NOT NULL,\n  \"model\" character varying(100) NOT NULL,\n  \"outputTokens\" int4 NOT NULL,\n  \"provider\" character varying(40) NOT NULL,\n  \"status\" character varying(20) NOT NULL,\n  \"task\" character varying(40) NOT NULL,\n  \"userId\" character varying(36) NOT NULL,\n  CONSTRAINT \"AiUsage_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"AiUsage\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"AiUsage\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"AiUsage\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.user.aiConsentAt",
+    "label": "Add column \"aiConsentAt\" to \"user\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "aiConsentAt",
+        "table": "user"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"aiConsentAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiConsentAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"aiConsentAt\" on \"user\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"aiConsentAt\"",
+        "sql": "ALTER TABLE \"public\".\"user\" ADD COLUMN \"aiConsentAt\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"aiConsentAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiConsentAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"aiConsentAt\" on \"user\""
+        }
+      },
+      {
+        "description": "verify column \"aiConsentAt\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiConsentAt",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.user.aiEnabled",
+    "label": "Add column \"aiEnabled\" to \"user\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "aiEnabled",
+        "table": "user"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"aiEnabled\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiEnabled"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"aiEnabled\" on \"user\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"aiEnabled\"",
+        "sql": "ALTER TABLE \"public\".\"user\" ADD COLUMN \"aiEnabled\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"aiEnabled\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiEnabled"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"aiEnabled\" on \"user\""
+        }
+      },
+      {
+        "description": "verify column \"aiEnabled\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiEnabled",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"aiEnabled\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "user",
+          "aiEnabled",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AiSuggestionCache.AiSuggestionCache_userId_task_key_key",
+    "label": "Create index \"AiSuggestionCache_userId_task_key_key\" on \"AiSuggestionCache\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "AiSuggestionCache_userId_task_key_key",
+        "table": "AiSuggestionCache"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AiSuggestionCache_userId_task_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"AiSuggestionCache_userId_task_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"AiSuggestionCache_userId_task_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AiSuggestionCache_userId_task_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"AiSuggestionCache_userId_task_key_key\" ON \"public\".\"AiSuggestionCache\" (\"userId\", \"task\", \"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AiSuggestionCache_userId_task_key_key\" exists on \"AiSuggestionCache\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"AiSuggestionCache_userId_task_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"AiSuggestionCache\"",
+          "btree",
+          "[\"userId\",\"task\",\"key\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.AiUsage.AiUsage_userId_createdAt_idx",
+    "label": "Create index \"AiUsage_userId_createdAt_idx\" on \"AiUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "AiUsage_userId_createdAt_idx",
+        "table": "AiUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"AiUsage_userId_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"AiUsage_userId_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"AiUsage_userId_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"AiUsage_userId_createdAt_idx\"",
+        "sql": "CREATE INDEX \"AiUsage_userId_createdAt_idx\" ON \"public\".\"AiUsage\" (\"userId\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"AiUsage_userId_createdAt_idx\" exists on \"AiUsage\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"AiUsage_userId_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"AiUsage\"",
+          "btree",
+          "[\"userId\",\"createdAt\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.AiSuggestionCache.AiSuggestionCache_userId_fkey",
+    "label": "Add foreign key \"AiSuggestionCache_userId_fkey\" on \"AiSuggestionCache\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "AiSuggestionCache_userId_fkey",
+        "table": "AiSuggestionCache"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"AiSuggestionCache_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "AiSuggestionCache_userId_fkey",
+          "public",
+          "\"public\".\"AiSuggestionCache\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"AiSuggestionCache_userId_fkey\" on \"AiSuggestionCache\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"AiSuggestionCache_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"AiSuggestionCache\"\nADD CONSTRAINT \"AiSuggestionCache_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"AiSuggestionCache_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "AiSuggestionCache_userId_fkey",
+          "public",
+          "\"public\".\"AiSuggestionCache\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.AiUsage.AiUsage_userId_fkey",
+    "label": "Add foreign key \"AiUsage_userId_fkey\" on \"AiUsage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "AiUsage_userId_fkey",
+        "table": "AiUsage"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"AiUsage_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "AiUsage_userId_fkey",
+          "public",
+          "\"public\".\"AiUsage\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"AiUsage_userId_fkey\" on \"AiUsage\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"AiUsage_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"AiUsage\"\nADD CONSTRAINT \"AiUsage_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"user\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"AiUsage_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "AiUsage_userId_fkey",
+          "public",
+          "\"public\".\"AiUsage\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"user\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

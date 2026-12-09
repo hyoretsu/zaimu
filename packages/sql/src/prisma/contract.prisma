@@ -513,6 +513,10 @@ namespace public {
     preferredTimeZone Varchar(100)?
     invoicePaymentTiming Varchar(12) @default("DUE_DATE")
     timeFormat Varchar(3) @default("12h")
+    aiEnabled Boolean @default(false)
+    aiConsentAt TimestampJsDate(3)?
+    aiUsages AiUsage[]
+    aiSuggestionCaches AiSuggestionCache[]
 
     bankSyncConfig BankSyncConfig?
     bankSyncConnections BankSyncConnection[]
@@ -1854,6 +1858,36 @@ namespace public {
     @@index([creditCardImportId, purchaseDate], map: "CreditCardImportItem_importId_purchaseDate_idx")
     @@index([externalId], map: "CreditCardImportItem_externalId_idx")
     @@map("CreditCardImportItem")
+  }
+
+  model AiUsage {
+    id           Varchar(36)        @id(map: "AiUsage_pkey") @default(sql`cuid2()`)
+    userId       Varchar(36)
+    task         Varchar(40)
+    provider     Varchar(40)
+    model        Varchar(100)
+    inputTokens  Int
+    outputTokens Int
+    latencyMs    Int
+    status       Varchar(20)
+    createdAt    TimestampJsDate(3) @default(now())
+    user         User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "AiUsage_userId_fkey", index: false)
+
+    @@index([userId, createdAt], map: "AiUsage_userId_createdAt_idx")
+    @@map("AiUsage")
+  }
+
+  model AiSuggestionCache {
+    id        Varchar(36)        @id(map: "AiSuggestionCache_pkey") @default(sql`cuid2()`)
+    userId    Varchar(36)
+    task      Varchar(40)
+    key       Varchar(500)
+    result    Json
+    createdAt TimestampJsDate(3) @default(now())
+    user      User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "AiSuggestionCache_userId_fkey", index: false)
+
+    @@index([userId, task, key], map: "AiSuggestionCache_userId_task_key_key", unique: true)
+    @@map("AiSuggestionCache")
   }
 
   model TransactionImport {
