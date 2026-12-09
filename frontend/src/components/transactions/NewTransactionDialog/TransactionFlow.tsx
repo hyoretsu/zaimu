@@ -7,12 +7,11 @@ import { FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
 import { NetworkPicker } from "@/components/network-suggestions";
 import { RecurrenceLinkField } from "@/components/recurrences";
-import { isForeign, ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
+import { ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
 import { FormField } from "@/components/ui/FormField";
 import { TimeField } from "@/components/ui/TimeField";
-import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { DebtSplitInput, FinancialAccount, FinancialFee, Transaction } from "@/lib/api";
@@ -127,7 +126,6 @@ export function TransactionFlow({
 	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const ownerLabel = useOwnerLabel();
 	const options = useAccountOptions();
-	const incomingShares = useIncomingShares();
 	const accountsQuery = useQuery({
 		enabled: identity !== null,
 		queryFn: () => dataService.accounts.getAll(),
@@ -173,10 +171,7 @@ export function TransactionFlow({
 		.filter(item => item.type !== "CREDIT_CARD" && item.type !== "REWARDS")
 		.filter(item => !isCryptoAccount(item))
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	const transferOriginAccount = writableAccounts.find(
-		item => item.id === (account?.id ?? draft.originFinancialAccountId),
-	);
-	// Transfers may target accounts other people shared with the user; those become an expense plus an income.
+	// Transfers may span accounts other people shared with the user; the backend stores them as two linked rows.
 	const transferDestinationAccounts = writableAccounts
 		.filter(item => item.type !== "CREDIT_CARD")
 		.toSorted(compareFinancialAccountsByOptionLabel);
@@ -193,22 +188,6 @@ export function TransactionFlow({
 				isCryptoAccount(item),
 		)
 		.toSorted(compareFinancialAccountsByOptionLabel);
-	const transferDestination = writableAccounts.find(
-		item => item.id === draft.destinationFinancialAccountId,
-	);
-	const sharedTransferOwner =
-		kind === "TRANSFER" &&
-		transferOriginAccount &&
-		transferDestination &&
-		ownerKey(transferOriginAccount) !== ownerKey(transferDestination)
-			? (incomingShares.find(
-					share =>
-						share.ownerId ===
-						ownerKey(
-							isForeign(transferDestination) ? transferDestination : transferOriginAccount,
-						),
-				)?.ownerName ?? "Outra pessoa")
-			: undefined;
 	const primaryAccounts =
 		kind === "INCOME"
 			? incomeDestinationAccounts
@@ -256,10 +235,8 @@ export function TransactionFlow({
 		writableRows(loansQuery.data ?? []).filter(loan => (loan.remainingInstallments ?? 0) > 0),
 		accountsQuery.data?.find(item => item.id === (account?.id ?? draft.originFinancialAccountId)),
 	);
-	const payableCards = sameOwnerRows(
-		writableRows(cardsQuery.data ?? []),
-		accountsQuery.data?.find(item => item.id === (account?.id ?? draft.originFinancialAccountId)),
-	);
+	// Any card the user can edit may be paid, whoever owns it.
+	const payableCards = writableRows(cardsQuery.data ?? []);
 
 	const amountCurrency = kind === "YIELD" ? (primaryCurrency(account) ?? draft.currency) : draft.currency;
 	const destinationCurrency = draft.destinationCurrency || draft.currency;
@@ -387,58 +364,6 @@ export function TransactionFlow({
 					isHidden: draft.isHidden,
 					time: draft.time || null,
 				});
-			}
-			const sharedDestination = accountsQuery.data?.find(
-				item => item.id === destinationFinancialAccountId,
-			);
-			const sharedOrigin = accountsQuery.data?.find(item => item.id === originFinancialAccountId);
-			// A transfer never spans owners: record the outflow on one side and the inflow on the other.
-			if (
-				draft.type === "TRANSFER" &&
-				sharedDestination &&
-				sharedOrigin &&
-				ownerKey(sharedDestination) !== ownerKey(sharedOrigin)
-			) {
-				const common = {
-					date: draft.date,
-					description: description.trim() || undefined,
-					fees: [] as FinancialFee[],
-					isHidden: draft.isHidden,
-					tags: draft.tags,
-					time: draft.time || null,
-				};
-				const incomeCurrency = draft.destinationCurrency || draft.currency;
-				const incomeAmount =
-					draft.destinationAmount && incomeCurrency !== draft.currency
-						? isCryptoAsset(incomeCurrency)
-							? draft.destinationAmount
-							: Number(draft.destinationAmount)
-						: amount;
-				const expense = await dataService.transactions.create({
-					...common,
-					amount,
-					bookingCurrency: primaryCurrency(sharedOrigin) ?? draft.currency,
-					currency: draft.currency,
-					fees: draft.fees,
-					originFinancialAccountId,
-					originNetworkId: draft.originNetworkId || null,
-					type: "EXPENSE",
-				});
-				try {
-					const income = await dataService.transactions.create({
-						...common,
-						amount: incomeAmount,
-						bookingCurrency: primaryCurrency(sharedDestination) ?? incomeCurrency,
-						currency: incomeCurrency,
-						destinationFinancialAccountId,
-						destinationNetworkId: draft.destinationNetworkId || null,
-						type: "INCOME",
-					});
-					return finish(income);
-				} catch (error) {
-					await dataService.transactions.delete(expense.id).catch(() => undefined);
-					throw error;
-				}
 			}
 			const transaction = await dataService.transactions.create({
 				amount,
@@ -763,12 +688,6 @@ export function TransactionFlow({
 				>
 					<LuTriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
 					{sidesMessage}
-				</p>
-			) : null}
-			{sharedTransferOwner ? (
-				<p className="m-0 text-xs text-[#a3a3b4]">
-					{sharedTransferOwner} é outra pessoa: será registrada uma saída na conta de origem e uma
-					entrada na conta de destino, cada uma no extrato do seu dono.
 				</p>
 			) : null}
 			<DateTile
