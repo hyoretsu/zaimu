@@ -4150,7 +4150,7 @@ export const dataService = {
 		}: {
 			file: File;
 			financialAccountId: string;
-			provider: TransactionImport["provider"];
+			provider: Exclude<TransactionImport["provider"], "GENERIC">;
 		}): Promise<TransactionImportCreateResult> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar extratos.");
 			const uploadFile = await prepareUploadFile(file);
@@ -4161,7 +4161,7 @@ export const dataService = {
 		async createBatch(data: {
 			files: File[];
 			financialAccountId: string;
-			provider: TransactionImport["provider"];
+			provider: Exclude<TransactionImport["provider"], "GENERIC">;
 			onAccepted?: (batchId: string, fileNames: string[]) => void;
 			onProgress?: (progress: ImportProgress) => void;
 		}) {
