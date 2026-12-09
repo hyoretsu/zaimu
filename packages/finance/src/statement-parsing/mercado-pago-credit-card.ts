@@ -45,10 +45,18 @@ function inferPurchaseDate(day: number, month: number, statementDate: Date, curr
 
 export function parseMercadoPagoCreditCardStatementText(text: string): CreditCardStatement {
 	text = normalizeMercadoPagoText(text);
+	// Newer layouts put "Fechou em" and "Vence em" side by side, with both dates on the next line.
+	const columns = text.match(
+		/Fechou em[^\n]*Vence em[^\n]*\n[^\n]*?(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})/iu,
+	);
 	const dueDateMatch =
+		(columns && [columns[0], columns[2]]) ??
 		text.match(/Vence em\s*(\d{2}\/\d{2}\/\d{4})/iu) ??
 		text.match(/Vencimento:\s*(\d{2}\/\d{2}\/\d{4})/iu);
-	const statementDateMatch = text.match(/Fechamento da fatura\s*(\d{2}\/\d{2}\/\d{4})/iu);
+	const statementDateMatch =
+		(columns && [columns[0], columns[1]]) ??
+		text.match(/Fechamento da fatura\s*(\d{2}\/\d{2}\/\d{4})/iu) ??
+		text.match(/Fechou em\s*(\d{2}\/\d{2}\/\d{4})/iu);
 	if (!dueDateMatch && !statementDateMatch)
 		throw new Error("Não foi possível identificar vencimento e fechamento da fatura");
 	const dueDate = dueDateMatch ? parseFullDate(dueDateMatch[1]!) : undefined;
