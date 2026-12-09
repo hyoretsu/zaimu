@@ -41,7 +41,7 @@ test("empty database is built by the native baseline including all data invarian
 		expect(refusal.output).toContain("Unknown database marker");
 		expect((await client.query("SELECT * FROM prisma.signatures")).rows).toEqual(unknown.rows);
 		await client.query("UPDATE prisma.signatures SET core_hash=$1 WHERE space='app'", [
-			before.rows[0].core_hash,
+			before.rows.find(row => row.space === "app").core_hash,
 		]);
 		await client.query('ALTER TABLE "taxDefinition" ALTER COLUMN "name" DROP NOT NULL');
 		expect((await run()).code).not.toBe(0);
