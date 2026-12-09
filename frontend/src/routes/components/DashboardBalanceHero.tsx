@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { LuCreditCard, LuFileText, LuPlus, LuRepeat2, LuWalletCards } from "react-icons/lu";
+import { LuFileText, LuPlus, LuRepeat2, LuWalletCards } from "react-icons/lu";
 import { catOutline } from "@/lib/cat-paths";
 import { dashboardEntrance, dashboardMoney, useDashboardMobile, useEntered } from "./dashboard-motion";
 import { DashboardPrivacyToggle } from "./DashboardPrivacyToggle";
@@ -19,7 +19,6 @@ interface DashboardBalanceHeroProps {
 	label: string;
 	loading?: boolean;
 	note?: string;
-	onNewPurchase?: () => void;
 	onNewTransaction?: () => void;
 	parts?: BalancePart[];
 }
@@ -33,7 +32,6 @@ export function DashboardBalanceHero({
 	label,
 	loading = false,
 	note,
-	onNewPurchase,
 	onNewTransaction,
 	parts = [],
 }: DashboardBalanceHeroProps) {
@@ -224,12 +222,9 @@ export function DashboardBalanceHero({
 				</div>
 			</div>
 			{mobile && (
-				<div className="relative grid grid-cols-4 gap-2 pt-1">
+				<div className="relative grid grid-cols-3 gap-2 pt-1">
 					<QuickAction label="Transação" onClick={onNewTransaction}>
 						<LuPlus aria-hidden="true" size={19} strokeWidth={2.2} />
-					</QuickAction>
-					<QuickAction label="Compra" onClick={onNewPurchase}>
-						<LuCreditCard aria-hidden="true" size={19} />
 					</QuickAction>
 					<QuickAction label="Faturas" to="/credit-cards">
 						<LuFileText aria-hidden="true" size={19} />

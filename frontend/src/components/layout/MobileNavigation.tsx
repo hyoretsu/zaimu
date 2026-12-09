@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { LuPlus } from "react-icons/lu";
-import { CreateTransactionDialog } from "@/components/transactions";
+import { NewTransactionDialog } from "@/components/transactions";
 import { HoverIcon } from "./HoverIcon";
 import { type MobileTabId, type MobileTabRoutes, resolveMobileTabDestination } from "./mobile-tabs";
 import { mobileNavigation } from "./navigation";
@@ -115,7 +115,7 @@ export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }
 			>
 				<LuPlus size={22} strokeWidth={2.4} />
 			</button>
-			<CreateTransactionDialog onOpenChange={setTransactionOpen} open={transactionOpen} />
+			<NewTransactionDialog onOpenChange={setTransactionOpen} open={transactionOpen} />
 		</div>
 	);
 }

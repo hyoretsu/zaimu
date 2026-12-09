@@ -141,14 +141,10 @@ export function DashboardPage() {
 		>
 			<TravelCurrencyBanner />
 			<DashboardQuickActions>
-				{({ openPurchase, openTransaction }) => (
+				{({ openTransaction }) => (
 					<>
 						{!mobile && (
-							<DashboardHeader
-								firstName={firstName}
-								onNewPurchase={openPurchase}
-								onNewTransaction={openTransaction}
-							/>
+							<DashboardHeader firstName={firstName} onNewTransaction={openTransaction} />
 						)}
 						<section
 							aria-label="Filtros"
@@ -196,7 +192,6 @@ export function DashboardPage() {
 											? "Sem projeções futuras."
 											: `Saldo inicial: ${currency.format(dashboard?.period?.initialBalance ?? 0)}`
 									}
-									onNewPurchase={openPurchase}
 									onNewTransaction={openTransaction}
 									parts={[
 										{ color: "#38bdf8", label: "Em conta", value: accountBalance ?? 0 },

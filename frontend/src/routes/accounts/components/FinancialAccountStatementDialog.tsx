@@ -17,7 +17,7 @@ import {
 	supportsTransactionImport,
 	TransactionImportReviewDialog,
 } from "@/components/transaction-imports";
-import { CreateTransactionDialog, EditTransactionDialog, TransactionsList } from "@/components/transactions";
+import { EditTransactionDialog, NewTransactionDialog, TransactionsList } from "@/components/transactions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import {
 	Dialog,
@@ -299,7 +299,7 @@ export function FinancialAccountStatementDialog({
 							yieldEntries={yieldEntries}
 						/>
 					</div>
-					<CreateTransactionDialog
+					<NewTransactionDialog
 						account={account}
 						onOpenChange={setCreatingTransaction}
 						open={creatingTransaction}
