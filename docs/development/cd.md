@@ -5,12 +5,12 @@
 Everything merged to `main` is **beta**; only a version tag (`vX.Y.Z`) becomes **stable**.
 Delivery is split by trigger, so each run only contains what applies to it:
 
-| Workflow     | Trigger                                                    | Does                                                             |
-| ------------ | ---------------------------------------------------------- | ---------------------------------------------------------------- |
-| `ci.yml`     | pull request, or called by `beta.yml`                      | checks (type-check, build, tests of the affected packages)       |
-| `beta.yml`   | push to `main`                                             | CI, then beta images and beta apps                               |
-| `stable.yml` | tag `vX.Y.Z`                                               | verifies and promotes the main images, then stable apps          |
-| `apps.yml`   | called by the two above (`channel`, `platform`, `publish`) | plan, native builds, GitHub release, updater mirror, Google Play |
+| Workflow     | Trigger                                                    | Does                                                                                         |
+| ------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `ci.yml`     | pull request, or called by `beta.yml`                      | checks (type-check, build, tests of the affected packages)                                   |
+| `beta.yml`   | push to `main`                                             | CI, then beta images and beta apps                                                           |
+| `stable.yml` | tag `vX.Y.Z`                                               | verifies and promotes the main images, then stable apps, then bumps the next patch on `main` |
+| `apps.yml`   | called by the two above (`channel`, `platform`, `publish`) | plan, native builds, GitHub release, updater mirror, Google Play                             |
 
 `beta.yml` runs CI first and publishes only if it passes (CI is called as a reusable workflow, so the checks run once per commit):
 
@@ -253,3 +253,5 @@ Planner and artifact assembly use Python's standard library and can be exercised
 locally with temporary output/summary files and synthetic artifacts, without building
 or publishing. Cross-platform signing, Xcode, Android SDK and real registry/store
 uploads require their respective runners and configured credentials.
+
+`stable.yml` ends with a `bump` job: `tauri.conf.json` holds the upcoming release, so after `vX.Y.Z` is published it commits `X.Y.(Z+1)` to `main` (`[skip ci]`, no-op if the file no longer holds the released version). Branch protection must allow `github-actions[bot]` to push to `main`; bump minor/major by hand.

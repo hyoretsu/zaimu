@@ -75,3 +75,34 @@ jobs:
       channel: stable
       platform: all
       publish: true
+
+  # tauri.conf.json holds the upcoming release; once it is published, move it to the next patch so the
+  # following betas sort above it. Skipped (not failed) apps leave the version untouched for a re-run.
+  bump:
+    name: Bump next patch version
+    needs: apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - name: Bump the committed version
+        id: bump
+        env:
+          RELEASED_VERSION: ${{ github.ref_name }}
+        run: |
+          RELEASED_VERSION="${RELEASED_VERSION#v}" python .github/scripts/bump-version.py
+      - name: Commit and push to main
+        if: steps.bump.outputs.version != ''
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: start $VERSION [skip ci]"
+          # main may have moved while the release ran.
+          git pull --rebase origin main
+          git push origin HEAD:main
