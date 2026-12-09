@@ -391,6 +391,8 @@ export type FinancialAccountDraft = Omit<
 		| "workingDueDate"
 	> & {
 		calendarTransition?: import("@zaimu/finance/credit-card").CardCalendarPeriod;
+		cardNetwork?: import("@zaimu/finance/card-identity").CardNetwork | null;
+		lastFourDigits?: string | null;
 		cashbackRewards?: {
 			conversionAmount?: number;
 			conversionPoints?: number;
@@ -1775,6 +1777,7 @@ export const dataService = {
 		) {
 			const card: CreditCard = {
 				accountName: account.name,
+				cardNetwork: details.cardNetwork ?? null,
 				cashbackAccountId: details.cashbackAccountId ?? null,
 				cashbackRate: details.cashbackRate ?? null,
 				cashbackYieldPeriod: details.cashbackYieldPeriod ?? null,
@@ -1787,6 +1790,7 @@ export const dataService = {
 				excludeFromTotals: false,
 				financialAccountId: account.id,
 				id: crypto.randomUUID(),
+				lastFourDigits: details.lastFourDigits ?? null,
 				limit: {
 					availableLimit: details.creditLimit,
 					effectiveLimit: details.creditLimit,

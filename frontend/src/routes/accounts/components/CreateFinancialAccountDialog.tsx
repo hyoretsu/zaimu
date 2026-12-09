@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { CardNetwork } from "@zaimu/finance/card-identity";
 import {
 	assertCalendarPeriod,
 	type CardCalendarPeriod,
@@ -37,6 +38,7 @@ import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
+import { asCardNetwork } from "@/lib/card-network";
 import { dataService } from "@/lib/dataService";
 import { runDialogSave } from "@/lib/dialog-save";
 import {
@@ -49,6 +51,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { AccountYieldFields } from "./AccountYieldFields";
 import { CardCalendarTransitionFields } from "./CardCalendarTransitionFields";
+import { CardIdentityFields } from "./CardIdentityFields";
 import { CardPayerFields } from "./CardPayerFields";
 import { RecalculateCurrentDayYieldDialog } from "./RecalculateCurrentDayYieldDialog";
 
@@ -158,6 +161,10 @@ export function CreateFinancialAccountDialog({
 		account?.creditCard?.paymentSuggestionsEnabled ?? true,
 	);
 	const [creditLimit, setCreditLimit] = useState(String(account?.creditCard?.creditLimit ?? ""));
+	const [cardNetwork, setCardNetwork] = useState<"" | CardNetwork>(
+		asCardNetwork(account?.creditCard?.cardNetwork) ?? "",
+	);
+	const [lastFourDigits, setLastFourDigits] = useState(account?.creditCard?.lastFourDigits ?? "");
 	const [statementDay, setStatementDay] = useState(String(account?.creditCard?.statementDay ?? 10));
 	const [dueDay, setDueDay] = useState(String(account?.creditCard?.dueDay ?? 17));
 	const [transitionOverride, setTransitionOverride] = useState<CardCalendarPeriod | null>(null);
@@ -245,6 +252,8 @@ export function CreateFinancialAccountDialog({
 		nickname.reset();
 		setType(account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")));
 		setCreditLimit(String(account?.creditCard?.creditLimit ?? ""));
+		setCardNetwork(asCardNetwork(account?.creditCard?.cardNetwork) ?? "");
+		setLastFourDigits(account?.creditCard?.lastFourDigits ?? "");
 		setStatementDay(String(account?.creditCard?.statementDay ?? 10));
 		setDueDay(String(account?.creditCard?.dueDay ?? 17));
 		setTransitionOverride(null);
@@ -313,6 +322,8 @@ export function CreateFinancialAccountDialog({
 		if (institution && !offeredTypes.includes(type))
 			error = "A instituição não oferece esse tipo de conta.";
 		if (!isCrypto && (!currency || isCryptoAsset(currency))) error = "Selecione uma moeda fiduciária.";
+		if (type === "CREDIT_CARD" && lastFourDigits && !/^[0-9]{4}$/.test(lastFourDigits))
+			error = "Informe os 4 últimos dígitos do cartão.";
 		setValidationError(error);
 		return !error;
 	};
@@ -326,8 +337,10 @@ export function CreateFinancialAccountDialog({
 					type === "CREDIT_CARD"
 						? {
 								calendarTransition,
+								cardNetwork: cardNetwork || null,
 								creditLimit: Number(creditLimit),
 								dueDay: Number(dueDay),
+								lastFourDigits: lastFourDigits || null,
 								paymentAccountId,
 								paymentSuggestionsEnabled,
 								statementDay: Number(statementDay),
@@ -673,6 +686,14 @@ export function CreateFinancialAccountDialog({
 									</>
 								)}
 							</div>
+						)}
+						{type === "CREDIT_CARD" && (
+							<CardIdentityFields
+								lastFourDigits={lastFourDigits}
+								network={cardNetwork}
+								onLastFourDigitsChange={setLastFourDigits}
+								onNetworkChange={setCardNetwork}
+							/>
 						)}
 						{type === "CREDIT_CARD" && (
 							<FormSection collapsible={false} title="Limite e fatura">
