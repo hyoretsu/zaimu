@@ -25,7 +25,7 @@ export function InstallmentStepper({
 	const atMin = disabled || value <= 1;
 	const atMax = disabled || value >= MAX_INSTALLMENTS;
 	return (
-		<div className="flex min-w-0 flex-col gap-2 rounded-[18px] border border-white/8 bg-white/3 px-3 pt-3 pb-2.5">
+		<div className="@container flex min-w-0 flex-col gap-2 rounded-[18px] border border-white/8 bg-white/3 px-2.5 pt-3 pb-2.5 @[170px]:px-3">
 			<span
 				className="flex items-center gap-[7px] text-xs font-semibold text-[#a3a3b4]"
 				id="purchase-installments-label"
@@ -35,11 +35,11 @@ export function InstallmentStepper({
 			</span>
 			<fieldset
 				aria-labelledby="purchase-installments-label"
-				className="m-0 flex min-w-0 items-center gap-1.5 border-0 p-0"
+				className="m-0 flex min-w-0 items-center gap-1 border-0 p-0 @[170px]:gap-1.5"
 			>
 				<button
 					aria-label="Menos parcelas"
-					className="flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-white/10 bg-white/5 transition-[color,transform] duration-150 active:scale-[.88] disabled:cursor-not-allowed"
+					className="flex size-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-white/10 bg-white/5 transition-[color,transform] duration-150 active:scale-[.88] disabled:cursor-not-allowed @[170px]:size-[34px]"
 					disabled={atMin}
 					onClick={() => change(-1)}
 					style={{ color: atMin ? "#4a4a58" : "#f4f4f8" }}
@@ -50,7 +50,7 @@ export function InstallmentStepper({
 				<span className="min-w-0 flex-1 overflow-hidden text-center">
 					<span
 						aria-live="polite"
-						className="inline-block text-xl font-extrabold tracking-[-0.02em] whitespace-nowrap text-white"
+						className="inline-block text-[15px] font-extrabold tracking-[-0.02em] whitespace-nowrap text-white @[170px]:text-xl"
 						key={motion.count}
 						style={{
 							animation: motion.count
@@ -63,7 +63,7 @@ export function InstallmentStepper({
 				</span>
 				<button
 					aria-label="Mais parcelas"
-					className="flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-[oklch(0.7_0.18_285/.45)] bg-[oklch(0.55_0.21_285/.2)] transition-[color,transform] duration-150 active:scale-[.88] disabled:cursor-not-allowed"
+					className="flex size-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-[oklch(0.7_0.18_285/.45)] bg-[oklch(0.55_0.21_285/.2)] transition-[color,transform] duration-150 active:scale-[.88] disabled:cursor-not-allowed @[170px]:size-[34px]"
 					disabled={atMax}
 					onClick={() => change(1)}
 					style={{ color: atMax ? "#4a4a58" : "#fff" }}
