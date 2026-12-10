@@ -29,10 +29,11 @@ export class SessionChangedError extends Error {
 
 const transport = createClient(
 	ky.extend({
-		baseUrl: import.meta.env.VITE_API_URL || "http://localhost:3333",
 		credentials: "include",
 		// Resolve fetch at request time so tests and native transports can replace it.
 		fetch: (input, options) => globalThis.fetch(input, options),
+		// A prefix keeps a path in the API URL (the dev proxy's /api): baseUrl would resolve "/route" past it.
+		prefix: import.meta.env.VITE_API_URL || "http://localhost:3333",
 		retry: 0,
 		timeout: false,
 	}),
