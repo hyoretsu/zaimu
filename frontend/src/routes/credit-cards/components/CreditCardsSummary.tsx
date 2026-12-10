@@ -1,15 +1,15 @@
 import { type CSSProperties, useState } from "react";
-import { LuChevronDown, LuCreditCard, LuPlus, LuTicket } from "react-icons/lu";
+import { LuChevronDown, LuCreditCard, LuPlus, LuSearch, LuTicket, LuX } from "react-icons/lu";
 import { CardFace } from "@/components/credit-cards";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { accountBrand } from "@/components/transactions/NewTransactionDialog/use-account-options";
 import { useIncomingShares } from "@/hooks/use-data-shares";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
-import { asCardNetwork } from "@/lib/card-network";
+import { asCardNetwork, CARD_NETWORK_LABELS } from "@/lib/card-network";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { getLocalDateKey } from "@/lib/date";
 import { useCurrencyStore } from "@/stores/currency";
-import { STACK_SIZE, stackOrder } from "./card-stack";
+import { cardMatchesSearch, STACK_SIZE, stackOrder } from "./card-stack";
 
 /** Legend colors of the limit bar, one per card in wallet order. */
 const LEGEND_COLORS = ["#a78bfa", "#38bdf8", "#ffd23f", "#22e39a", "#ff8a96"];
@@ -245,16 +245,30 @@ export function CardStack({
 }) {
 	const sorted = sortCards(cards);
 	const count = sorted.length;
+	const [search, setSearch] = useState("");
+	const label = (card: CreditCard) => getCreditCardDisplayName(card);
+	const visible = sorted.filter(card => {
+		const network = asCardNetwork(card.cardNetwork);
+		return cardMatchesSearch(
+			[
+				label(card),
+				accountBrand(accounts.get(card.financialAccountId)).label,
+				card.lastFourDigits,
+				network ? CARD_NETWORK_LABELS[network] : null,
+			],
+			search,
+		);
+	});
+	const shown = visible.length;
 	const [picked, setPicked] = useState<{ cardId: string; focusAccountId?: string }>();
 	// A newer registration wins over the card picked before it.
 	const frontIndex =
 		picked && picked.focusAccountId === focusAccountId
-			? sorted.findIndex(card => card.id === picked.cardId)
-			: sorted.findIndex(card => card.financialAccountId === focusAccountId);
+			? visible.findIndex(card => card.id === picked.cardId)
+			: visible.findIndex(card => card.financialAccountId === focusAccountId);
 	const front = Math.max(0, frontIndex);
 	const setFrontId = (cardId: string) => setPicked({ cardId, focusAccountId });
-	const order = stackOrder(count, front);
-	const label = (card: CreditCard) => getCreditCardDisplayName(card);
+	const order = stackOrder(shown, front);
 	return (
 		<article
 			className="flex min-w-0 flex-col gap-4 rounded-[28px] p-5 [--peek:30px] lg:p-[26px] lg:[--peek:34px]"
@@ -288,12 +302,59 @@ export function CardStack({
 					<LuPlus aria-hidden="true" className="size-[15px]" strokeWidth={2.4} />
 				</button>
 			</div>
+			{!loading && count > 1 ? (
+				<span className="relative block">
+					<LuSearch
+						aria-hidden="true"
+						className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#8b8b9e]"
+					/>
+					<input
+						aria-label="Buscar cartão"
+						autoComplete="off"
+						className="h-10 w-full rounded-xl border border-white/8 bg-white/4 pr-9 pl-9 text-[13px] text-[#f4f4f8] outline-none placeholder:text-[#6b6b7e] focus:border-[oklch(0.7_0.18_285/.6)]"
+						onChange={event => setSearch(event.currentTarget.value)}
+						onKeyDown={event => {
+							if (event.key === "Escape" && search) {
+								event.stopPropagation();
+								setSearch("");
+							}
+						}}
+						placeholder="Buscar por nome, banco ou final"
+						type="text"
+						value={search}
+					/>
+					{search ? (
+						<button
+							aria-label="Limpar busca"
+							className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#8b8b9e] transition-colors hover:bg-white/8 hover:text-white"
+							onClick={() => setSearch("")}
+							type="button"
+						>
+							<LuX aria-hidden="true" className="size-3.5" />
+						</button>
+					) : null}
+				</span>
+			) : null}
 			{loading ? (
 				<div className="flex flex-1 items-center justify-center">
 					<span
 						className="w-full max-w-[300px]"
 						style={{ ...shimmer, borderRadius: 16, height: STACK_CARD_HEIGHT }}
 					/>
+				</div>
+			) : count && !shown ? (
+				<div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
+					<p className="m-0 text-sm font-semibold text-[#f4f4f8]">Nenhum cartão encontrado</p>
+					<p className="m-0 text-xs text-[#8b8b9e]">
+						Tente outro nome, banco ou os 4 últimos dígitos.
+					</p>
+					<button
+						className="h-8 cursor-pointer rounded-[10px] border border-white/12 bg-white/5 px-3 text-xs font-semibold text-[#e4e4ee] transition-colors hover:border-white/30"
+						onClick={() => setSearch("")}
+						type="button"
+					>
+						Limpar busca
+					</button>
 				</div>
 			) : count ? (
 				<div className="flex flex-1 flex-col justify-center gap-3.5">
@@ -302,7 +363,7 @@ export function CardStack({
 						style={{ height: `calc(${STACK_CARD_HEIGHT}px + var(--peek) * ${order.length - 1})` }}
 					>
 						{order.map((index, depth) => {
-							const card = sorted[index]!;
+							const card = visible[index]!;
 							const brand = accountBrand(accounts.get(card.financialAccountId));
 							const currency = card.currency ?? "BRL";
 							const bill = currentBill(card);
@@ -366,9 +427,9 @@ export function CardStack({
 							);
 						})}
 					</div>
-					{count > 1 ? (
+					{shown > 1 ? (
 						<div className="flex flex-wrap items-center justify-center gap-1.5">
-							{sorted.map((card, index) => (
+							{visible.map((card, index) => (
 								<button
 									aria-current={index === front}
 									aria-label={label(card)}
@@ -386,7 +447,12 @@ export function CardStack({
 							))}
 						</div>
 					) : null}
-					{count > STACK_SIZE ? (
+					{search.trim() ? (
+						<p className="m-0 -mt-1 text-center text-xs text-[#8b8b9e]">
+							{shown} de {count} {shown === 1 ? "cartão encontrado" : "cartões encontrados"}
+							{shown > STACK_SIZE ? " · toque nos pontos para trocar" : ""}
+						</p>
+					) : count > STACK_SIZE ? (
 						<p className="m-0 -mt-1 text-center text-xs text-[#8b8b9e]">
 							Mostrando {order.length} de {count} · toque nos pontos para trocar
 						</p>

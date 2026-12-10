@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { stackOrder } from "./card-stack";
+import { cardMatchesSearch, stackOrder } from "./card-stack";
 
 describe("stackOrder", () => {
 	test("is empty without cards", () => {
@@ -19,5 +19,29 @@ describe("stackOrder", () => {
 
 	test("clamps a focus past the wallet to its last card", () => {
 		expect(stackOrder(2, 7)).toEqual([0, 1]);
+	});
+});
+
+describe("cardMatchesSearch", () => {
+	const fields = ["Nubank Ultravioleta", "Nubank", "4821", "Mastercard"];
+
+	test("matches everything with an empty search", () => {
+		expect(cardMatchesSearch(fields, "  ")).toBe(true);
+	});
+
+	test("matches name, bank, last digits and network ignoring case and accents", () => {
+		expect(cardMatchesSearch(fields, "ultravi")).toBe(true);
+		expect(cardMatchesSearch(fields, "4821")).toBe(true);
+		expect(cardMatchesSearch(fields, "MASTER")).toBe(true);
+		expect(cardMatchesSearch(["Itaú Click", "Itaú"], "itau")).toBe(true);
+	});
+
+	test("requires every word of the search", () => {
+		expect(cardMatchesSearch(fields, "nubank 4821")).toBe(true);
+		expect(cardMatchesSearch(fields, "nubank visa")).toBe(false);
+	});
+
+	test("skips missing fields", () => {
+		expect(cardMatchesSearch(["Cartão", null, undefined], "cartao")).toBe(true);
 	});
 });
