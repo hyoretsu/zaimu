@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { LuPencil } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { Button } from "@/components/ui/Button";
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
+import {
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogHeader,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { FinancialAccount, Transaction } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
@@ -25,29 +31,33 @@ export function EditTransactionDialog(props: {
 		return <EditTransactionForm {...props} transaction={detail.data} />;
 	return (
 		<Dialog onOpenChange={props.onOpenChange} open>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>Editar transação</DialogTitle>
-				</DialogHeader>
-				<DialogBody>
-					{detail.isPending ? (
-						<div className="space-y-4">
-							{Array.from({ length: 5 }, (_, index) => (
-								<Skeleton className="h-12 w-full" key={index} />
-							))}
-						</div>
-					) : (
-						<div role="alert">
-							<p>Falha ao carregar transação.</p>
-							<ActionGroup>
-								<Button className="mt-3" onClick={() => void detail.refetch()} variant="outline">
-									Tentar novamente
-								</Button>
-							</ActionGroup>
-						</div>
-					)}
+			<GlassDialogContent>
+				<GlassDialogHeader icon={<LuPencil className="size-[18px]" />} title="Editar transação" />
+				<DialogBody className="m-0 min-h-0 flex-1">
+					<div className={glassDialogBody}>
+						{detail.isPending ? (
+							<div className="space-y-3.5">
+								{Array.from({ length: 5 }, (_, index) => (
+									<Skeleton className="h-11 w-full rounded-xl bg-white/6" key={index} />
+								))}
+							</div>
+						) : (
+							<div className="text-sm text-[#c4c4d2]" role="alert">
+								<p>Falha ao carregar transação.</p>
+								<ActionGroup>
+									<button
+										className={`${glassSecondaryButton} mt-3`}
+										onClick={() => void detail.refetch()}
+										type="button"
+									>
+										Tentar novamente
+									</button>
+								</ActionGroup>
+							</div>
+						)}
+					</div>
 				</DialogBody>
-			</DialogContent>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

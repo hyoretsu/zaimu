@@ -9,6 +9,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
 import { FormField } from "@/components/ui/FormField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
+import { GlassSegmented } from "@/components/ui/GlassSegmented";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
 import { TimeField } from "@/components/ui/TimeField";
@@ -35,6 +36,13 @@ export interface TransactionCryptoSides {
 
 type TransactionFormType = Transaction["type"] | "YIELD";
 
+const typeOptions = (includeYield: boolean) => [
+	{ color: "#34d399", label: "Entrada", value: "INCOME" as const },
+	{ color: "#fb7185", label: "Saída", value: "EXPENSE" as const },
+	...(includeYield ? [{ color: "#fbbf24", label: "Rendimento", value: "YIELD" as const }] : []),
+	{ color: "oklch(0.76 0.17 285)", label: "Transferência", value: "TRANSFER" as const },
+];
+
 /** Principal of a debit that already includes its fees; fees paid in another asset are separate debits. */
 function principalWithoutFees(amount: string, fees: FinancialFee[], currencyCode: string) {
 	const total = Number(amount);
@@ -49,6 +57,7 @@ function principalWithoutFees(amount: string, fees: FinancialFee[], currencyCode
 
 export function TransactionDetailsFields({
 	amount,
+	appearance = "default",
 	amountIsPoints = false,
 	counterpart = null,
 	counterpartCurrency,
@@ -91,6 +100,8 @@ export function TransactionDetailsFields({
 	type,
 }: {
 	amount: string;
+	/** `glass` matches the dark glass dialogs (segmented type, glass selects and pickers). */
+	appearance?: "default" | "glass";
 	amountIsPoints?: boolean;
 	counterpart?: "destination" | "payment" | null;
 	counterpartCurrency?: string;
@@ -135,24 +146,31 @@ export function TransactionDetailsFields({
 	type: TransactionFormType;
 }) {
 	const showDestinationCurrency = Boolean(onDestinationCurrencyChange) && !counterpartIsPoints;
+	const glass = appearance === "glass";
 
 	return (
 		<>
 			{showType ? (
-				<CustomSelect
-					disabled={lockContractFields}
-					label="Tipo"
-					onValueChange={value => onTypeChange(value as TransactionFormType)}
-					options={[
-						{ label: "Saída", value: "EXPENSE" },
-						{ label: "Entrada", value: "INCOME" },
-						...(includeYield ? [{ label: "Rendimento", value: "YIELD" }] : []),
-						{ label: "Transferência", value: "TRANSFER" },
-					]}
-					placeholder="Selecione o tipo"
-					required
-					value={type}
-				/>
+				glass ? (
+					<GlassSegmented
+						disabled={lockContractFields}
+						label="Tipo"
+						onValueChange={onTypeChange}
+						options={typeOptions(includeYield)}
+						required
+						value={type}
+					/>
+				) : (
+					<CustomSelect
+						disabled={lockContractFields}
+						label="Tipo"
+						onValueChange={value => onTypeChange(value as TransactionFormType)}
+						options={typeOptions(includeYield).map(({ label, value }) => ({ label, value }))}
+						placeholder="Selecione o tipo"
+						required
+						value={type}
+					/>
+				)
 			) : null}
 			{showDescription ? (
 				<FormFieldRow className="grid-cols-1">
@@ -170,7 +188,11 @@ export function TransactionDetailsFields({
 			) : null}
 			{showStore ? (
 				<FormFieldRow className="grid-cols-1">
-					<StorePicker onValueChange={onStoreNameChange} value={storeName} />
+					<StorePicker
+						appearance={glass ? "flow" : "default"}
+						onValueChange={onStoreNameChange}
+						value={storeName}
+					/>
 				</FormFieldRow>
 			) : null}
 			{showDestinationCurrency && onDestinationCurrencyChange ? (
@@ -339,6 +361,7 @@ export function TransactionDetailsFields({
 			{showTags ? (
 				<TagPicker
 					aiContext={{ currency: currencyCode, description, merchant: storeName }}
+					appearance={glass ? "flow" : "default"}
 					onValueChange={onTagsChange}
 					value={tags}
 				/>

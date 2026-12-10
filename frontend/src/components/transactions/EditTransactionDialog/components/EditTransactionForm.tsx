@@ -2,21 +2,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { decimalToUnits } from "@zaimu/finance/asset-amount";
 import { isCryptoAsset } from "@zaimu/finance/money";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LuCheck, LuPencil } from "react-icons/lu";
 import { DebtSplitEditor } from "@/components/debts";
 import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey, useOwnerLabel, writableRows } from "@/components/sharing";
-import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogFooter,
+	GlassDialogHeader,
+	glassPrimaryButton,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useLoanDisbursementIds } from "@/hooks/use-loan-disbursement-ids";
 import type { DebtSplitInput, FinancialAccount, FinancialFee, Transaction } from "@/lib/api";
@@ -324,411 +324,430 @@ export function EditTransactionForm({
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent className="sm:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>Editar transação</DialogTitle>
-					<DialogDescription>Altere os dados da movimentação.</DialogDescription>
-				</DialogHeader>
-				<DialogBody>
-					<div>
-						<div className="grid min-w-0 grid-cols-1 gap-4 px-1 py-1 pr-3">
-							<TransactionDetailsFields
-								amount={draft.amount}
-								amountIsPoints={pointsConversion.amountIsPoints}
-								bookingCurrency={draft.currency}
-								counterpart={pointsConversion.counterpart}
-								counterpartCurrency={
-									pointsConversion.counterpart === "payment"
-										? (transaction.paymentCurrency ?? undefined)
-										: draft.destinationCurrency || draft.currency
-								}
-								counterpartIsPoints={pointsConversion.counterpartIsPoints}
-								counterpartValue={counterpartValue}
-								cryptoSides={{
-									assetKind: sides.assetKind,
-									destinationAssetKind: sides.destinationAssetKind,
-									destinationNetwork:
-										sides.destinationCrypto && draft.type === "TRANSFER"
-											? {
-													label: "Rede de destino",
-													onChange: destinationNetworkId =>
-														setDraft(current =>
-															current
-																? { ...current, destinationNetworkId }
-																: current,
-														),
-													value: draft.destinationNetworkId,
-												}
-											: undefined,
-									feeAssetKind: sides.feeAssetKind,
-									feeDefaultNetworkId: draft.originNetworkId || undefined,
-									originNetwork:
-										draft.type === "INCOME" && sides.destinationCrypto
-											? {
-													label: "Rede",
-													onChange: destinationNetworkId =>
-														setDraft(current =>
-															current
-																? { ...current, destinationNetworkId }
-																: current,
-														),
-													value: draft.destinationNetworkId,
-												}
-											: sides.originCrypto
+			<GlassDialogContent>
+				<GlassDialogHeader
+					description="Altere os dados da movimentação."
+					icon={<LuPencil className="size-[18px]" />}
+					title="Editar transação"
+				/>
+				<DialogBody className="m-0 min-h-0 flex-1">
+					<div className={glassDialogBody}>
+						<div>
+							<div className="grid min-w-0 grid-cols-1 gap-3.5">
+								<TransactionDetailsFields
+									amount={draft.amount}
+									amountIsPoints={pointsConversion.amountIsPoints}
+									appearance="glass"
+									bookingCurrency={draft.currency}
+									counterpart={pointsConversion.counterpart}
+									counterpartCurrency={
+										pointsConversion.counterpart === "payment"
+											? (transaction.paymentCurrency ?? undefined)
+											: draft.destinationCurrency || draft.currency
+									}
+									counterpartIsPoints={pointsConversion.counterpartIsPoints}
+									counterpartValue={counterpartValue}
+									cryptoSides={{
+										assetKind: sides.assetKind,
+										destinationAssetKind: sides.destinationAssetKind,
+										destinationNetwork:
+											sides.destinationCrypto && draft.type === "TRANSFER"
 												? {
-														label:
-															draft.type === "TRANSFER"
-																? "Rede de origem"
-																: "Rede",
-														onChange: originNetworkId =>
+														label: "Rede de destino",
+														onChange: destinationNetworkId =>
 															setDraft(current =>
 																current
-																	? { ...current, originNetworkId }
+																	? { ...current, destinationNetworkId }
 																	: current,
 															),
-														value: draft.originNetworkId,
+														value: draft.destinationNetworkId,
 													}
 												: undefined,
-								}}
-								currencyCode={draft.currency}
-								date={draft.date}
-								description={description}
-								destinationAmount={draft.destinationAmount}
-								fees={draft.fees}
-								isHidden={draft.isHidden}
-								lockContractFields={isLoanCredit}
-								onAmountChange={amount =>
-									setDraft(current => (current ? { ...current, amount } : current))
-								}
-								onCounterpartChange={value =>
-									setDraft(
-										current =>
-											current &&
-											(pointsConversion.counterpart === "payment"
-												? { ...current, paymentAmount: value }
-												: { ...current, destinationAmount: value }),
-									)
-								}
-								onCurrencyChange={currency =>
-									setDraft(current => (current ? { ...current, currency } : current))
-								}
-								onDateChange={date =>
-									setDraft(current => (current ? { ...current, date } : current))
-								}
-								onDescriptionChange={setDescription}
-								onDestinationAmountChange={
-									draft.type === "TRANSFER"
-										? destinationAmount =>
-												setDraft(current =>
-													current ? { ...current, destinationAmount } : current,
-												)
-										: undefined
-								}
-								onDestinationCurrencyChange={
-									draft.type === "TRANSFER"
-										? destinationCurrency =>
-												setDraft(current =>
-													current ? { ...current, destinationCurrency } : current,
-												)
-										: undefined
-								}
-								onFeesChange={fees =>
-									setDraft(current => (current ? { ...current, fees } : current))
-								}
-								onIsHiddenChange={isHidden =>
-									setDraft(current => (current ? { ...current, isHidden } : current))
-								}
-								onPaymentAmountChange={value =>
-									setDraft(current => current && { ...current, paymentAmount: value })
-								}
-								onStoreNameChange={storeName =>
-									setDraft(current => (current ? { ...current, storeName } : current))
-								}
-								onTagsChange={tags =>
-									setDraft(current => (current ? { ...current, tags } : current))
-								}
-								onTimeChange={time =>
-									setDraft(current => (current ? { ...current, time } : current))
-								}
-								onTypeChange={type => {
-									if (type === "YIELD") return;
-									if (type === "TRANSFER") setIsDebt(false);
-									setDraft(current =>
-										current
-											? {
-													...current,
-													...getTransactionFormAccounts(current, type),
-													paymentCreditCardId:
-														type === "EXPENSE" ? current.paymentCreditCardId : "",
-													type,
-												}
-											: current,
-									);
-								}}
-								paymentAmount={draft.paymentAmount}
-								paymentCurrency={
-									payableStatementsQuery.data?.find(
-										item => item.id === draft.paymentCreditCardId,
-									)?.currency
-								}
-								showStore={draft.type === "EXPENSE"}
-								storeName={draft.storeName}
-								tags={draft.tags}
-								time={draft.time}
-								type={draft.type}
-							/>
-							{draft.type === "EXPENSE" && !originIsCrypto ? (
-								<CustomSelect
-									autoSelectSingle={false}
-									disabled={payableStatementsQuery.isPending}
-									label="Cartão para pagar"
-									onValueChange={paymentCreditCardId => {
+										feeAssetKind: sides.feeAssetKind,
+										feeDefaultNetworkId: draft.originNetworkId || undefined,
+										originNetwork:
+											draft.type === "INCOME" && sides.destinationCrypto
+												? {
+														label: "Rede",
+														onChange: destinationNetworkId =>
+															setDraft(current =>
+																current
+																	? { ...current, destinationNetworkId }
+																	: current,
+															),
+														value: draft.destinationNetworkId,
+													}
+												: sides.originCrypto
+													? {
+															label:
+																draft.type === "TRANSFER"
+																	? "Rede de origem"
+																	: "Rede",
+															onChange: originNetworkId =>
+																setDraft(current =>
+																	current
+																		? { ...current, originNetworkId }
+																		: current,
+																),
+															value: draft.originNetworkId,
+														}
+													: undefined,
+									}}
+									currencyCode={draft.currency}
+									date={draft.date}
+									description={description}
+									destinationAmount={draft.destinationAmount}
+									fees={draft.fees}
+									isHidden={draft.isHidden}
+									lockContractFields={isLoanCredit}
+									onAmountChange={amount =>
+										setDraft(current => (current ? { ...current, amount } : current))
+									}
+									onCounterpartChange={value =>
+										setDraft(
+											current =>
+												current &&
+												(pointsConversion.counterpart === "payment"
+													? { ...current, paymentAmount: value }
+													: { ...current, destinationAmount: value }),
+										)
+									}
+									onCurrencyChange={currency =>
+										setDraft(current => (current ? { ...current, currency } : current))
+									}
+									onDateChange={date =>
+										setDraft(current => (current ? { ...current, date } : current))
+									}
+									onDescriptionChange={setDescription}
+									onDestinationAmountChange={
+										draft.type === "TRANSFER"
+											? destinationAmount =>
+													setDraft(current =>
+														current ? { ...current, destinationAmount } : current,
+													)
+											: undefined
+									}
+									onDestinationCurrencyChange={
+										draft.type === "TRANSFER"
+											? destinationCurrency =>
+													setDraft(current =>
+														current
+															? { ...current, destinationCurrency }
+															: current,
+													)
+											: undefined
+									}
+									onFeesChange={fees =>
+										setDraft(current => (current ? { ...current, fees } : current))
+									}
+									onIsHiddenChange={isHidden =>
+										setDraft(current => (current ? { ...current, isHidden } : current))
+									}
+									onPaymentAmountChange={value =>
+										setDraft(current => current && { ...current, paymentAmount: value })
+									}
+									onStoreNameChange={storeName =>
+										setDraft(current => (current ? { ...current, storeName } : current))
+									}
+									onTagsChange={tags =>
+										setDraft(current => (current ? { ...current, tags } : current))
+									}
+									onTimeChange={time =>
+										setDraft(current => (current ? { ...current, time } : current))
+									}
+									onTypeChange={type => {
+										if (type === "YIELD") return;
+										if (type === "TRANSFER") setIsDebt(false);
 										setDraft(current =>
 											current
 												? {
 														...current,
-														paymentCreditCardId,
+														...getTransactionFormAccounts(current, type),
+														paymentCreditCardId:
+															type === "EXPENSE"
+																? current.paymentCreditCardId
+																: "",
+														type,
 													}
 												: current,
 										);
-										setIsDebt(false);
 									}}
-									options={paymentCardOptions}
-									placeholder="Nenhum cartão selecionado"
-									searchable
-									value={draft.paymentCreditCardId}
-								/>
-							) : null}
-							{draft.type !== "TRANSFER" && !isLoanCredit ? (
-								<div className="grid gap-3 rounded-2xl border p-3">
-									<CheckboxField
-										checkboxProps={{
-											checked: isDebt,
-											disabled: isCryptoAsset(draft.currency),
-											id: "edit-transaction-is-debt",
-											onCheckedChange: checked => {
-												setIsDebt(checked === true);
-											},
-										}}
-									>
-										<span>Esta movimentação é de uma dívida</span>
-									</CheckboxField>
-									{isCryptoAsset(draft.currency) && (
-										<p className="text-muted-foreground text-sm">
-											Rateios de dívidas exigem moeda fiduciária.
-										</p>
-									)}
-									{isDebt && !isCryptoAsset(draft.currency) ? (
-										<DebtSplitEditor
-											amount={
-												Number(draft.amount) * Number(transaction.exchangeRate ?? 1)
-											}
-											currencyCode={transaction.bookingCurrency ?? "BRL"}
-											onChange={value =>
-												setDebtSplit({
-													...value,
-													currency: transaction.bookingCurrency ?? "BRL",
-												})
-											}
-											ownerId={ownerKey(transaction) || undefined}
-											showParticipantDescriptions={draft.type === "EXPENSE"}
-											value={debtSplit}
-										/>
-									) : null}
-								</div>
-							) : null}
-							{accountsQuery.isPending ||
-							primaryAccountOptions.length > 0 ||
-							linkedSide === "origin" ? (
-								<CustomSelect
-									disabled={
-										accountsQuery.isPending ||
-										accountsQuery.isError ||
-										isLoanCredit ||
-										lockedSide === "origin"
+									paymentAmount={draft.paymentAmount}
+									paymentCurrency={
+										payableStatementsQuery.data?.find(
+											item => item.id === draft.paymentCreditCardId,
+										)?.currency
 									}
-									label={draft.type === "INCOME" ? "Conta de destino" : "Conta de origem"}
-									onValueChange={accountId => {
-										const assets = accountsQuery.data?.find(
-											item => item.id === accountId,
-										)?.assets;
-										const currency =
-											assets?.length === 1 ? assets[0].assetCode : undefined;
-										setDraft(current =>
-											current
-												? current.type === "INCOME"
+									showStore={draft.type === "EXPENSE"}
+									storeName={draft.storeName}
+									tags={draft.tags}
+									time={draft.time}
+									type={draft.type}
+								/>
+								{draft.type === "EXPENSE" && !originIsCrypto ? (
+									<CustomSelect
+										autoSelectSingle={false}
+										disabled={payableStatementsQuery.isPending}
+										label="Cartão para pagar"
+										onValueChange={paymentCreditCardId => {
+											setDraft(current =>
+												current
 													? {
 															...current,
-															...(currency && { currency }),
-															destinationFinancialAccountId: accountId,
+															paymentCreditCardId,
 														}
-													: {
-															...current,
-															...(currency && { currency }),
-															destinationFinancialAccountId:
-																current.type === "TRANSFER"
-																	? account && accountId !== account.id
-																		? account.id
-																		: current.destinationFinancialAccountId ===
-																					accountId &&
-																			  !isCryptoAccount(
-																					accountsQuery.data?.find(
-																						item =>
-																							item.id ===
-																							accountId,
-																					),
-																			  )
-																			? ""
-																			: current.destinationFinancialAccountId
-																	: current.destinationFinancialAccountId,
-															originFinancialAccountId: accountId,
-														}
-												: current,
-										);
-									}}
-									options={
-										lockedSide === "origin"
-											? [partnerOption]
-											: linkedSide === "origin"
-												? withPartner(primaryAccountOptions)
-												: primaryAccountOptions
-									}
-									placeholder="Selecione a conta"
-									required
-									searchable
-									value={
-										linkedSide === "origin"
-											? primaryAccountId || partnerId
-											: primaryAccountId
-									}
-								/>
-							) : null}
-							{draft.type === "TRANSFER" &&
-							!account &&
-							!isLoanCredit &&
-							draft.originFinancialAccountId &&
-							draft.destinationFinancialAccountId ? (
-								<SwapAccountsButton
-									onSwap={() =>
-										setDraft(current =>
-											current
-												? {
-														...current,
-														destinationFinancialAccountId:
-															current.originFinancialAccountId,
-														destinationNetworkId: current.originNetworkId,
-														originFinancialAccountId:
-															current.destinationFinancialAccountId,
-														originNetworkId: current.destinationNetworkId,
-													}
-												: current,
-										)
-									}
-								/>
-							) : null}
-							{draft.type === "TRANSFER" &&
-							(accountsQuery.isPending ||
-								balanceDestinationAccounts.length > 0 ||
-								draft.destinationFinancialAccountId ||
-								lockedSide === "destination") ? (
-								<CustomSelect
-									disabled={
-										accountsQuery.isPending ||
-										accountsQuery.isError ||
-										lockedSide === "destination"
-									}
-									label="Conta de destino"
-									onValueChange={destinationFinancialAccountId =>
-										setDraft(current =>
-											current
-												? {
-														...current,
-														destinationFinancialAccountId,
-														originFinancialAccountId:
-															account &&
-															destinationFinancialAccountId !== account.id
-																? account.id
-																: current.originFinancialAccountId,
-													}
-												: current,
-										)
-									}
-									options={
-										lockedSide === "destination"
-											? [partnerOption]
-											: withPartnerIfLinked([
-													...balanceDestinationAccounts
-														.filter(
-															account =>
-																account.id !==
-																	draft.originFinancialAccountId ||
-																isCryptoAccount(account),
-														)
-														.map(account => ({
-															label: ownerLabel(
-																getFinancialAccountOptionLabel(account),
-																account,
-															),
-															value: account.id,
-														})),
-													...(draft.destinationFinancialAccountId &&
-													!balanceDestinationAccounts.some(
-														account =>
-															account.id ===
-															draft.destinationFinancialAccountId,
-													)
-														? [
-																{
-																	label:
-																		transaction.destinationName ||
-																		"Conta atual",
-																	value: draft.destinationFinancialAccountId,
-																},
-															]
-														: []),
-												])
-									}
-									placeholder="Selecione o destino"
-									required
-									searchable
-									value={
-										linkedSide === "destination"
-											? draft.destinationFinancialAccountId || partnerId
-											: draft.destinationFinancialAccountId
-									}
-								/>
-							) : null}
-							{sidesMessage && (originIsCrypto || sides.destinationCrypto) ? (
-								<p className="text-muted-foreground text-xs" role="status">
-									{sidesMessage}
-								</p>
-							) : null}
-						</div>
-					</div>
-					{!transaction.isRefund && !isLoanCredit && (
-						<RecurrenceLinkField
-							current={
-								transaction.recurrenceId
-									? {
-											date: transaction.recurrenceOccurrenceDate,
-											recurrenceId: transaction.recurrenceId,
+													: current,
+											);
+											setIsDebt(false);
+										}}
+										options={paymentCardOptions}
+										placeholder="Nenhum cartão selecionado"
+										searchable
+										value={draft.paymentCreditCardId}
+										variant="glass"
+									/>
+								) : null}
+								{draft.type !== "TRANSFER" && !isLoanCredit ? (
+									<div className="grid gap-3 p-3" data-slot="glass-group">
+										<CheckboxField
+											checkboxProps={{
+												checked: isDebt,
+												disabled: isCryptoAsset(draft.currency),
+												id: "edit-transaction-is-debt",
+												onCheckedChange: checked => {
+													setIsDebt(checked === true);
+												},
+											}}
+										>
+											<span>Esta movimentação é de uma dívida</span>
+										</CheckboxField>
+										{isCryptoAsset(draft.currency) && (
+											<p className="text-muted-foreground text-sm">
+												Rateios de dívidas exigem moeda fiduciária.
+											</p>
+										)}
+										{isDebt && !isCryptoAsset(draft.currency) ? (
+											<DebtSplitEditor
+												amount={
+													Number(draft.amount) *
+													Number(transaction.exchangeRate ?? 1)
+												}
+												currencyCode={transaction.bookingCurrency ?? "BRL"}
+												onChange={value =>
+													setDebtSplit({
+														...value,
+														currency: transaction.bookingCurrency ?? "BRL",
+													})
+												}
+												ownerId={ownerKey(transaction) || undefined}
+												showParticipantDescriptions={draft.type === "EXPENSE"}
+												value={debtSplit}
+											/>
+										) : null}
+									</div>
+								) : null}
+								{accountsQuery.isPending ||
+								primaryAccountOptions.length > 0 ||
+								linkedSide === "origin" ? (
+									<CustomSelect
+										disabled={
+											accountsQuery.isPending ||
+											accountsQuery.isError ||
+											isLoanCredit ||
+											lockedSide === "origin"
 										}
-									: null
-							}
-							date={draft.date}
-							disabled={update.isPending}
-							onChange={setRecurrenceChange}
-							target={{ ...transaction, kind: "TRANSACTION" }}
-							value={recurrenceChange}
-						/>
-					)}
+										label={
+											draft.type === "INCOME" ? "Conta de destino" : "Conta de origem"
+										}
+										onValueChange={accountId => {
+											const assets = accountsQuery.data?.find(
+												item => item.id === accountId,
+											)?.assets;
+											const currency =
+												assets?.length === 1 ? assets[0].assetCode : undefined;
+											setDraft(current =>
+												current
+													? current.type === "INCOME"
+														? {
+																...current,
+																...(currency && { currency }),
+																destinationFinancialAccountId: accountId,
+															}
+														: {
+																...current,
+																...(currency && { currency }),
+																destinationFinancialAccountId:
+																	current.type === "TRANSFER"
+																		? account && accountId !== account.id
+																			? account.id
+																			: current.destinationFinancialAccountId ===
+																						accountId &&
+																				  !isCryptoAccount(
+																						accountsQuery.data?.find(
+																							item =>
+																								item.id ===
+																								accountId,
+																						),
+																				  )
+																				? ""
+																				: current.destinationFinancialAccountId
+																		: current.destinationFinancialAccountId,
+																originFinancialAccountId: accountId,
+															}
+													: current,
+											);
+										}}
+										options={
+											lockedSide === "origin"
+												? [partnerOption]
+												: linkedSide === "origin"
+													? withPartner(primaryAccountOptions)
+													: primaryAccountOptions
+										}
+										placeholder="Selecione a conta"
+										required
+										searchable
+										value={
+											linkedSide === "origin"
+												? primaryAccountId || partnerId
+												: primaryAccountId
+										}
+										variant="glass"
+									/>
+								) : null}
+								{draft.type === "TRANSFER" &&
+								!account &&
+								!isLoanCredit &&
+								draft.originFinancialAccountId &&
+								draft.destinationFinancialAccountId ? (
+									<SwapAccountsButton
+										onSwap={() =>
+											setDraft(current =>
+												current
+													? {
+															...current,
+															destinationFinancialAccountId:
+																current.originFinancialAccountId,
+															destinationNetworkId: current.originNetworkId,
+															originFinancialAccountId:
+																current.destinationFinancialAccountId,
+															originNetworkId: current.destinationNetworkId,
+														}
+													: current,
+											)
+										}
+									/>
+								) : null}
+								{draft.type === "TRANSFER" &&
+								(accountsQuery.isPending ||
+									balanceDestinationAccounts.length > 0 ||
+									draft.destinationFinancialAccountId ||
+									lockedSide === "destination") ? (
+									<CustomSelect
+										disabled={
+											accountsQuery.isPending ||
+											accountsQuery.isError ||
+											lockedSide === "destination"
+										}
+										label="Conta de destino"
+										onValueChange={destinationFinancialAccountId =>
+											setDraft(current =>
+												current
+													? {
+															...current,
+															destinationFinancialAccountId,
+															originFinancialAccountId:
+																account &&
+																destinationFinancialAccountId !== account.id
+																	? account.id
+																	: current.originFinancialAccountId,
+														}
+													: current,
+											)
+										}
+										options={
+											lockedSide === "destination"
+												? [partnerOption]
+												: withPartnerIfLinked([
+														...balanceDestinationAccounts
+															.filter(
+																account =>
+																	account.id !==
+																		draft.originFinancialAccountId ||
+																	isCryptoAccount(account),
+															)
+															.map(account => ({
+																label: ownerLabel(
+																	getFinancialAccountOptionLabel(account),
+																	account,
+																),
+																value: account.id,
+															})),
+														...(draft.destinationFinancialAccountId &&
+														!balanceDestinationAccounts.some(
+															account =>
+																account.id ===
+																draft.destinationFinancialAccountId,
+														)
+															? [
+																	{
+																		label:
+																			transaction.destinationName ||
+																			"Conta atual",
+																		value: draft.destinationFinancialAccountId,
+																	},
+																]
+															: []),
+													])
+										}
+										placeholder="Selecione o destino"
+										required
+										searchable
+										value={
+											linkedSide === "destination"
+												? draft.destinationFinancialAccountId || partnerId
+												: draft.destinationFinancialAccountId
+										}
+										variant="glass"
+									/>
+								) : null}
+								{sidesMessage && (originIsCrypto || sides.destinationCrypto) ? (
+									<p className="text-muted-foreground text-xs" role="status">
+										{sidesMessage}
+									</p>
+								) : null}
+							</div>
+						</div>
+						{!transaction.isRefund && !isLoanCredit && (
+							<RecurrenceLinkField
+								appearance="flow"
+								current={
+									transaction.recurrenceId
+										? {
+												date: transaction.recurrenceOccurrenceDate,
+												recurrenceId: transaction.recurrenceId,
+											}
+										: null
+								}
+								date={draft.date}
+								disabled={update.isPending}
+								onChange={setRecurrenceChange}
+								target={{ ...transaction, kind: "TRANSACTION" }}
+								value={recurrenceChange}
+							/>
+						)}
+					</div>
 				</DialogBody>
-				<DialogFooter>
-					<Button className="cursor-pointer" onClick={() => onOpenChange(false)} variant="outline">
+				<GlassDialogFooter>
+					<button
+						className={glassSecondaryButton}
+						onClick={() => onOpenChange(false)}
+						type="button"
+					>
 						Descartar
-					</Button>
-					<Button
-						className="cursor-pointer disabled:cursor-not-allowed"
+					</button>
+					<button
+						className={glassPrimaryButton}
 						disabled={
 							!validAssetAmount(draft.amount, draft.currency) ||
 							(isCryptoAsset(draft.currency) &&
@@ -794,11 +813,13 @@ export function EditTransactionForm({
 								transaction,
 							});
 						}}
+						type="button"
 					>
+						<LuCheck aria-hidden="true" className="size-4" />
 						{update.isPending ? "Salvando…" : "Salvar"}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
+					</button>
+				</GlassDialogFooter>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

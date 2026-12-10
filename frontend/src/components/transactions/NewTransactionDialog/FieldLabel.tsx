@@ -19,7 +19,12 @@ export function FieldLabel({
 }) {
 	return (
 		<div className="flex min-w-0 items-center justify-between gap-2">
-			<label className="text-[13px] font-semibold text-[#c4c4d2]" htmlFor={htmlFor} id={id}>
+			<label
+				className="text-[13px] font-semibold text-[#c4c4d2]"
+				data-slot="field-label"
+				htmlFor={htmlFor}
+				id={id}
+			>
 				{children} {required ? <span className="text-[#ff8a96]">*</span> : null}
 			</label>
 			<span className="flex items-center gap-2.5">

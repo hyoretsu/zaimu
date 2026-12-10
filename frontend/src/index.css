@@ -749,7 +749,8 @@
 	}
 }
 .zg-form [data-slot="label"],
-.zg-form [data-slot="field-label"] {
+.zg-form [data-slot="field-label"],
+.zg-form p:has(+ button[role="combobox"]) {
 	font-size: 11px;
 	font-weight: 700;
 	line-height: 1;
@@ -772,14 +773,40 @@
 .zg-form [data-slot="date-field-trigger"],
 .zg-form button[role="combobox"] {
 	height: 44px;
-	padding-inline: 14px;
+}
+/* Only the left inset: right paddings leave room for clear and calendar buttons, `pl-*` for leading icons. */
+.zg-form [data-slot="input"]:not([class*="pl-"]),
+.zg-form [data-slot="date-field-trigger"],
+.zg-form button[role="combobox"] {
+	padding-left: 14px;
+}
+.zg-form button[data-slot="date-field-trigger"],
+.zg-form button[role="combobox"] {
+	padding-right: 14px;
+}
+.zg-form [data-slot="input"]:disabled,
+.zg-form [data-slot="date-field-trigger"]:disabled,
+.zg-form button[role="combobox"]:disabled {
+	opacity: 0.5;
 }
 .zg-form [data-slot="input"]:focus-visible,
-.zg-form textarea:focus-visible {
+.zg-form textarea:focus-visible,
+.zg-form [data-slot="date-field-trigger"]:focus-visible {
 	border-color: oklch(0.7 0.18 285 / 0.6);
 	box-shadow: none;
 }
 .zg-form [data-slot="input"]::placeholder,
 .zg-form textarea::placeholder {
 	color: #75758a;
+}
+/* Bordered groups (debt split, fees) sit on the glass like the inputs. */
+.zg-form [data-slot="glass-group"] {
+	background: rgba(255, 255, 255, 0.025);
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	border-radius: 16px;
+}
+
+.zg-dialog [data-slot="dialog-body"] > [data-slot="scroll-area-viewport"] > div > div {
+	gap: 0;
+	padding: 0;
 }

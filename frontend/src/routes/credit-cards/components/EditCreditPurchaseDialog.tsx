@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { currencyScale, roundMoney } from "@zaimu/finance/money";
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
-import { LuUndo2 } from "react-icons/lu";
+import { LuCheck, LuPencil, LuUndo2 } from "react-icons/lu";
 import {
 	PurchaseFormLayout,
 	PurchaseStatementField,
@@ -17,16 +17,16 @@ import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
-import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import { FormField } from "@/components/ui/FormField";
+import {
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogFooter,
+	GlassDialogHeader,
+	glassPrimaryButton,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TimeField } from "@/components/ui/TimeField";
@@ -281,34 +281,34 @@ export function EditCreditPurchaseDialog({
 	if (purchase.parentId)
 		return (
 			<Dialog onOpenChange={onOpenChange} open={open}>
-				<DialogContent className="sm:max-w-md">
-					<DialogHeader>
-						<DialogTitle>Editar valor da parcela</DialogTitle>
-						<DialogDescription>
-							Altera somente esta parcela. O total da compra será recalculado pela soma das
-							parcelas.
-						</DialogDescription>
-					</DialogHeader>
-					<DialogBody>
-						<MoneyField
-							disabled={isSynced}
-							id={installmentAmountId}
-							label={`Valor da parcela ${purchase.currentInstallment}/${purchase.installments}`}
-							onValueChange={setAmount}
-							required
-							value={amount}
-						/>
+				<GlassDialogContent>
+					<GlassDialogHeader
+						description="Altera somente esta parcela. O total da compra será recalculado pela soma das parcelas."
+						icon={<LuPencil aria-hidden="true" className="size-[18px]" />}
+						title="Editar valor da parcela"
+					/>
+					<DialogBody className="m-0 min-h-0 flex-1">
+						<div className={glassDialogBody}>
+							<MoneyField
+								disabled={isSynced}
+								id={installmentAmountId}
+								label={`Valor da parcela ${purchase.currentInstallment}/${purchase.installments}`}
+								onValueChange={setAmount}
+								required
+								value={amount}
+							/>
+						</div>
 					</DialogBody>
-					<DialogFooter>
+					<GlassDialogFooter>
 						<Button
-							className="cursor-pointer"
+							className={glassSecondaryButton}
 							onClick={() => onOpenChange(false)}
 							variant="outline"
 						>
 							Descartar
 						</Button>
 						<Button
-							className="cursor-pointer disabled:cursor-not-allowed"
+							className={glassPrimaryButton}
 							disabled={
 								pending || isSynced || !Number.isFinite(Number(amount)) || Number(amount) <= 0
 							}
@@ -320,44 +320,56 @@ export function EditCreditPurchaseDialog({
 								)
 							}
 						>
+							<LuCheck aria-hidden="true" className="size-4" />
 							{pending ? "Salvando…" : "Salvar"}
 						</Button>
-					</DialogFooter>
-				</DialogContent>
+					</GlassDialogFooter>
+				</GlassDialogContent>
 			</Dialog>
 		);
 	if (sourceCardId && !purchase.isStatementCharge && !canonical.data)
 		return (
 			<Dialog onOpenChange={onOpenChange} open={open}>
-				<DialogContent className="sm:max-w-lg">
-					<DialogHeader>
-						<DialogTitle>Editar compra</DialogTitle>
-						<DialogDescription>Dados da compra original.</DialogDescription>
-					</DialogHeader>
-					<DialogBody>
-						{canonical.isPending ? (
-							<div className="grid gap-5">
-								{[1, 2, 3, 4].map(field => (
-									<Skeleton className="h-16" key={field} />
-								))}
-							</div>
-						) : (
-							<p className="text-destructive text-sm">
-								Não foi possível carregar a compra original.
-							</p>
-						)}
+				<GlassDialogContent>
+					<GlassDialogHeader
+						description="Dados da compra original."
+						icon={<LuPencil aria-hidden="true" className="size-[18px]" />}
+						title="Editar compra"
+					/>
+					<DialogBody className="m-0 min-h-0 flex-1">
+						<div className={glassDialogBody}>
+							{canonical.isPending ? (
+								<div className="grid gap-5">
+									{[1, 2, 3, 4].map(field => (
+										<Skeleton className="h-16" key={field} />
+									))}
+								</div>
+							) : (
+								<p className="text-destructive text-sm">
+									Não foi possível carregar a compra original.
+								</p>
+							)}
+						</div>
 					</DialogBody>
-					<DialogFooter>
-						<Button onClick={() => onOpenChange(false)} variant="outline">
+					<GlassDialogFooter>
+						<Button
+							className={glassSecondaryButton}
+							onClick={() => onOpenChange(false)}
+							variant="outline"
+						>
 							Descartar
 						</Button>
 						{canonical.isError && (
-							<Button onClick={() => void canonical.refetch()} variant="outline">
+							<Button
+								className={glassSecondaryButton}
+								onClick={() => void canonical.refetch()}
+								variant="outline"
+							>
 								Tentar novamente
 							</Button>
 						)}
-					</DialogFooter>
-				</DialogContent>
+					</GlassDialogFooter>
+				</GlassDialogContent>
 			</Dialog>
 		);
 	const installmentAmount = bookedTotal / (installments || 1);
@@ -424,294 +436,308 @@ export function EditCreditPurchaseDialog({
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent className="sm:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>{isRefinancing ? "Editar reparcelamento" : "Editar compra"}</DialogTitle>
-					{!isRefinancing ? (
-						<DialogDescription>
-							As alterações afetam a compra inteira e suas próximas parcelas.
-						</DialogDescription>
-					) : null}
-				</DialogHeader>
-				{onRefund ? (
-					<Button className="cursor-pointer" onClick={onRefund} type="button" variant="outline">
-						<LuUndo2 />
-						Registrar reembolso
-					</Button>
-				) : null}
-				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={submit}>
-					<DialogBody>
-						{validationError ? (
-							<p className="text-destructive text-sm" role="alert">
-								{validationError}
-							</p>
-						) : null}
-						{canonical.isError ? (
-							<p className="text-destructive text-sm">
-								Não foi possível verificar a troca de cartão.
-							</p>
-						) : null}
-						<PurchaseFormLayout
-							amount={
-								<MoneyField
-									aria-describedby={isFullySynced ? "purchase-amount-confirmed" : undefined}
-									currencyCode={currencyCode}
-									disabled={isFullySynced}
-									id="credit-purchase-amount"
-									label="Valor total"
-									onValueChange={value => {
-										amountEdited.current = true;
-										setAmount(value);
-									}}
-									rawValueName="purchaseAmount"
-									required
-									value={amount}
-								/>
-							}
-							card={
-								!purchase.isStatementCharge && sourceCardId ? (
-									<CustomSelect
-										disabled={
-											cardLocked ||
-											(!cards && (cardsQuery.isPending || cardsQuery.isError)) ||
-											cardOptionsUnavailable
+			<GlassDialogContent>
+				<GlassDialogHeader
+					description={
+						!isRefinancing
+							? "As alterações afetam a compra inteira e suas próximas parcelas."
+							: undefined
+					}
+					icon={<LuPencil aria-hidden="true" className="size-[18px]" />}
+					title={isRefinancing ? "Editar reparcelamento" : "Editar compra"}
+				/>
+				<form className="flex min-h-0 min-w-0 flex-1 flex-col" onSubmit={submit}>
+					<DialogBody className="m-0 min-h-0 flex-1">
+						<div className={glassDialogBody}>
+							{onRefund ? (
+								<Button
+									className={glassSecondaryButton}
+									onClick={onRefund}
+									type="button"
+									variant="outline"
+								>
+									<LuUndo2 aria-hidden="true" className="size-4" />
+									Registrar reembolso
+								</Button>
+							) : null}
+							{validationError ? (
+								<p className="text-destructive text-sm" role="alert">
+									{validationError}
+								</p>
+							) : null}
+							{canonical.isError ? (
+								<p className="text-destructive text-sm">
+									Não foi possível verificar a troca de cartão.
+								</p>
+							) : null}
+							<PurchaseFormLayout
+								amount={
+									<MoneyField
+										aria-describedby={
+											isFullySynced ? "purchase-amount-confirmed" : undefined
 										}
-										label="Cartão"
-										onValueChange={setSelectedCardId}
-										options={cardOptions}
-										placeholder="Selecione o cartão"
-										required
-										searchable
-										value={selectedCardId}
-									/>
-								) : null
-							}
-							currency={
-								<CurrencySelect
-									disabled={isSynced}
-									onValueChange={nextCurrency => {
-										setCurrencyCode(nextCurrency);
-										if (nextCurrency === cardCurrency) {
-											targetAmountEdited.current = true;
-											setTargetAmount("");
-										}
-									}}
-									value={currencyCode}
-								/>
-							}
-							date={
-								<DateField
-									autoComplete="off"
-									description={
-										isSynced
-											? "Compras sincronizadas não permitem alterar a data."
-											: undefined
-									}
-									disabled={isSynced}
-									id="credit-purchase-date"
-									label="Data da compra"
-									name="credit-purchase-date"
-									onValueChange={value => {
-										dateEdited.current = true;
-										setDate(value);
-									}}
-									required
-									value={date}
-								/>
-							}
-							debt={
-								<div className="grid gap-3 rounded-2xl border p-3">
-									<CheckboxField
-										checkboxProps={{
-											checked: isDebt,
-											disabled: purchase.isStatementCharge,
-											id: "edit-purchase-is-debt",
-											onCheckedChange: checked => {
-												setIsDebt(checked === true);
-											},
-										}}
-									>
-										<span>Esta compra é de uma dívida</span>
-									</CheckboxField>
-									{isDebt ? (
-										<DebtSplitEditor
-											amount={bookedTotal}
-											currencyCode={cardCurrency}
-											onChange={value =>
-												setDebtSplit({
-													...value,
-													currency: cardCurrency,
-												})
-											}
-											ownerId={ownerKey(selectedCard ?? currentCard) || undefined}
-											value={debtSplit}
-										/>
-									) : null}
-								</div>
-							}
-							description={
-								<FormField
-									autoComplete="off"
-									description={
-										hasRefinancing && !isRefinancing
-											? "Nome e tags são compartilhados com a compra original e seus reparcelamentos. Datas e horários são independentes."
-											: undefined
-									}
-									id="credit-purchase-description"
-									label="Descrição"
-									name="credit-purchase-description"
-									onChange={event => setDescription(event.currentTarget.value)}
-									placeholder="Ex: Supermercado do mês"
-									type="text"
-									value={description}
-								/>
-							}
-							fees={
-								<>
-									{isFullySynced ? (
-										<p
-											className="text-muted-foreground text-sm"
-											id="purchase-amount-confirmed"
-										>
-											Todas as parcelas estão sincronizadas. O valor total já está
-											confirmado.
-										</p>
-									) : null}
-									<FinancialFeeFields
-										baseAmount={
-											isForeignCurrency
-												? hasValidTargetAmount
-													? parsedTargetAmount
-													: 0
-												: Number(amount) || 0
-										}
-										currencyCode={cardCurrency}
+										currencyCode={currencyCode}
 										disabled={isFullySynced}
-										fees={fees}
-										onChange={setFees}
+										id="credit-purchase-amount"
+										label="Valor total"
+										onValueChange={value => {
+											amountEdited.current = true;
+											setAmount(value);
+										}}
+										rawValueName="purchaseAmount"
+										required
+										value={amount}
 									/>
-								</>
-							}
-							installments={
-								<FormField
-									autoComplete="off"
-									description={
-										installmentsLocked
-											? "Compras sincronizadas não permitem alterar a quantidade de parcelas."
-											: undefined
-									}
-									disabled={installmentsLocked || purchase.isStatementCharge}
-									id="credit-purchase-installments"
-									inputMode="numeric"
-									label="Total de parcelas"
-									name="credit-purchase-installments"
-									onChange={event =>
-										setCount(event.currentTarget.value.replace(/\D/g, "").slice(0, 2))
-									}
-									placeholder="12"
-									required
-									type="text"
-									value={count}
-								/>
-							}
-							statement={
-								selectedCard && !purchase.isStatementCharge ? (
-									<PurchaseStatementField
-										disabled={installmentsLocked}
-										onValueChange={setStatementPick}
-										options={statementOptions}
-										value={
-											statementPick !== undefined
-												? statementPick
-												: (original?.statementDate ?? null)
+								}
+								card={
+									!purchase.isStatementCharge && sourceCardId ? (
+										<CustomSelect
+											disabled={
+												cardLocked ||
+												(!cards && (cardsQuery.isPending || cardsQuery.isError)) ||
+												cardOptionsUnavailable
+											}
+											label="Cartão"
+											onValueChange={setSelectedCardId}
+											options={cardOptions}
+											placeholder="Selecione o cartão"
+											required
+											searchable
+											value={selectedCardId}
+											variant="glass"
+										/>
+									) : null
+								}
+								currency={
+									<CurrencySelect
+										disabled={isSynced}
+										onValueChange={nextCurrency => {
+											setCurrencyCode(nextCurrency);
+											if (nextCurrency === cardCurrency) {
+												targetAmountEdited.current = true;
+												setTargetAmount("");
+											}
+										}}
+										value={currencyCode}
+									/>
+								}
+								date={
+									<DateField
+										autoComplete="off"
+										description={
+											isSynced
+												? "Compras sincronizadas não permitem alterar a data."
+												: undefined
 										}
+										disabled={isSynced}
+										id="credit-purchase-date"
+										label="Data da compra"
+										name="credit-purchase-date"
+										onValueChange={value => {
+											dateEdited.current = true;
+											setDate(value);
+										}}
+										required
+										value={date}
 									/>
-								) : null
-							}
-							store={<StorePicker onValueChange={setStoreName} value={storeName} />}
-							summary={
-								totalAmount > 0 ? (
-									<div className="border-primary/15 bg-primary/5 rounded-xl border p-3 text-sm">
-										<strong>Valor original: {currency.format(totalAmount)}</strong>
-										{(!isForeignCurrency && feesTotal > 0) ||
-										(isForeignCurrency && hasValidTargetAmount) ? (
-											<p className="text-muted-foreground mt-1">
-												Valor na fatura: {cardFormatter.format(bookedTotal)}
-											</p>
-										) : isForeignCurrency && feesTotal > 0 ? (
-											<p className="text-muted-foreground mt-1">
-												Taxas: {cardFormatter.format(feesTotal)}
-											</p>
-										) : null}
-										{installments > 1 && (!isForeignCurrency || hasValidTargetAmount) ? (
-											<p className="text-muted-foreground mt-1">
-												{installments}x de {cardFormatter.format(installmentAmount)}.
-											</p>
+								}
+								debt={
+									<div className="grid gap-3 rounded-2xl border p-3">
+										<CheckboxField
+											checkboxProps={{
+												checked: isDebt,
+												disabled: purchase.isStatementCharge,
+												id: "edit-purchase-is-debt",
+												onCheckedChange: checked => {
+													setIsDebt(checked === true);
+												},
+											}}
+										>
+											<span>Esta compra é de uma dívida</span>
+										</CheckboxField>
+										{isDebt ? (
+											<DebtSplitEditor
+												amount={bookedTotal}
+												currencyCode={cardCurrency}
+												onChange={value =>
+													setDebtSplit({
+														...value,
+														currency: cardCurrency,
+													})
+												}
+												ownerId={ownerKey(selectedCard ?? currentCard) || undefined}
+												value={debtSplit}
+											/>
 										) : null}
 									</div>
-								) : null
-							}
-							tags={
-								<TagPicker
-									aiContext={{ description, merchant: storeName }}
-									disabled={pending}
-									onValueChange={setTags}
-									value={tags}
-								/>
-							}
-							targetAmount={
-								<PurchaseTargetAmountField
-									date={date}
-									disabled={isFullySynced}
-									id="credit-purchase-target-amount"
-									onValueChange={value => {
-										targetAmountEdited.current = true;
-										setTargetAmount(value);
-									}}
-									rawValueName="purchaseTargetAmount"
-									sourceAmount={amount}
-									sourceCurrency={currencyCode}
-									targetCurrency={cardCurrency}
-									value={targetAmount}
-								/>
-							}
-							time={
-								<TimeField
-									id="credit-purchase-time"
-									label="Horário"
-									name="credit-purchase-time"
-									onValueChange={value => {
-										timeEdited.current = true;
-										setTime(value);
-									}}
-									placeholder="14:30"
-									value={time}
-								/>
-							}
-						/>
-						{!purchase.isRefund &&
-							!purchase.isStatementCharge &&
-							!purchase.refinancedFromPurchaseId && (
-								<RecurrenceLinkField
-									current={
-										purchase.recurrenceId
-											? {
-													date: purchase.recurrenceOccurrenceDate,
-													recurrenceId: purchase.recurrenceId,
-												}
-											: null
-									}
-									date={purchase.purchaseDate}
-									disabled={pending}
-									onChange={setRecurrenceChange}
-									target={{ ...purchase, id: purchaseRecordId, kind: "PURCHASE" }}
-									value={recurrenceChange}
-								/>
-							)}
+								}
+								description={
+									<FormField
+										autoComplete="off"
+										description={
+											hasRefinancing && !isRefinancing
+												? "Nome e tags são compartilhados com a compra original e seus reparcelamentos. Datas e horários são independentes."
+												: undefined
+										}
+										id="credit-purchase-description"
+										label="Descrição"
+										name="credit-purchase-description"
+										onChange={event => setDescription(event.currentTarget.value)}
+										placeholder="Ex: Supermercado do mês"
+										type="text"
+										value={description}
+									/>
+								}
+								fees={
+									<>
+										{isFullySynced ? (
+											<p
+												className="text-muted-foreground text-sm"
+												id="purchase-amount-confirmed"
+											>
+												Todas as parcelas estão sincronizadas. O valor total já está
+												confirmado.
+											</p>
+										) : null}
+										<FinancialFeeFields
+											baseAmount={
+												isForeignCurrency
+													? hasValidTargetAmount
+														? parsedTargetAmount
+														: 0
+													: Number(amount) || 0
+											}
+											currencyCode={cardCurrency}
+											disabled={isFullySynced}
+											fees={fees}
+											onChange={setFees}
+										/>
+									</>
+								}
+								installments={
+									<FormField
+										autoComplete="off"
+										description={
+											installmentsLocked
+												? "Compras sincronizadas não permitem alterar a quantidade de parcelas."
+												: undefined
+										}
+										disabled={installmentsLocked || purchase.isStatementCharge}
+										id="credit-purchase-installments"
+										inputMode="numeric"
+										label="Total de parcelas"
+										name="credit-purchase-installments"
+										onChange={event =>
+											setCount(event.currentTarget.value.replace(/\D/g, "").slice(0, 2))
+										}
+										placeholder="12"
+										required
+										type="text"
+										value={count}
+									/>
+								}
+								statement={
+									selectedCard && !purchase.isStatementCharge ? (
+										<PurchaseStatementField
+											disabled={installmentsLocked}
+											onValueChange={setStatementPick}
+											options={statementOptions}
+											value={
+												statementPick !== undefined
+													? statementPick
+													: (original?.statementDate ?? null)
+											}
+										/>
+									) : null
+								}
+								store={<StorePicker onValueChange={setStoreName} value={storeName} />}
+								summary={
+									totalAmount > 0 ? (
+										<div className="border-primary/15 bg-primary/5 rounded-xl border p-3 text-sm">
+											<strong>Valor original: {currency.format(totalAmount)}</strong>
+											{(!isForeignCurrency && feesTotal > 0) ||
+											(isForeignCurrency && hasValidTargetAmount) ? (
+												<p className="text-muted-foreground mt-1">
+													Valor na fatura: {cardFormatter.format(bookedTotal)}
+												</p>
+											) : isForeignCurrency && feesTotal > 0 ? (
+												<p className="text-muted-foreground mt-1">
+													Taxas: {cardFormatter.format(feesTotal)}
+												</p>
+											) : null}
+											{installments > 1 &&
+											(!isForeignCurrency || hasValidTargetAmount) ? (
+												<p className="text-muted-foreground mt-1">
+													{installments}x de{" "}
+													{cardFormatter.format(installmentAmount)}.
+												</p>
+											) : null}
+										</div>
+									) : null
+								}
+								tags={
+									<TagPicker
+										aiContext={{ description, merchant: storeName }}
+										appearance="flow"
+										disabled={pending}
+										onValueChange={setTags}
+										value={tags}
+									/>
+								}
+								targetAmount={
+									<PurchaseTargetAmountField
+										date={date}
+										disabled={isFullySynced}
+										id="credit-purchase-target-amount"
+										onValueChange={value => {
+											targetAmountEdited.current = true;
+											setTargetAmount(value);
+										}}
+										rawValueName="purchaseTargetAmount"
+										sourceAmount={amount}
+										sourceCurrency={currencyCode}
+										targetCurrency={cardCurrency}
+										value={targetAmount}
+									/>
+								}
+								time={
+									<TimeField
+										id="credit-purchase-time"
+										label="Horário"
+										name="credit-purchase-time"
+										onValueChange={value => {
+											timeEdited.current = true;
+											setTime(value);
+										}}
+										placeholder="14:30"
+										value={time}
+									/>
+								}
+							/>
+							{!purchase.isRefund &&
+								!purchase.isStatementCharge &&
+								!purchase.refinancedFromPurchaseId && (
+									<RecurrenceLinkField
+										current={
+											purchase.recurrenceId
+												? {
+														date: purchase.recurrenceOccurrenceDate,
+														recurrenceId: purchase.recurrenceId,
+													}
+												: null
+										}
+										date={purchase.purchaseDate}
+										disabled={pending}
+										onChange={setRecurrenceChange}
+										target={{ ...purchase, id: purchaseRecordId, kind: "PURCHASE" }}
+										value={recurrenceChange}
+									/>
+								)}
+						</div>
 					</DialogBody>
-					<DialogFooter>
+					<GlassDialogFooter>
 						<Button
-							className="cursor-pointer"
+							className={glassSecondaryButton}
 							onClick={() => onOpenChange(false)}
 							type="button"
 							variant="outline"
@@ -719,7 +745,7 @@ export function EditCreditPurchaseDialog({
 							Descartar
 						</Button>
 						<Button
-							className="cursor-pointer"
+							className={glassPrimaryButton}
 							disabled={
 								pending ||
 								(isDebt && !calculateDebtSplit(bookedTotal, debtSplit, cardCurrency)) ||
@@ -732,11 +758,12 @@ export function EditCreditPurchaseDialog({
 							}
 							type="submit"
 						>
+							<LuCheck aria-hidden="true" className="size-4" />
 							{pending ? "Salvando…" : "Salvar"}
 						</Button>
-					</DialogFooter>
+					</GlassDialogFooter>
 				</form>
-			</DialogContent>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

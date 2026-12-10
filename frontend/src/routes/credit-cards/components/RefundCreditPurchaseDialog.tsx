@@ -8,19 +8,21 @@ import {
 } from "@zaimu/finance/credit-refund";
 import { currencyScale } from "@zaimu/finance/money";
 import { type SyntheticEvent, useState } from "react";
+import { LuCheck, LuTrash2, LuUndo2 } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+	glassDangerButton,
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogFooter,
+	GlassDialogHeader,
+	glassPrimaryButton,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { CreditPurchase } from "@/lib/api";
@@ -217,126 +219,130 @@ export function RefundCreditPurchaseDialog({
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent className="sm:max-w-md">
-				<DialogHeader>
-					<DialogTitle>{isEditing ? "Editar reembolso" : "Registrar reembolso"}</DialogTitle>
-					<DialogDescription>
-						{bookQuery.isPending
+			<GlassDialogContent>
+				<GlassDialogHeader
+					description={
+						bookQuery.isPending
 							? "Carregando saldo da compra..."
 							: bookQuery.isError
 								? "Não foi possível carregar a compra. Tente novamente."
-								: `Saldo da compra: ${currency.format(remaining)}. Selecione a forma do reembolso.`}
-					</DialogDescription>
-				</DialogHeader>
-				<form className="flex min-h-0 min-w-0 flex-1 flex-col gap-5" onSubmit={submit}>
-					<DialogBody>
-						{bookQuery.isPending ? (
-							<div className="space-y-5">
-								<Skeleton className="h-16 rounded-xl" />
-								<Skeleton className="h-16 rounded-xl" />
-								<Skeleton className="h-28 rounded-xl" />
-							</div>
-						) : bookQuery.isError ? (
-							<p className="text-destructive text-sm" role="alert">
-								Não foi possível carregar a compra. Feche e tente novamente.
-							</p>
-						) : (
-							<>
-								<MoneyField
-									currencyCode={currencyCode}
-									id="credit-purchase-refund-amount"
-									label="Valor do reembolso"
-									onValueChange={setAmount}
-									value={displayedAmount}
-								/>
-								<div className="space-y-1">
-									<CustomSelect
-										label="Forma do reembolso"
-										onValueChange={value => setMode(value as RefundMode)}
-										options={[
-											{ label: "Crédito na fatura", value: "credit" },
-											{ label: "Cancelar parcelas", value: "cancellation" },
-											...(isEditing
-												? []
-												: [
-														{
-															label: "Antecipar parcelas e creditar",
-															value: "anticipation",
-														},
-													]),
-										]}
-										placeholder="Selecione a forma"
-										sortOptions={false}
-										value={effectiveMode}
+								: `Saldo da compra: ${currency.format(remaining)}. Selecione a forma do reembolso.`
+					}
+					icon={<LuUndo2 aria-hidden="true" className="size-[18px]" />}
+					title={isEditing ? "Editar reembolso" : "Registrar reembolso"}
+				/>
+				<form className="flex min-h-0 min-w-0 flex-1 flex-col" onSubmit={submit}>
+					<DialogBody className="m-0 min-h-0 flex-1">
+						<div className={glassDialogBody}>
+							{bookQuery.isPending ? (
+								<div className="space-y-5">
+									<Skeleton className="h-16 rounded-xl" />
+									<Skeleton className="h-16 rounded-xl" />
+									<Skeleton className="h-28 rounded-xl" />
+								</div>
+							) : bookQuery.isError ? (
+								<p className="text-destructive text-sm" role="alert">
+									Não foi possível carregar a compra. Feche e tente novamente.
+								</p>
+							) : (
+								<>
+									<MoneyField
+										currencyCode={currencyCode}
+										id="credit-purchase-refund-amount"
+										label="Valor do reembolso"
+										onValueChange={setAmount}
+										value={displayedAmount}
 									/>
-									{!mode && institution?.mode && effectiveMode === institution.mode ? (
-										<p className="text-muted-foreground text-xs">
-											Padrão da instituição para este reembolso.
+									<div className="space-y-1">
+										<CustomSelect
+											label="Forma do reembolso"
+											onValueChange={value => setMode(value as RefundMode)}
+											options={[
+												{ label: "Crédito na fatura", value: "credit" },
+												{ label: "Cancelar parcelas", value: "cancellation" },
+												...(isEditing
+													? []
+													: [
+															{
+																label: "Antecipar parcelas e creditar",
+																value: "anticipation",
+															},
+														]),
+											]}
+											placeholder="Selecione a forma"
+											sortOptions={false}
+											value={effectiveMode}
+											variant="glass"
+										/>
+										{!mode && institution?.mode && effectiveMode === institution.mode ? (
+											<p className="text-muted-foreground text-xs">
+												Padrão da instituição para este reembolso.
+											</p>
+										) : null}
+									</div>
+									{effectiveMode === "anticipation" ? (
+										<p className="text-muted-foreground text-sm">
+											{institution?.anticipable
+												? `${institution.anticipable} ${institution.anticipable === 1 ? "parcela em aberto será antecipada" : "parcelas em aberto serão antecipadas"} para a fatura do reembolso, que credita ${currency.format(effectiveAmount).replace(/\s/gu, "")}.`
+												: `Nenhuma parcela em aberto para antecipar; ${currency.format(effectiveAmount).replace(/\s/gu, "")} será creditado na fatura.`}
 										</p>
 									) : null}
-								</div>
-								{effectiveMode === "anticipation" ? (
-									<p className="text-muted-foreground text-sm">
-										{institution?.anticipable
-											? `${institution.anticipable} ${institution.anticipable === 1 ? "parcela em aberto será antecipada" : "parcelas em aberto serão antecipadas"} para a fatura do reembolso, que credita ${currency.format(effectiveAmount).replace(/\s/gu, "")}.`
-											: `Nenhuma parcela em aberto para antecipar; ${currency.format(effectiveAmount).replace(/\s/gu, "")} será creditado na fatura.`}
-									</p>
-								) : null}
-								{effectiveMode === "cancellation" ? (
-									<RefundInstallmentOptions
-										credit={currency
-											.format(Math.max(0, creditCents) / scale)
-											.replace(/\s/gu, "")}
-										direction={effectiveDirection}
-										installments={cancellable.map(item => ({
-											dueDate: plan!.statements.find(
-												statement => statement.id === item.statementId,
-											)!.dueDate,
-											...item,
-											statementDate: plan!.statements.find(
-												statement => statement.id === item.statementId,
-											)!.statementDate,
-										}))}
-										onDirectionChange={setDirection}
-										selected={canceledInstallmentNumbers}
-									/>
-								) : null}
-								{effectiveMode === "credit" ? (
-									<p className="text-muted-foreground text-sm">
-										Crédito excedente:{" "}
-										{currency
-											.format(Math.max(0, creditCents) / scale)
-											.replace(/\s/gu, "")}
-									</p>
-								) : null}
-								{creditCents < 0 ? (
-									<p className="text-destructive text-sm" role="alert">
-										As parcelas selecionadas excedem o valor do reembolso.
-									</p>
-								) : null}
-								<div className="min-w-0 space-y-2">
-									<DateField
-										autoComplete="off"
-										id="credit-purchase-refund-date"
-										label="Data do reembolso"
-										name="credit-purchase-refund-date"
-										onValueChange={setDate}
-										value={displayedDate}
-									/>
-									{!displayedDate && creditCents > 0 ? (
-										<p className="text-sm text-amber-600" role="status">
-											Sem data informada, o crédito de{" "}
-											{currency.format(creditCents / scale)} será lançado em{" "}
-											{formatLocalDate(originalDate)}, data da compra original.
+									{effectiveMode === "cancellation" ? (
+										<RefundInstallmentOptions
+											credit={currency
+												.format(Math.max(0, creditCents) / scale)
+												.replace(/\s/gu, "")}
+											direction={effectiveDirection}
+											installments={cancellable.map(item => ({
+												dueDate: plan!.statements.find(
+													statement => statement.id === item.statementId,
+												)!.dueDate,
+												...item,
+												statementDate: plan!.statements.find(
+													statement => statement.id === item.statementId,
+												)!.statementDate,
+											}))}
+											onDirectionChange={setDirection}
+											selected={canceledInstallmentNumbers}
+										/>
+									) : null}
+									{effectiveMode === "credit" ? (
+										<p className="text-muted-foreground text-sm">
+											Crédito excedente:{" "}
+											{currency
+												.format(Math.max(0, creditCents) / scale)
+												.replace(/\s/gu, "")}
 										</p>
 									) : null}
-								</div>
-							</>
-						)}
+									{creditCents < 0 ? (
+										<p className="text-destructive text-sm" role="alert">
+											As parcelas selecionadas excedem o valor do reembolso.
+										</p>
+									) : null}
+									<div className="min-w-0 space-y-2">
+										<DateField
+											autoComplete="off"
+											id="credit-purchase-refund-date"
+											label="Data do reembolso"
+											name="credit-purchase-refund-date"
+											onValueChange={setDate}
+											value={displayedDate}
+										/>
+										{!displayedDate && creditCents > 0 ? (
+											<p className="text-sm text-amber-600" role="status">
+												Sem data informada, o crédito de{" "}
+												{currency.format(creditCents / scale)} será lançado em{" "}
+												{formatLocalDate(originalDate)}, data da compra original.
+											</p>
+										) : null}
+									</div>
+								</>
+							)}
+						</div>
 					</DialogBody>
-					<DialogFooter>
+					<GlassDialogFooter>
 						<Button
-							className="cursor-pointer"
+							className={glassSecondaryButton}
 							onClick={() => onOpenChange(false)}
 							type="button"
 							variant="outline"
@@ -346,17 +352,19 @@ export function RefundCreditPurchaseDialog({
 						{isEditing && onDelete ? (
 							<ConfirmActionButton
 								aria-label="Excluir reembolso"
-								className="cursor-pointer"
+								className={glassDangerButton}
 								confirmation="Excluir este reembolso permanentemente?"
 								disabled={pending}
 								onConfirm={onDelete}
+								type="button"
 								variant="destructive"
 							>
+								<LuTrash2 aria-hidden="true" className="size-4" />
 								Excluir
 							</ConfirmActionButton>
 						) : null}
 						<Button
-							className="cursor-pointer"
+							className={glassPrimaryButton}
 							disabled={
 								pending ||
 								bookQuery.isPending ||
@@ -368,11 +376,12 @@ export function RefundCreditPurchaseDialog({
 							}
 							type="submit"
 						>
+							<LuCheck aria-hidden="true" className="size-4" />
 							{pending ? "Salvando..." : isEditing ? "Salvar reembolso" : "Registrar reembolso"}
 						</Button>
-					</DialogFooter>
+					</GlassDialogFooter>
 				</form>
-			</DialogContent>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

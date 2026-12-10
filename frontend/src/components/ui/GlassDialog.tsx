@@ -45,6 +45,7 @@ export function GlassDialogContent({
 	children,
 	className,
 	style,
+	onOpenAutoFocus,
 	width = 500,
 	...props
 }: Omit<ComponentProps<typeof DialogContent>, "showCloseButton"> & { width?: number }) {
@@ -54,10 +55,18 @@ export function GlassDialogContent({
 			className={cn(
 				"zg-dialog gap-0 overflow-hidden border border-white/9 p-0 font-sans text-[#f4f4f8] ring-0 sm:max-w-none",
 				sheet
-					? "data-open:slide-in-from-bottom data-open:zoom-in-100 top-auto bottom-0 left-0 max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border-b-0 duration-300"
+					? "data-open:slide-in-from-bottom data-open:zoom-in-100 top-auto bottom-[calc(100dvh-var(--visible-viewport-center,50dvh)-var(--visible-viewport-height,100dvh)/2)] left-0 max-h-[calc(var(--visible-viewport-height,100dvh)*.92)] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border-b-0 duration-300"
 					: "rounded-[28px]",
 				className,
 			)}
+			onOpenAutoFocus={event => {
+				onOpenAutoFocus?.(event);
+				if (sheet && !event.defaultPrevented) {
+					// Focus the sheet without opening the keyboard or scrolling fields during its entrance animation.
+					event.preventDefault();
+					(event.currentTarget as HTMLElement).focus({ preventScroll: true });
+				}
+			}}
 			overlayClassName="bg-black/60 supports-backdrop-filter:backdrop-blur-[3px]"
 			showCloseButton={false}
 			style={
@@ -109,7 +118,7 @@ export function GlassDialogHeader({
 			<DialogClose asChild>
 				<button
 					aria-label="Fechar"
-					className="flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/4 text-[#f4f4f8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+					className="flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/10 bg-white/4 text-[#f4f4f8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
 					disabled={closeDisabled}
 					type="button"
 				>
@@ -122,7 +131,7 @@ export function GlassDialogHeader({
 
 /** Scrollable form area of a glass dialog; `zg-form` restyles the shared fields inside it. */
 export const glassDialogBody =
-	"zg-form flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-[22px] pt-5 pb-[22px] [animation:zgRise_.4s_.08s_cubic-bezier(.22,.8,.3,1)_both]";
+	"zg-form flex min-w-0 flex-col gap-3.5 px-[22px] pt-5 pb-[22px] [animation:zgRise_.4s_.08s_cubic-bezier(.22,.8,.3,1)_both]";
 
 /** Footer bar with the dialog actions, aligned to the end. */
 export function GlassDialogFooter({ children, className }: { children: ReactNode; className?: string }) {
@@ -132,6 +141,7 @@ export function GlassDialogFooter({ children, className }: { children: ReactNode
 				"flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-white/7 bg-white/2 px-[22px] py-3.5 max-sm:pb-6",
 				className,
 			)}
+			data-slot="dialog-footer"
 		>
 			{children}
 		</div>
@@ -140,12 +150,12 @@ export function GlassDialogFooter({ children, className }: { children: ReactNode
 
 /** Outlined footer button (cancel, back, secondary actions). */
 export const glassSecondaryButton =
-	"flex h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-white/4 px-4 text-sm font-semibold text-[#e4e4ee] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50";
+	"flex h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-white/10 bg-white/4 px-4 text-sm font-semibold text-[#e4e4ee] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Filled violet footer button (save). */
 export const glassPrimaryButton =
-	"flex h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-white/22 bg-[oklch(0.55_0.21_285)] px-[18px] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-[filter,transform] hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100";
+	"flex h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-white/22 bg-[oklch(0.55_0.21_285)] px-[18px] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-[filter,transform] hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100";
 
 /** Filled red footer button (delete). */
 export const glassDangerButton =
-	"flex h-[42px] cursor-pointer items-center gap-2 rounded-xl border border-white/20 bg-[oklch(0.58_0.2_15)] px-[18px] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] transition-[filter,transform] hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100";
+	"flex h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-white/20 bg-[oklch(0.58_0.2_15)] px-[18px] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] transition-[filter,transform] hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100";

@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { LuCheck, LuPencil } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
-import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogFooter,
+	GlassDialogHeader,
+	glassPrimaryButton,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { Transaction } from "@/lib/api";
@@ -112,100 +112,113 @@ export function EditStatementPaymentDialog({
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent className="sm:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>Editar pagamento da fatura</DialogTitle>
-					<DialogDescription>
-						O saldo e a situação da fatura são recalculados ao salvar.
-					</DialogDescription>
-				</DialogHeader>
-				<DialogBody>
-					<div>
-						<div className="grid gap-4 pr-1">
-							<TransactionDetailsFields
-								amount={draft.amount}
-								bookingCurrency={
-									primaryCurrency(
-										accountsQuery.data?.find(
-											account => account.id === draft.originFinancialAccountId,
-										),
-									) ?? draft.currency
-								}
-								currencyCode={draft.currency}
-								date={draft.date}
-								description=""
-								onAmountChange={amount =>
-									setDraft(current => (current ? { ...current, amount } : current))
-								}
-								onCurrencyChange={currency =>
-									setDraft(current => (current ? { ...current, currency } : current))
-								}
-								onDateChange={date =>
-									setDraft(current => (current ? { ...current, date } : current))
-								}
-								onDescriptionChange={() => undefined}
-								onPaymentAmountChange={paymentAmount =>
-									setDraft(current => (current ? { ...current, paymentAmount } : current))
-								}
-								onStoreNameChange={() => undefined}
-								onTagsChange={() => undefined}
-								onTimeChange={time =>
-									setDraft(current => (current ? { ...current, time } : current))
-								}
-								onTypeChange={() => undefined}
-								paymentAmount={draft.paymentAmount}
-								paymentCurrency={
-									transaction.paymentCurrency ?? transaction.bookingCurrency ?? "BRL"
-								}
-								showDescription={false}
-								showStore={false}
-								showTags={false}
-								showType={false}
-								storeName=""
-								tags={[]}
-								time={draft.time}
-								type="EXPENSE"
-							/>
-							{accountsQuery.isPending ? (
-								<Skeleton className="h-20" />
-							) : accountsQuery.isError ? (
-								<p className="text-destructive text-sm">Contas pagadoras indisponíveis.</p>
-							) : accountOptions.length ? (
-								<CustomSelect
-									disabled={accountsQuery.isPending || accountsQuery.isError}
-									label="Conta pagadora"
-									onValueChange={originFinancialAccountId =>
+			<GlassDialogContent>
+				<GlassDialogHeader
+					description="O saldo e a situação da fatura são recalculados ao salvar."
+					icon={<LuPencil className="size-[18px]" />}
+					title="Editar pagamento da fatura"
+				/>
+				<DialogBody className="m-0 min-h-0 flex-1">
+					<div className={glassDialogBody}>
+						<div>
+							<div className="grid gap-3.5">
+								<TransactionDetailsFields
+									amount={draft.amount}
+									appearance="glass"
+									bookingCurrency={
+										primaryCurrency(
+											accountsQuery.data?.find(
+												account => account.id === draft.originFinancialAccountId,
+											),
+										) ?? draft.currency
+									}
+									currencyCode={draft.currency}
+									date={draft.date}
+									description=""
+									onAmountChange={amount =>
+										setDraft(current => (current ? { ...current, amount } : current))
+									}
+									onCurrencyChange={currency =>
+										setDraft(current => (current ? { ...current, currency } : current))
+									}
+									onDateChange={date =>
+										setDraft(current => (current ? { ...current, date } : current))
+									}
+									onDescriptionChange={() => undefined}
+									onPaymentAmountChange={paymentAmount =>
 										setDraft(current =>
-											current ? { ...current, originFinancialAccountId } : current,
+											current ? { ...current, paymentAmount } : current,
 										)
 									}
-									options={accountOptions}
-									placeholder="Selecione a conta"
-									required
-									searchable
-									value={draft.originFinancialAccountId}
+									onStoreNameChange={() => undefined}
+									onTagsChange={() => undefined}
+									onTimeChange={time =>
+										setDraft(current => (current ? { ...current, time } : current))
+									}
+									onTypeChange={() => undefined}
+									paymentAmount={draft.paymentAmount}
+									paymentCurrency={
+										transaction.paymentCurrency ?? transaction.bookingCurrency ?? "BRL"
+									}
+									showDescription={false}
+									showStore={false}
+									showTags={false}
+									showType={false}
+									storeName=""
+									tags={[]}
+									time={draft.time}
+									type="EXPENSE"
 								/>
-							) : (
-								<p className="text-muted-foreground rounded-xl border p-3 text-sm">
-									Nenhuma conta com saldo próprio disponível.
-								</p>
-							)}
+								{accountsQuery.isPending ? (
+									<Skeleton className="h-20" />
+								) : accountsQuery.isError ? (
+									<p className="text-destructive text-sm">
+										Contas pagadoras indisponíveis.
+									</p>
+								) : accountOptions.length ? (
+									<CustomSelect
+										disabled={accountsQuery.isPending || accountsQuery.isError}
+										label="Conta pagadora"
+										onValueChange={originFinancialAccountId =>
+											setDraft(current =>
+												current ? { ...current, originFinancialAccountId } : current,
+											)
+										}
+										options={accountOptions}
+										placeholder="Selecione a conta"
+										required
+										searchable
+										value={draft.originFinancialAccountId}
+										variant="glass"
+									/>
+								) : (
+									<p className="text-muted-foreground rounded-xl border p-3 text-sm">
+										Nenhuma conta com saldo próprio disponível.
+									</p>
+								)}
+							</div>
 						</div>
 					</div>
 				</DialogBody>
-				<DialogFooter>
-					<Button className="cursor-pointer" onClick={() => onOpenChange(false)} variant="outline">
+				<GlassDialogFooter>
+					<button
+						className={glassSecondaryButton}
+						onClick={() => onOpenChange(false)}
+						type="button"
+					>
 						Descartar
-					</Button>
-					<Button
-						className="cursor-pointer disabled:cursor-not-allowed"
+					</button>
+					<button
+						className={glassPrimaryButton}
 						disabled={!draft.amount || !draft.originFinancialAccountId || update.isPending}
 						onClick={() => update.mutate()}
+						type="button"
 					>
+						<LuCheck aria-hidden="true" className="size-4" />
 						{update.isPending ? "Salvando…" : "Salvar"}
-					</Button>
-				</DialogFooter>
-			</DialogContent>
+					</button>
+				</GlassDialogFooter>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

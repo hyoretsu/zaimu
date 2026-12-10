@@ -99,6 +99,7 @@ export function DateField({
 				!selectedDate && "text-muted-foreground",
 				className,
 			)}
+			data-slot="date-field-trigger"
 			disabled={disabled}
 			id={id}
 			type="button"
@@ -212,6 +213,7 @@ export function DateField({
 							aria-required={required}
 							autoComplete={autoComplete}
 							className={cn(inputControlClassName, "w-full pr-12", className)}
+							data-slot="date-field-trigger"
 							disabled={disabled}
 							id={id}
 							inputMode="numeric"

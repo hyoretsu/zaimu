@@ -1,20 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { LuTrash2 } from "react-icons/lu";
+import { LuCheck, LuTrash2, LuTrendingUp } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { DateField } from "@/components/ui/DateField";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+	glassDangerButton,
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogFooter,
+	GlassDialogHeader,
+	glassPrimaryButton,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { TimeField } from "@/components/ui/TimeField";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
@@ -118,53 +118,56 @@ export function EditFinancialAccountYieldDialog({
 
 	return (
 		<Dialog onOpenChange={changeOpen} open={open || recovered !== null}>
-			<DialogContent className="sm:max-w-sm">
-				<DialogHeader>
-					<DialogTitle>Editar rendimento</DialogTitle>
-					<DialogDescription>Atualize os dados do rendimento.</DialogDescription>
-				</DialogHeader>
-				<DialogBody>
-					<div className="grid grid-cols-2 gap-3">
-						<DateField
-							id="financial-account-yield-date"
-							label="Data"
-							name="date"
-							onValueChange={setDate}
+			<GlassDialogContent>
+				<GlassDialogHeader
+					description="Atualize os dados do rendimento."
+					icon={<LuTrendingUp className="size-[18px]" />}
+					title="Editar rendimento"
+				/>
+				<DialogBody className="m-0 min-h-0 flex-1">
+					<div className={glassDialogBody}>
+						<div className="grid grid-cols-2 gap-3">
+							<DateField
+								id="financial-account-yield-date"
+								label="Data"
+								name="date"
+								onValueChange={setDate}
+								required
+								value={date}
+							/>
+							<TimeField
+								id="financial-account-yield-time"
+								label="Horário"
+								name="time"
+								onValueChange={setTime}
+								value={time}
+							/>
+						</div>
+						<MoneyField
+							currencyCode={entry?.currency ?? "BRL"}
+							id="financial-account-yield-amount"
+							label="Valor"
+							onValueChange={setAmount}
 							required
-							value={date}
+							value={amount}
 						/>
-						<TimeField
-							id="financial-account-yield-time"
-							label="Horário"
-							name="time"
-							onValueChange={setTime}
-							value={time}
-						/>
+						{entry?.kind === "MANUAL" ? (
+							<CheckboxField
+								checkboxProps={{
+									checked: isHidden,
+									id: "financial-account-yield-hidden",
+									onCheckedChange: checked => setIsHidden(checked === true),
+								}}
+							>
+								<span>Ocultar na lista do dia</span>
+							</CheckboxField>
+						) : null}
 					</div>
-					<MoneyField
-						currencyCode={entry?.currency ?? "BRL"}
-						id="financial-account-yield-amount"
-						label="Valor"
-						onValueChange={setAmount}
-						required
-						value={amount}
-					/>
-					{entry?.kind === "MANUAL" ? (
-						<CheckboxField
-							checkboxProps={{
-								checked: isHidden,
-								id: "financial-account-yield-hidden",
-								onCheckedChange: checked => setIsHidden(checked === true),
-							}}
-						>
-							<span>Ocultar na lista do dia</span>
-						</CheckboxField>
-					) : null}
 				</DialogBody>
-				<DialogFooter>
+				<GlassDialogFooter>
 					<ConfirmActionButton
 						aria-label="Excluir rendimento"
-						className="text-destructive hover:text-destructive cursor-pointer"
+						className={glassDangerButton}
 						confirmation="Excluir rendimento?"
 						disabled={pending}
 						onConfirm={() => submit(true)}
@@ -173,23 +176,25 @@ export function EditFinancialAccountYieldDialog({
 						<LuTrash2 /> Excluir
 					</ConfirmActionButton>
 					<ActionGroup>
-						<Button
-							className="cursor-pointer"
+						<button
+							className={glassSecondaryButton}
 							onClick={() => changeOpen(false)}
-							variant="outline"
+							type="button"
 						>
 							Descartar
-						</Button>
-						<Button
-							className="cursor-pointer disabled:cursor-not-allowed"
+						</button>
+						<button
+							className={glassPrimaryButton}
 							disabled={!amount || !date || pending}
 							onClick={() => submit(false)}
+							type="button"
 						>
+							<LuCheck aria-hidden="true" className="size-4" />
 							{pending ? "Salvando…" : "Salvar"}
-						</Button>
+						</button>
 					</ActionGroup>
-				</DialogFooter>
-			</DialogContent>
+				</GlassDialogFooter>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }
