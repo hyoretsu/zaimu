@@ -379,6 +379,22 @@
 	}
 }
 
+/* Diagonal hatch of the dashboard charts, in `--hatch`, fading out from the right edge to the left. */
+@utility hatch-fade {
+	background:
+		repeating-linear-gradient(
+			135deg,
+			transparent 0 7px,
+			color-mix(in oklch, var(--hatch, oklch(0.76 0.15 285)) 34%, transparent) 7px 9px
+		),
+		linear-gradient(
+			to left,
+			color-mix(in oklch, var(--hatch, oklch(0.76 0.15 285)) 10%, transparent),
+			transparent 75%
+		);
+	mask-image: linear-gradient(to left, rgb(0 0 0 / 0.85), transparent 85%);
+}
+
 @keyframes fade-in {
 	from {
 		opacity: 0;

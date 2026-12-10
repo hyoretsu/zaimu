@@ -2,13 +2,13 @@ import type { CSSProperties } from "react";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import type { ActionNoticeProps, ActionNoticeTone } from "./types";
 
-/** Zaimu color of each tone: the icon takes it solid and the glow fades it out from the right edge. */
-const toneColors: Record<ActionNoticeTone, { glow: string; icon: string }> = {
-	primary: { glow: "oklch(0.6 0.21 285 / .38)", icon: "oklch(0.76 0.15 285)" },
-	warning: { glow: "rgb(251 191 36 / .3)", icon: "#fbbf24" },
+/** Zaimu color of each tone: solid on the icon, hatched and fading on the right side of the card. */
+const toneColors: Record<ActionNoticeTone, string> = {
+	primary: "oklch(0.76 0.15 285)",
+	warning: "#fbbf24",
 };
 
-/** Dark glass card for something waiting on the user: colored icon, title, summary, actions and a tone glow. */
+/** Dark glass card for something waiting on the user: colored icon, title, summary, actions and a tone hatch. */
 export function ActionNotice({
 	action,
 	children,
@@ -17,28 +17,25 @@ export function ActionNotice({
 	title,
 	tone = "primary",
 }: ActionNoticeProps) {
-	const colors = toneColors[tone];
+	const color = toneColors[tone];
 	return (
 		<section
 			className="relative isolate overflow-hidden rounded-[20px] border border-white/9 px-4 py-3.5 text-[#f4f4f8] backdrop-blur-xl sm:px-5"
-			style={{
-				background: "rgba(22,22,30,.72)",
-				boxShadow: "inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -28px rgba(0,0,0,.9)",
-			}}
+			style={
+				{
+					"--hatch": color,
+					background: "rgba(22,22,30,.72)",
+					boxShadow: "inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -28px rgba(0,0,0,.9)",
+				} as CSSProperties
+			}
 		>
 			<span
 				aria-hidden="true"
-				className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[70%]"
-				style={{
-					background: `radial-gradient(120% 140% at 100% 50%,${colors.glow},transparent 70%)`,
-				}}
+				className="hatch-fade pointer-events-none absolute inset-y-0 right-0 -z-10 w-[70%]"
 			/>
 			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
 				<div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
-					<span
-						className="mt-px flex shrink-0 [&_svg]:size-[22px] [&_svg]:text-[var(--notice-icon)]"
-						style={{ "--notice-icon": colors.icon } as CSSProperties}
-					>
+					<span className="mt-px flex shrink-0 [&_svg]:size-[22px] [&_svg]:text-[var(--hatch)]">
 						{icon}
 					</span>
 					<div className="min-w-0">
