@@ -28,6 +28,7 @@ export function CustomSelect({
 	sortOptions = true,
 	value,
 	values,
+	variant = "default",
 }: {
 	autoSelectSingle?: boolean;
 	className?: string;
@@ -47,6 +48,8 @@ export function CustomSelect({
 	sortOptions?: boolean;
 	value?: string;
 	values?: string[];
+	/** `glass` matches the dark glass surfaces (filters, flow dialogs). */
+	variant?: "default" | "glass";
 }) {
 	const clearedOptions = useRef<string | undefined>(undefined);
 	const enabledOptions = options.filter(option => !option.disabled);
@@ -103,6 +106,7 @@ export function CustomSelect({
 			searchable={searchable || Boolean(values)}
 			value={value}
 			values={values}
+			variant={variant}
 		/>
 	);
 }

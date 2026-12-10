@@ -180,7 +180,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 					style={{ animation: "zFade .2s ease" }}
 				>
 					<div className="col-span-2 grid min-w-0 gap-2 sm:col-span-1">
-						<p className="text-sm leading-none font-medium">Data</p>
+						<p className="text-[13px] leading-none font-medium text-[#c4c4d2]">Data</p>
 						<DateRangePicker
 							className="w-full max-w-full min-w-0 overflow-hidden [&>span]:truncate"
 							onChange={value => set("dateRange", value)}
@@ -199,6 +199,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 						placeholder="Todas as origens"
 						sortOptions={false}
 						value={filters.source}
+						variant="glass"
 					/>
 					<CustomSelect
 						className="min-w-0"
@@ -214,6 +215,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 						placeholder="Todas as transações"
 						sortOptions={false}
 						value={filters.visibility}
+						variant="glass"
 					/>
 					<CustomSelect
 						className="min-w-0"
@@ -238,6 +240,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 						searchable
 						sortOptions={false}
 						value={filters.accountId}
+						variant="glass"
 					/>
 					<CustomSelect
 						className="min-w-0"
@@ -250,6 +253,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 						placeholder="Todas as tags"
 						searchable
 						value={filters.tag}
+						variant="glass"
 					/>
 				</div>
 			) : null}

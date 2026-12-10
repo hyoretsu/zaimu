@@ -1,6 +1,7 @@
 import { Search01Icon, Tick02Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useId, useRef, useState } from "react";
+import { LuCheck, LuChevronDown, LuSearch } from "react-icons/lu";
 import { inputControlClassName } from "@/components/ui/input-styles";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ export function CustomSelectPopover({
 	searchable,
 	value,
 	values,
+	variant = "default",
 }: {
 	className?: string;
 	disabled?: boolean;
@@ -45,7 +47,9 @@ export function CustomSelectPopover({
 	searchable: boolean;
 	value?: string;
 	values?: string[];
+	variant?: "default" | "glass";
 }) {
+	const glass = variant === "glass";
 	const [open, setOpen] = useState(false);
 	const [search, setSearch] = useDebouncedInput("", () => undefined);
 	const searchRef = useRef<HTMLInputElement>(null);
@@ -79,7 +83,13 @@ export function CustomSelectPopover({
 
 	return (
 		<div className={cn("grid gap-2", className)}>
-			<p className={cn("text-sm leading-none font-medium", hideLabel && "sr-only")}>
+			<p
+				className={cn(
+					"text-sm leading-none font-medium",
+					glass && "text-[13px] leading-none text-[#c4c4d2]",
+					hideLabel && "sr-only",
+				)}
+			>
 				{label} {required && <span className="text-destructive">*</span>}
 			</p>
 			<Popover onOpenChange={changeOpen} open={open}>
@@ -90,7 +100,16 @@ export function CustomSelectPopover({
 						aria-haspopup="listbox"
 						aria-label={label}
 						aria-required={required}
-						className={`${inputControlClassName} cursor-pointer justify-between gap-1.5 disabled:cursor-not-allowed`}
+						className={
+							glass
+								? cn(
+										"h-11 w-full min-w-0 cursor-pointer justify-between gap-2 rounded-[14px] border px-3.5 text-sm font-semibold text-[#f4f4f8] transition-[border-color,background] duration-250 disabled:cursor-not-allowed disabled:opacity-50",
+										open
+											? "border-[oklch(0.7_0.18_285/.5)] bg-[oklch(0.6_0.2_285/.12)] hover:bg-[oklch(0.6_0.2_285/.12)]"
+											: "border-white/10 bg-white/4 hover:border-white/24 hover:bg-white/6",
+									)
+								: `${inputControlClassName} cursor-pointer justify-between gap-1.5 disabled:cursor-not-allowed`
+						}
 						disabled={disabled}
 						onKeyDown={event => {
 							if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -105,22 +124,34 @@ export function CustomSelectPopover({
 						<span
 							className={cn(
 								"min-w-0 flex-1 truncate text-left",
-								!selectedLabel && "text-muted-foreground",
+								!selectedLabel && (glass ? "text-[#8b8b9e]" : "text-muted-foreground"),
 							)}
 						>
 							{selectedLabel || placeholder}
 						</span>
-						<HugeiconsIcon
-							className="text-muted-foreground size-4"
-							icon={UnfoldMoreIcon}
-							strokeWidth={2}
-						/>
+						{glass ? (
+							<LuChevronDown
+								aria-hidden="true"
+								className="size-3.5 shrink-0 text-[#8b8b9e]"
+								style={{
+									transform: open ? "rotate(180deg)" : "none",
+									transition: "transform .35s cubic-bezier(.34,1.56,.64,1)",
+								}}
+							/>
+						) : (
+							<HugeiconsIcon
+								className="text-muted-foreground size-4"
+								icon={UnfoldMoreIcon}
+								strokeWidth={2}
+							/>
+						)}
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent
 					align="start"
 					className={cn(
 						"w-(--radix-popover-trigger-width) min-w-36 gap-0 overflow-hidden p-0",
+						glass && "zc-panel min-w-44 rounded-2xl border border-white/10 p-1.5 ring-0",
 						searchable ? "[--popup-max-height:16.75rem]" : "[--popup-max-height:16rem]",
 					)}
 					onOpenAutoFocus={event => {
@@ -146,21 +177,46 @@ export function CustomSelectPopover({
 							}
 						});
 					}}
+					sideOffset={glass ? 8 : undefined}
+					style={
+						glass
+							? {
+									background: "rgba(20,20,28,.96)",
+									boxShadow:
+										"inset 0 1px 0 rgba(255,255,255,.08), 0 30px 60px -20px rgba(0,0,0,.85)",
+								}
+							: undefined
+					}
 				>
 					{searchable && (
-						<div className="border-border/60 bg-popover shrink-0 border-b p-2">
+						<div
+							className={
+								glass ? "mb-1 shrink-0" : "border-border/60 bg-popover shrink-0 border-b p-2"
+							}
+						>
 							<div className="relative">
-								<HugeiconsIcon
-									aria-hidden="true"
-									className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-									icon={Search01Icon}
-									strokeWidth={2}
-								/>
+								{glass ? (
+									<LuSearch
+										aria-hidden="true"
+										className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[#8b8b9e]"
+									/>
+								) : (
+									<HugeiconsIcon
+										aria-hidden="true"
+										className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+										icon={Search01Icon}
+										strokeWidth={2}
+									/>
+								)}
 								<Input
 									aria-controls={listId}
 									aria-label={`Buscar ${label.toLocaleLowerCase("pt-BR")}`}
 									autoComplete="off"
-									className="h-9 pl-9"
+									className={
+										glass
+											? "h-9 rounded-[10px] border-white/8 bg-white/4 pr-2.5 pl-8 text-[13px] text-[#f4f4f8] placeholder:text-[#6b6b7e] focus-visible:border-[oklch(0.7_0.18_285/.6)] focus-visible:ring-0"
+											: "h-9 pl-9"
+									}
 									name={`search-${label.toLocaleLowerCase("pt-BR")}`}
 									onChange={event => setSearch(event.currentTarget.value)}
 									onKeyDown={event => {
@@ -192,7 +248,7 @@ export function CustomSelectPopover({
 						<div
 							aria-label={label}
 							aria-multiselectable={values ? true : undefined}
-							className="grid gap-1 p-1"
+							className={glass ? "grid gap-0.5" : "grid gap-1 p-1"}
 							id={listId}
 							onKeyDown={event => {
 								const buttons = Array.from(
@@ -262,7 +318,22 @@ export function CustomSelectPopover({
 										aria-selected={
 											values ? values.includes(option.value) : option.value === value
 										}
-										className="hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:bg-accent focus-visible:text-accent-foreground relative flex w-full cursor-pointer items-center rounded-xl border border-transparent py-2 pr-8 pl-3 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
+										className={
+											glass
+												? cn(
+														"relative flex w-full cursor-pointer items-center rounded-[11px] py-2 pr-8 pl-2.5 text-left text-[13px] font-semibold transition-colors outline-none hover:bg-white/6 focus-visible:bg-white/8 disabled:cursor-not-allowed disabled:opacity-50",
+														(
+															values
+																? values.includes(option.value)
+																: option.value === value
+														)
+															? "bg-[oklch(0.55_0.21_285/.16)] text-[#f4f4f8] hover:bg-[oklch(0.55_0.21_285/.22)]"
+															: option.special
+																? "text-[#c4c4d2]"
+																: "text-[#e4e4ee]",
+													)
+												: "hover:border-border hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:bg-accent focus-visible:text-accent-foreground relative flex w-full cursor-pointer items-center rounded-xl border border-transparent py-2 pr-8 pl-3 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-50"
+										}
 										disabled={option.disabled}
 										key={option.value}
 										onClick={() => {
@@ -284,20 +355,29 @@ export function CustomSelectPopover({
 										type="button"
 									>
 										{option.label}
-										{(values
-											? values.includes(option.value)
-											: option.value === value) && (
-											<HugeiconsIcon
-												className="absolute right-2 size-4"
-												icon={Tick02Icon}
-												strokeWidth={2}
-											/>
-										)}
+										{(values ? values.includes(option.value) : option.value === value) &&
+											(glass ? (
+												<LuCheck
+													aria-hidden="true"
+													className="absolute right-2.5 size-4 text-[oklch(0.76_0.17_285)]"
+												/>
+											) : (
+												<HugeiconsIcon
+													className="absolute right-2 size-4"
+													icon={Tick02Icon}
+													strokeWidth={2}
+												/>
+											))}
 									</button>
 								))
 							)}
 							{!isLoading && !error && filteredOptions.length === 0 && (
-								<p className="text-muted-foreground px-3 py-6 text-center text-sm">
+								<p
+									className={cn(
+										"px-3 py-6 text-center text-sm",
+										glass ? "text-[#75758a]" : "text-muted-foreground",
+									)}
+								>
 									Nenhum resultado encontrado.
 								</p>
 							)}
