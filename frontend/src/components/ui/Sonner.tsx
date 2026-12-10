@@ -17,8 +17,8 @@ const subscribe = (callback: () => void) => {
 };
 const desktopSnapshot = () => window.matchMedia(desktopQuery).matches;
 
-const glass = "rgba(22,22,30,.8)";
-const glassBorder = "rgba(255,255,255,.1)";
+const glass = "rgba(22,22,30,.5)";
+const glassBorder = "rgba(255,255,255,.12)";
 const glassText = "#f4f4f8";
 
 const Toaster = ({ ...props }: ToasterProps) => {
@@ -40,7 +40,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
 			mobileOffset={{ left: "1rem", right: "1rem", top: "calc(1rem + env(safe-area-inset-top))" }}
 			style={
 				{
-					// Every toast is the same dark glass; its type only colors the icon and the hatch (the `--hatch` classes below).
+					// Every toast is the same dark glass; its type only colors the icon and the aurora (the `--tone` classes below).
 					"--border-radius": "16px",
 					"--error-bg": glass,
 					"--error-border": glassBorder,
@@ -68,12 +68,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
 					closeButton:
 						"border-white/12! bg-[rgba(32,32,42,.96)]! text-[#c4c4d2]! backdrop-blur-xl hover:bg-[rgba(48,48,62,1)]! hover:text-[#f4f4f8]!",
 					description: "text-[12px]! text-[#a1a1b5]!",
-					error: "[--hatch:#f87171]",
-					info: "[--hatch:#38bdf8]",
-					success: "[--hatch:#34d399]",
+					error: "[--tone:#f87171]",
+					info: "[--tone:#38bdf8]",
+					success: "[--tone:#34d399]",
 					title: "text-[13px]! font-semibold! tracking-[-0.005em]",
-					toast: "cn-toast pointer-events-auto isolate gap-3! font-sans! px-4! py-3.5! shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_24px_48px_-20px_rgba(0,0,0,.85)]! backdrop-blur-xl backdrop-saturate-150 select-none before:pointer-events-none before:absolute before:inset-y-0 before:right-0 before:-z-10 before:w-[70%] before:rounded-r-[inherit] before:hatch-fade [&_[data-icon]]:text-[var(--hatch,oklch(0.76_0.15_285))] [&_[data-icon]_svg]:size-[18px]!",
-					warning: "[--hatch:#fbbf24]",
+					toast: "cn-toast pointer-events-auto isolate gap-3! font-sans! px-4! py-3.5! shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_24px_48px_-20px_rgba(0,0,0,.85)]! backdrop-blur-2xl backdrop-saturate-150 select-none before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:aurora before:[clip-path:inset(0_round_16px)] [&_[data-icon]]:text-[var(--tone,oklch(0.76_0.15_285))] [&_[data-icon]_svg]:size-[18px]!",
+					warning: "[--tone:#fbbf24]",
 				},
 				closeButtonAriaLabel: "Fechar notificação",
 			}}

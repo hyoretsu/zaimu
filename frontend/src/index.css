@@ -379,20 +379,19 @@
 	}
 }
 
-/* Diagonal hatch of the dashboard charts, in `--hatch`, fading out from the right edge to the left. */
-@utility hatch-fade {
+/*
+ * Aurora behind a glass card: a blurred blob in `--tone` at the right edge and a Zaimu violet one
+ * below it, so the color reads as smoke. The element should cover its card, which clips it.
+ */
+@utility aurora {
 	background:
-		repeating-linear-gradient(
-			135deg,
-			transparent 0 7px,
-			color-mix(in oklch, var(--hatch, oklch(0.76 0.15 285)) 34%, transparent) 7px 9px
+		radial-gradient(
+			38% 90% at 94% 18%,
+			color-mix(in oklch, var(--tone, oklch(0.76 0.15 285)) 60%, transparent),
+			transparent 72%
 		),
-		linear-gradient(
-			to left,
-			color-mix(in oklch, var(--hatch, oklch(0.76 0.15 285)) 10%, transparent),
-			transparent 75%
-		);
-	mask-image: linear-gradient(to left, rgb(0 0 0 / 0.85), transparent 85%);
+		radial-gradient(34% 85% at 70% 115%, oklch(0.55 0.21 285 / 0.5), transparent 72%);
+	filter: blur(24px);
 }
 
 @keyframes fade-in {
