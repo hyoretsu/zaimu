@@ -26,10 +26,13 @@ test("persisted save remains confirmed and existing cards survive failed derived
 	);
 	await page.getByRole("button", { exact: true, name: "Nova compra" }).first().click();
 	const dialog = page.getByRole("dialog");
-	await dialog.getByRole("combobox", { exact: true, name: "Cartão" }).click();
-	await page.getByRole("option").first().click();
+	await dialog
+		.getByRole("button", { name: /^Cartão 01/ })
+		.first()
+		.click();
+	await dialog.getByLabel("Valor total", { exact: true }).fill("12,34");
+	await dialog.getByRole("button", { exact: true, name: "Mais detalhes" }).click();
 	await dialog.getByLabel("Descrição", { exact: true }).fill("Performance refresh failure");
-	await dialog.getByLabel(/Valor da compra/).fill("12,34");
 	const mutation = page.waitForResponse(
 		response =>
 			response.request().method() === "POST" &&
@@ -40,9 +43,7 @@ test("persisted save remains confirmed and existing cards survive failed derived
 	const rows = (await saved.json()) as { id: string; purchaseId: string }[];
 	try {
 		expect(saved.ok()).toBeTruthy();
-		await expect(
-			page.getByText("Compra registrada e faturas recalculadas.", { exact: true }).last(),
-		).toBeVisible();
+		await expect(dialog.getByRole("heading", { exact: true, name: "Compra salva" }).last()).toBeVisible();
 		await expect(
 			page.getByText("Atualização falhou. Dados anteriores continuam disponíveis.", { exact: true }),
 		).toBeVisible({ timeout: 30000 });

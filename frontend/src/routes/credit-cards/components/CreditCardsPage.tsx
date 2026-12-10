@@ -93,24 +93,6 @@ export function CreditCardsPage() {
 	});
 	const hiddenCards =
 		accounts.data?.filter(account => account.type === "CREDIT_CARD" && account.isHidden) ?? [];
-	const purchase = useMutation({
-		meta: { cacheOperations: ["statement", "recurring"] },
-		mutationFn: ({
-			cardId,
-			data,
-		}: {
-			cardId: string;
-			data: Parameters<typeof dataService.creditCards.addPurchase>[1];
-		}) => dataService.creditCards.addPurchase(cardId, data),
-		onError: error =>
-			showToast(
-				error instanceof Error ? error.message : "Não foi possível registrar a compra.",
-				"negative",
-			),
-		onSuccess: async () => {
-			showToast("Compra registrada e faturas recalculadas.", "positive");
-		},
-	});
 	const updateCard = useMutation({
 		meta: { cacheOperations: ["creditCard"] },
 		mutationFn: ({ data, id }: { id: string; data: Parameters<typeof dataService.accounts.update>[1] }) =>
@@ -335,21 +317,13 @@ export function CreditCardsPage() {
 			<HiddenAccountsList accounts={hiddenCards} title="Cartões escondidos" />
 
 			<CreatePurchaseDialog
-				cards={cards.data ?? []}
 				initialCardId={selectedCard?.id}
 				key={selectedCard?.id ?? "purchase"}
 				onOpenChange={open => {
 					setIsCreatePurchaseOpen(open);
 					if (!open) setSelectedCardId(null);
 				}}
-				onSubmit={async (cardId, data) => {
-					await purchase.mutateAsync({
-						cardId,
-						data,
-					});
-				}}
 				open={isCreatePurchaseOpen || Boolean(selectedCard)}
-				pending={purchase.isPending}
 			/>
 			<CreditCardStatementsDialog
 				card={statementsCard}

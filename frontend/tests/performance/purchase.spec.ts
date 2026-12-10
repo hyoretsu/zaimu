@@ -53,10 +53,13 @@ test("release purchase save measures persisted confirmation and refreshed conten
 				await createButton.click();
 				const dialog = page.getByRole("dialog");
 				console.info(`purchase sample ${index}: selecting card`);
-				await dialog.getByRole("combobox", { exact: true, name: "Cartão" }).click();
-				await page.getByRole("option").first().click();
+				await dialog
+					.getByRole("button", { name: /^Cartão 01/ })
+					.first()
+					.click();
+				await dialog.getByLabel("Valor total", { exact: true }).fill("12,34");
+				await dialog.getByRole("button", { exact: true, name: "Mais detalhes" }).click();
 				await dialog.getByLabel("Descrição", { exact: true }).fill(`Browser performance ${index}`);
-				await dialog.getByLabel(/Valor da compra/).fill("12,34");
 				let requests = 0;
 				const count = () => {
 					requests++;
@@ -97,23 +100,26 @@ test("release purchase save measures persisted confirmation and refreshed conten
 					document.addEventListener(
 						"click",
 						event => {
-							if ((event.target as HTMLElement).closest("button")?.textContent?.trim() === "Salvar compra")
+							if (
+								(event.target as HTMLElement).closest("button")?.textContent?.trim() ===
+								"Salvar compra"
+							)
 								state.startedAt = performance.now();
 						},
 						{ capture: true, once: true },
 					);
 					const observer = new MutationObserver(() => {
-						if (
-							state.startedAt &&
-							document.body.textContent?.includes("Compra registrada e faturas recalculadas.")
-						) {
+						if (state.startedAt && document.body.textContent?.includes("Compra salva")) {
 							state.confirmedAt ||= performance.now();
 							observer.disconnect();
 						}
 					});
 					observer.observe(document.body, { characterData: true, childList: true, subtree: true });
 					const refreshObserver = new MutationObserver(() => {
-						if (state.startedAt && document.querySelector("main")?.textContent?.includes(expectedAvailable)) {
+						if (
+							state.startedAt &&
+							document.querySelector("main")?.textContent?.includes(expectedAvailable)
+						) {
 							requestAnimationFrame(() =>
 								requestAnimationFrame(() => {
 									state.refreshedAt ||= performance.now();
@@ -122,7 +128,11 @@ test("release purchase save measures persisted confirmation and refreshed conten
 							refreshObserver.disconnect();
 						}
 					});
-					refreshObserver.observe(document.body, { characterData: true, childList: true, subtree: true });
+					refreshObserver.observe(document.body, {
+						characterData: true,
+						childList: true,
+						subtree: true,
+					});
 				}, expectedAvailable);
 				const startedAt = performance.now();
 				await dialog.getByRole("button", { exact: true, name: "Salvar compra" }).click();
@@ -135,11 +145,13 @@ test("release purchase save measures persisted confirmation and refreshed conten
 					const mutationMs = performance.now() - startedAt;
 					expect(saved.status()).toBe(200);
 					await expect(
-						page.getByText("Compra registrada e faturas recalculadas.", { exact: true }).last(),
+						dialog.getByRole("heading", { exact: true, name: "Compra salva" }).last(),
 					).toBeVisible();
 					const confirmationMs = await page.evaluate(() => {
 						const state = (
-							window as unknown as { performancePurchase: { startedAt: number; confirmedAt: number } }
+							window as unknown as {
+								performancePurchase: { startedAt: number; confirmedAt: number };
+							}
 						).performancePurchase;
 						return state.confirmedAt - state.startedAt;
 					});
@@ -168,7 +180,9 @@ test("release purchase save measures persisted confirmation and refreshed conten
 					expect(available).toBe(expectedAvailable);
 					const refreshMs = await page.evaluate(() => {
 						const state = (
-							window as unknown as { performancePurchase: { startedAt: number; refreshedAt: number } }
+							window as unknown as {
+								performancePurchase: { startedAt: number; refreshedAt: number };
+							}
 						).performancePurchase;
 						return state.refreshedAt - state.startedAt;
 					});
@@ -176,8 +190,11 @@ test("release purchase save measures persisted confirmation and refreshed conten
 					page.off("request", count);
 					const afterLongTasks = await page.evaluate(
 						() =>
-							(window as unknown as { performanceLongTasks: { count: number; durationMs: number } })
-								.performanceLongTasks,
+							(
+								window as unknown as {
+									performanceLongTasks: { count: number; durationMs: number };
+								}
+							).performanceLongTasks,
 					);
 					samples.push({
 						confirmationMs,
