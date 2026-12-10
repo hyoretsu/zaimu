@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { ImportTransactionsDialog } from "@/components/transaction-imports/ImportTransactionsDialog";
+import { TooltipProvider } from "@/components/ui/Tooltip";
 import { dataService } from "@/lib/dataService";
 import { useAuthStore } from "@/stores/auth";
 
@@ -19,7 +20,7 @@ dataService.accounts.getAll = async () =>
 		name: institution.name,
 		type: "CHECKING",
 	})) as Awaited<ReturnType<typeof dataService.accounts.getAll>>;
-dataService.transactionImports.create = async payload => {
+dataService.transactionImports.createBatch = async payload => {
 	Object.assign(window, {
 		submittedImport: { financialAccountId: payload.financialAccountId, provider: payload.provider },
 	});
@@ -30,7 +31,9 @@ export function SingleSelectImportFixture() {
 	const [open, setOpen] = useState(true);
 	return (
 		<QueryClientProvider client={client}>
-			<ImportTransactionsDialog onImported={() => undefined} onOpenChange={setOpen} open={open} />
+			<TooltipProvider>
+				<ImportTransactionsDialog onImported={() => undefined} onOpenChange={setOpen} open={open} />
+			</TooltipProvider>
 		</QueryClientProvider>
 	);
 }
