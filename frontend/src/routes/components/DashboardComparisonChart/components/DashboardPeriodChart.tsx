@@ -393,8 +393,11 @@ export function DashboardPeriodChart({
 											style={{
 												animation: `zGrow .8s ${i * 0.04}s cubic-bezier(.22,1,.36,1) both`,
 												background: "rgba(255,255,255,.07)",
-												border: `1px solid ${on ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)"}`,
+												border: `1px solid ${on ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.1)"}`,
 												borderRadius: mobile ? 8 : 14,
+												boxShadow: on
+													? "0 12px 28px -14px rgba(255,255,255,.35)"
+													: "none",
 												display: "flex",
 												height: `${(Math.max(0, value) / flowMax) * 100}%`,
 												justifyContent: "center",
@@ -409,11 +412,12 @@ export function DashboardPeriodChart({
 											<div
 												style={{
 													display: "flex",
+													// Dimming by brightness keeps each hue readable; opacity would muddy it into the dark card.
+													filter: on ? "none" : "brightness(.78) saturate(1.15)",
 													flexDirection: "column-reverse",
 													inset: 0,
-													opacity: on ? 1 : 0.5,
 													position: "absolute",
-													transition: "opacity .35s",
+													transition: "filter .35s",
 												}}
 											>
 												{flowSeries[flow].map(({ key }) => {
