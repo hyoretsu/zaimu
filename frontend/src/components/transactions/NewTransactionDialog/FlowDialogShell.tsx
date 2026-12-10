@@ -16,6 +16,7 @@ export const flowHeaderButton =
 export function FlowDialogShell({
 	actions,
 	children,
+	closeDisabled = false,
 	description,
 	onOpenChange,
 	open,
@@ -24,6 +25,8 @@ export function FlowDialogShell({
 	/** Buttons shown before the close button. */
 	actions?: ReactNode;
 	children: ReactNode;
+	/** Hides the close button while the dialog must stay open (e.g. saving). */
+	closeDisabled?: boolean;
 	description: ReactNode;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
@@ -50,15 +53,17 @@ export function FlowDialogShell({
 							</DialogDescription>
 						</div>
 						{actions}
-						<DialogClose asChild>
-							<button
-								aria-label="Fechar"
-								className={`${flowHeaderButton} w-[38px]`}
-								type="button"
-							>
-								<LuX aria-hidden="true" className="size-4" />
-							</button>
-						</DialogClose>
+						{closeDisabled ? null : (
+							<DialogClose asChild>
+								<button
+									aria-label="Fechar"
+									className={`${flowHeaderButton} w-[38px]`}
+									type="button"
+								>
+									<LuX aria-hidden="true" className="size-4" />
+								</button>
+							</DialogClose>
+						)}
 					</div>
 				</DialogHeader>
 				{children}

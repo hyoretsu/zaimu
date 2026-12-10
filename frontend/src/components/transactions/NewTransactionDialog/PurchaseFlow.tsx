@@ -271,6 +271,7 @@ export function PurchaseFlow({
 			</div>
 			{card && !isStatementCharge ? (
 				<PurchaseStatementField
+					appearance="flow"
 					onValueChange={setStatementDate}
 					options={statementOptions}
 					value={statementDate}
@@ -319,6 +320,7 @@ export function PurchaseFlow({
 			) : null}
 			{!isStatementCharge ? (
 				<RecurrenceLinkField
+					appearance="flow"
 					date={date}
 					disabled={purchase.isPending}
 					onChange={setRecurrenceChange}
@@ -343,7 +345,7 @@ export function PurchaseFlow({
 				value={description}
 			/>
 			<div className="grid min-w-0 gap-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-				<StorePicker onValueChange={setStoreName} value={storeName} />
+				<StorePicker appearance="flow" onValueChange={setStoreName} value={storeName} />
 				<TimeField
 					id="purchase-time"
 					label="Horário"
@@ -353,7 +355,7 @@ export function PurchaseFlow({
 					value={time}
 				/>
 			</div>
-			<TagPicker onValueChange={setTags} value={tags} />
+			<TagPicker appearance="flow" onValueChange={setTags} value={tags} />
 		</>
 	);
 

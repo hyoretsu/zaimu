@@ -698,6 +698,7 @@ export function TransactionFlow({
 			/>
 			{kind !== "YIELD" ? (
 				<RecurrenceLinkField
+					appearance="flow"
 					date={draft.date}
 					disabled={create.isPending}
 					onChange={setRecurrenceChange}
@@ -728,6 +729,7 @@ export function TransactionFlow({
 			>
 				{kind === "EXPENSE" ? (
 					<StorePicker
+						appearance="flow"
 						onValueChange={storeName => setDraft(current => ({ ...current, storeName }))}
 						value={draft.storeName}
 					/>
@@ -743,6 +745,7 @@ export function TransactionFlow({
 			</div>
 			{kind !== "TRANSFER" && kind !== "YIELD" ? (
 				<TagPicker
+					appearance="flow"
 					onValueChange={tags => setDraft(current => ({ ...current, tags }))}
 					value={draft.tags}
 				/>
