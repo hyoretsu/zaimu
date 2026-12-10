@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
 import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { inputControlClassName } from "@/components/ui/input-styles";
 import { Label } from "@/components/ui/Label";
 import { RequiredMark } from "@/components/ui/RequiredMark";
+import { usePdfFiles } from "./use-pdf-files";
 
 export function StatementFilePicker({
 	files,
@@ -21,40 +21,11 @@ export function StatementFilePicker({
 	onFilesChange: (files: File[]) => void;
 	disabled?: boolean;
 }) {
-	const [error, setError] = useState("");
-	// The system picker gives no signal between confirming a selection and `change` firing (large or remote files take a while), so waiting starts when it opens.
-	const [picking, setPicking] = useState(false);
-	const pickingTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const inputRef = useRef<HTMLInputElement>(null);
-	const stopPicking = () => {
-		clearTimeout(pickingTimeout.current);
-		setPicking(false);
-	};
-	useEffect(() => {
-		const input = inputRef.current;
-		const cancel = () => {
-			clearTimeout(pickingTimeout.current);
-			setPicking(false);
-		};
-		input?.addEventListener("cancel", cancel);
-		return () => {
-			input?.removeEventListener("cancel", cancel);
-			clearTimeout(pickingTimeout.current);
-		};
-	}, []);
-	const addFiles = (selected: File[]) => {
-		if (disabled) return;
-		if (
-			selected.some(
-				file => file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf"),
-			)
-		) {
-			setError("Selecione apenas arquivos PDF.");
-			return;
-		}
-		setError("");
-		onFilesChange([...files, ...selected]);
-	};
+	const { addFiles, error, inputProps, picking, removeFile } = usePdfFiles({
+		disabled,
+		files,
+		onFilesChange,
+	});
 	return (
 		<div
 			className="focus-within:ring-ring grid content-start gap-2 focus-within:ring-2"
@@ -70,27 +41,12 @@ export function StatementFilePicker({
 				</span>
 			</Label>
 			<input
-				accept="application/pdf,.pdf"
+				{...inputProps}
 				aria-describedby={`${inputId}-description`}
 				aria-labelledby={`${inputId}-label`}
 				className="sr-only"
-				disabled={disabled}
 				id={inputId}
-				multiple
 				name="statement"
-				onChange={event => {
-					stopPicking();
-					addFiles(Array.from(event.currentTarget.files ?? []));
-					event.currentTarget.value = "";
-				}}
-				onClick={() => {
-					setPicking(true);
-					// Engines without the `cancel` event never report a dismissed picker.
-					clearTimeout(pickingTimeout.current);
-					pickingTimeout.current = setTimeout(() => setPicking(false), 60_000);
-				}}
-				ref={inputRef}
-				type="file"
 			/>
 			<Label
 				aria-busy={picking}
@@ -112,9 +68,7 @@ export function StatementFilePicker({
 							<Button
 								aria-label={`Remover ${file.name}`}
 								disabled={disabled}
-								onClick={() =>
-									onFilesChange(files.filter((_, position) => position !== index))
-								}
+								onClick={() => removeFile(index)}
 								type="button"
 								variant="ghost"
 							>
