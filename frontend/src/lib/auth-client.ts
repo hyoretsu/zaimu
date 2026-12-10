@@ -8,7 +8,8 @@ export const publicWebUrl = (import.meta.env.VITE_PUBLIC_WEB_URL || window.locat
 );
 
 export const authClient = createAuthClient({
-	baseURL: apiUrl,
+	// Better Auth drops its default /api/auth path when the base URL has a path of its own (the dev proxy's /api).
+	baseURL: `${apiUrl}/api/auth`,
 	fetchOptions: { credentials: "include" },
 	plugins: [emailOTPClient()],
 });
