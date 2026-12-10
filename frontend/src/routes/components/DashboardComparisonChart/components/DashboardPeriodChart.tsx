@@ -393,7 +393,6 @@ export function DashboardPeriodChart({
 											style={{
 												animation: `zGrow .8s ${i * 0.04}s cubic-bezier(.22,1,.36,1) both`,
 												background: "rgba(255,255,255,.07)",
-												border: `1px solid ${on ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.1)"}`,
 												borderRadius: mobile ? 8 : 14,
 												boxShadow: on
 													? "0 12px 28px -14px rgba(255,255,255,.35)"
@@ -405,7 +404,7 @@ export function DashboardPeriodChart({
 												position: "relative",
 												transformOrigin: "bottom",
 												transition:
-													"height .6s cubic-bezier(.22,1,.36,1), border-color .35s",
+													"height .6s cubic-bezier(.22,1,.36,1), box-shadow .35s",
 												width: "100%",
 											}}
 										>
@@ -427,7 +426,6 @@ export function DashboardPeriodChart({
 															key={key}
 															style={{
 																background: `linear-gradient(180deg,color-mix(in oklch,${chartColors[key]} 80%,white),color-mix(in oklch,${chartColors[key]} 90%,black))`,
-																borderTop: "1px solid rgba(11,11,16,.45)",
 																flex: `${part} 0 0`,
 																minHeight: 0,
 															}}
@@ -441,9 +439,6 @@ export function DashboardPeriodChart({
 													background:
 														"linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%)",
 													borderRadius: "inherit",
-													boxShadow: on
-														? "inset 0 1px 0 rgba(255,255,255,.35)"
-														: "inset 0 1px 0 rgba(255,255,255,.05)",
 													inset: 0,
 													pointerEvents: "none",
 													position: "absolute",

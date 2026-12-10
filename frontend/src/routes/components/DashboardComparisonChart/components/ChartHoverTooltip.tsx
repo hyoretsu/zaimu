@@ -1,4 +1,4 @@
-import { chartColors, inOf, outOf } from "./chart-math";
+import { balanceSeries, chartColors, flowSeries, inOf, outOf } from "./chart-math";
 import type { ChartPoint, DashboardChartKind } from "./types";
 
 interface ChartHoverTooltipProps {
@@ -20,46 +20,30 @@ const moneyStyle = {
 
 export function ChartHoverTooltip({ format, kind, left, mobile, point, suffix }: ChartHoverTooltipProps) {
 	const right = left > 60;
-	const dot = (color: string, opacity?: number) => ({
+	const dot = (color: string) => ({
 		background: color,
 		borderRadius: 3,
 		flexShrink: 0,
 		height: 8,
-		opacity,
 		width: 8,
 	});
+	const series = (items: { key: keyof typeof chartColors; label: string }[]) =>
+		items
+			.filter(({ key }) => point[key] !== 0)
+			.map(({ key, label }) => ({
+				dot: dot(chartColors[key]),
+				label,
+				total: false,
+				value: point[key],
+			}));
 	const rows =
 		kind === "balances"
-			? [
-					{ color: chartColors.conta, label: "Em conta", value: point.conta },
-					{ color: chartColors.fixa, label: "Renda fixa", value: point.fixa },
-					{ color: chartColors.variavel, label: "Renda variável", value: point.variavel },
-				].map(row => ({ ...row, dot: dot(row.color), label: row.label }))
+			? series(balanceSeries)
 			: [
-					{ dot: dot(chartColors.renda), label: "Entradas", value: inOf(point) },
-					{ dot: dot(chartColors.renda, 0.6), label: "  Renda", value: point.renda },
-					{
-						dot: dot(chartColors.outrasEntradas, 0.6),
-						label: "  Outras entradas",
-						value: point.outrasEntradas,
-					},
-					{ dot: dot(chartColors.faturas), label: "Saídas", value: outOf(point) },
-					{ dot: dot(chartColors.faturas, 0.6), label: "  Faturas", value: point.faturas },
-					{
-						dot: dot(chartColors.recorrentes, 0.6),
-						label: "  Gastos recorrentes",
-						value: point.recorrentes,
-					},
-					{
-						dot: dot(chartColors.assinaturas, 0.6),
-						label: "  Assinaturas",
-						value: point.assinaturas,
-					},
-					{
-						dot: dot(chartColors.outrasSaidas, 0.6),
-						label: "  Outras saídas",
-						value: point.outrasSaidas,
-					},
+					{ dot: undefined, label: "Entradas", total: true, value: inOf(point) },
+					...series(flowSeries.in),
+					{ dot: undefined, label: "Saídas", total: true, value: outOf(point) },
+					...series(flowSeries.out),
 				];
 	const main = kind === "balances" ? format(point.patrimonio) : format(inOf(point) - outOf(point), true);
 	return (
@@ -108,13 +92,28 @@ export function ChartHoverTooltip({ format, kind, left, mobile, point, suffix }:
 					{suffix}
 				</span>
 			</div>
-			{rows.map(row => (
+			{rows.map((row, i) => (
 				<div
 					key={row.label}
-					style={{ alignItems: "center", display: "flex", fontSize: 12, gap: 8, padding: "2px 0" }}
+					style={{
+						alignItems: "center",
+						display: "flex",
+						fontSize: 12,
+						gap: 8,
+						marginTop: row.total && i > 0 ? 6 : 0,
+						padding: "2px 0",
+					}}
 				>
-					<span style={row.dot} />
-					<span style={{ color: "#a3a3b4", flex: 1 }}>{row.label.trim()}</span>
+					{row.dot && <span style={row.dot} />}
+					<span
+						style={{
+							color: row.total ? "#f4f4f8" : "#a3a3b4",
+							flex: 1,
+							fontWeight: row.total ? 700 : 400,
+						}}
+					>
+						{row.label}
+					</span>
 					<strong
 						style={{
 							...moneyStyle,
