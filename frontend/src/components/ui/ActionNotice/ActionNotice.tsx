@@ -1,23 +1,14 @@
+import type { CSSProperties } from "react";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { cn } from "@/lib/utils";
 import type { ActionNoticeProps, ActionNoticeTone } from "./types";
 
-const toneClasses: Record<ActionNoticeTone, { action: string; bar: string; card: string; icon: string }> = {
-	primary: {
-		action: "[&_[data-slot=button]]:border-primary/35 [&_[data-slot=button]]:bg-primary/12 [&_[data-slot=button]]:text-primary dark:[&_[data-slot=button]]:text-[oklch(0.82_0.1_285)] [&_[data-slot=button]]:hover:bg-primary/20",
-		bar: "bg-primary",
-		card: "border-primary/30 bg-[linear-gradient(100deg,color-mix(in_oklch,var(--primary)_14%,transparent),color-mix(in_oklch,var(--primary)_4%,transparent)_60%,transparent)]",
-		icon: "bg-primary/14 ring-primary/30 text-primary dark:text-[oklch(0.78_0.13_285)]",
-	},
-	warning: {
-		action: "[&_[data-slot=button]]:border-amber-500/40 [&_[data-slot=button]]:bg-amber-500/12 [&_[data-slot=button]]:text-amber-800 dark:[&_[data-slot=button]]:text-amber-200 [&_[data-slot=button]]:hover:bg-amber-500/22",
-		bar: "bg-amber-400",
-		card: "border-amber-500/30 bg-[linear-gradient(100deg,rgb(245_158_11/.15),rgb(245_158_11/.05)_60%,rgb(245_158_11/.02))]",
-		icon: "bg-amber-500/14 ring-amber-500/35 text-amber-600 dark:text-amber-400",
-	},
+/** Zaimu color of each tone: the icon takes it solid and the glow fades it out from the right edge. */
+const toneColors: Record<ActionNoticeTone, { glow: string; icon: string }> = {
+	primary: { glow: "oklch(0.6 0.21 285 / .38)", icon: "oklch(0.76 0.15 285)" },
+	warning: { glow: "rgb(251 191 36 / .3)", icon: "#fbbf24" },
 };
 
-/** Highlighted card for something waiting on the user: tinted icon tile, title, summary and actions. */
+/** Dark glass card for something waiting on the user: colored icon, title, summary, actions and a tone glow. */
 export function ActionNotice({
 	action,
 	children,
@@ -26,37 +17,37 @@ export function ActionNotice({
 	title,
 	tone = "primary",
 }: ActionNoticeProps) {
-	const classes = toneClasses[tone];
+	const colors = toneColors[tone];
 	return (
 		<section
-			className={cn(
-				"relative overflow-hidden rounded-[20px] border py-3.5 pr-3.5 pl-[18px] sm:pr-4",
-				classes.card,
-			)}
+			className="relative isolate overflow-hidden rounded-[20px] border border-white/9 px-4 py-3.5 text-[#f4f4f8] backdrop-blur-xl sm:px-5"
+			style={{
+				background: "rgba(22,22,30,.72)",
+				boxShadow: "inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -28px rgba(0,0,0,.9)",
+			}}
 		>
-			<span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1", classes.bar)} />
-			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-				<div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+			<span
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-[70%]"
+				style={{
+					background: `radial-gradient(120% 140% at 100% 50%,${colors.glow},transparent 70%)`,
+				}}
+			/>
+			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+				<div className="flex min-w-0 flex-1 basis-56 items-start gap-3">
 					<span
-						className={cn(
-							"flex size-10 shrink-0 items-center justify-center rounded-[13px] ring-1 ring-inset [&_svg]:size-[18px] [&_svg]:text-current",
-							classes.icon,
-						)}
+						className="mt-px flex shrink-0 [&_svg]:size-[22px] [&_svg]:text-[var(--notice-icon)]"
+						style={{ "--notice-icon": colors.icon } as CSSProperties}
 					>
 						{icon}
 					</span>
 					<div className="min-w-0">
 						<p className="text-[15px] leading-snug font-bold tracking-[-0.01em]">{title}</p>
-						<p className="text-muted-foreground text-[13px] leading-snug">{description}</p>
+						<p className="mt-0.5 text-[13px] leading-snug text-[#a1a1b5]">{description}</p>
 					</div>
 				</div>
 				{action ? (
-					<ActionGroup
-						className={cn(
-							"ml-auto [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:cursor-pointer [&_[data-slot=button]]:rounded-xl [&_[data-slot=button]]:px-3.5 [&_[data-slot=button]]:font-semibold",
-							classes.action,
-						)}
-					>
+					<ActionGroup className="ml-auto [&_[data-slot=button]]:h-9 [&_[data-slot=button]]:cursor-pointer [&_[data-slot=button]]:rounded-xl [&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-transparent [&_[data-slot=button]]:px-3 [&_[data-slot=button]]:font-semibold [&_[data-slot=button]]:text-[#f4f4f8] [&_[data-slot=button]]:hover:bg-white/10">
 						{action}
 					</ActionGroup>
 				) : null}
