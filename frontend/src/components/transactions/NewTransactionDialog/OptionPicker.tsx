@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { LuCheck, LuChevronDown, LuSearch } from "react-icons/lu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import { ScrollArea } from "@/components/ui/ScrollArea";
+import { cn } from "@/lib/utils";
 import { FieldLabel } from "./FieldLabel";
 import { type AvatarSpec, OptionAvatar } from "./OptionAvatar";
 
@@ -161,14 +162,14 @@ export function OptionPicker({
 					<PopoverTrigger asChild>{trigger}</PopoverTrigger>
 					<PopoverContent
 						align="start"
-						className="zc-panel w-(--radix-popover-trigger-width) gap-1 rounded-2xl border border-white/10 p-1.5 ring-0"
+						className="zc-panel w-(--radix-popover-trigger-width) gap-1 overflow-hidden rounded-2xl border border-white/10 p-1.5 ring-0"
 						onOpenAutoFocus={event => {
 							if (!searchable) event.preventDefault();
 						}}
 						style={{ background: "rgba(24,24,32,.98)" }}
 					>
 						{searchable ? (
-							<span className="relative mb-1 block">
+							<span className="relative mb-1 block shrink-0">
 								<LuSearch
 									aria-hidden="true"
 									className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[#8b8b9e]"
@@ -184,7 +185,14 @@ export function OptionPicker({
 								/>
 							</span>
 						) : null}
-						<ScrollArea className="max-h-[236px]">
+						<ScrollArea
+							className={cn(
+								"min-h-0 shrink",
+								searchable
+									? "[&>[data-slot=scroll-area-viewport]]:max-h-[min(236px,calc(var(--popup-viewport-height,100dvh)-4rem),calc(var(--radix-popover-content-available-height,100dvh)-4rem))]"
+									: "[&>[data-slot=scroll-area-viewport]]:max-h-[min(236px,calc(var(--popup-viewport-height,100dvh)-1rem),calc(var(--radix-popover-content-available-height,100dvh)-1rem))]",
+							)}
+						>
 							<div
 								aria-labelledby={`${id}-label`}
 								className="flex flex-col gap-0.5 pr-2"

@@ -71,10 +71,10 @@ export function CurrencyMenu({
 			</PopoverTrigger>
 			<PopoverContent
 				align="end"
-				className="zc-panel w-[240px] gap-0 rounded-2xl border border-white/10 p-1.5 ring-0"
+				className="zc-panel w-[240px] gap-0 overflow-hidden rounded-2xl border border-white/10 p-1.5 ring-0"
 				style={{ background: "rgba(24,24,32,.97)" }}
 			>
-				<ScrollArea className="max-h-[260px]">
+				<ScrollArea className="min-h-0 shrink [&>[data-slot=scroll-area-viewport]]:max-h-[min(260px,calc(var(--popup-viewport-height,100dvh)-1rem),calc(var(--radix-popover-content-available-height,100dvh)-1rem))]">
 					<div className="flex flex-col gap-0.5 pr-2" role="listbox">
 						{options.map(option => {
 							const selected = option.value === value;
