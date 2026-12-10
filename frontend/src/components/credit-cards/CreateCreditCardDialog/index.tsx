@@ -17,9 +17,12 @@ import { CardFormFlow } from "./CardFormFlow";
  * larger screens and a bottom sheet on phones.
  */
 export function CreateCreditCardDialog({
+	onCreated,
 	onOpenChange,
 	open,
 }: {
+	/** Receives the financial account of each registered card. */
+	onCreated?: (accountId: string) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
@@ -102,7 +105,14 @@ export function CreateCreditCardDialog({
 						</div>
 					</div>
 				) : (
-					<CardFormFlow key={session} onDiscard={close} onSaved={setSaved} />
+					<CardFormFlow
+						key={session}
+						onDiscard={close}
+						onSaved={(summary, accountId) => {
+							setSaved(summary);
+							onCreated?.(accountId);
+						}}
+					/>
 				)}
 			</DialogContent>
 		</Dialog>

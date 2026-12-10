@@ -12,8 +12,9 @@ import { useIncomingShares } from "@/hooks/use-data-shares";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
 import { asCardNetwork } from "@/lib/card-network";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
-import { formatLocalDate, getLocalDateKey } from "@/lib/date";
+import { formatLocalDate } from "@/lib/date";
 import { useCurrencyStore } from "@/stores/currency";
+import { currentBill } from "./CreditCardsSummary";
 import { PendingRefundReviews } from "./PendingRefundReviews";
 
 /** Amounts that blur when the user hides values (vars set on `<html>`). */
@@ -46,8 +47,7 @@ export function CreditCardOverviewCard({
 	const readOnly = card.access === "VIEW";
 	const shared = card.access !== undefined && card.access !== "OWNER";
 	const statement = card.currentStatement;
-	const currentBill = Math.max(0, statement?.balanceAmount ?? 0);
-	const statementClosed = Boolean(statement && statement.statementDate.slice(0, 10) <= getLocalDateKey());
+	const { amount: billAmount, closed: statementClosed } = currentBill(card);
 	const limit = card.limit;
 	const percent =
 		limit.effectiveLimit > 0 ? Math.min(100, (limit.usedLimit / limit.effectiveLimit) * 100) : 0;
@@ -129,7 +129,7 @@ export function CreditCardOverviewCard({
 					>
 						<PreferredMoneyAmount
 							currency={currencyCode}
-							values={[{ amount: currentBill, currency: currencyCode }]}
+							values={[{ amount: billAmount, currency: currencyCode }]}
 						/>
 					</p>
 				</div>

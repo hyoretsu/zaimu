@@ -29,18 +29,18 @@ const SIZES = {
 		radius: 16,
 		value: 12,
 	},
-	/** Thumbnail of the "your cards" strip. */
-	sm: {
-		bank: 10,
-		chip: [18, 13, 3],
-		digits: 10,
-		gap: 0,
-		mark: 12,
-		overlay: "22%,rgba(18,18,24,0) 48%",
-		padding: "9px 10px",
-		product: 0,
-		radius: 12,
-		value: 0,
+	/** Card of the "your cards" stack: the last digits sit next to the bank and the footer is the caller's. */
+	stack: {
+		bank: 13,
+		chip: [30, 22, 5],
+		digits: 13,
+		gap: 2,
+		mark: 16,
+		overlay: "18%,rgba(18,18,24,0) 50%",
+		padding: "14px 16px",
+		product: 10,
+		radius: 16,
+		value: 13,
 	},
 } as const;
 
@@ -55,6 +55,7 @@ export function CardFace({
 	bank,
 	className,
 	digits,
+	footer,
 	network,
 	product,
 	size,
@@ -66,6 +67,8 @@ export function CardFace({
 	bank: string;
 	className?: string;
 	digits: null | string | undefined;
+	/** Bottom row of the stack size, in place of the product, digits and amount. */
+	footer?: ReactNode;
 	network: CardNetwork | null;
 	product?: string;
 	size: keyof typeof SIZES;
@@ -105,12 +108,17 @@ export function CardFace({
 				className="pointer-events-none absolute inset-0"
 				style={{ background: `linear-gradient(0deg,rgba(18,18,24,.92) ${spec.overlay})` }}
 			/>
-			<span className="relative flex items-start justify-between gap-2">
+			<span
+				className={`relative flex justify-between gap-2 ${size === "stack" ? "items-center" : "items-start"}`}
+			>
 				<span
 					className="truncate font-extrabold tracking-[-0.01em] text-white"
 					style={{ fontSize: spec.bank }}
 				>
 					{bank}
+					{size === "stack" && digits ? (
+						<span className="font-semibold text-white/70"> · {digits}</span>
+					) : null}
 				</span>
 				<CardNetworkMark network={network} size={spec.mark} />
 			</span>
@@ -125,8 +133,8 @@ export function CardFace({
 					width: chipWidth,
 				}}
 			/>
-			{size === "sm" ? (
-				<span className="relative">{digitsLine}</span>
+			{size === "stack" ? (
+				<span className="relative">{footer}</span>
 			) : (
 				<span className="relative flex items-end justify-between gap-2">
 					<span className="flex min-w-0 flex-col" style={{ gap: spec.gap }}>

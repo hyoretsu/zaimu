@@ -54,7 +54,7 @@ export function CardFormFlow({
 	onSaved,
 }: {
 	onDiscard: () => void;
-	onSaved: (summary: string) => void;
+	onSaved: (summary: string, accountId: string) => void;
 }) {
 	const identity = useCacheIdentity();
 	const flow = useFlowSteps();
@@ -197,7 +197,7 @@ export function CardFormFlow({
 				action: { label: "Tentar novamente", onClick: () => create.mutate(variables) },
 			});
 		},
-		onSuccess: () => onSaved(`${bank} · Limite ${formatAmount(limit, currency)}`),
+		onSuccess: account => onSaved(`${bank} · Limite ${formatAmount(limit, currency)}`, account.id),
 	});
 
 	const submit = () => {

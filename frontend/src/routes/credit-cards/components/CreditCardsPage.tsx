@@ -29,7 +29,7 @@ import {
 	CreditCardStatementsDialog,
 } from "@/routes/credit-cards/components";
 import { showToast, useAuthStore } from "@/stores";
-import { CardStrip, CreditLimitHero, EmptyWallet } from "./CreditCardsSummary";
+import { CardStack, CreditLimitHero, EmptyWallet } from "./CreditCardsSummary";
 import type { StatementActionRecovery } from "./statement-action-recovery";
 import { findStatementCard, statementViewParameters } from "./statement-modal-context";
 
@@ -54,6 +54,7 @@ export function CreditCardsPage() {
 	}, [requestedRecovery, identity]);
 
 	const [isCreateCardOpen, setIsCreateCardOpen] = useState(false);
+	const [createdAccountId, setCreatedAccountId] = useState<string>();
 	const [isImportOpen, setIsImportOpen] = useState(false);
 	const [isCardAdjustmentsOpen, setIsCardAdjustmentsOpen] = useState(false);
 	const [isSuggestionOpen, setIsSuggestionOpen] = useState(false);
@@ -259,9 +260,10 @@ export function CreditCardsPage() {
 			/>
 			<section className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
 				<CreditLimitHero cards={ownCards} loading={cards.isPending} sharedCards={sharedCards} />
-				<CardStrip
+				<CardStack
 					accounts={accountsById}
 					cards={cards.data ?? []}
+					focusAccountId={createdAccountId}
 					loading={cards.isPending}
 					onAddCard={openCreateCard}
 				/>
@@ -358,7 +360,11 @@ export function CreditCardsPage() {
 				onOpenChange={setIsCardAdjustmentsOpen}
 				open={isCardAdjustmentsOpen}
 			/>
-			<CreateCreditCardDialog onOpenChange={setIsCreateCardOpen} open={isCreateCardOpen} />
+			<CreateCreditCardDialog
+				onCreated={setCreatedAccountId}
+				onOpenChange={setIsCreateCardOpen}
+				open={isCreateCardOpen}
+			/>
 			<ImportCreditCardStatementDialog
 				cards={cards.data ?? []}
 				onImported={setReviewingImportId}

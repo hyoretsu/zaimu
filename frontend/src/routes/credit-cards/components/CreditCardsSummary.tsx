@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-import { LuCreditCard, LuPlus, LuTicket } from "react-icons/lu";
+import { type CSSProperties, useState } from "react";
+import { LuChevronDown, LuCreditCard, LuPlus, LuTicket } from "react-icons/lu";
 import { CardFace } from "@/components/credit-cards";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { accountBrand } from "@/components/transactions/NewTransactionDialog/use-account-options";
@@ -7,10 +7,16 @@ import { useIncomingShares } from "@/hooks/use-data-shares";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
 import { asCardNetwork } from "@/lib/card-network";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
+import { getLocalDateKey } from "@/lib/date";
 import { useCurrencyStore } from "@/stores/currency";
+import { STACK_SIZE, stackOrder } from "./card-stack";
 
 /** Legend colors of the limit bar, one per card in wallet order. */
 const LEGEND_COLORS = ["#a78bfa", "#38bdf8", "#ffd23f", "#22e39a", "#ff8a96"];
+/** Legend rows shown before "Expandir". */
+const LEGEND_ROWS = 5;
+/** Height of a stacked card and how much of each card behind it peeks out. */
+const STACK_CARD_HEIGHT = 189;
 
 const money: CSSProperties = {
 	filter: "var(--zb)",
@@ -43,6 +49,15 @@ function currencyTotals(values: { amount: number; currency: string }[], fallback
 	return [...totals].map(([currency, amount]) => formatAmount(String(amount), currency)).join(" + ");
 }
 
+/** Current statement of a card: what it owes so far and whether the statement already closed. */
+export function currentBill(card: CreditCard) {
+	const statement = card.currentStatement;
+	return {
+		amount: Math.max(0, statement?.balanceAmount ?? 0),
+		closed: Boolean(statement && statement.statementDate.slice(0, 10) <= getLocalDateKey()),
+	};
+}
+
 export const sortCards = (cards: CreditCard[]) =>
 	cards.toSorted((first, second) =>
 		getCreditCardDisplayName(first).localeCompare(getCreditCardDisplayName(second), "pt-BR", {
@@ -62,6 +77,7 @@ export function CreditLimitHero({
 }) {
 	const userCurrency = useCurrencyStore(state => state.currency);
 	const shares = useIncomingShares();
+	const [legendExpanded, setLegendExpanded] = useState(false);
 	const sorted = sortCards(cards);
 	const limitOf = (card: CreditCard) => ({
 		amount: card.limit.effectiveLimit,
@@ -69,14 +85,18 @@ export function CreditLimitHero({
 	});
 	const totalLimit = sorted.reduce((sum, card) => sum + Math.max(0, card.limit.effectiveLimit), 0);
 	const count = sorted.length;
+	// Largest limits first; colors keep the wallet order so they match the bar.
 	const legend = [
-		...sorted.map((card, index) => ({
-			color: LEGEND_COLORS[index % LEGEND_COLORS.length]!,
-			key: card.id,
-			label: getCreditCardDisplayName(card),
-			share: totalLimit > 0 ? Math.max(0, card.limit.effectiveLimit) / totalLimit : 0,
-			value: formatAmount(String(card.limit.effectiveLimit), card.currency ?? "BRL"),
-		})),
+		...sorted
+			.map((card, index) => ({
+				color: LEGEND_COLORS[index % LEGEND_COLORS.length]!,
+				key: card.id,
+				label: getCreditCardDisplayName(card),
+				limit: Math.max(0, card.limit.effectiveLimit),
+				share: totalLimit > 0 ? Math.max(0, card.limit.effectiveLimit) / totalLimit : 0,
+				value: formatAmount(String(card.limit.effectiveLimit), card.currency ?? "BRL"),
+			}))
+			.sort((first, second) => second.limit - first.limit),
 		...sharedCards.map(group => ({
 			color: "rgba(255,255,255,.35)",
 			key: `owner-${group.ownerId}`,
@@ -85,6 +105,8 @@ export function CreditLimitHero({
 			value: currencyTotals(group.items.map(limitOf), userCurrency),
 		})),
 	];
+	const hiddenRows = legend.length - LEGEND_ROWS;
+	const legendShown = legendExpanded || hiddenRows <= 0 ? legend : legend.slice(0, LEGEND_ROWS);
 
 	return (
 		<article
@@ -161,7 +183,7 @@ export function CreditLimitHero({
 			</div>
 			{legend.length ? (
 				<div className="relative -mt-1.5 flex flex-col gap-0.5">
-					{legend.map(row => (
+					{legendShown.map(row => (
 						<div
 							className="flex items-center gap-2.5 border-t border-white/10 py-[7px]"
 							key={row.key}
@@ -184,34 +206,63 @@ export function CreditLimitHero({
 							</span>
 						</div>
 					))}
+					{hiddenRows > 0 ? (
+						<button
+							aria-expanded={legendExpanded}
+							className="mt-1.5 flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-[10px] border border-white/12 bg-white/5 px-3 text-xs font-semibold text-[#e4e4ee] transition-colors hover:border-white/30"
+							onClick={() => setLegendExpanded(expanded => !expanded)}
+							type="button"
+						>
+							<LuChevronDown
+								aria-hidden="true"
+								className={`size-3.5 transition-transform duration-300 ${legendExpanded ? "rotate-180" : ""}`}
+							/>
+							{legendExpanded ? "Minimizar" : `Expandir · mais ${hiddenRows}`}
+						</button>
+					) : null}
 				</div>
 			) : null}
 		</article>
 	);
 }
 
-/** Thumbnails of every card in the wallet plus a shortcut to register another one. */
-export function CardStrip({
+/**
+ * The wallet as a stack: up to five cards peek out above the focused one, and the dots bring any card to the front.
+ */
+export function CardStack({
 	accounts,
 	cards,
+	focusAccountId,
 	loading,
 	onAddCard,
 }: {
 	accounts: ReadonlyMap<string, FinancialAccount>;
 	cards: CreditCard[];
+	/** A card just registered: it comes to the front once it shows up in the wallet. */
+	focusAccountId?: string;
 	loading: boolean;
 	onAddCard: () => void;
 }) {
 	const sorted = sortCards(cards);
 	const count = sorted.length;
+	const [picked, setPicked] = useState<{ cardId: string; focusAccountId?: string }>();
+	// A newer registration wins over the card picked before it.
+	const frontIndex =
+		picked && picked.focusAccountId === focusAccountId
+			? sorted.findIndex(card => card.id === picked.cardId)
+			: sorted.findIndex(card => card.financialAccountId === focusAccountId);
+	const front = Math.max(0, frontIndex);
+	const setFrontId = (cardId: string) => setPicked({ cardId, focusAccountId });
+	const order = stackOrder(count, front);
+	const label = (card: CreditCard) => getCreditCardDisplayName(card);
 	return (
 		<article
-			className="flex min-w-0 flex-col justify-between gap-3.5 rounded-[28px] p-5 lg:p-[26px]"
+			className="flex min-w-0 flex-col gap-4 rounded-[28px] p-5 [--peek:30px] lg:p-[26px] lg:[--peek:34px]"
 			style={{ ...glass, animation: "zIn .7s .2s cubic-bezier(.22,.8,.3,1) both" }}
 		>
-			<span className="flex items-center gap-3">
+			<div className="flex items-center gap-3">
 				<span
-					className="flex size-[38px] items-center justify-center rounded-xl border"
+					className="flex size-[38px] shrink-0 items-center justify-center rounded-xl border"
 					style={{
 						background: "oklch(0.6 0.2 285 / .2)",
 						borderColor: "oklch(0.7 0.18 285 / .38)",
@@ -220,49 +271,141 @@ export function CardStrip({
 				>
 					<LuTicket aria-hidden="true" size={18} />
 				</span>
-				<span className="text-sm font-semibold text-[#c4c4d2]">Seus cartões</span>
-			</span>
-			<div className="-mx-1 flex [scrollbar-width:none] gap-2.5 overflow-x-auto px-1 pt-1.5 pb-2">
-				{loading
-					? [0, 1].map(index => (
-							<span
-								className="h-[84px] w-[132px] shrink-0"
-								key={index}
-								style={{ ...shimmer, borderRadius: 12 }}
-							/>
-						))
-					: sorted.map(card => {
-							const brand = accountBrand(accounts.get(card.financialAccountId));
-							return (
-								<CardFace
-									art={brand.cardArt}
-									bank={brand.label || "Cartão"}
-									className="h-[84px] w-[132px] shrink-0"
-									digits={card.lastFourDigits}
-									key={card.id}
-									network={asCardNetwork(card.cardNetwork)}
-									size="sm"
-								/>
-							);
-						})}
+				<div className="min-w-0 flex-1">
+					<p className="m-0 text-sm font-semibold text-[#c4c4d2]">Seus cartões</p>
+					<p className="m-0 mt-0.5 text-xs text-[#8b8b9e]">
+						<span className="font-extrabold text-white">{loading ? "…" : count}</span>{" "}
+						{count === 1 ? "cartão cadastrado" : "cartões cadastrados"}
+					</p>
+				</div>
 				<button
 					aria-label="Cadastrar cartão"
-					className="flex h-[84px] w-[132px] shrink-0 cursor-pointer flex-col items-center justify-center gap-[5px] rounded-xl border-2 border-dashed border-[oklch(0.7_0.18_285/.45)] bg-[oklch(0.55_0.21_285/.06)] transition-[background,border-color,transform] duration-250 hover:-translate-y-0.5 hover:border-[oklch(0.75_0.18_285/.8)] hover:bg-[oklch(0.55_0.21_285/.14)]"
+					className="flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-white/10 bg-white/4 text-[#e4e4ee] transition-colors hover:border-white/28"
 					onClick={onAddCard}
+					title="Cadastrar cartão"
 					type="button"
 				>
-					<span className="flex size-[26px] items-center justify-center rounded-full bg-[oklch(0.55_0.21_285/.22)] text-white">
-						<LuPlus aria-hidden="true" className="size-3.5" strokeWidth={2.4} />
-					</span>
-					<span className="text-[11px] font-bold text-[#f4f4f8]">
-						{count ? "Adicionar" : "Cadastrar"}
-					</span>
+					<LuPlus aria-hidden="true" className="size-[15px]" strokeWidth={2.4} />
 				</button>
 			</div>
-			<p className="m-0 text-[13px] text-[#8b8b9e]">
-				<span className="text-[15px] font-extrabold text-white">{loading ? "…" : count}</span>{" "}
-				{count === 1 ? "cartão cadastrado" : "cartões cadastrados"}
-			</p>
+			{loading ? (
+				<div className="flex flex-1 items-center justify-center">
+					<span
+						className="w-full max-w-[300px]"
+						style={{ ...shimmer, borderRadius: 16, height: STACK_CARD_HEIGHT }}
+					/>
+				</div>
+			) : count ? (
+				<div className="flex flex-1 flex-col justify-center gap-3.5">
+					<div
+						className="relative mx-auto w-full max-w-[300px]"
+						style={{ height: `calc(${STACK_CARD_HEIGHT}px + var(--peek) * ${order.length - 1})` }}
+					>
+						{order.map((index, depth) => {
+							const card = sorted[index]!;
+							const brand = accountBrand(accounts.get(card.financialAccountId));
+							const currency = card.currency ?? "BRL";
+							const bill = currentBill(card);
+							return (
+								<button
+									aria-label={label(card)}
+									className="absolute inset-x-0 cursor-pointer rounded-2xl border-0 p-0 text-left [--lift:0px] hover:[--lift:-6px]"
+									key={card.id}
+									onClick={() => setFrontId(card.id)}
+									style={{
+										top: `calc(var(--peek) * ${depth})`,
+										transform: `translateY(var(--lift)) scale(${1 - (order.length - 1 - depth) * 0.025})`,
+										transition: "top .45s cubic-bezier(.34,1.3,.64,1),transform .25s",
+										zIndex: depth + 1,
+									}}
+									type="button"
+								>
+									<CardFace
+										art={brand.cardArt}
+										bank={brand.label || label(card)}
+										className="w-full"
+										digits={card.lastFourDigits}
+										footer={
+											<span className="flex items-end justify-between gap-2">
+												<span className="flex min-w-0 flex-col gap-0.5">
+													<span className="truncate text-[10px] font-semibold text-white/70">
+														{bill.closed ? "Fatura fechada" : "Fatura prevista"}
+													</span>
+													<span
+														className="text-[13px] font-extrabold text-white tabular-nums"
+														style={money}
+													>
+														{formatAmount(String(bill.amount), currency)}
+													</span>
+												</span>
+												<span className="flex flex-col gap-0.5 text-right">
+													<span className="text-[10px] font-semibold text-white/70">
+														Disponível
+													</span>
+													<span
+														className="text-[13px] font-extrabold whitespace-nowrap text-white tabular-nums"
+														style={money}
+													>
+														{formatAmount(
+															String(card.limit.availableLimit),
+															currency,
+														)}
+													</span>
+												</span>
+											</span>
+										}
+										network={asCardNetwork(card.cardNetwork)}
+										size="stack"
+										style={{
+											boxShadow:
+												"inset 0 1px 0 rgba(255,255,255,.22),0 -6px 18px -8px rgba(0,0,0,.7),0 14px 28px -14px rgba(0,0,0,.9)",
+											height: STACK_CARD_HEIGHT,
+										}}
+									/>
+								</button>
+							);
+						})}
+					</div>
+					{count > 1 ? (
+						<div className="flex flex-wrap items-center justify-center gap-1.5">
+							{sorted.map((card, index) => (
+								<button
+									aria-current={index === front}
+									aria-label={label(card)}
+									className="h-2 cursor-pointer rounded-full border-0 p-0 transition-[width,background] duration-300"
+									key={card.id}
+									onClick={() => setFrontId(card.id)}
+									style={{
+										background:
+											index === front ? "oklch(0.7 0.18 285)" : "rgba(255,255,255,.18)",
+										width: index === front ? 22 : 8,
+									}}
+									title={label(card)}
+									type="button"
+								/>
+							))}
+						</div>
+					) : null}
+					{count > STACK_SIZE ? (
+						<p className="m-0 -mt-1 text-center text-xs text-[#8b8b9e]">
+							Mostrando {order.length} de {count} · toque nos pontos para trocar
+						</p>
+					) : null}
+				</div>
+			) : (
+				<div className="flex flex-1 items-center justify-center">
+					<button
+						className="flex aspect-[1.586] w-full max-w-[280px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[18px] border-2 border-dashed border-[oklch(0.7_0.18_285/.45)] bg-[oklch(0.55_0.21_285/.06)] transition-[background,border-color,transform] duration-250 hover:-translate-y-0.5 hover:border-[oklch(0.75_0.18_285/.8)] hover:bg-[oklch(0.55_0.21_285/.14)]"
+						onClick={onAddCard}
+						type="button"
+					>
+						<span className="flex size-9 items-center justify-center rounded-full bg-[oklch(0.55_0.21_285/.22)] text-white">
+							<LuPlus aria-hidden="true" className="size-[18px]" strokeWidth={2.4} />
+						</span>
+						<span className="text-[13px] font-bold text-[#f4f4f8]">Cadastrar cartão</span>
+					</button>
+				</div>
+			)}
 		</article>
 	);
 }
