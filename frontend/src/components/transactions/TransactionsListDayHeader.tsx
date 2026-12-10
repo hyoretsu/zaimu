@@ -4,6 +4,8 @@ import { TransactionDateHeader } from "./TransactionDateHeader";
 
 interface TransactionsListDayHeaderProps {
 	date: string;
+	/** Current date used to value future balances without requesting future quotes. */
+	referenceDate: string;
 	endingBalances?: Array<{ currency: string; amount: number | string }>;
 	/** "Hoje", "Ontem" or "Futuro", shown as a pill beside the date. */
 	relativeLabel?: string;
@@ -12,6 +14,7 @@ interface TransactionsListDayHeaderProps {
 /** Day heading of the statement. Memoized on primitives and the balances array, not on a fresh element. */
 export const TransactionsListDayHeader = memo(function TransactionsListDayHeader({
 	date,
+	referenceDate,
 	endingBalances,
 	relativeLabel,
 }: TransactionsListDayHeaderProps) {
@@ -19,7 +22,12 @@ export const TransactionsListDayHeader = memo(function TransactionsListDayHeader
 		<TransactionDateHeader
 			date={date}
 			endingBalance={
-				endingBalances ? <PreferredMoneyAmount date={date} values={endingBalances} /> : undefined
+				endingBalances ? (
+					<PreferredMoneyAmount
+						date={date > referenceDate ? referenceDate : date}
+						values={endingBalances}
+					/>
+				) : undefined
 			}
 			relativeLabel={relativeLabel}
 		/>

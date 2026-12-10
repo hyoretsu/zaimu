@@ -289,6 +289,7 @@ export function TransactionsList({
 								<TransactionsListDayHeader
 									date={date}
 									endingBalances={dailyEndingBalances.get(date)}
+									referenceDate={today}
 									relativeLabel={
 										date === today
 											? "Hoje"
