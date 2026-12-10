@@ -736,3 +736,50 @@
 		box-shadow: 0 0 0 22px rgba(34, 227, 154, 0);
 	}
 }
+
+/* Dark glass dialogs (GlassDialog): shared fields inside `zg-form` take the glass look. */
+@keyframes zgRise {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.zg-form [data-slot="label"],
+.zg-form [data-slot="field-label"] {
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+	color: #8b8b9e;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+.zg-form [data-slot="input"],
+.zg-form textarea,
+.zg-form [data-slot="date-field-trigger"],
+.zg-form button[role="combobox"] {
+	font-size: 14px;
+	font-weight: 500;
+	color: #f4f4f8;
+	background: rgba(255, 255, 255, 0.04);
+	border-color: rgba(255, 255, 255, 0.1);
+	border-radius: 12px;
+}
+.zg-form [data-slot="input"],
+.zg-form [data-slot="date-field-trigger"],
+.zg-form button[role="combobox"] {
+	height: 44px;
+	padding-inline: 14px;
+}
+.zg-form [data-slot="input"]:focus-visible,
+.zg-form textarea:focus-visible {
+	border-color: oklch(0.7 0.18 285 / 0.6);
+	box-shadow: none;
+}
+.zg-form [data-slot="input"]::placeholder,
+.zg-form textarea::placeholder {
+	color: #75758a;
+}

@@ -1,6 +1,6 @@
 import { Search01Icon, Tick02Icon, UnfoldMoreIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useId, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { LuCheck, LuChevronDown, LuSearch } from "react-icons/lu";
 import { inputControlClassName } from "@/components/ui/input-styles";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
@@ -21,6 +21,7 @@ export function CustomSelectPopover({
 	onRetry,
 	onOpenChange,
 	hideLabel = false,
+	icon,
 	label,
 	onValueChange,
 	options,
@@ -39,6 +40,8 @@ export function CustomSelectPopover({
 	onRetry?: () => void;
 	onOpenChange?: (open: boolean) => void;
 	hideLabel?: boolean;
+	/** Leading icon of the glass trigger. */
+	icon?: ReactNode;
 	label: string;
 	onValueChange: (value: string) => void;
 	options: Option[];
@@ -82,11 +85,11 @@ export function CustomSelectPopover({
 	};
 
 	return (
-		<div className={cn("grid gap-2", className)}>
+		<div className={cn("grid", glass ? "gap-[7px]" : "gap-2", className)}>
 			<p
 				className={cn(
 					"text-sm leading-none font-medium",
-					glass && "text-[13px] leading-none text-[#c4c4d2]",
+					glass && "text-[11px] leading-none font-bold tracking-[.08em] text-[#8b8b9e] uppercase",
 					hideLabel && "sr-only",
 				)}
 			>
@@ -103,10 +106,10 @@ export function CustomSelectPopover({
 						className={
 							glass
 								? cn(
-										"h-11 w-full min-w-0 cursor-pointer justify-between gap-2 rounded-[14px] border px-3.5 text-sm font-semibold text-[#f4f4f8] transition-[border-color,background] duration-250 disabled:cursor-not-allowed disabled:opacity-50",
+										"h-10 w-full min-w-0 cursor-pointer justify-between gap-2 rounded-xl border px-3 text-[13px] font-semibold text-[#e4e4ee] transition-[border-color,background] duration-250 disabled:cursor-not-allowed disabled:opacity-50",
 										open
 											? "border-[oklch(0.7_0.18_285/.5)] bg-[oklch(0.6_0.2_285/.12)] hover:bg-[oklch(0.6_0.2_285/.12)]"
-											: "border-white/10 bg-white/4 hover:border-white/24 hover:bg-white/6",
+											: "border-white/8 bg-white/[.035] hover:border-white/24 hover:bg-white/6",
 									)
 								: `${inputControlClassName} cursor-pointer justify-between gap-1.5 disabled:cursor-not-allowed`
 						}
@@ -121,6 +124,14 @@ export function CustomSelectPopover({
 						type="button"
 						variant="outline"
 					>
+						{glass && icon ? (
+							<span
+								aria-hidden="true"
+								className="flex shrink-0 text-[#8b8b9e] [&_svg]:size-3.5"
+							>
+								{icon}
+							</span>
+						) : null}
 						<span
 							className={cn(
 								"min-w-0 flex-1 truncate text-left",

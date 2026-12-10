@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { CustomSelectPopover } from "./CustomSelectPopover";
 
 export interface Option {
@@ -19,6 +19,7 @@ export function CustomSelect({
 	onRetry,
 	onOpenChange,
 	hideLabel,
+	icon,
 	label,
 	onValueChange,
 	options,
@@ -39,6 +40,8 @@ export function CustomSelect({
 	onRetry?: () => void;
 	onOpenChange?: (open: boolean) => void;
 	hideLabel?: boolean;
+	/** Leading icon of the glass trigger. */
+	icon?: ReactNode;
 	label: string;
 	onValueChange: (value: string) => void;
 	options: Option[];
@@ -86,6 +89,7 @@ export function CustomSelect({
 			disabled={disabled}
 			error={error}
 			hideLabel={hideLabel}
+			icon={icon}
 			initialScrollValue={initialScrollValue}
 			isLoading={isLoading}
 			label={label}
