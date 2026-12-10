@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { roundMoney } from "@zaimu/finance/money";
 import { useEffect, useRef, useState } from "react";
 import { LuCoins, LuHandCoins, LuReceipt } from "react-icons/lu";
+import { AiEntryField } from "@/components/ai/AiEntryField";
 import { PurchaseStatementField, PurchaseTargetAmountField } from "@/components/credit-card-purchases";
 import { FinancialFeeFields } from "@/components/currency";
 import { DebtSplitEditor } from "@/components/debts";
@@ -14,6 +15,13 @@ import { FormField } from "@/components/ui/FormField";
 import { TimeField } from "@/components/ui/TimeField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
+import {
+	type AiEntryCandidate,
+	type AiEntrySlot,
+	type AiEntryValues,
+	debtPersonIndex,
+	setDebtParticipant,
+} from "@/lib/ai-entry";
 import type { DebtSplitInput, FinancialFee } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
@@ -31,7 +39,7 @@ import { CurrencyMenu } from "./CurrencyMenu";
 import { DateTile } from "./DateTile";
 import { flowHint, FlowLayout, useFlowSteps } from "./FlowLayout";
 import { FlowSummary } from "./FlowSummary";
-import { InstallmentStepper } from "./InstallmentStepper";
+import { InstallmentStepper, MAX_INSTALLMENTS } from "./InstallmentStepper";
 import { ToggleTile } from "./ToggleTile";
 
 type AddPurchaseInput = Parameters<typeof dataService.creditCards.addPurchase>[1];
@@ -205,6 +213,36 @@ export function PurchaseFlow({
 			},
 		});
 	};
+	// "Descrever com IA" only pre-fills the flow; the purchase is saved by the normal submit.
+	const applyAiEntry = (values: AiEntryValues) => {
+		if (values.description) setDescription(values.description);
+		if (values.currency) setSelectedCurrency(values.currency);
+		if (values.amount) setAmount(values.amount);
+		if (values.date) setDate(values.date);
+		if (values.installments) setInstallments(Math.min(values.installments, MAX_INSTALLMENTS));
+		if (values.tags.length > 0) setTags(values.tags);
+		if (values.creditCardId && writableCards.some(item => item.id === values.creditCardId)) {
+			setCardId(values.creditCardId);
+			setStatementDate(null);
+		}
+		if (values.debtSplit) {
+			setIsDebt(true);
+			setIsStatementCharge(false);
+			setDebtSplit(values.debtSplit);
+		}
+	};
+	const pickAiCandidate = (slot: AiEntrySlot, candidate: AiEntryCandidate) => {
+		const personIndex = debtPersonIndex(slot);
+		if (personIndex !== null) {
+			setDebtSplit(current => setDebtParticipant(current, personIndex, candidate.id));
+			return;
+		}
+		const picked = writableCards.find(item => item.financialAccountId === candidate.id);
+		if (picked) {
+			setCardId(picked.id);
+			setStatementDate(null);
+		}
+	};
 	const required = (ok: boolean, message = "Obrigatório") => (tried && !ok ? message : null);
 	const installmentNote = isStatementCharge
 		? "Encargos não parcelam"
@@ -224,6 +262,11 @@ export function PurchaseFlow({
 
 	const stepOne = (
 		<>
+			<AiEntryField
+				accepts={["CARD_PURCHASE", "EXPENSE"]}
+				onApply={applyAiEntry}
+				onPick={pickAiCandidate}
+			/>
 			<CardCarousel
 				accounts={accountsQuery.data ?? []}
 				cards={writableCards}
@@ -355,7 +398,12 @@ export function PurchaseFlow({
 					value={time}
 				/>
 			</div>
-			<TagPicker appearance="flow" onValueChange={setTags} value={tags} />
+			<TagPicker
+				aiContext={{ currency: currencyCode, description, merchant: storeName }}
+				appearance="flow"
+				onValueChange={setTags}
+				value={tags}
+			/>
 		</>
 	);
 

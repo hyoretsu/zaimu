@@ -745,6 +745,11 @@ export function TransactionFlow({
 			</div>
 			{kind !== "TRANSFER" && kind !== "YIELD" ? (
 				<TagPicker
+					aiContext={{
+						currency: draft.currency,
+						description,
+						merchant: draft.type === "EXPENSE" ? draft.storeName : undefined,
+					}}
 					appearance="flow"
 					onValueChange={tags => setDraft(current => ({ ...current, tags }))}
 					value={draft.tags}
