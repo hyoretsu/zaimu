@@ -1,6 +1,6 @@
 import { LuCalendarClock, LuChevronDown, LuChevronUp, LuEyeOff } from "react-icons/lu";
-import { Button } from "@/components/ui/Button";
 
+/** Collapsed hidden or future rows of a statement day, as a bar inside the day card. */
 export function TransactionsGroupToggle({
 	expanded,
 	kind,
@@ -17,22 +17,26 @@ export function TransactionsGroupToggle({
 	const countLabel = `${entryCount} ${entryCount === 1 ? singularDescription : pluralDescription}`;
 	const actionLabel = `${expanded ? "Minimizar" : "Expandir"} ${pluralDescription}`;
 	const Icon = kind === "future" ? LuCalendarClock : LuEyeOff;
+	const Chevron = expanded ? LuChevronUp : LuChevronDown;
 
 	return (
-		<Button
+		<button
 			aria-expanded={expanded}
 			aria-label={actionLabel}
-			className="h-auto min-h-11 w-full cursor-pointer justify-between rounded-[18px] border-dashed border-white/12 bg-white/3 px-4 whitespace-normal text-[#a3a3b4] transition-colors hover:border-white/24 hover:bg-white/6 hover:text-[#f4f4f8]"
+			className="flex h-[46px] w-full cursor-pointer items-center justify-between gap-3 border-0 bg-white/[.015] px-3.5 text-[13px] font-semibold text-[#a3a3b4] transition-colors hover:bg-white/4 hover:text-[#f4f4f8] sm:h-11 sm:px-5"
 			onClick={onClick}
-			variant="outline"
+			type="button"
 		>
-			<span className="flex min-w-0 items-center gap-2">
-				<Icon aria-hidden="true" />
-				{countLabel}
+			<span className="flex min-w-0 items-center gap-2.5">
+				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-lg border border-dashed border-white/18">
+					<Icon aria-hidden="true" className="size-3.5" />
+				</span>
+				<span className="truncate">{countLabel}</span>
 			</span>
-			<span className="flex min-w-0 items-center gap-2">
-				{expanded ? <LuChevronUp aria-hidden="true" /> : <LuChevronDown aria-hidden="true" />}
+			<span className="flex shrink-0 items-center gap-1.5 text-xs text-[#8b8b9e]">
+				<span className="max-sm:hidden">{expanded ? "Minimizar" : "Expandir"}</span>
+				<Chevron aria-hidden="true" className="size-4 sm:size-[15px]" />
 			</span>
-		</Button>
+		</button>
 	);
 }

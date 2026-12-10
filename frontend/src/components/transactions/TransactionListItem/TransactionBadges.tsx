@@ -9,10 +9,11 @@ import {
 	LuUser,
 	LuUsersRound,
 } from "react-icons/lu";
-import { AppBadge } from "@/components/ui/AppBadge";
 import type { FinancialAccount } from "@/lib/api";
 import { getTransactionAccountTypeLabel } from "@/lib/financial-account";
+import { cn } from "@/lib/utils";
 import { CreditCardPaymentInvoiceLabel } from "./CreditCardPaymentInvoiceLabel";
+import { TransactionChip } from "./TransactionChip";
 
 export interface TransactionBadgeAccount {
 	id: string;
@@ -25,6 +26,7 @@ export interface TransactionBadgeAccount {
 
 export function TransactionBadges({
 	accounts,
+	appearance = "default",
 	creditCardPayment,
 	debtPersonName,
 	detachedLabel,
@@ -33,6 +35,8 @@ export function TransactionBadges({
 	tags,
 }: {
 	accounts: TransactionBadgeAccount[];
+	/** `glass` flows the chips into the statement row's metadata line. */
+	appearance?: "default" | "glass";
 	creditCardPayment?: { cardName: string; cardId: string; statementDate?: string };
 	debtPersonName?: string;
 	detachedLabel?: string;
@@ -40,17 +44,24 @@ export function TransactionBadges({
 	storeName?: string | null;
 	tags?: string[];
 }) {
+	const glass = appearance === "glass";
 	return (
 		<ul
 			aria-label="Detalhes da transação"
-			className="flex min-w-0 list-none flex-wrap items-center gap-1.5"
+			className={glass ? "contents" : "flex min-w-0 list-none flex-wrap items-center gap-1.5"}
 		>
 			{accounts.map((account, index) => (
-				<li className="flex min-w-0 items-center gap-1" key={account.id}>
+				<li className={cn("flex min-w-0 items-center", glass ? "gap-1.5" : "gap-1")} key={account.id}>
 					{index > 0 ? (
-						<LuArrowRight aria-hidden="true" className="text-muted-foreground size-3 shrink-0" />
+						<LuArrowRight
+							aria-hidden="true"
+							className={cn(
+								"size-3 shrink-0",
+								glass ? "text-[#75758a]" : "text-muted-foreground",
+							)}
+						/>
 					) : null}
-					<AppBadge variant="outline">
+					<TransactionChip glass={glass}>
 						{account.person ? (
 							account.person.image ? (
 								<img
@@ -77,31 +88,34 @@ export function TransactionBadges({
 							)}
 							{account.name}
 						</span>
-					</AppBadge>
+					</TransactionChip>
 				</li>
 			))}
 			{detachedLabel ? (
 				<li>
-					<AppBadge variant="outline">
-						<LuUnlink aria-hidden="true" className="text-amber-600" />
+					<TransactionChip glass={glass}>
+						<LuUnlink
+							aria-hidden="true"
+							className={glass ? "!text-[#d97706]" : "text-amber-600"}
+						/>
 						<span>{detachedLabel}</span>
-					</AppBadge>
+					</TransactionChip>
 				</li>
 			) : null}
 			{creditCardPayment ? (
 				<>
 					<li className="min-w-0">
-						<AppBadge variant="outline">
+						<TransactionChip glass={glass}>
 							<LuCreditCard aria-hidden="true" />
 							<span className="min-w-0 truncate">
 								<span className="text-muted-foreground">Cartão</span>{" "}
 								{creditCardPayment.cardName}
 							</span>
-						</AppBadge>
+						</TransactionChip>
 					</li>
 					{creditCardPayment.statementDate ? (
 						<li className="min-w-0">
-							<AppBadge variant="outline">
+							<TransactionChip glass={glass}>
 								<LuReceiptText aria-hidden="true" />
 								<span className="min-w-0 truncate">
 									<span className="text-muted-foreground">Fatura</span>{" "}
@@ -110,44 +124,47 @@ export function TransactionBadges({
 										statementDate={creditCardPayment.statementDate}
 									/>
 								</span>
-							</AppBadge>
+							</TransactionChip>
 						</li>
 					) : null}
 				</>
 			) : null}
 			{storeName ? (
 				<li className="min-w-0">
-					<AppBadge variant="outline">
+					<TransactionChip glass={glass}>
 						<LuStore aria-hidden="true" />
 						<span className="min-w-0 truncate">
 							<span className="text-muted-foreground">Loja</span> {storeName}
 						</span>
-					</AppBadge>
+					</TransactionChip>
 				</li>
 			) : null}
 			{debtPersonName ? (
 				<li className="min-w-0">
-					<AppBadge variant="outline">
+					<TransactionChip glass={glass}>
 						<LuUsersRound aria-hidden="true" />
 						<span className="truncate">
 							<span className="text-muted-foreground">Dívida</span> {debtPersonName}
 						</span>
-					</AppBadge>
+					</TransactionChip>
 				</li>
 			) : null}
 			{isRecurring ? (
 				<li>
-					<AppBadge variant="outline">
-						<LuRepeat2 aria-hidden="true" className="text-primary" />
+					<TransactionChip glass={glass}>
+						<LuRepeat2
+							aria-hidden="true"
+							className={glass ? "!text-[#8e92e5]" : "text-primary"}
+						/>
 						<span>Recorrência</span>
-					</AppBadge>
+					</TransactionChip>
 				</li>
 			) : null}
 			{tags?.map(tag => (
 				<li className="min-w-0" key={tag}>
-					<AppBadge variant="outline">
+					<TransactionChip glass={glass}>
 						<span className="truncate">{tag}</span>
-					</AppBadge>
+					</TransactionChip>
 				</li>
 			))}
 		</ul>

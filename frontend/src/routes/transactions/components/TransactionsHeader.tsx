@@ -29,7 +29,7 @@ export function TransactionsHeader({ actions, onImport, onNewTransaction }: Tran
 					<h1 className="m-0 text-[30px] leading-[1.05] font-bold tracking-[-0.035em] text-[#f4f4f8] lg:text-[38px]">
 						Transações
 					</h1>
-					<p className="m-0 text-[15px] text-pretty text-[#8b8b9e]">
+					<p className="m-0 text-sm text-pretty text-[#8b8b9e] sm:text-[15px]">
 						Acompanhe entradas, saídas, transferências e rendimentos.
 					</p>
 				</div>
@@ -40,7 +40,7 @@ export function TransactionsHeader({ actions, onImport, onNewTransaction }: Tran
 							Importar extrato
 						</button>
 						<button
-							className="flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/22 px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-transform duration-200 hover:-translate-y-px"
+							className="flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/22 px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_12px_28px_-14px_oklch(0.55_0.21_285)] transition-transform duration-200 hover:-translate-y-px"
 							onClick={onNewTransaction}
 							style={{ background: "oklch(0.55 0.21 285)" }}
 							type="button"

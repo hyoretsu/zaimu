@@ -15,7 +15,8 @@ import {
 } from "@/components/transaction-imports";
 import { TransferSuggestionDecisionDialog } from "@/components/transaction-imports/TransferSuggestionDecisionDialog";
 import { EditTransactionDialog, TransactionsList } from "@/components/transactions";
-import { ActionNotice } from "@/components/ui/ActionNotice";
+import { statementChip, StatementTime } from "@/components/transactions/StatementRow";
+import { ActionNotice, ActionNoticeRail } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
@@ -24,6 +25,7 @@ import { dataService } from "@/lib/dataService";
 import { formatLocalTime } from "@/lib/date";
 import type { FinancialAccountYieldEntry } from "@/lib/financial-account";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { cn } from "@/lib/utils";
 import { EditFinancialAccountYieldDialog } from "@/routes/accounts/components/EditFinancialAccountYieldDialog";
 import { DashboardQuickActions } from "@/routes/components/DashboardQuickActions";
 import { EditCreditPurchaseDialog } from "@/routes/credit-cards/components/EditCreditPurchaseDialog";
@@ -365,14 +367,19 @@ export function TransactionsPage() {
 	const renderTransactionMetadata = useCallback(
 		(transaction: Transaction) =>
 			suggestedTransactionIds.has(transaction.id) ? (
-				<div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-					<span className="text-primary inline-flex items-center gap-1">
-						<LuArrowLeftRight /> Transferência sugerida
-					</span>
+				<>
 					{formatLocalTime(transaction.time) ? (
-						<span className="text-muted-foreground">{formatLocalTime(transaction.time)}</span>
+						<StatementTime>{formatLocalTime(transaction.time)}</StatementTime>
 					) : null}
-				</div>
+					<span
+						className={cn(
+							statementChip,
+							"border-[oklch(0.7_0.18_285/.35)] bg-[oklch(0.55_0.2_285/.14)] font-semibold text-[oklch(0.82_0.12_285)]",
+						)}
+					>
+						<LuArrowLeftRight aria-hidden="true" /> Transferência sugerida
+					</span>
+				</>
 			) : undefined,
 		[suggestedTransactionIds],
 	);
@@ -395,23 +402,25 @@ export function TransactionsPage() {
 					/>
 				)}
 			</DashboardQuickActions>
-			<PendingNotices onReviewTransactionImport={setReviewingImportId} paymentSuggestions />
-			{!transferSuggestionsQuery.isPending && visibleTransferSuggestions.length > 0 ? (
-				<ActionNotice
-					action={
-						<Button
-							className="cursor-pointer"
-							onClick={() => setTransferSuggestionsOpen(true)}
-							variant="outline"
-						>
-							<LuEye aria-hidden="true" /> Ver transferências
-						</Button>
-					}
-					description={`${visibleTransferSuggestions.length} ${visibleTransferSuggestions.length === 1 ? "par encontrado" : "pares encontrados"} no mesmo dia.`}
-					icon={<LuArrowLeftRight aria-hidden="true" className="text-primary size-5" />}
-					title="Transferências sugeridas"
-				/>
-			) : null}
+			<ActionNoticeRail>
+				<PendingNotices onReviewTransactionImport={setReviewingImportId} paymentSuggestions />
+				{!transferSuggestionsQuery.isPending && visibleTransferSuggestions.length > 0 ? (
+					<ActionNotice
+						action={
+							<Button
+								className="cursor-pointer"
+								onClick={() => setTransferSuggestionsOpen(true)}
+								variant="outline"
+							>
+								<LuEye aria-hidden="true" /> Ver transferências
+							</Button>
+						}
+						description={`${visibleTransferSuggestions.length} ${visibleTransferSuggestions.length === 1 ? "par encontrado" : "pares encontrados"} no mesmo dia.`}
+						icon={<LuArrowLeftRight aria-hidden="true" className="text-primary size-5" />}
+						title="Transferências sugeridas"
+					/>
+				) : null}
+			</ActionNoticeRail>
 			<TransferSuggestionsDialog
 				error={transferSuggestionsQuery.error?.message}
 				isPending={transferSuggestionsQuery.isPending}

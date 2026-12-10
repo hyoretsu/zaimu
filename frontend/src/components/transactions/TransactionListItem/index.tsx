@@ -13,10 +13,13 @@ import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
 import { useAccountNicknames } from "@/hooks/use-account-nicknames";
 import type { Transaction } from "@/lib/api";
+import { formatLocalDate, formatLocalTime } from "@/lib/date";
 import { formatDebtSplitBadge } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { getTransactionTitle } from "@/lib/transaction-title";
 import { cn } from "@/lib/utils";
+import { StatementRow, StatementRowActions } from "../StatementRow";
+import { StatementRowTile } from "../StatementRowTile";
 import { SyncedIndicator } from "../SyncedIndicator";
 import { TransactionNetworks } from "../TransactionNetworks";
 import { InstallmentPurchaseDetails } from "./InstallmentPurchaseDetails";
@@ -31,6 +34,7 @@ export function TransactionListItem({
 	forceCompactActions = false,
 	deleting = false,
 	icon,
+	layout = "default",
 	metadataPrefix,
 	onDelete,
 	onEdit,
@@ -47,6 +51,8 @@ export function TransactionListItem({
 	deleting?: boolean;
 	forceCompactActions?: boolean;
 	icon?: ReactNode;
+	/** `statement` is the glass row of the transactions statement, with a delete dialog. */
+	layout?: "default" | "statement";
 	metadataPrefix?: ReactNode;
 	onDelete?: () => void;
 	onEdit?: () => void;
@@ -244,6 +250,120 @@ export function TransactionListItem({
 		? (actionItems ?? [...(additionalActionItems ?? [])]).filter(action => action.readOnlyAllowed)
 		: (actionItems ?? [...(additionalActionItems ?? []), ...defaultActionItems]);
 	const compactActions = forceCompactActions || allActionItems.length >= 3;
+	const debtBadge = formatDebtSplitBadge(transaction.debtSplitSummary ?? transaction.debtSplit);
+	const isSynced = transaction.isSynced ?? Boolean(transaction.externalIds?.length);
+	const ownerBadge =
+		showOwner && isForeign(transaction) ? (
+			<OwnerBadge access={transaction.access ?? "OWNER"} ownerId={transaction.ownerId ?? ""} />
+		) : null;
+
+	if (layout === "statement") {
+		const statementColor =
+			isCreditCardPurchase && transaction.isRefund
+				? "#34d399"
+				: isCreditCardPurchase
+					? "#8e92e5"
+					: displayType === "INCOME"
+						? "#34d399"
+						: displayType === "EXPENSE"
+							? "#fb7185"
+							: "#8e92e5";
+		const isInstallment = Boolean(
+			isCreditCardPurchase &&
+			!transaction.isRefund &&
+			transaction.installments &&
+			transaction.installments > 1 &&
+			transaction.installmentAmount,
+		);
+		const amountText = amount ?? (
+			<p
+				className={cn(
+					"leading-5 font-bold whitespace-nowrap tabular-nums sm:leading-[22px] sm:tracking-[-0.01em]",
+					isInstallment ? "text-sm font-semibold" : "text-[14.5px] sm:text-base",
+				)}
+				style={{ color: isInstallment ? "#f8f8fb" : statementColor }}
+			>
+				{isInstallment
+					? `${transaction.installments}x de ${formatCurrency(Number(transaction.installmentAmount))}`
+					: `${isCreditCardPurchase && transaction.isRefund ? (Number(transaction.amount) === 0 ? "" : "+") : isCreditCardPurchase ? "" : amountPrefix}${formatCurrency(Number(transaction.amount))}`}
+			</p>
+		);
+		const titleText = title ?? getTransactionTitle(transaction);
+		const time = formatLocalTime(transaction.time);
+		return (
+			<StatementRow
+				actions={
+					allActionItems.length ? (
+						<StatementRowActions
+							actions={allActionItems}
+							deleteTitle={isCreditCardPurchase ? "Excluir compra" : "Excluir transação"}
+							preview={{
+								amount: amountText,
+								icon: <TypeIcon />,
+								title: titleText,
+								when: [formatLocalDate(transaction.date.slice(0, 10)), time]
+									.filter(Boolean)
+									.join(" · "),
+							}}
+						/>
+					) : undefined
+				}
+				amount={
+					<>
+						{amountText}
+						<div className="flex flex-col items-end text-[11px] text-[#8b8b9e] sm:text-xs [&_*]:text-[#8b8b9e]">
+							<TransactionNetworks transaction={transaction} />
+							<MoneyFees
+								currency={transaction.currency ?? currencyCode}
+								fees={transaction.fees}
+								renderNetwork={networkId => <NetworkName networkId={networkId} />}
+							/>
+						</div>
+					</>
+				}
+				className={cn(className, showOwner && ownerStripe(transaction))}
+				icon={
+					icon ?? (
+						<StatementRowTile>
+							<TypeIcon />
+						</StatementRowTile>
+					)
+				}
+				metadata={
+					<>
+						{metadataPrefix}
+						<TransactionBadges
+							accounts={showAccountBadge ? accounts : []}
+							appearance="glass"
+							creditCardPayment={creditCardPayment}
+							debtPersonName={debtBadge}
+							detachedLabel={detachedLabel}
+							isRecurring={Boolean(transaction.recurrenceId)}
+							storeName={transaction.storeName}
+							tags={tags}
+						/>
+					</>
+				}
+				title={
+					<>
+						{typeof titleText === "string" ? (
+							<p className="m-0 min-w-0 truncate text-[14.5px] leading-5 font-semibold text-[#f4f4f8] sm:text-[15px]">
+								{titleText}
+							</p>
+						) : (
+							titleText
+						)}
+						{isSynced ? (
+							<span className="flex [&_span]:text-[#34d399] [&_svg]:size-[13px] sm:[&_svg]:size-3.5">
+								<SyncedIndicator />
+							</span>
+						) : null}
+						{ownerBadge}
+					</>
+				}
+			/>
+		);
+	}
 
 	return (
 		<ListItemLayout
@@ -301,9 +421,7 @@ export function TransactionListItem({
 					<TransactionBadges
 						accounts={showAccountBadge ? accounts : []}
 						creditCardPayment={creditCardPayment}
-						debtPersonName={formatDebtSplitBadge(
-							transaction.debtSplitSummary ?? transaction.debtSplit,
-						)}
+						debtPersonName={debtBadge}
 						detachedLabel={detachedLabel}
 						isRecurring={Boolean(transaction.recurrenceId)}
 						storeName={transaction.storeName}
@@ -318,15 +436,8 @@ export function TransactionListItem({
 							{getTransactionTitle(transaction)}
 						</p>
 					)}
-					{(transaction.isSynced ?? Boolean(transaction.externalIds?.length)) ? (
-						<SyncedIndicator />
-					) : null}
-					{showOwner && isForeign(transaction) && (
-						<OwnerBadge
-							access={transaction.access ?? "OWNER"}
-							ownerId={transaction.ownerId ?? ""}
-						/>
-					)}
+					{isSynced ? <SyncedIndicator /> : null}
+					{ownerBadge}
 				</div>
 			}
 		/>

@@ -1,14 +1,15 @@
-import { LuPencil, LuTrash2, LuTrendingUp } from "react-icons/lu";
-import { ListItemLayout } from "@/components/ui/ListItemLayout";
-import { formatLocalTime } from "@/lib/date";
+import { LuLandmark, LuPencil, LuTrash2, LuTrendingUp } from "react-icons/lu";
+import { formatLocalDate, formatLocalTime } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
+import { statementChip, StatementRow, StatementRowActions, StatementTime } from "./StatementRow";
+import { StatementRowTile } from "./StatementRowTile";
 import { SyncedIndicator } from "./SyncedIndicator";
-import { ItemActions } from "./TransactionListItem/ItemActions";
 
 export function FinancialAccountYieldStatementItem({
 	currencyCode = "BRL",
 	accountName,
 	amount,
+	date,
 	deleting = false,
 	isSynced = false,
 	time,
@@ -18,6 +19,8 @@ export function FinancialAccountYieldStatementItem({
 	currencyCode?: string;
 	accountName?: string;
 	amount: number;
+	/** Day of the yield (yyyy-mm-dd), shown in the delete confirmation. */
+	date?: string;
 	deleting?: boolean;
 	isSynced?: boolean;
 	time?: string | null;
@@ -25,11 +28,17 @@ export function FinancialAccountYieldStatementItem({
 	onEdit: () => void;
 }) {
 	const formattedTime = formatLocalTime(time);
+	const amountText = (
+		<p className="text-[14.5px] leading-5 font-bold whitespace-nowrap text-[#34d399] tabular-nums sm:text-base sm:leading-[22px] sm:tracking-[-0.01em]">
+			{amount > 0 ? "+" : ""}
+			{createCurrencyFormatter(currencyCode).format(amount)}
+		</p>
+	);
 
 	return (
-		<ListItemLayout
+		<StatementRow
 			actions={
-				<ItemActions
+				<StatementRowActions
 					actions={[
 						{
 							ariaLabel: "Editar rendimento",
@@ -49,38 +58,48 @@ export function FinancialAccountYieldStatementItem({
 							text: "Excluir",
 						},
 					]}
-					forceCompact
+					deleteTitle="Excluir rendimento"
+					preview={{
+						amount: amountText,
+						icon: <LuTrendingUp />,
+						title: "Rendimento",
+						when: [date ? formatLocalDate(date) : undefined, formattedTime]
+							.filter(Boolean)
+							.join(" · "),
+					}}
 				/>
 			}
-			amount={
-				<p className="font-bold whitespace-nowrap text-emerald-400 tabular-nums">
-					{amount > 0 ? "+" : ""}
-					{createCurrencyFormatter(currencyCode).format(amount)}
-				</p>
-			}
-			className="py-4 transition-colors hover:bg-white/[.025]"
+			amount={amountText}
+			className="transition-colors hover:bg-white/[.03]"
 			icon={
-				<div className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-400">
-					<LuTrendingUp aria-hidden="true" className="size-[18px]" />
-				</div>
+				<StatementRowTile>
+					<LuTrendingUp />
+				</StatementRowTile>
 			}
 			metadata={
-				<div className="min-w-0 space-y-3">
-					{formattedTime ? (
-						<div>
-							<span className="text-muted-foreground text-xs">{formattedTime}</span>
-						</div>
-					) : null}
-					{accountName ? (
-						<p className="text-muted-foreground truncate text-xs">{accountName}</p>
-					) : null}
-				</div>
+				formattedTime || accountName ? (
+					<>
+						{formattedTime ? <StatementTime>{formattedTime}</StatementTime> : null}
+						{accountName ? (
+							<span className={`${statementChip} text-[#c4c4d2] [&_svg]:text-[#8b8b9e]`}>
+								<LuLandmark aria-hidden="true" />
+								<span className="min-w-0 truncate">{accountName}</span>
+							</span>
+						) : null}
+					</>
+				) : undefined
 			}
 			title={
-				<div className="flex min-w-0 items-center gap-1.5">
-					<p className="min-w-0 truncate leading-6 font-semibold">Rendimento</p>
-					{isSynced ? <SyncedIndicator /> : null}
-				</div>
+				<>
+					<p className="m-0 min-w-0 truncate text-[14.5px] leading-5 font-semibold text-[#f4f4f8] sm:text-[15px]">
+						Rendimento
+					</p>
+					{isSynced ? (
+						<span className="flex [&_span]:text-[#34d399] [&_svg]:size-[13px] sm:[&_svg]:size-3.5">
+							<SyncedIndicator />
+						</span>
+					) : null}
+				</>
 			}
 		/>
 	);

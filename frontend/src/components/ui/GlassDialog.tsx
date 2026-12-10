@@ -52,7 +52,7 @@ export function GlassDialogContent({
 	return (
 		<DialogContent
 			className={cn(
-				"zg-dialog gap-0 overflow-hidden border border-white/9 p-0 text-[#f4f4f8] ring-0 sm:max-w-none",
+				"zg-dialog gap-0 overflow-hidden border border-white/9 p-0 font-sans text-[#f4f4f8] ring-0 sm:max-w-none",
 				sheet
 					? "data-open:slide-in-from-bottom data-open:zoom-in-100 top-auto bottom-0 left-0 max-h-[92dvh] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border-b-0 duration-300"
 					: "rounded-[28px]",
@@ -64,7 +64,6 @@ export function GlassDialogContent({
 				{
 					background: sheet ? "rgba(20,20,26,.97)" : "rgba(20,20,26,.96)",
 					boxShadow: "inset 0 1px 0 rgba(255,255,255,.06),0 40px 80px -30px rgba(0,0,0,.9)",
-					fontFamily: '"Figtree",ui-sans-serif,system-ui,sans-serif',
 					...(sheet ? {} : { width: `min(${width}px, calc(100% - 2rem))` }),
 					...style,
 				} as CSSProperties
