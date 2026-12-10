@@ -18,7 +18,6 @@ import { EditTransactionDialog, TransactionsList } from "@/components/transactio
 import { ActionNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import type { Transaction } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
@@ -40,7 +39,7 @@ import {
 } from "@/routes/transactions/-transaction-filters";
 import { transactionToCreditPurchase } from "@/routes/transactions/-transaction-to-credit-purchase";
 import { uniqueTransactions } from "@/routes/transactions/-unique-transactions";
-import { TransactionFilters } from "@/routes/transactions/components";
+import { TransactionFilters, TransactionsHeader } from "@/routes/transactions/components";
 import { showToast } from "@/stores";
 
 const noTransferSuggestions: Awaited<ReturnType<typeof dataService.transactions.getTransferSuggestions>> = [];
@@ -379,10 +378,10 @@ export function TransactionsPage() {
 	);
 
 	return (
-		<PageContainer className="space-y-6">
+		<PageContainer className="flex max-w-[1264px] flex-col gap-6 lg:gap-7">
 			<DashboardQuickActions>
 				{actions => (
-					<PageHeader
+					<TransactionsHeader
 						actions={[
 							...actions,
 							{
@@ -391,8 +390,8 @@ export function TransactionsPage() {
 								onClick: () => setIsImportOpen(true),
 							},
 						]}
-						description="Acompanhe entradas, saídas, transferências e rendimentos."
-						title="Transações"
+						onImport={() => setIsImportOpen(true)}
+						onNewTransaction={actions.openTransaction}
 					/>
 				)}
 			</DashboardQuickActions>

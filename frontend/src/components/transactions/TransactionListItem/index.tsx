@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { LuDollarSign, LuLandmark, LuPencil, LuTrash2 } from "react-icons/lu";
+import {
+	LuArrowDownLeft,
+	LuArrowLeftRight,
+	LuArrowUpRight,
+	LuCreditCard,
+	LuPencil,
+	LuTrash2,
+} from "react-icons/lu";
 import { MoneyFees } from "@/components/currency";
 import { NetworkName } from "@/components/network-suggestions";
 import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
@@ -77,10 +84,24 @@ export function TransactionListItem({
 	const amountColor = isCreditCardPurchase
 		? "text-primary"
 		: displayType === "INCOME"
-			? "text-emerald-600"
+			? "text-emerald-400"
 			: displayType === "EXPENSE"
-				? "text-rose-600"
+				? "text-rose-400"
 				: "text-primary";
+	const iconTile = isCreditCardPurchase
+		? "border-[oklch(0.7_0.18_285/.3)] bg-[oklch(0.55_0.2_285/.16)]"
+		: displayType === "INCOME"
+			? "border-emerald-400/25 bg-emerald-400/10"
+			: displayType === "EXPENSE"
+				? "border-rose-400/25 bg-rose-400/10"
+				: "border-[oklch(0.7_0.18_285/.3)] bg-[oklch(0.55_0.2_285/.16)]";
+	const TypeIcon = isCreditCardPurchase
+		? LuCreditCard
+		: displayType === "INCOME"
+			? LuArrowDownLeft
+			: displayType === "EXPENSE"
+				? LuArrowUpRight
+				: LuArrowLeftRight;
 	const isCreditCard = transaction.source === "CREDIT_CARD";
 	const originName =
 		(transaction.originFinancialAccountId
@@ -237,7 +258,7 @@ export function TransactionListItem({
 				<div className="flex flex-col items-end">
 					{amount ??
 						(isCreditCardPurchase && transaction.isRefund ? (
-							<p className="font-bold whitespace-nowrap text-emerald-600">
+							<p className="font-bold whitespace-nowrap text-emerald-400 tabular-nums">
 								{Number(transaction.amount) === 0 ? "" : "+"}
 								{formatCurrency(Number(transaction.amount))}
 							</p>
@@ -251,7 +272,7 @@ export function TransactionListItem({
 								totalAmount={Number(transaction.amount)}
 							/>
 						) : (
-							<p className={`font-bold whitespace-nowrap ${amountColor}`}>
+							<p className={`font-bold whitespace-nowrap tabular-nums ${amountColor}`}>
 								{amountPrefix}
 								{formatCurrency(Number(transaction.amount))}
 							</p>
@@ -268,13 +289,9 @@ export function TransactionListItem({
 			icon={
 				icon ?? (
 					<div
-						className={`bg-muted flex size-11 shrink-0 items-center justify-center rounded-2xl ${amountColor}`}
+						className={`flex size-11 shrink-0 items-center justify-center rounded-2xl border ${iconTile} ${amountColor}`}
 					>
-						{isCreditCardPurchase ? (
-							<LuDollarSign aria-hidden="true" />
-						) : (
-							<LuLandmark aria-hidden="true" />
-						)}
+						<TypeIcon aria-hidden="true" className="size-[18px]" />
 					</div>
 				)
 			}

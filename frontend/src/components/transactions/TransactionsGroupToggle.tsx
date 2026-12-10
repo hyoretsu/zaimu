@@ -22,7 +22,7 @@ export function TransactionsGroupToggle({
 		<Button
 			aria-expanded={expanded}
 			aria-label={actionLabel}
-			className="text-muted-foreground hover:text-foreground h-auto min-h-9 w-full cursor-pointer justify-between whitespace-normal transition-none"
+			className="h-auto min-h-11 w-full cursor-pointer justify-between rounded-[18px] border-dashed border-white/12 bg-white/3 px-4 whitespace-normal text-[#a3a3b4] transition-colors hover:border-white/24 hover:bg-white/6 hover:text-[#f4f4f8]"
 			onClick={onClick}
 			variant="outline"
 		>

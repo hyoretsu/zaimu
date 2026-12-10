@@ -53,14 +53,15 @@ export function FinancialAccountYieldStatementItem({
 				/>
 			}
 			amount={
-				<p className="font-bold whitespace-nowrap text-emerald-600">
+				<p className="font-bold whitespace-nowrap text-emerald-400 tabular-nums">
 					{amount > 0 ? "+" : ""}
 					{createCurrencyFormatter(currencyCode).format(amount)}
 				</p>
 			}
+			className="py-4 transition-colors hover:bg-white/[.025]"
 			icon={
-				<div className="bg-muted flex size-11 shrink-0 items-center justify-center rounded-2xl text-emerald-600">
-					<LuTrendingUp aria-hidden="true" />
+				<div className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-400">
+					<LuTrendingUp aria-hidden="true" className="size-[18px]" />
 				</div>
 			}
 			metadata={

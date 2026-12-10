@@ -15,6 +15,10 @@ import { TransactionsGroupToggle } from "./TransactionsGroupToggle";
 import { TransactionsListDayHeader } from "./TransactionsListDayHeader";
 import { TransactionsListRow } from "./TransactionsListRow";
 
+/** Glass panel holding one day's rows, as in the dashboard cards. */
+const statementGroupClass =
+	"divide-y divide-white/6 overflow-hidden rounded-[22px] border border-white/7 bg-[linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.018))] shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_20px_44px_-30px_rgba(0,0,0,.95)] backdrop-blur-2xl";
+
 type TransactionDisplayEntry =
 	| {
 			date: string;
@@ -166,6 +170,7 @@ export function TransactionsList({
 			return groups;
 		}, {});
 	const today = getLocalDateKey(new Date());
+	const yesterday = getLocalDateKey(new Date(Date.now() - 86_400_000));
 	const yieldsByDate = Map.groupBy(
 		yieldEntries.filter(entry => pagination.isVisible(entry.date)),
 		entry => entry.date,
@@ -193,8 +198,11 @@ export function TransactionsList({
 				<div className="space-y-5">
 					{[1, 2, 3].map(item => (
 						<div className="space-y-2" key={item}>
-							<Skeleton className="h-4 w-36" />
-							<Skeleton className="h-24 rounded-2xl" />
+							<div className="flex items-center justify-between px-1">
+								<Skeleton className="h-4 w-40" />
+								<Skeleton className="h-4 w-28" />
+							</div>
+							<Skeleton className="h-[148px] rounded-[22px]" />
 						</div>
 					))}
 				</div>
@@ -251,7 +259,7 @@ export function TransactionsList({
 
 						return (
 							<section
-								className="space-y-2 [contain-intrinsic-size:auto_240px] [content-visibility:auto]"
+								className="space-y-2.5 [contain-intrinsic-size:auto_240px] [content-visibility:auto]"
 								data-testid="transaction-day"
 								key={date}
 							>
@@ -259,6 +267,15 @@ export function TransactionsList({
 									date={date}
 									dateLabel={dayLabel}
 									endingBalances={dailyEndingBalances.get(date)}
+									relativeLabel={
+										date === today
+											? "Hoje"
+											: date === yesterday
+												? "Ontem"
+												: date > today
+													? "Futuro"
+													: undefined
+									}
 								/>
 								{entries.length === 0 ? (
 									<EmptyState
@@ -278,10 +295,7 @@ export function TransactionsList({
 									displayGroups.map(group => {
 										if (group.kind === "visible") {
 											return (
-												<div
-													className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm"
-													key={group.id}
-												>
+												<div className={statementGroupClass} key={group.id}>
 													{group.transactions.map(renderEntry)}
 												</div>
 											);
@@ -297,7 +311,7 @@ export function TransactionsList({
 													onClick={() => toggleTransactionGroup(group.id)}
 												/>
 												{isExpanded ? (
-													<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
+													<div className={statementGroupClass}>
 														{group.transactions.map(renderEntry)}
 													</div>
 												) : null}
@@ -307,7 +321,7 @@ export function TransactionsList({
 								)}
 								{singleCollapsedGroup &&
 								expandedTransactionGroups.has(singleCollapsedGroup.id) ? (
-									<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
+									<div className={statementGroupClass}>
 										{singleCollapsedGroup.transactions.map(renderEntry)}
 									</div>
 								) : null}

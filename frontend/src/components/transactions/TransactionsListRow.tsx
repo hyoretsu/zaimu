@@ -32,7 +32,9 @@ export const TransactionsListRow = memo(function TransactionsListRow({
 	const time = formatLocalTime(transaction.time);
 	return (
 		<TransactionListItem
+			className="py-4 transition-colors hover:bg-white/[.025]"
 			deleting={deleting}
+			forceCompactActions
 			metadataPrefix={
 				transactionMetadata?.(transaction) ??
 				(time ? <span className="text-muted-foreground text-xs">{time}</span> : undefined)
