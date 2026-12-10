@@ -18,6 +18,7 @@ export function FlowDialogShell({
 	children,
 	closeDisabled = false,
 	description,
+	onOpenAutoFocus,
 	onOpenChange,
 	open,
 	title,
@@ -28,6 +29,8 @@ export function FlowDialogShell({
 	/** Hides the close button while the dialog must stay open (e.g. saving). */
 	closeDisabled?: boolean;
 	description: ReactNode;
+	/** Runs when the dialog would focus its first field; call `preventDefault` to keep focus off it. */
+	onOpenAutoFocus?: (event: Event) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 	title: ReactNode;
@@ -36,6 +39,7 @@ export function FlowDialogShell({
 		<Dialog onOpenChange={onOpenChange} open={open}>
 			<DialogContent
 				className="dark gap-0 rounded-[28px] border border-white/9 p-0 text-[#f4f4f8] ring-0 sm:max-w-[500px]"
+				onOpenAutoFocus={onOpenAutoFocus}
 				showCloseButton={false}
 				style={{
 					background: "rgba(20,20,26,.96)",

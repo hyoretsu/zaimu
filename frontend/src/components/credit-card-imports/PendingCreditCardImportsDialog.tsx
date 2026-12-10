@@ -1,14 +1,9 @@
-import { LuFileSearch } from "react-icons/lu";
-import { Button } from "@/components/ui/Button";
-import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+import { useMemo } from "react";
+import { LuFileClock } from "react-icons/lu";
+import { PendingReviewPickerDialog } from "@/components/imports/PendingReviewPickerDialog";
 import type { CreditCardImportSummary } from "@/lib/api";
+
+const formatDate = (value: string) => value.slice(0, 10).split("-").reverse().join("/");
 
 export function PendingCreditCardImportsDialog({
 	imports,
@@ -21,46 +16,29 @@ export function PendingCreditCardImportsDialog({
 	onReview: (importId: string) => void;
 	open: boolean;
 }) {
+	const items = useMemo(
+		() =>
+			imports.map(creditCardImport => ({
+				badge: `${creditCardImport.pendingItemCount} ${
+					creditCardImport.pendingItemCount === 1 ? "compra" : "compras"
+				}`,
+				detail: `Vence ${formatDate(creditCardImport.dueDate)}`,
+				id: creditCardImport.id,
+				title: creditCardImport.fileName,
+			})),
+		[imports],
+	);
 	return (
-		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent className="sm:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>Selecionar fatura para revisão</DialogTitle>
-					<DialogDescription>
-						Escolha uma fatura para revisar seus lançamentos.
-					</DialogDescription>
-				</DialogHeader>
-				<DialogBody>
-					<div>
-						<div className="min-w-0 space-y-2">
-							{imports.map(creditCardImport => (
-								<Button
-									className="h-auto w-full max-w-full min-w-0 cursor-pointer justify-start gap-3 overflow-hidden px-4 py-3 text-left whitespace-normal"
-									key={creditCardImport.id}
-									onClick={() => {
-										onOpenChange(false);
-										onReview(creditCardImport.id);
-									}}
-									variant="outline"
-								>
-									<LuFileSearch className="mt-0.5 size-5 shrink-0 text-amber-700" />
-									<span className="w-0 min-w-0 flex-1 space-y-1 overflow-hidden">
-										<span className="block truncate font-semibold">
-											{creditCardImport.fileName}
-										</span>
-										<span className="text-muted-foreground block truncate text-xs">
-											{creditCardImport.pendingItemCount}{" "}
-											{creditCardImport.pendingItemCount === 1
-												? "compra restante"
-												: "compras restantes"}
-										</span>
-									</span>
-								</Button>
-							))}
-						</div>
-					</div>
-				</DialogBody>
-			</DialogContent>
-		</Dialog>
+		<PendingReviewPickerDialog
+			description="Escolha uma fatura para revisar seus lançamentos."
+			emptySearchText="Nenhuma fatura encontrada."
+			icon={<LuFileClock />}
+			items={items}
+			onOpenChange={onOpenChange}
+			onReview={onReview}
+			open={open}
+			searchPlaceholder="Buscar fatura"
+			title="Selecionar fatura para revisão"
+		/>
 	);
 }
