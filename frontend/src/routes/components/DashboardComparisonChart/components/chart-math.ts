@@ -56,3 +56,47 @@ export function smoothPath(points: [number, number][]) {
 		return `${path} C${control},${previous[1]} ${control},${point[1]} ${point[0]},${point[1]}`;
 	}, "");
 }
+
+export type BalanceSeriesKey = "conta" | "fixa" | "variavel";
+export type FlowSeriesKey =
+	"assinaturas" | "faturas" | "outrasEntradas" | "outrasSaidas" | "recorrentes" | "renda";
+
+export const balanceSeries: { key: BalanceSeriesKey; label: string }[] = [
+	{ key: "conta", label: "Em conta" },
+	{ key: "fixa", label: "Renda fixa" },
+	{ key: "variavel", label: "Renda variável" },
+];
+
+/** Bottom-to-top segments of each flow bar. */
+export const flowSeries: Record<"in" | "out", { key: FlowSeriesKey; label: string }[]> = {
+	in: [
+		{ key: "renda", label: "Renda" },
+		{ key: "outrasEntradas", label: "Outras entradas" },
+	],
+	out: [
+		{ key: "faturas", label: "Faturas" },
+		{ key: "recorrentes", label: "Gastos recorrentes" },
+		{ key: "assinaturas", label: "Assinaturas" },
+		{ key: "outrasSaidas", label: "Outras saídas" },
+	],
+};
+
+/**
+ * Diverging stack of the balance series: positive values pile up from zero and
+ * negative ones pile down from it, so a negative balance never hides another.
+ */
+export function stackBalances(points: ChartPoint[], keys: BalanceSeriesKey[]) {
+	const positive = points.map(() => 0);
+	const negative = points.map(() => 0);
+	const bands = keys.map(key =>
+		points.map((point, i) => {
+			const value = point[key];
+			const base = value >= 0 ? positive[i]! : negative[i]!;
+			const top = base + value;
+			if (value >= 0) positive[i] = top;
+			else negative[i] = top;
+			return { base, top };
+		}),
+	);
+	return { bands, max: Math.max(0, ...positive), min: Math.min(0, ...negative) };
+}

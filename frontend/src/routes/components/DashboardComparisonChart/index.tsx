@@ -13,7 +13,7 @@ import { viewChartParameters, viewChartPeriod } from "@/lib/view-state";
 import { useCurrencyStore } from "@/stores/currency";
 import { usePrivacyStore } from "@/stores/privacy";
 import { DashboardReferenceRateNotice } from "../DashboardReferenceRateNotice";
-import { inOf, outOf, toChartPoint } from "./components/chart-math";
+import { balanceSeries, chartColors, flowSeries, inOf, outOf, toChartPoint } from "./components/chart-math";
 import { ChartSegmented } from "./components/ChartSegmented";
 import { ChartStepper } from "./components/ChartStepper";
 import { DashboardPeriodChart } from "./components/DashboardPeriodChart";
@@ -31,6 +31,14 @@ const shimmer = {
 	backgroundSize: "200% 100%",
 	display: "inline-block",
 	verticalAlign: "middle",
+} as const;
+
+const legendItem = {
+	alignItems: "center",
+	color: "#c4c4d2",
+	display: "inline-flex",
+	fontSize: 12,
+	gap: 7,
 } as const;
 
 const pickerClassName =
@@ -205,32 +213,53 @@ export function DashboardComparisonChart() {
 					</p>
 				</div>
 			)}
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>
-				{kind === "balances" && (
-					<span
-						style={{
-							alignItems: "center",
-							color: "#c4c4d2",
-							display: "inline-flex",
-							fontSize: 12,
-							gap: 7,
-						}}
-					>
-						<span
-							style={{
-								background:
-									"repeating-linear-gradient(135deg,#c4b5fd 0 2px,transparent 2px 4px)",
-								border: "1.5px solid #c4b5fd",
-								borderRadius: 2,
-								flexShrink: 0,
-								height: 8,
-								width: 16,
-							}}
-						/>
-						Patrimônio
-					</span>
-				)}
-			</div>
+			{!loading && !empty && (
+				<div style={{ display: "flex", flexWrap: "wrap", gap: "8px 16px" }}>
+					{kind === "balances" && (
+						<span style={legendItem}>
+							<span
+								style={{
+									background: "#c4b5fd",
+									borderRadius: 2,
+									flexShrink: 0,
+									height: 3,
+									width: 16,
+								}}
+							/>
+							Patrimônio
+						</span>
+					)}
+					{(kind === "balances" ? balanceSeries : flowSeries[flow])
+						.filter(({ key }) =>
+							points.some(point => point[key] > 0 || (kind === "balances" && point[key] !== 0)),
+						)
+						.map(({ key, label }) => (
+							<span key={key} style={legendItem}>
+								<span
+									style={
+										kind === "balances"
+											? {
+													background: `repeating-linear-gradient(135deg,${chartColors[key]} 0 2px,transparent 2px 4px)`,
+													border: `1.5px solid ${chartColors[key]}`,
+													borderRadius: 2,
+													flexShrink: 0,
+													height: 8,
+													width: 16,
+												}
+											: {
+													background: chartColors[key],
+													borderRadius: 3,
+													flexShrink: 0,
+													height: 8,
+													width: 8,
+												}
+									}
+								/>
+								{label}
+							</span>
+						))}
+				</div>
+			)}
 
 			{query.isError ? (
 				<p

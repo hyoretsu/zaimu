@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { chartColors, inOf, nice, outOf, skeletonBarHeights, smoothPath } from "./chart-math";
+import {
+	balanceSeries,
+	chartColors,
+	flowSeries,
+	inOf,
+	nice,
+	outOf,
+	skeletonBarHeights,
+	smoothPath,
+	stackBalances,
+} from "./chart-math";
 import { ChartHoverTooltip } from "./ChartHoverTooltip";
 import type { ChartPoint, DashboardChartKind, FlowKey } from "./types";
 
@@ -50,8 +60,13 @@ export function DashboardPeriodChart({
 	const hv = noChart || hover === null || hover >= n ? null : hover;
 	const flowValue = (point: ChartPoint) => (flow === "in" ? inOf(point) : outOf(point));
 
-	const patMax = Math.max(0, ...points.map(point => point.patrimonio));
-	const patMin = Math.min(0, ...points.map(point => point.patrimonio));
+	const shownBalances = balanceSeries.filter(({ key }) => points.some(point => point[key] !== 0));
+	const stack = stackBalances(
+		points,
+		shownBalances.map(({ key }) => key),
+	);
+	const patMax = Math.max(stack.max, ...points.map(point => point.patrimonio));
+	const patMin = Math.min(stack.min, ...points.map(point => point.patrimonio));
 	const yMax = balances
 		? nice(patMax * 1.05)
 		: nice(Math.max(0, ...points.map(point => Math.max(inOf(point), outOf(point)))) * 1.08);
@@ -59,7 +74,19 @@ export function DashboardPeriodChart({
 	const yOf = (value: number) => 260 - ((value - yMin) / (yMax - yMin)) * 260;
 	const linePoints = points.map((point, i): [number, number] => [xOf(i), yOf(point.patrimonio)]);
 	const line = balances && !noChart && n > 0 ? smoothPath(linePoints) : "";
-	const area = line ? `${line} L${xOf(n - 1)},260 L${xOf(0)},260 Z` : "";
+	const bands = line
+		? shownBalances.map(({ key }, s) => {
+				const tops = stack.bands[s]!.map(({ top }, i): [number, number] => [xOf(i), yOf(top)]);
+				const bases = stack.bands[s]!.map(({ base }, i): [number, number] => [xOf(i), yOf(base)]);
+				const edge = smoothPath(tops);
+				return {
+					area: `${edge} ${smoothPath(bases.reverse()).replace(/^M/, "L")} Z`,
+					color: chartColors[key],
+					edge,
+					key,
+				};
+			})
+		: [];
 	const flowMax = nice(Math.max(0, ...points.map(flowValue)) * 1.12);
 	const active = hv ?? (current >= 0 ? current : 0);
 	const every = mobile ? Math.ceil(n / 4) : n > 14 ? 2 : 1;
@@ -257,38 +284,57 @@ export function DashboardPeriodChart({
 								viewBox="0 0 1000 260"
 							>
 								<defs>
-									<pattern
-										height="9"
-										id="zHatch"
-										patternTransform="rotate(45)"
-										patternUnits="userSpaceOnUse"
-										width="9"
-									>
-										<line
-											stroke="#a78bfa"
-											strokeOpacity=".7"
-											strokeWidth="2"
+									{bands.map(band => (
+										<pattern
+											height="9"
+											id={`zHatch-${band.key}`}
+											key={band.key}
+											patternTransform="rotate(45)"
+											patternUnits="userSpaceOnUse"
+											width="9"
+										>
+											<line
+												stroke={band.color}
+												strokeOpacity=".7"
+												strokeWidth="2"
+												x1="0"
+												x2="0"
+												y1="0"
+												y2="9"
+											/>
+										</pattern>
+									))}
+									{bands.map(band => (
+										<linearGradient
+											id={`zFill-${band.key}`}
+											key={band.key}
 											x1="0"
 											x2="0"
 											y1="0"
-											y2="9"
-										/>
-									</pattern>
-									<linearGradient id="zPat" x1="0" x2="0" y1="0" y2="1">
-										<stop offset="0" stopColor="oklch(0.6 0.12 285)" stopOpacity=".22" />
-										<stop offset="1" stopColor="oklch(0.6 0.12 285)" stopOpacity="0" />
-									</linearGradient>
+											y2="1"
+										>
+											<stop offset="0" stopColor={band.color} stopOpacity=".24" />
+											<stop offset="1" stopColor={band.color} stopOpacity=".04" />
+										</linearGradient>
+									))}
 								</defs>
-								<path
-									d={area}
-									fill="url(#zPat)"
-									style={{ animation: "zFade 1.2s .4s both" }}
-								/>
-								<path
-									d={area}
-									fill="url(#zHatch)"
-									style={{ animation: "zFade 1.2s .5s both" }}
-								/>
+								{bands.map((band, s) => (
+									<g
+										key={band.key}
+										style={{ animation: `zFade 1.2s ${0.4 + s * 0.12}s both` }}
+									>
+										<path d={band.area} fill={`url(#zFill-${band.key})`} />
+										<path d={band.area} fill={`url(#zHatch-${band.key})`} />
+										<path
+											d={band.edge}
+											fill="none"
+											stroke={band.color}
+											strokeOpacity=".55"
+											strokeWidth={1.5}
+											vectorEffect="non-scaling-stroke"
+										/>
+									</g>
+								))}
 								<path
 									d={line}
 									fill="none"
@@ -346,32 +392,69 @@ export function DashboardPeriodChart({
 										<div
 											style={{
 												animation: `zGrow .8s ${i * 0.04}s cubic-bezier(.22,1,.36,1) both`,
-												background: on
-													? "linear-gradient(180deg,oklch(0.74 0.16 285),oklch(0.5 0.22 285))"
-													: "rgba(255,255,255,.07)",
+												background: "rgba(255,255,255,.07)",
 												border: `1px solid ${on ? "rgba(255,255,255,.22)" : "rgba(255,255,255,.06)"}`,
 												borderRadius: mobile ? 8 : 14,
-												boxShadow: on
-													? "inset 0 1px 0 rgba(255,255,255,.35)"
-													: "inset 0 1px 0 rgba(255,255,255,.05)",
 												display: "flex",
 												height: `${(Math.max(0, value) / flowMax) * 100}%`,
 												justifyContent: "center",
+												overflow: "hidden",
 												position: "relative",
 												transformOrigin: "bottom",
 												transition:
-													"height .6s cubic-bezier(.22,1,.36,1), background .35s, border-color .35s",
+													"height .6s cubic-bezier(.22,1,.36,1), border-color .35s",
 												width: "100%",
 											}}
 										>
+											<div
+												style={{
+													display: "flex",
+													flexDirection: "column-reverse",
+													inset: 0,
+													opacity: on ? 1 : 0.5,
+													position: "absolute",
+													transition: "opacity .35s",
+												}}
+											>
+												{flowSeries[flow].map(({ key }) => {
+													const part = Math.max(0, point[key]);
+													return part > 0 ? (
+														<span
+															key={key}
+															style={{
+																background: `linear-gradient(180deg,color-mix(in oklch,${chartColors[key]} 80%,white),color-mix(in oklch,${chartColors[key]} 90%,black))`,
+																borderTop: "1px solid rgba(11,11,16,.45)",
+																flex: `${part} 0 0`,
+																minHeight: 0,
+															}}
+														/>
+													) : null;
+												})}
+											</div>
+											<span
+												aria-hidden
+												style={{
+													background:
+														"linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%)",
+													borderRadius: "inherit",
+													boxShadow: on
+														? "inset 0 1px 0 rgba(255,255,255,.35)"
+														: "inset 0 1px 0 rgba(255,255,255,.05)",
+													inset: 0,
+													pointerEvents: "none",
+													position: "absolute",
+												}}
+											/>
 											<span
 												style={{
-													color: on ? "#fff" : "#a3a3b4",
+													color: on ? "#fff" : "#e4e4ec",
 													display: mobile && !on ? "none" : "block",
 													filter: "var(--zb)",
 													fontSize: 11,
 													fontWeight: 600,
 													marginTop: 8,
+													position: "relative",
+													textShadow: "0 1px 3px rgba(0,0,0,.55)",
 													transition: "color .3s, filter .55s",
 													whiteSpace: "nowrap",
 												}}
