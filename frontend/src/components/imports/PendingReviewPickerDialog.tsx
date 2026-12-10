@@ -1,6 +1,7 @@
 import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
 import { LuChevronRight, LuSearch } from "react-icons/lu";
 import { FlowDialogShell } from "@/components/transactions/NewTransactionDialog/FlowDialogShell";
+import { ScrollArea } from "@/components/ui/ScrollArea";
 
 export interface PendingReviewItem {
 	/** How much is still waiting for review, shown as the row's badge, e.g. "3 compras". */
@@ -77,7 +78,7 @@ export function PendingReviewPickerDialog({
 					/>
 				</div>
 			) : null}
-			<div className="mt-3 max-h-[min(420px,calc(100dvh-240px))] [scrollbar-width:thin] overflow-y-auto overscroll-contain px-3 pb-3">
+			<ScrollArea className="mt-3 min-h-0 [&>[data-slot=scroll-area-viewport]]:max-h-[min(420px,calc(100dvh-240px))] [&>[data-slot=scroll-area-viewport]]:overscroll-contain [&>[data-slot=scroll-area-viewport]]:px-3 [&>[data-slot=scroll-area-viewport]]:pb-3">
 				{visible.length ? (
 					<ul className="flex flex-col gap-0.5">
 						{visible.map(item => (
@@ -115,7 +116,7 @@ export function PendingReviewPickerDialog({
 				) : (
 					<p className="px-2.5 py-6 text-center text-[13px] text-[#75758a]">{emptySearchText}</p>
 				)}
-			</div>
+			</ScrollArea>
 		</FlowDialogShell>
 	);
 }
