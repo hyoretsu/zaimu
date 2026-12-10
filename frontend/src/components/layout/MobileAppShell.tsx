@@ -171,7 +171,7 @@ export function MobileAppShell() {
 
 	return (
 		<div
-			className="dark relative h-dvh overflow-hidden"
+			className="dark relative h-dvh overflow-clip"
 			style={{ background: "#050507", color: "#f4f4f8", fontFamily: shellFont }}
 		>
 			<ShellBackdrop />

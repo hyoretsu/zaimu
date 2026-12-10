@@ -19,7 +19,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 	return (
 		<div
-			className="dark relative grid h-dvh overflow-hidden"
+			className="dark relative grid h-dvh overflow-clip"
 			style={{
 				background: "#050507",
 				color: "#f4f4f8",

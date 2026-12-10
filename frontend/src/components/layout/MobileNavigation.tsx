@@ -44,6 +44,7 @@ export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }
 					display: "flex",
 					flex: 1,
 					justifyContent: "space-between",
+					minWidth: 0,
 					padding: 6,
 					WebkitBackdropFilter: "blur(26px) saturate(1.5)",
 				}}
@@ -73,14 +74,16 @@ export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }
 								boxSizing: "border-box",
 								color: isActive ? "oklch(0.76 0.17 285)" : "#a3a3b4",
 								display: "flex",
+								flex: isActive ? "1 1 0%" : "0 0 42px",
 								font: "inherit",
 								fontSize: 13,
 								fontWeight: 700,
 								gap: 7,
 								height: 46,
 								justifyContent: "center",
-								minWidth: 46,
-								padding: isActive ? "0 14px" : 0,
+								minWidth: isActive ? 0 : 42,
+								overflow: "hidden",
+								padding: isActive ? "0 10px" : 0,
 								textDecoration: "none",
 								transition: "all .3s cubic-bezier(.22,.8,.3,1)",
 							}}
@@ -89,7 +92,11 @@ export function MobileNavigation({ activeTab, onReselect, routes, searchByPath }
 							<HoverIcon kind={item.motion}>
 								<item.icon aria-hidden size={19} />
 							</HoverIcon>
-							{isActive && <span>{item.tabId === "overview" ? "Início" : item.label}</span>}
+							{isActive && (
+								<span className="min-w-0 truncate">
+									{item.tabId === "overview" ? "Início" : item.label}
+								</span>
+							)}
 						</Link>
 					);
 				})}
