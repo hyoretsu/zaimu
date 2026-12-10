@@ -78,6 +78,7 @@ export function connectRealtimeInvalidation(
 		};
 		if (aggregateType === "yieldRecalculation") {
 			if (eventType === "started") yieldToast.start(aggregateId);
+			else if (eventType === "failed") yieldToast.fail(aggregateId);
 			else yieldToast.finish(aggregateId);
 			return;
 		}
