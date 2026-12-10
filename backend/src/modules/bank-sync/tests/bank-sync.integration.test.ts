@@ -457,6 +457,9 @@ describe("bank sync local integration", () => {
 			const { handleBankSyncSync, recoverBankSyncRuns, syncStatus } =
 				await import("../application/sync");
 			const first = await startSync("owner", true);
+			const queued = await syncStatus("owner", first.runId!);
+			expect(queued.run?.status).toBe("QUEUED");
+			expect(queued.run?.errors).toEqual([]);
 			await handleBankSyncSync(syncEvent(first.runId!));
 			const result = await syncStatus("owner", first.runId!);
 			expect(result.run?.status).toBe("PARTIAL");

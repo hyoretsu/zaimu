@@ -89,7 +89,7 @@ export async function syncStatus(userId: string, runId?: string) {
 		imported: number;
 		linked: number;
 		pending: number;
-		errors: Array<{ connectionId: string; message: string }>;
+		errors: Array<{ connectionId: string; message: string }> | string;
 		startedAt: Date;
 		finishedAt: Date | null;
 	}>(
@@ -112,6 +112,10 @@ export async function syncStatus(userId: string, runId?: string) {
 		run: run
 			? {
 					...run,
+					// Runs queued with the column default store the double-encoded JSON string "[]", and raw queries
+					// do not decode it: the response contract would reject every freshly queued run.
+					errors:
+						typeof run.errors === "string" ? (JSON.parse(run.errors) as SyncError[]) : run.errors,
 					finishedAt: run.finishedAt?.toISOString() ?? null,
 					startedAt: run.startedAt.toISOString(),
 				}
