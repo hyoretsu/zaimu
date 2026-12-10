@@ -38,9 +38,15 @@ type AddPurchaseInput = Parameters<typeof dataService.creditCards.addPurchase>[1
 
 /** Steps, validation and saving of a credit card purchase. */
 export function PurchaseFlow({
+	initialCardId,
+	lockCard = false,
 	onDiscard,
 	onSaved,
 }: {
+	/** Card selected when the flow opens; it wins over the default card. */
+	initialCardId?: string;
+	/** Offers only the initial card, for flows opened from that card's own screens. */
+	lockCard?: boolean;
 	onDiscard: () => void;
 	onSaved: (title: string, summary: string) => void;
 }) {
@@ -59,7 +65,7 @@ export function PurchaseFlow({
 		queryFn: () => dataService.accounts.getAll(),
 		queryKey: queryKeys.accounts.list(identity!),
 	});
-	const [cardId, setCardId] = useState("");
+	const [cardId, setCardId] = useState(initialCardId ?? "");
 	const [amount, setAmount] = useState("");
 	const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
 	const [targetAmount, setTargetAmount] = useState("");
@@ -83,7 +89,9 @@ export function PurchaseFlow({
 	const [tried, setTried] = useState(false);
 
 	const cards = cardsQuery.data ?? [];
-	const writableCards = cards.filter(card => card.access !== "VIEW");
+	const writableCards = cards.filter(
+		card => card.access !== "VIEW" && (!lockCard || card.id === initialCardId),
+	);
 	const defaultCardApplied = useRef(false);
 	useEffect(() => {
 		if (defaultCardApplied.current || !accountsQuery.data || !cardsQuery.data) return;

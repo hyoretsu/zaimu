@@ -3,11 +3,14 @@ import { ACCENT } from "./transaction-kinds";
 
 /** Confirmation shown in place of the form once the record is saved. */
 export function SavedPane({
+	newLabel = "Nova transação",
 	onClose,
 	onNew,
 	summary,
 	title,
 }: {
+	/** Label of the button that starts another record. */
+	newLabel?: string;
 	onClose: () => void;
 	onNew: () => void;
 	summary: string;
@@ -41,7 +44,7 @@ export function SavedPane({
 					style={{ background: ACCENT }}
 					type="button"
 				>
-					Nova transação
+					{newLabel}
 				</button>
 			</div>
 		</div>
