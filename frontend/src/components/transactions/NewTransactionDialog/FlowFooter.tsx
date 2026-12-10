@@ -1,9 +1,10 @@
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { DialogFooter } from "@/components/ui/Dialog";
-import { ACCENT } from "./transaction-kinds";
-
-const secondaryButton =
-	"flex h-11 cursor-pointer items-center gap-1.5 rounded-[13px] border border-white/10 bg-transparent px-3.5 text-sm font-semibold text-[#c4c4d2] transition-colors hover:bg-white/6 disabled:cursor-not-allowed disabled:opacity-50";
+import {
+	flowPrimaryButton,
+	flowPrimaryButtonStyle,
+	flowSecondaryButton as secondaryButton,
+} from "./flow-styles";
 
 /** Requirement hint and the step navigation; saving is offered on every step. */
 export function FlowFooter({
@@ -65,15 +66,10 @@ export function FlowFooter({
 					</button>
 				) : null}
 				<button
-					className="h-11 basis-full cursor-pointer rounded-[13px] px-[18px] text-sm font-bold whitespace-nowrap transition-[background,color,transform] duration-200 active:scale-[.97] disabled:cursor-not-allowed sm:basis-auto"
+					className={`${flowPrimaryButton} basis-full sm:basis-auto`}
 					data-submit-primary
 					disabled={pending}
-					style={{
-						background: canSave ? ACCENT : "oklch(0.55 0.21 285 / .3)",
-						border: `1px solid rgba(255,255,255,${canSave ? ".22" : ".08"})`,
-						boxShadow: canSave ? "inset 0 1px 0 rgba(255,255,255,.25)" : "none",
-						color: canSave ? "#fff" : "rgba(255,255,255,.55)",
-					}}
+					style={flowPrimaryButtonStyle(canSave)}
 					type="submit"
 				>
 					{pending ? "Salvando…" : saveLabel}
