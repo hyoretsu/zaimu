@@ -185,6 +185,8 @@ export default function AssociateRecurrenceDialog({
 					noValidate
 					onSubmit={event => {
 						event.preventDefault();
+						// Rendered in a portal inside the record's own form: React would bubble this submit to it.
+						event.stopPropagation();
 						submit();
 					}}
 				>
@@ -299,6 +301,8 @@ export default function AssociateRecurrenceDialog({
 					className="flex min-h-0 min-w-0 flex-1 flex-col gap-5"
 					onSubmit={event => {
 						event.preventDefault();
+						// Rendered in a portal inside the record's own form: React would bubble this submit to it.
+						event.stopPropagation();
 						submit();
 					}}
 				>
