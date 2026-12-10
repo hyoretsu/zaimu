@@ -2,17 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
-import { Button } from "@/components/ui/Button";
-import { CustomSelect } from "@/components/ui/CustomSelect";
 import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+	flowPrimaryButton,
+	flowPrimaryButtonStyle,
+	flowSecondaryButton,
+} from "@/components/transactions/NewTransactionDialog/flow-styles";
+import { FlowDialogShell } from "@/components/transactions/NewTransactionDialog/FlowDialogShell";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { dataService } from "@/lib/dataService";
 import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
@@ -150,104 +147,135 @@ export function ImportTransactionsDialog({
 	if (presetAccount && !selectableAccounts.includes(presetAccount)) selectableAccounts.push(presetAccount);
 	selectableAccounts.sort(compareFinancialAccountsByOptionLabel);
 
+	const ready =
+		!!files.length &&
+		!!financialAccountId &&
+		!!provider &&
+		!accounts.isPending &&
+		!institutions.isPending;
+	const hint = ready
+		? `Pronto para importar ${files.length} ${files.length === 1 ? "arquivo" : "arquivos"}`
+		: !provider && !institutionPreset
+			? "Escolha a instituição do extrato"
+			: !financialAccountId
+				? "Escolha a conta que receberá as transações"
+				: "Adicione o extrato em PDF";
+
 	return (
-		<Dialog onOpenChange={handleOpenChange} open={open}>
-			<DialogContent className="sm:max-w-lg">
-				<DialogHeader>
-					<DialogTitle>Importar extrato</DialogTitle>
-					<DialogDescription>
-						{accountPreset
-							? "Selecione os arquivos do extrato desta conta."
-							: institutionPreset
-								? "Selecione a conta e os arquivos do extrato."
-								: "Selecione a conta ou a instituição do extrato."}
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					className="flex min-h-0 min-w-0 flex-1 flex-col gap-5"
-					onSubmit={event => {
-						event.preventDefault();
-						if (!files.length) return;
-						submit();
-					}}
-				>
-					<DialogBody>
-						{((!accountPreset && !institutionPreset) || !institutionResolved) && (
-							<CustomSelect
-								isLoading={accounts.isPending || institutions.isPending}
-								label="Instituição"
-								onValueChange={value => {
-									setInstitutionId(value);
-									if (
-										!accountPreset &&
-										accounts.data?.find(account => account.id === financialAccountId)
-											?.institution?.id !== value
-									) {
-										setFinancialAccountId("");
-									}
-								}}
-								options={(institutions.data ?? [])
-									.filter(institution => getTransactionImportProvider(institution))
-									.map(institutionOption)}
-								placeholder="Selecione a instituição"
-								required
-								searchable
-								value={institutionId}
-							/>
-						)}
-						{!accountPreset && (
-							<CustomSelect
-								isLoading={accounts.isPending || institutions.isPending}
-								label="Conta que receberá as transações"
-								onValueChange={value => {
-									setFinancialAccountId(value);
-									const account = accounts.data?.find(account => account.id === value);
-									if (account?.institution) setInstitutionId(account.institution.id);
-								}}
-								options={selectableAccounts.map(account => ({
-									label: accountLabel(account),
-									value: account.id,
-								}))}
-								placeholder="Selecione a conta"
-								required
-								searchable
-								value={financialAccountId}
-							/>
-						)}
-						<StatementFilePicker
-							files={files}
-							onFilesChange={value => {
-								setFiles(value);
+		<FlowDialogShell
+			closeDisabled={submitting}
+			description={
+				accountPreset
+					? "Selecione os arquivos do extrato desta conta."
+					: institutionPreset
+						? "Selecione a conta e os arquivos do extrato."
+						: "Selecione a conta ou a instituição do extrato."
+			}
+			onOpenChange={handleOpenChange}
+			open={open}
+			title="Importar extrato"
+		>
+			<form
+				className="flex min-h-0 min-w-0 flex-1 flex-col"
+				onSubmit={event => {
+					event.preventDefault();
+					if (!files.length) return;
+					submit();
+				}}
+			>
+				<DialogBody className="mx-0 px-[21px] pt-4 pb-4">
+					{((!accountPreset && !institutionPreset) || !institutionResolved) && (
+						<CustomSelect
+							isLoading={accounts.isPending || institutions.isPending}
+							label="Instituição"
+							onValueChange={value => {
+								setInstitutionId(value);
+								if (
+									!accountPreset &&
+									accounts.data?.find(account => account.id === financialAccountId)
+										?.institution?.id !== value
+								) {
+									setFinancialAccountId("");
+								}
+							}}
+							options={(institutions.data ?? [])
+								.filter(institution => getTransactionImportProvider(institution))
+								.map(institutionOption)}
+							placeholder="Selecione a instituição"
+							required
+							searchable
+							value={institutionId}
+						/>
+					)}
+					{!accountPreset && (
+						<CustomSelect
+							isLoading={accounts.isPending || institutions.isPending}
+							label="Conta que receberá as transações"
+							onValueChange={value => {
+								setFinancialAccountId(value);
+								const account = accounts.data?.find(account => account.id === value);
+								if (account?.institution) setInstitutionId(account.institution.id);
+							}}
+							options={selectableAccounts.map(account => ({
+								label: accountLabel(account),
+								value: account.id,
+							}))}
+							placeholder="Selecione a conta"
+							required
+							searchable
+							value={financialAccountId}
+						/>
+					)}
+					<StatementFilePicker
+						disabled={submitting}
+						files={files}
+						onFilesChange={value => {
+							setFiles(value);
+						}}
+					/>
+				</DialogBody>
+				<DialogFooter className="flex-col items-stretch gap-3 border-t border-white/7 bg-white/2 px-[22px] pt-3.5 pb-5">
+					<span
+						aria-live="polite"
+						className="flex items-center gap-2 text-xs font-semibold"
+						style={{ color: ready ? "#22e39a" : "#a3a3b4", transition: "color .3s" }}
+					>
+						<span
+							className="size-[7px] shrink-0 rounded-full"
+							style={{
+								background: ready ? "#22e39a" : "#75758a",
+								boxShadow: ready ? "0 0 0 4px rgba(34,227,154,.15)" : "none",
+								transition: "all .3s",
 							}}
 						/>
-					</DialogBody>
-					<DialogFooter>
-						<Button
-							className="cursor-pointer"
+						{hint}
+					</span>
+					<div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+						<button
+							className={flowSecondaryButton}
+							disabled={submitting}
 							onClick={() => handleOpenChange(false)}
 							type="button"
-							variant="outline"
 						>
 							Descartar
-						</Button>
-						<Button
-							className="cursor-pointer disabled:cursor-not-allowed"
-							disabled={
-								submitting ||
-								!files.length ||
-								!financialAccountId ||
-								!provider ||
-								accounts.isPending ||
-								institutions.isPending
-							}
+						</button>
+						<span className="flex-1" />
+						<button
+							className={`${flowPrimaryButton} basis-full sm:basis-auto`}
+							disabled={submitting || !ready}
+							style={flowPrimaryButtonStyle(ready && !submitting)}
 							type="submit"
 						>
-							{submitting ? <LuLoaderCircle className="animate-spin" /> : <LuFileUp />} Importar
-							extrato
-						</Button>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+							{submitting ? (
+								<LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+							) : (
+								<LuFileUp aria-hidden="true" className="size-4" />
+							)}
+							Importar extrato
+						</button>
+					</div>
+				</DialogFooter>
+			</form>
+		</FlowDialogShell>
 	);
 }
