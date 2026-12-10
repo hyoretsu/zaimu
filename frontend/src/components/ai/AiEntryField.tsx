@@ -1,12 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { LuImage, LuLoaderCircle, LuMic, LuSparkles, LuX } from "react-icons/lu";
 import { AiSuggestionBadge } from "@/components/ui/AiSuggestionBadge";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useDebouncedInput } from "@/hooks/use-debounced-input";
-import { useSpeechDictation } from "@/hooks/use-speech-dictation";
 import {
 	type AiEntryCandidate,
 	aiEntryFieldLabels,
@@ -14,33 +11,9 @@ import {
 	aiEntryKindLabels,
 	type AiEntrySlot,
 	type AiEntryValues,
-	type AiPendingTarget,
-	mapAiEntryDraft,
-	translateAiError,
 } from "@/lib/ai-entry";
-import { useAiSettings, usePostAiParseEntry } from "@/lib/api";
-import { getLocalDateKey } from "@/lib/date";
-import { showToast, useAuthStore } from "@/stores";
-
-const maxImageBytes = 6_000_000;
-
-const slotLabels = (slot: AiEntrySlot) =>
-	slot === "account"
-		? "Conta"
-		: slot === "destinationAccount"
-			? "Conta de destino"
-			: slot === "card"
-				? "Cartão"
-				: "Pessoa da dívida";
-
-function readImage(file: File) {
-	return new Promise<string>((resolve, reject) => {
-		const reader = new FileReader();
-		reader.onload = () => resolve(String(reader.result));
-		reader.onerror = () => reject(reader.error);
-		reader.readAsDataURL(file);
-	});
-}
+import { AiEntryFlowPanel } from "./AiEntryFlowPanel";
+import { aiEntrySlotLabels, useAiEntry } from "./use-ai-entry";
 
 /**
  * "Descrever com IA": turns a sentence, receipt photo or dictation into a draft that PRE-FILLS the
@@ -48,40 +21,37 @@ function readImage(file: File) {
  */
 export function AiEntryField({
 	accepts,
+	appearance = "default",
 	onApply,
 	onPick,
 }: {
 	accepts: AiEntryKind[];
+	/** `flow` matches the dark step dialogs (new purchase and new transaction). */
+	appearance?: "default" | "flow";
 	onApply: (values: AiEntryValues) => void;
 	/** The user chose one of the candidates of an ambiguous (or typed over an unresolved) target. */
 	onPick: (slot: AiEntrySlot, candidate: AiEntryCandidate) => void;
 }) {
-	const isAuthenticated = useAuthStore(state => state.isAuthenticated);
-	const settings = useAiSettings({ enabled: isAuthenticated });
-	const parse = usePostAiParseEntry();
-	const [text, setText] = useDebouncedInput("", () => undefined);
-	const [image, setImage] = useState<{ dataUrl: string; name: string } | null>(null);
-	const [result, setResult] = useState<AiEntryValues | null>(null);
-	const [pending, setPending] = useState<AiPendingTarget[]>([]);
-	const dictation = useSpeechDictation(transcript =>
-		setText(current => (current ? `${current} ${transcript}` : transcript)),
-	);
+	const entry = useAiEntry(onApply);
+	const { dictation, image, pending, result } = entry;
 
-	if (isAuthenticated && settings.isPending)
+	if (appearance === "flow") return <AiEntryFlowPanel accepts={accepts} entry={entry} onPick={onPick} />;
+
+	if (entry.status === "loading")
 		return (
 			<div className="grid gap-2">
 				<Skeleton className="h-5 w-40" />
 				<Skeleton className="h-9 w-full" />
 			</div>
 		);
-	if (!isAuthenticated || !settings.data?.available || !settings.data.enabled)
+	if (entry.status === "off")
 		return (
 			<p className="text-muted-foreground flex items-center gap-2 text-xs">
 				<LuSparkles className="size-3.5 shrink-0" />
 				<span>
-					{!isAuthenticated ? (
+					{entry.offReason === "signedOut" ? (
 						"Entre na sua conta para descrever lançamentos com IA."
-					) : settings.data?.available === false ? (
+					) : entry.offReason === "unavailable" ? (
 						"A assistência por IA não está disponível neste servidor."
 					) : (
 						<>
@@ -95,30 +65,6 @@ export function AiEntryField({
 				</span>
 			</p>
 		);
-
-	const submit = () => {
-		const sentence = text.trim();
-		if (!sentence && !image) return;
-		parse.mutate(
-			{
-				body: {
-					image: image?.dataUrl,
-					text: sentence || "Recibo em anexo",
-					timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-					today: getLocalDateKey(),
-				},
-			},
-			{
-				onError: error => showToast(translateAiError(error), "negative"),
-				onSuccess: draft => {
-					const values = mapAiEntryDraft(draft);
-					setResult(values);
-					setPending(values.pending);
-					onApply(values);
-				},
-			},
-		);
-	};
 
 	return (
 		<section aria-label="Descrever com IA" className="grid min-w-0 gap-2 rounded-2xl border p-3">
@@ -135,15 +81,15 @@ export function AiEntryField({
 						label="Descreva o lançamento"
 						maxLength={2000}
 						name="ai-entry-text"
-						onChange={event => setText(event.currentTarget.value)}
+						onChange={event => entry.setText(event.currentTarget.value)}
 						onKeyDown={event => {
 							if (event.key !== "Enter") return;
 							event.preventDefault();
-							if (!parse.isPending) submit();
+							if (!entry.isParsing) entry.submit();
 						}}
 						placeholder="Ex: almoço 35 reais no Nubank ontem"
 						type="text"
-						value={text}
+						value={entry.text}
 					/>
 				</div>
 				{dictation.supported ? (
@@ -170,26 +116,18 @@ export function AiEntryField({
 						onChange={event => {
 							const file = event.currentTarget.files?.[0];
 							event.currentTarget.value = "";
-							if (!file) return;
-							if (file.size > maxImageBytes) {
-								showToast("A imagem é grande demais. Use uma de até 6 MB.", "negative");
-								return;
-							}
-							readImage(file).then(
-								dataUrl => setImage({ dataUrl, name: file.name }),
-								() => showToast("Não foi possível ler a imagem.", "negative"),
-							);
+							if (file) entry.attachImage(file);
 						}}
 						type="file"
 					/>
 				</label>
 				<Button
 					className="cursor-pointer disabled:cursor-not-allowed"
-					disabled={parse.isPending || (!text.trim() && !image)}
-					onClick={submit}
+					disabled={!entry.canSubmit}
+					onClick={entry.submit}
 					type="button"
 				>
-					{parse.isPending ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}
+					{entry.isParsing ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}
 					Preencher
 				</Button>
 			</div>
@@ -199,7 +137,7 @@ export function AiEntryField({
 					<Button
 						aria-label="Remover imagem"
 						className="cursor-pointer"
-						onClick={() => setImage(null)}
+						onClick={entry.removeImage}
 						size="icon-xs"
 						type="button"
 						variant="ghost"
@@ -228,7 +166,7 @@ export function AiEntryField({
 					{pending.map(item => (
 						<div className="grid gap-1.5" key={item.slot}>
 							<p>
-								<strong>{slotLabels(item.slot)}</strong>:{" "}
+								<strong>{aiEntrySlotLabels(item.slot)}</strong>:{" "}
 								{item.status === "AMBIGUOUS"
 									? `"${item.text}" corresponde a mais de uma opção. Escolha:`
 									: `não encontrei "${item.text}". Selecione manualmente.`}
@@ -241,9 +179,7 @@ export function AiEntryField({
 											key={candidate.id}
 											onClick={() => {
 												onPick(item.slot, candidate);
-												setPending(current =>
-													current.filter(other => other.slot !== item.slot),
-												);
+												entry.resolvePending(item.slot);
 											}}
 											size="xs"
 											type="button"

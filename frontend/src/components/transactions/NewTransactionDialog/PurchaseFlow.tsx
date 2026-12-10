@@ -264,6 +264,7 @@ export function PurchaseFlow({
 		<>
 			<AiEntryField
 				accepts={["CARD_PURCHASE", "EXPENSE"]}
+				appearance="flow"
 				onApply={applyAiEntry}
 				onPick={pickAiCandidate}
 			/>

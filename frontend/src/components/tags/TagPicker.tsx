@@ -313,6 +313,7 @@ export function TagPicker({
 			</Popover>
 			{aiContext ? (
 				<AiTagSuggestionsPanel
+					appearance={appearance}
 					context={aiContext}
 					disabled={disabled}
 					onValueChange={onValueChange}
