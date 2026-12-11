@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/Sonner";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { configureModalRecoveryNavigation } from "@/lib/background-modal-actions";
 import { initializeDeepLinks } from "@/lib/deep-links";
+import { initializeIconHoverMotion } from "@/lib/icon-hover-motion";
 import { configureMutationInvalidation } from "@/lib/mutation-cache";
 import { shouldRetryQuery } from "@/lib/query-retry";
 import { configureQueryTags } from "@/lib/query-tags";
@@ -67,4 +68,9 @@ createRoot(document.getElementById("root")!).render(
 );
 
 const disposeVisibleViewport = initializeVisibleViewport();
-if (import.meta.hot) import.meta.hot.dispose(disposeVisibleViewport);
+const disposeIconHoverMotion = initializeIconHoverMotion();
+if (import.meta.hot)
+	import.meta.hot.dispose(() => {
+		disposeVisibleViewport();
+		disposeIconHoverMotion();
+	});
