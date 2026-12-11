@@ -144,3 +144,13 @@ test("closing alone from a past calendar derives due date after it", () => {
 		},
 	);
 });
+
+test("due date alone never inherits a registered closing that falls after it", () => {
+	const shifted = {
+		...book,
+		statements: [{ ...book.statements[0]!, dueDate: "2026-02-10", statementDate: "2026-02-15" }],
+	};
+	const resolved = resolveImportStatementDates({ dueDate: "2026-02-10" }, shifted);
+	expect(resolved.dueDate).toBe("2026-02-10");
+	expect(resolved.statementDate <= resolved.dueDate).toBe(true);
+});

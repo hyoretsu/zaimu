@@ -169,3 +169,19 @@ Cartão Visa [************6467]
 Parcele a fatura`);
 	expect(statement.purchases.map(purchase => purchase.installmentAmount)).toEqual([0.52, 15.34, 3.09, 8.8]);
 });
+
+describe("Mercado Pago side-by-side closing and due columns", () => {
+	test("reads 'Fechou em' and 'Vence em' dates from the line below the headings", () => {
+		const result = parseMercadoPagoCreditCardStatementText(`Total a pagar
+                                   Fechou em                Vence em
+R$ 213,09                       05/06/2024               10/06/2024
+Cartão Visa [************9965]
+Data Movimentações Valor em R$
+27/04 LOJA Parcela 2 de 12 R$ 10,00
+Total R$ 10,00
+Parcele a fatura
+`);
+		expect(result.statementDate).toBe("2024-06-05");
+		expect(result.dueDate).toBe("2024-06-10");
+	});
+});
