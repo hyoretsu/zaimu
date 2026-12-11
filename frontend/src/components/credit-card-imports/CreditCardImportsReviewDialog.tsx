@@ -58,7 +58,7 @@ export function CreditCardImportsReviewDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<DialogBody>
-					<div className="grid gap-3">
+					<div className="grid grid-cols-[minmax(0,1fr)] gap-3">
 						{siblings.map(summary => (
 							<CreditCardImportReviewDialog
 								embedded={{ onToggle: () => toggle(summary.id), summary }}

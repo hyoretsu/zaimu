@@ -27,6 +27,7 @@ import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recover
 import type { CreditCardImport, CreditCardImportItem, CreditCardImportSummary } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
+import { creditCardImportLabel } from "@/lib/credit-card-import-label";
 import { dataService } from "@/lib/dataService";
 import { closeImportReview, invalidateQueryKeys, queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
@@ -316,7 +317,7 @@ export function CreditCardImportReviewDialog({
 	return (
 		<>
 			{embedded ? (
-				<section className="rounded-2xl border">
+				<section className="min-w-0 rounded-2xl border">
 					<button
 						aria-expanded={open}
 						className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left"
@@ -324,7 +325,9 @@ export function CreditCardImportReviewDialog({
 						type="button"
 					>
 						<span className="min-w-0">
-							<span className="block truncate font-medium">{embedded.summary.fileName}</span>
+							<span className="block truncate font-medium">
+								{creditCardImportLabel(embedded.summary)}
+							</span>
 							<span className="text-muted-foreground block text-sm">
 								Vence {embedded.summary.dueDate.slice(0, 10).split("-").reverse().join("/")} ·{" "}
 								{embedded.summary.pendingItemCount}{" "}
@@ -334,7 +337,7 @@ export function CreditCardImportReviewDialog({
 						{open ? <LuChevronUp className="shrink-0" /> : <LuChevronDown className="shrink-0" />}
 					</button>
 					{open && (
-						<div className="space-y-4 border-t p-4">
+						<div className="min-w-0 space-y-4 border-t p-4">
 							<div>
 								{reviewLoading || creditCards.isPending ? (
 									<div className="space-y-3">
