@@ -68,21 +68,31 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 							{error.message}
 						</p>
 					))}
-					{status.data?.reviews.map(item => (
-						<ActionGroup className="ml-auto" key={`${item.kind}:${item.name}`}>
-							<Button
-								onClick={() => {
-									const [id] = item.importIds;
-									if (id) setReview({ id, kind: item.kind });
-								}}
-								variant="outline"
-							>
-								<LuFileCheck2 />
-								Revisar {item.kind === "PURCHASE" ? "cartão" : "conta"} {item.name} (
-								{item.count} {item.count === 1 ? "registro" : "registros"})
-							</Button>
-						</ActionGroup>
-					))}
+					{!!status.data?.reviews.length && (
+						<div className="flex flex-col items-stretch gap-2">
+							{status.data.reviews.map(item => (
+								<Button
+									className="h-auto min-h-9 justify-start py-2 text-left whitespace-normal"
+									key={`${item.kind}:${item.name}`}
+									onClick={() => {
+										const [id] = item.importIds;
+										if (id) setReview({ id, kind: item.kind });
+									}}
+									variant="outline"
+								>
+									<LuFileCheck2 className="shrink-0" />
+									<span className="min-w-0">
+										Revisar {item.kind === "PURCHASE" ? "cartão" : "conta"} {item.name} (
+										{item.count} {item.count === 1 ? "registro" : "registros"}
+										{item.importIds.length > 1
+											? `, ${item.importIds.length} importações`
+											: ""}
+										)
+									</span>
+								</Button>
+							))}
+						</div>
+					)}
 				</>
 			)}
 			<TransactionImportReviewDialog
