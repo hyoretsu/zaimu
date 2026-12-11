@@ -693,6 +693,7 @@ namespace public {
     createdAt      TimestampJsDate(3) @default(now())
     updatedAt      TimestampJsDate(3) @default(now())
     user           User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "Store_userId_fkey", index: false)
+    restrictedCards CreditCard[]
 
     @@index([userId, normalizedName], map: "Store_userId_normalizedName_key", unique: true)
     @@map("Store")
@@ -810,6 +811,7 @@ namespace public {
     yieldRateHistories      FinancialAccountYieldRateHistory[]
     loanPayments            LoanPayment[]
     purchaseCashback        CreditPurchaseRecord[] @relation("PurchaseCashback")
+    loanCashback            Loan[] @relation("LoanCashback")
     rewardsAccount          RewardsAccount?
     recurrenceOrigins       Recurrence[] @relation("RecurrenceOrigin")
     recurrenceDestinations  Recurrence[] @relation("RecurrenceDestination")
@@ -1071,6 +1073,8 @@ namespace public {
     cashbackYieldReferenceRate       Numeric(7, 4)?
     cashbackYieldReferencePercentage Numeric(7, 4)?
     cashbackYieldPeriod              pg.enum(CashbackYieldPeriod)?
+    restrictedStoreId    Varchar(36)?
+    restrictedStore      Store?                @relation(fields: [restrictedStoreId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "CreditCard_restrictedStoreId_fkey", index: false)
     createdAt            TimestampJsDate(3)          @default(now())
     updatedAt            TimestampJsDate(3)          @default(now())
     creditCardHistories  CreditCardHistory[]
@@ -1089,6 +1093,7 @@ namespace public {
     @@index([financialAccountId], map: "CreditCard_accountId_key", unique: true)
     @@index([paymentAccountId], map: "CreditCard_paymentAccountId_idx")
     @@index([cashbackAccountId], map: "CreditCard_cashbackAccountId_idx")
+    @@index([restrictedStoreId], map: "CreditCard_restrictedStoreId_idx")
 
     @@map("CreditCard")
   }
@@ -1538,6 +1543,17 @@ namespace public {
     recurrence Recurrence? @relation(fields: [recurrenceId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_recurrence_fkey", index: false)
     debtPersonId Varchar(36)?
     debtPerson DebtPerson? @relation(fields: [debtPersonId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_debtPersonId_fkey", index: false)
+    storeName Varchar(200)?
+    time Time(precision: 3)?
+    cashbackAccountId Varchar(36)?
+    cashbackAmount Numeric(38, 18)?
+    cashbackCurrency Varchar(12)?
+    cashbackSourceAmount Numeric(20, 6)?
+    cashbackYieldPeriod pg.enum(CashbackYieldPeriod)?
+    cashbackYieldReferenceRate Numeric(7, 4)?
+    cashbackYieldReferencePercentage Numeric(7, 4)?
+    cashbackAccount FinancialAccount? @relation("LoanCashback", fields: [cashbackAccountId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_cashbackAccountId_fkey", index: false)
+    @@index([cashbackAccountId], map: "Loan_cashbackAccountId_idx")
     debtEventId Varchar(36)? @unique(map: "Loan_debtEventId_key")
     debtEvent DebtEvent? @relation(fields: [debtEventId], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "Loan_debtEventId_fkey", index: false)
     @@index([recurrenceId], map: "Loan_recurrenceId_idx")

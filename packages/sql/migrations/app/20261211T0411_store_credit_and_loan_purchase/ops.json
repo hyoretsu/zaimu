@@ -1,0 +1,801 @@
+[
+  {
+    "id": "column.public.CreditCard.restrictedStoreId",
+    "label": "Add column \"restrictedStoreId\" to \"CreditCard\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "restrictedStoreId",
+        "table": "CreditCard"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"restrictedStoreId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCard",
+          "restrictedStoreId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"restrictedStoreId\" on \"CreditCard\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"restrictedStoreId\"",
+        "sql": "ALTER TABLE \"public\".\"CreditCard\" ADD COLUMN \"restrictedStoreId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"restrictedStoreId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCard",
+          "restrictedStoreId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"restrictedStoreId\" on \"CreditCard\""
+        }
+      },
+      {
+        "description": "verify column \"restrictedStoreId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "CreditCard",
+          "restrictedStoreId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackAccountId",
+    "label": "Add column \"cashbackAccountId\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackAccountId",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackAccountId\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackAccountId"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackAccountId\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackAccountId\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackAccountId\" character varying(36)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackAccountId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackAccountId"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackAccountId\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackAccountId\" has type \"character varying(36)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackAccountId",
+          "character varying(36)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackAmount",
+    "label": "Add column \"cashbackAmount\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackAmount",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackAmount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackAmount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackAmount\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackAmount\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackAmount\" numeric(38,18)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackAmount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackAmount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackAmount\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackAmount\" has type \"numeric(38,18)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackAmount",
+          "numeric(38,18)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackCurrency",
+    "label": "Add column \"cashbackCurrency\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackCurrency",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackCurrency\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackCurrency"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackCurrency\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackCurrency\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackCurrency\" character varying(12)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackCurrency\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackCurrency"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackCurrency\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackCurrency\" has type \"character varying(12)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackCurrency",
+          "character varying(12)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackSourceAmount",
+    "label": "Add column \"cashbackSourceAmount\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackSourceAmount",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackSourceAmount\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackSourceAmount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackSourceAmount\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackSourceAmount\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackSourceAmount\" numeric(20,6)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackSourceAmount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackSourceAmount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackSourceAmount\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackSourceAmount\" has type \"numeric(20,6)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackSourceAmount",
+          "numeric(20,6)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackYieldPeriod",
+    "label": "Add column \"cashbackYieldPeriod\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackYieldPeriod",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackYieldPeriod\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldPeriod"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackYieldPeriod\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackYieldPeriod\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackYieldPeriod\" \"CashbackYieldPeriod\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackYieldPeriod\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldPeriod"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackYieldPeriod\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackYieldPeriod\" has type \"CashbackYieldPeriod\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" WHERE (\"a\".\"attrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"a\".\"atttypid\" = to_regtype($3) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "\"public\".\"Loan\"",
+          "cashbackYieldPeriod",
+          "\"CashbackYieldPeriod\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackYieldReferencePercentage",
+    "label": "Add column \"cashbackYieldReferencePercentage\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackYieldReferencePercentage",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackYieldReferencePercentage\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldReferencePercentage"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackYieldReferencePercentage\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackYieldReferencePercentage\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackYieldReferencePercentage\" numeric(7,4)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackYieldReferencePercentage\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldReferencePercentage"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackYieldReferencePercentage\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackYieldReferencePercentage\" has type \"numeric(7,4)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldReferencePercentage",
+          "numeric(7,4)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.cashbackYieldReferenceRate",
+    "label": "Add column \"cashbackYieldReferenceRate\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cashbackYieldReferenceRate",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cashbackYieldReferenceRate\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldReferenceRate"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"cashbackYieldReferenceRate\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"cashbackYieldReferenceRate\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"cashbackYieldReferenceRate\" numeric(7,4)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cashbackYieldReferenceRate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldReferenceRate"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"cashbackYieldReferenceRate\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"cashbackYieldReferenceRate\" has type \"numeric(7,4)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "cashbackYieldReferenceRate",
+          "numeric(7,4)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.storeName",
+    "label": "Add column \"storeName\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "storeName",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"storeName\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "storeName"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"storeName\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"storeName\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"storeName\" character varying(200)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"storeName\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "storeName"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"storeName\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"storeName\" has type \"character varying(200)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "storeName",
+          "character varying(200)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Loan.time",
+    "label": "Add column \"time\" to \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "time",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"time\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "time"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"time\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"time\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\" ADD COLUMN \"time\" time(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"time\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "time"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"time\" on \"Loan\""
+        }
+      },
+      {
+        "description": "verify column \"time\" has type \"time(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Loan",
+          "time",
+          "time(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.CreditCard.CreditCard_restrictedStoreId_idx",
+    "label": "Create index \"CreditCard_restrictedStoreId_idx\" on \"CreditCard\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "CreditCard_restrictedStoreId_idx",
+        "table": "CreditCard"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"CreditCard_restrictedStoreId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"CreditCard_restrictedStoreId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"CreditCard_restrictedStoreId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"CreditCard_restrictedStoreId_idx\"",
+        "sql": "CREATE INDEX \"CreditCard_restrictedStoreId_idx\" ON \"public\".\"CreditCard\" (\"restrictedStoreId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"CreditCard_restrictedStoreId_idx\" exists on \"CreditCard\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"CreditCard_restrictedStoreId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"CreditCard\"",
+          "btree",
+          "[\"restrictedStoreId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.Loan.Loan_cashbackAccountId_idx",
+    "label": "Create index \"Loan_cashbackAccountId_idx\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "Loan_cashbackAccountId_idx",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"Loan_cashbackAccountId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Loan_cashbackAccountId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"Loan_cashbackAccountId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"Loan_cashbackAccountId_idx\"",
+        "sql": "CREATE INDEX \"Loan_cashbackAccountId_idx\" ON \"public\".\"Loan\" (\"cashbackAccountId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"Loan_cashbackAccountId_idx\" exists on \"Loan\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"Loan_cashbackAccountId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"Loan\"",
+          "btree",
+          "[\"cashbackAccountId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.CreditCard.CreditCard_restrictedStoreId_fkey",
+    "label": "Add foreign key \"CreditCard_restrictedStoreId_fkey\" on \"CreditCard\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "CreditCard_restrictedStoreId_fkey",
+        "table": "CreditCard"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"CreditCard_restrictedStoreId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "CreditCard_restrictedStoreId_fkey",
+          "public",
+          "\"public\".\"CreditCard\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"CreditCard_restrictedStoreId_fkey\" on \"CreditCard\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"CreditCard_restrictedStoreId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"CreditCard\"\nADD CONSTRAINT \"CreditCard_restrictedStoreId_fkey\"\nFOREIGN KEY (\"restrictedStoreId\")\nREFERENCES \"public\".\"Store\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"CreditCard_restrictedStoreId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "CreditCard_restrictedStoreId_fkey",
+          "public",
+          "\"public\".\"CreditCard\"",
+          "f",
+          "[\"restrictedStoreId\"]",
+          "\"public\".\"Store\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Loan.Loan_cashbackAccountId_fkey",
+    "label": "Add foreign key \"Loan_cashbackAccountId_fkey\" on \"Loan\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Loan_cashbackAccountId_fkey",
+        "table": "Loan"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Loan_cashbackAccountId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Loan_cashbackAccountId_fkey",
+          "public",
+          "\"public\".\"Loan\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"Loan_cashbackAccountId_fkey\" on \"Loan\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Loan_cashbackAccountId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Loan\"\nADD CONSTRAINT \"Loan_cashbackAccountId_fkey\"\nFOREIGN KEY (\"cashbackAccountId\")\nREFERENCES \"public\".\"FinancialAccount\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Loan_cashbackAccountId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "Loan_cashbackAccountId_fkey",
+          "public",
+          "\"public\".\"Loan\"",
+          "f",
+          "[\"cashbackAccountId\"]",
+          "\"public\".\"FinancialAccount\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]
