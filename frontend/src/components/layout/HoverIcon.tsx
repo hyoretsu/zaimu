@@ -38,7 +38,15 @@ const KEYFRAMES: Record<string, Keyframe[]> = {
 	],
 };
 
-/** Strokes the glyph back in when the pointer enters the closest button/link/article, like the design. */
+/** Subtle per-part bounce, like Lordicon's hover: shapes move but never disappear. */
+const PART_KEYFRAMES: Keyframe[] = [
+	{ transform: "translateY(0) scale(1)" },
+	{ offset: 0.4, transform: "translateY(-1.5px) scale(1.08)" },
+	{ offset: 0.7, transform: "translateY(.5px) scale(.97)" },
+	{ transform: "translateY(0) scale(1)" },
+];
+
+/** Plays the icon's motion when the pointer enters the closest button/link/article, like the design. */
 export function HoverIcon({ children, kind = "pop" }: { children: ReactNode; kind?: HoverIconKind }) {
 	const ref = useRef<HTMLSpanElement>(null);
 	useEffect(() => {
@@ -56,14 +64,10 @@ export function HoverIcon({ children, kind = "pop" }: { children: ReactNode; kin
 			busy = true;
 			const parts = [...svg.querySelectorAll("path,line,rect,circle,polyline,polygon")];
 			for (const [index, part] of parts.entries()) {
-				part.setAttribute("pathLength", "1");
-				part.animate(
-					[
-						{ opacity: 0.35, strokeDasharray: "1 1", strokeDashoffset: 1 },
-						{ opacity: 1, strokeDasharray: "1 1", strokeDashoffset: 0 },
-					],
-					{ delay: 120 + index * 140, duration: 900, easing: EASE, fill: "backwards" },
-				);
+				const shape = part as SVGGraphicsElement;
+				shape.style.transformBox = "fill-box";
+				shape.style.transformOrigin = "center";
+				shape.animate(PART_KEYFRAMES, { delay: 80 + index * 90, duration: 600, easing: EASE });
 			}
 			svg.animate(KEYFRAMES[kind] ?? KEYFRAMES.pop, {
 				duration: kind === "flip" ? 1100 : kind === "spin" ? 1200 : 1000,
@@ -73,7 +77,7 @@ export function HoverIcon({ children, kind = "pop" }: { children: ReactNode; kin
 				() => {
 					busy = false;
 				},
-				Math.max(120 + (parts.length - 1) * 140 + 900, 1200),
+				Math.max(80 + (parts.length - 1) * 90 + 600, 1200),
 			);
 		};
 		host.addEventListener("pointerenter", onEnter);
