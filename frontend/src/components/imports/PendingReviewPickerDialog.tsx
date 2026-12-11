@@ -78,7 +78,7 @@ export function PendingReviewPickerDialog({
 					/>
 				</div>
 			) : null}
-			<ScrollArea className="mt-3 min-h-0 [&>[data-slot=scroll-area-viewport]]:max-h-[min(420px,calc(100dvh-240px))] [&>[data-slot=scroll-area-viewport]]:overscroll-contain [&>[data-slot=scroll-area-viewport]]:px-3 [&>[data-slot=scroll-area-viewport]]:pb-3">
+			<ScrollArea className="mt-3 min-h-0 [&>[data-slot=scroll-area-viewport]]:max-h-[min(420px,calc(100dvh-240px))] [&>[data-slot=scroll-area-viewport]]:overscroll-contain [&>[data-slot=scroll-area-viewport]]:px-3 [&>[data-slot=scroll-area-viewport]]:pb-3 [&>[data-slot=scroll-area-viewport]>div]:!block">
 				{visible.length ? (
 					<ul className="flex flex-col gap-0.5">
 						{visible.map(item => (

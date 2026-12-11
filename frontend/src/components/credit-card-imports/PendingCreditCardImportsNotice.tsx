@@ -5,7 +5,7 @@ import { ActionNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { PendingCreditCardImportsDialog } from "./PendingCreditCardImportsDialog";
+import { groupImportsByCard, PendingCreditCardImportsDialog } from "./PendingCreditCardImportsDialog";
 
 export function PendingCreditCardImportsNotice({ onReview }: { onReview: (importId: string) => void }) {
 	const identity = useCacheIdentity();
@@ -18,7 +18,7 @@ export function PendingCreditCardImportsNotice({ onReview }: { onReview: (import
 	if (imports.isPending) return null;
 	if (imports.isError && !imports.data)
 		return (
-			<section className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/30 p-4">
+			<section className="border-destructive/30 flex items-center justify-between gap-3 rounded-2xl border p-4">
 				<p className="text-sm">Não foi possível verificar faturas pendentes.</p>
 				<Button className="cursor-pointer" onClick={() => imports.refetch()} variant="outline">
 					Tentar novamente
@@ -34,7 +34,7 @@ export function PendingCreditCardImportsNotice({ onReview }: { onReview: (import
 					<Button
 						className="cursor-pointer"
 						onClick={() => {
-							if (imports.data.length === 1) {
+							if (groupImportsByCard(imports.data).length === 1) {
 								onReview(imports.data[0]!.id);
 								return;
 							}
@@ -55,7 +55,7 @@ export function PendingCreditCardImportsNotice({ onReview }: { onReview: (import
 				title="Faturas aguardando revisão"
 				tone="warning"
 			/>
-			{imports.data.length > 1 && (
+			{groupImportsByCard(imports.data).length > 1 && (
 				<PendingCreditCardImportsDialog
 					imports={imports.data}
 					onOpenChange={setSelectionOpen}
