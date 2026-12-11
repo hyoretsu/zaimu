@@ -4,7 +4,7 @@ import { TransactionDateHeader } from "./TransactionDateHeader";
 
 interface TransactionsListDayHeaderProps {
 	date: string;
-	/** Current date used to value future balances without requesting future quotes. */
+	/** Current date: today's and future balances use the latest quote, since today's daily snapshot may not exist yet. */
 	referenceDate: string;
 	endingBalances?: Array<{ currency: string; amount: number | string }>;
 	/** "Hoje", "Ontem" or "Futuro", shown as a pill beside the date. */
@@ -24,7 +24,7 @@ export const TransactionsListDayHeader = memo(function TransactionsListDayHeader
 			endingBalance={
 				endingBalances ? (
 					<PreferredMoneyAmount
-						date={date > referenceDate ? referenceDate : date}
+						date={date >= referenceDate ? "latest" : date}
 						values={endingBalances}
 					/>
 				) : undefined
