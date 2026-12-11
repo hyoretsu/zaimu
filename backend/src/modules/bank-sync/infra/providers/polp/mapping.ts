@@ -144,8 +144,17 @@ const sign = (kind: unknown) => {
 	const value = text(kind)?.toUpperCase();
 	return value === "CREDITO" ? 1 : value === "DEBITO" ? -1 : null;
 };
-const day = (raw: Raw) =>
-	text(raw.transaction_date ?? raw.transaction_date_time ?? raw.booking_date ?? raw.date);
+const OFFSET_STAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
+/**
+ * Banking day of a transaction. A timestamp with an explicit offset (usually UTC) is converted to the
+ * banking timezone first: slicing its date prefix would move late-evening transactions to the next day.
+ */
+const day = (raw: Raw) => {
+	const value = text(raw.transaction_date ?? raw.transaction_date_time ?? raw.booking_date ?? raw.date);
+	if (!value || !OFFSET_STAMP.test(value)) return value;
+	const at = new Date(value);
+	return Number.isNaN(at.getTime()) ? value : BR_DAY.format(at);
+};
 const BANK_ZONE = new Intl.DateTimeFormat("en-GB", {
 	hour: "2-digit",
 	hourCycle: "h23",

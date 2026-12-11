@@ -164,3 +164,15 @@ test("reads the provider's counterparty (alias first) and category reference", (
 		counterpartyName: null,
 	});
 });
+
+test("transaction day follows the banking timezone when the timestamp carries an offset", () => {
+	const late = account({ transaction_date: "2026-12-11T02:56:00Z" });
+	expect(mapAccountTransaction(late, "a")).toMatchObject({ date: "2026-12-10", purchaseTime: "23:56:00" });
+	expect(mapCardTransaction(card({ transaction_date: "2026-12-11T02:56:00Z" }), "a")?.purchaseDate).toBe(
+		"2026-12-10",
+	);
+	expect(
+		mapAccountTransaction(account({ transaction_date: "2026-12-10T23:56:00" }), "a")?.date,
+	).toStartWith("2026-12-10");
+	expect(mapAccountTransaction(account({ transaction_date: "2026-12-10" }), "a")?.date).toBe("2026-12-10");
+});
