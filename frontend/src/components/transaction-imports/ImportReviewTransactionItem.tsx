@@ -6,7 +6,6 @@ import {
 	LuCircleAlert,
 	LuLandmark,
 	LuLink,
-	LuLoaderCircle,
 	LuPencil,
 	LuShieldOff,
 } from "react-icons/lu";
@@ -17,6 +16,7 @@ import {
 import { ImportItemDateTime, TransactionListItem } from "@/components/transactions";
 import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { Transaction, TransactionImportItem } from "@/lib/api";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { getTransactionTitle } from "@/lib/transaction-title";
@@ -154,7 +154,7 @@ export function ImportReviewTransactionItem({
 								{
 									color: "default" as const,
 									disabled,
-									icon: pending ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />,
+									icon: pending ? <CatSpinner size={20} /> : <LuCheck />,
 									onClick: onApprove,
 									text: "Aprovar",
 								},

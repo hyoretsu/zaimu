@@ -18,6 +18,7 @@ import { inputControlClassName } from "@/components/ui/input-styles";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useGetAccountTransfersRelatedAccounts } from "@/lib/api";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
@@ -293,6 +294,7 @@ export function AccountTransferDialog({
 								}
 								type="submit"
 							>
+								{mutation.isPending ? <CatSpinner size={20} /> : null}
 								{mutation.isPending ? "Enviando..." : "Enviar convite"}
 							</Button>
 						</DialogFooter>

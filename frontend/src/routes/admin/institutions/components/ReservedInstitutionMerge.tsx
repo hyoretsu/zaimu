@@ -4,6 +4,7 @@ import { LuMerge } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { postFinancialInstitutionsByIdMergeProposal, type ReservedInstitution } from "@/lib/api";
 import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from "@/lib/mutation-cache";
 import { showToast } from "@/stores";
@@ -72,7 +73,7 @@ export function ReservedInstitutionMerge({
 			/>
 			<ActionGroup>
 				<Button disabled={pending || !target} onClick={() => void merge()} type="button">
-					<LuMerge />
+					{pending ? <CatSpinner size={20} /> : <LuMerge />}
 					{pending ? "Processando..." : "Fundir como apelido"}
 				</Button>
 			</ActionGroup>

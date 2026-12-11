@@ -1,4 +1,4 @@
 export * from "./AppShell";
-export * from "./MobileScreenSkeleton";
+export * from "./RouteLoader";
 export * from "./PublicPageLayout";
 export * from "./ToolPageFrame";

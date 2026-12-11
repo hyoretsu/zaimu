@@ -6,7 +6,6 @@ import {
 	LuEyeOff,
 	LuFileUp,
 	LuInfo,
-	LuLoaderCircle,
 	LuLock,
 	LuReceiptText,
 	LuX,
@@ -25,6 +24,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { CreditCard } from "@/lib/api";
 import {
 	refreshPendingCreditCardImports,
@@ -454,11 +454,7 @@ export function ImportCreditCardStatementDialog({
 							}}
 							type="button"
 						>
-							{submitting ? (
-								<LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-							) : (
-								<LuFileUp aria-hidden="true" className="size-4" />
-							)}
+							{submitting ? <CatSpinner /> : <LuFileUp aria-hidden="true" className="size-4" />}
 							{files.length > 1 ? `Importar ${files.length} faturas` : "Importar fatura"}
 						</button>
 					</div>

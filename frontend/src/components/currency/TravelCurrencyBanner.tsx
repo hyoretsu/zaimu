@@ -13,6 +13,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { localMeta } from "@/lib/local-meta";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
@@ -117,6 +118,7 @@ export function TravelCurrencyBanner() {
 							Cancelar
 						</Button>
 						<Button disabled={saving} onClick={() => void confirm()}>
+							{saving ? <CatSpinner size={20} /> : null}
 							{saving ? "Salvando..." : "Confirmar troca"}
 						</Button>
 					</DialogFooter>

@@ -8,6 +8,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { RecurringListItemData } from "./types";
 
 export function DeleteRecurringDialog({
@@ -42,11 +43,22 @@ export function DeleteRecurringDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<DialogFooter className="flex-col sm:flex-col">
-					<Button className="w-full" disabled={deleting} onClick={() => onDelete(false)} variant="outline">
+					<Button
+						className="w-full"
+						disabled={deleting}
+						onClick={() => onDelete(false)}
+						variant="outline"
+					>
 						Excluir somente recorrência
 					</Button>
-					<Button className="w-full" disabled={deleting} onClick={() => onDelete(true)} variant="destructive">
-						<HiTrash /> {deleting ? "Excluindo…" : "Excluir recorrência e transações"}
+					<Button
+						className="w-full"
+						disabled={deleting}
+						onClick={() => onDelete(true)}
+						variant="destructive"
+					>
+						{deleting ? <CatSpinner size={20} /> : <HiTrash />}{" "}
+						{deleting ? "Excluindo…" : "Excluir recorrência e transações"}
 					</Button>
 				</DialogFooter>
 			</DialogContent>

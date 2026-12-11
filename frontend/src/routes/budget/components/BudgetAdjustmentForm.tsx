@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { MonthlyBudget, MonthlyBudgetInput } from "@/lib/monthly-budget-service";
 import { budgetMoney } from "./budget-display";
 import { BudgetAmountField } from "./BudgetAmountField";
@@ -70,6 +71,7 @@ export function BudgetAdjustmentForm({
 					Descartar
 				</Button>
 				<Button disabled={pending} type="submit">
+					{pending ? <CatSpinner size={20} /> : null}
 					{pending ? "Salvando..." : "Salvar"}
 				</Button>
 			</DialogFooter>

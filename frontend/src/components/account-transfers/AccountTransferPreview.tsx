@@ -12,6 +12,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
@@ -121,7 +122,7 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 											.catch(() => undefined)
 									}
 								>
-									<LuSend />
+									{mutation.isPending ? <CatSpinner size={20} /> : <LuSend />}
 									{mutation.isPending ? "Processando..." : "Aceitar transferência"}
 								</ConfirmActionButton>
 							</>

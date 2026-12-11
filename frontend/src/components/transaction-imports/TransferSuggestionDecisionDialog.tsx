@@ -9,6 +9,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { Transaction } from "@/lib/api";
 import { TransferSuggestionTransactionSummary } from "./TransferSuggestionTransactionSummary";
 
@@ -44,7 +45,7 @@ export function TransferSuggestionDecisionDialog({
 				<DialogBody>
 					<div className="space-y-3">
 						<TransferSuggestionTransactionSummary transaction={currentTransaction} />
-						<div className="flex justify-center text-primary">
+						<div className="text-primary flex justify-center">
 							<LuArrowLeftRight aria-label="Possível transferência" />
 						</div>
 						<TransferSuggestionTransactionSummary transaction={counterpartTransaction} />
@@ -89,7 +90,8 @@ export function TransferSuggestionDecisionDialog({
 						disabled={pending}
 						onClick={onAccept}
 					>
-						<LuArrowLeftRight aria-hidden="true" /> {pending ? "Combinando…" : "Combinar"}
+						{pending ? <CatSpinner size={20} /> : <LuArrowLeftRight aria-hidden="true" />}{" "}
+						{pending ? "Combinando…" : "Combinar"}
 					</Button>
 				</DialogFooter>
 			</ImportDialogContent>

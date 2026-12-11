@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { LuImage, LuLoaderCircle, LuMic, LuSparkles, LuX } from "react-icons/lu";
+import { LuImage, LuMic, LuSparkles, LuX } from "react-icons/lu";
 import { AiSuggestionBadge } from "@/components/ui/AiSuggestionBadge";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import {
 	type AiEntryCandidate,
 	aiEntryFieldLabels,
@@ -127,7 +128,7 @@ export function AiEntryField({
 					onClick={entry.submit}
 					type="button"
 				>
-					{entry.isParsing ? <LuLoaderCircle className="animate-spin" /> : <LuSparkles />}
+					{entry.isParsing ? <CatSpinner size={20} /> : <LuSparkles />}
 					Preencher
 				</Button>
 			</div>

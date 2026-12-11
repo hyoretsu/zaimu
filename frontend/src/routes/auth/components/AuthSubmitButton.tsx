@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/Button";
-import { LoadingBars } from "./LoadingBars";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 
 export function AuthSubmitButton({
 	label,
@@ -12,7 +12,7 @@ export function AuthSubmitButton({
 }) {
 	return (
 		<Button className="zauth-button mt-1" disabled={loading} type="submit">
-			{loading && <LoadingBars />}
+			{loading && <CatSpinner size={20} />}
 			{loading ? loadingLabel : label}
 		</Button>
 	);

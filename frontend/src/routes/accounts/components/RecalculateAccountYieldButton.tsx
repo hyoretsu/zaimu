@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { LuRefreshCw } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { recalculateAccountYield } from "@/lib/account-yield-recalculation";
 import type { FinancialAccount } from "@/lib/api";
 import { showToast, useAuthStore } from "@/stores";
@@ -29,7 +30,7 @@ export function RecalculateAccountYieldButton({ account }: { account: FinancialA
 			size="sm"
 			variant="outline"
 		>
-			<LuRefreshCw className={mutation.isPending ? "animate-spin" : undefined} />
+			{mutation.isPending ? <CatSpinner size={20} /> : <LuRefreshCw />}
 			{mutation.isPending ? "Recalculando..." : "Recalcular rendimentos"}
 		</Button>
 	);

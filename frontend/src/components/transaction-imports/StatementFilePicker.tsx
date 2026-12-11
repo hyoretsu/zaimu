@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { LuFileText, LuFileUp, LuLoaderCircle, LuX } from "react-icons/lu";
+import { LuFileText, LuFileUp, LuX } from "react-icons/lu";
 import { RequiredMark } from "@/components/ui/RequiredMark";
+import { FillingCat } from "@/components/ui/ZaimuLoader";
 import { cn } from "@/lib/utils";
 import { usePdfFiles } from "./use-pdf-files";
 
@@ -74,11 +75,7 @@ export function StatementFilePicker({
 						color: "oklch(0.8 0.14 285)",
 					}}
 				>
-					{picking ? (
-						<LuLoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-					) : (
-						<LuFileUp aria-hidden="true" className="size-5" />
-					)}
+					{picking ? <FillingCat width={30} /> : <LuFileUp aria-hidden="true" className="size-5" />}
 				</span>
 				<span className="flex flex-col gap-0.5">
 					<span className="text-sm font-semibold text-[#f4f4f8]">

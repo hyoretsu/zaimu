@@ -216,29 +216,6 @@
 .zauth-button[data-variant="outline"]:hover {
 	border-color: var(--za-ink);
 }
-.zauth-bars {
-	display: flex;
-	gap: 3px;
-	align-items: flex-end;
-	height: 16px;
-}
-.zauth-bars > span {
-	width: 3px;
-	height: 100%;
-	background: currentColor;
-	border-radius: 2px;
-	transform-origin: bottom;
-	animation: zauth-bar 0.9s ease-in-out infinite;
-}
-.zauth-bars > :nth-child(2) {
-	animation-delay: 0.15s;
-}
-.zauth-bars > :nth-child(3) {
-	animation-delay: 0.3s;
-}
-.zauth-bars > :nth-child(4) {
-	animation-delay: 0.45s;
-}
 
 .zauth-otp input[data-slot="input"] {
 	width: 100%;
@@ -285,15 +262,6 @@
 		opacity: 0;
 		filter: blur(6px);
 		transform: translateY(14px);
-	}
-}
-@keyframes zauth-bar {
-	0%,
-	100% {
-		transform: scaleY(0.35);
-	}
-	50% {
-		transform: scaleY(1);
 	}
 }
 @keyframes zauth-draw {

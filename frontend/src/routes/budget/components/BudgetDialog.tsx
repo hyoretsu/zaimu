@@ -23,6 +23,7 @@ import {
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { dataService } from "@/lib/dataService";
 import type { MonthlyBudget, MonthlyBudgetInput } from "@/lib/monthly-budget-service";
@@ -361,6 +362,7 @@ export function BudgetDialog({
 							}
 							type="submit"
 						>
+							{pending ? <CatSpinner size={20} /> : null}
 							{pending ? "Salvando..." : "Salvar"}
 						</Button>
 					</DialogFooter>

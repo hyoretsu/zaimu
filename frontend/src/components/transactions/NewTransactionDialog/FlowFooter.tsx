@@ -1,5 +1,6 @@
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { DialogFooter } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import {
 	flowPrimaryButton,
 	flowPrimaryButtonStyle,
@@ -72,6 +73,7 @@ export function FlowFooter({
 					style={flowPrimaryButtonStyle(canSave)}
 					type="submit"
 				>
+					{pending ? <CatSpinner /> : null}
 					{pending ? "Salvando…" : saveLabel}
 				</button>
 			</div>

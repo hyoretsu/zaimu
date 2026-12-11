@@ -30,6 +30,7 @@ import {
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TimeField } from "@/components/ui/TimeField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { usePurchaseStatementChoices } from "@/hooks/use-purchase-statement-choices";
 import type { CreditCard, CreditPurchase, DebtSplitInput, FinancialFee } from "@/lib/api";
@@ -320,7 +321,11 @@ export function EditCreditPurchaseDialog({
 								)
 							}
 						>
-							<LuCheck aria-hidden="true" className="size-4" />
+							{pending ? (
+								<CatSpinner size={20} />
+							) : (
+								<LuCheck aria-hidden="true" className="size-4" />
+							)}
 							{pending ? "Salvando…" : "Salvar"}
 						</Button>
 					</GlassDialogFooter>
@@ -758,7 +763,11 @@ export function EditCreditPurchaseDialog({
 							}
 							type="submit"
 						>
-							<LuCheck aria-hidden="true" className="size-4" />
+							{pending ? (
+								<CatSpinner size={20} />
+							) : (
+								<LuCheck aria-hidden="true" className="size-4" />
+							)}
 							{pending ? "Salvando…" : "Salvar"}
 						</Button>
 					</GlassDialogFooter>

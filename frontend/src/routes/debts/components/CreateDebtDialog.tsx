@@ -15,6 +15,7 @@ import {
 import { FormField } from "@/components/ui/FormField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { MoneyField } from "@/components/ui/MoneyField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import type { DebtSplitInput } from "@/lib/api";
@@ -266,6 +267,7 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 							}
 							type="submit"
 						>
+							{pending ? <CatSpinner size={20} /> : null}
 							{pending
 								? "Salvando..."
 								: mode === "edit"

@@ -28,6 +28,7 @@ import {
 import { FormField } from "@/components/ui/FormField";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { CreditCardImportItem } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
@@ -433,6 +434,7 @@ export function RefundImportReviewDialog({
 						onClick={() => void submit().catch(() => undefined)}
 						type="button"
 					>
+						{pending ? <CatSpinner size={20} /> : null}
 						{action === "save"
 							? pending
 								? "Salvando..."

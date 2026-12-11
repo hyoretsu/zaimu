@@ -17,6 +17,7 @@ import {
 	glassPrimaryButton,
 	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useLoanDisbursementIds } from "@/hooks/use-loan-disbursement-ids";
 import type { DebtSplitInput, FinancialAccount, FinancialFee, Transaction } from "@/lib/api";
@@ -815,7 +816,11 @@ export function EditTransactionForm({
 						}}
 						type="button"
 					>
-						<LuCheck aria-hidden="true" className="size-4" />
+						{update.isPending ? (
+							<CatSpinner />
+						) : (
+							<LuCheck aria-hidden="true" className="size-4" />
+						)}
 						{update.isPending ? "Salvando…" : "Salvar"}
 					</button>
 				</GlassDialogFooter>

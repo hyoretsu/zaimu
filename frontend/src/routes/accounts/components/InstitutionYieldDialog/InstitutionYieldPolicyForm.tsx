@@ -5,6 +5,7 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { FinancialInstitutionYieldPolicy } from "@/lib/api";
 import { showToast } from "@/stores";
 import { YieldTaxFields } from "../YieldTaxFields";
@@ -203,6 +204,7 @@ export function InstitutionYieldPolicyForm({
 					Descartar
 				</Button>
 				<Button disabled={pending} type="submit">
+					{pending ? <CatSpinner size={20} /> : null}
 					{pending ? "Salvando..." : "Salvar"}
 				</Button>
 			</DialogFooter>

@@ -20,6 +20,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { FormSection } from "@/components/ui/FormSection";
 import { MoneyField } from "@/components/ui/MoneyField";
+import { SectionLoader } from "@/components/ui/ZaimuLoader";
 import { useLoanPlanner } from "@/hooks/use-loan-planner";
 import type { SavedLoanScenario } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
@@ -429,7 +430,7 @@ export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot
 			)}
 			<FormSection summary={`${saved.data?.length ?? 0} cenários`} title="Cenários salvos">
 				{saved.isPending ? (
-					<p role="status">Carregando cenários...</p>
+					<SectionLoader label="Carregando cenários..." />
 				) : saved.isError ? (
 					<p role="alert">Falha ao carregar cenários</p>
 				) : (

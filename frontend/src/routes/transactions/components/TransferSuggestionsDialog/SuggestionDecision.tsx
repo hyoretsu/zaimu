@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LuArrowLeftRight, LuCircleAlert, LuX } from "react-icons/lu";
 import { DialogBody } from "@/components/ui/Dialog";
 import { AuroraTile } from "@/components/ui/GlassDialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { cn } from "@/lib/utils";
 import { SuggestionSideCard } from "./SuggestionSideCard";
 import { TimeGapBadge } from "./TimeGapBadge";
@@ -78,7 +79,11 @@ export function SuggestionDecision({
 						onClick={onReject}
 						type="button"
 					>
-						<LuX aria-hidden="true" className="size-4" />
+						{pending === "reject" ? (
+							<CatSpinner />
+						) : (
+							<LuX aria-hidden="true" className="size-4" />
+						)}
 						{pending === "reject" ? "Recusando…" : "Confirmar"}
 					</button>
 				) : (
@@ -105,7 +110,11 @@ export function SuggestionDecision({
 					onClick={onAccept}
 					type="button"
 				>
-					<LuArrowLeftRight aria-hidden="true" className="size-4" />
+					{pending === "accept" ? (
+						<CatSpinner />
+					) : (
+						<LuArrowLeftRight aria-hidden="true" className="size-4" />
+					)}
 					{pending === "accept" ? "Combinando…" : "Combinar"}
 				</button>
 			</div>

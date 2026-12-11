@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { TimeField } from "@/components/ui/TimeField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
@@ -189,7 +190,7 @@ export function EditFinancialAccountYieldDialog({
 							onClick={() => submit(false)}
 							type="button"
 						>
-							<LuCheck aria-hidden="true" className="size-4" />
+							{pending ? <CatSpinner /> : <LuCheck aria-hidden="true" className="size-4" />}
 							{pending ? "Salvando…" : "Salvar"}
 						</button>
 					</ActionGroup>

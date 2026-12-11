@@ -17,6 +17,7 @@ import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { Input } from "@/components/ui/Input";
 import { NumericField } from "@/components/ui/NumericField";
 import { RequiredMark } from "@/components/ui/RequiredMark";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { postAdminTaxes, putAdminTaxesById } from "@/lib/api";
 import { mutationCacheMeta } from "@/lib/mutation-cache";
@@ -167,6 +168,7 @@ export function TaxEditor({ tax, onClose }: { tax: TaxDefinition | null; onClose
 							Descartar
 						</Button>
 						<Button disabled={save.isPending} type="submit">
+							{save.isPending ? <CatSpinner size={20} /> : null}
 							{save.isPending ? "Salvando..." : "Salvar"}
 						</Button>
 					</DialogFooter>

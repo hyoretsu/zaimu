@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { LuFileUp, LuLoaderCircle } from "react-icons/lu";
+import { LuFileUp } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
 import {
 	flowPrimaryButton,
@@ -10,6 +10,7 @@ import {
 import { FlowDialogShell } from "@/components/transactions/NewTransactionDialog/FlowDialogShell";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { dataService } from "@/lib/dataService";
 import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
@@ -266,11 +267,7 @@ export function ImportTransactionsDialog({
 							style={flowPrimaryButtonStyle(ready && !submitting)}
 							type="submit"
 						>
-							{submitting ? (
-								<LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-							) : (
-								<LuFileUp aria-hidden="true" className="size-4" />
-							)}
+							{submitting ? <CatSpinner /> : <LuFileUp aria-hidden="true" className="size-4" />}
 							Importar extrato
 						</button>
 					</div>

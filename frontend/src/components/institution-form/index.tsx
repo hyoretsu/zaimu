@@ -4,6 +4,7 @@ import { LuSend } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from "@/lib/mutation-cache";
 import { useCacheIdentity } from "@/lib/query-cache";
@@ -226,7 +227,7 @@ export function InstitutionForm({
 					onClick={() => void submit()}
 					type="button"
 				>
-					{mode === "suggest" && <LuSend />}
+					{pending ? <CatSpinner size={20} /> : mode === "suggest" && <LuSend />}
 					{pending
 						? "Salvando..."
 						: mode === "suggest"

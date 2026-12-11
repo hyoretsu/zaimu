@@ -22,6 +22,7 @@ import { FormField } from "@/components/ui/FormField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { TimeField } from "@/components/ui/TimeField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import type { CreditCardImportItem } from "@/lib/api";
 import type { dataService } from "@/lib/dataService";
@@ -453,6 +454,7 @@ export function EditImportedCreditPurchaseDialog({
 							});
 						}}
 					>
+						{pending ? <CatSpinner size={20} /> : null}
 						{pending ? "Salvando…" : "Salvar"}
 					</Button>
 				</DialogFooter>

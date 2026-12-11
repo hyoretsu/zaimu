@@ -30,6 +30,7 @@ import { MoneyField } from "@/components/ui/MoneyField";
 import { PercentageField } from "@/components/ui/PercentageField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TimeField } from "@/components/ui/TimeField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { primaryCurrency } from "@/lib/account-assets";
 import { dataService } from "@/lib/dataService";
 import { formatLocalDate, getLocalDateKey } from "@/lib/date";
@@ -520,7 +521,12 @@ export function LoanContractEditor({
 								/>
 							)}
 							<LoanContractFields onChange={setDraft} value={draft} />
-							{pending && <p role="status">Salvando contrato...</p>}
+							{pending && (
+								<p className="flex items-center gap-2" role="status">
+									<CatSpinner size={20} />
+									Salvando contrato...
+								</p>
+							)}
 						</div>
 					</DialogBody>
 					{error && (

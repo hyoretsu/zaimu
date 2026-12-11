@@ -13,6 +13,7 @@ import {
 	HiUserGroup,
 } from "react-icons/hi2";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useBankSyncCountryAvailable } from "@/hooks/use-bank-sync";
 import { dataService } from "@/lib/dataService";
 import { showToast, useAuthStore } from "@/stores";
@@ -192,7 +193,7 @@ export function AjustesPage() {
 							onClick={handleSync}
 							type="button"
 						>
-							<HiArrowPath className={`h-5 w-5 ${isSyncing ? "animate-spin" : ""}`} />
+							{isSyncing ? <CatSpinner /> : <HiArrowPath className="h-5 w-5" />}
 							<span className="font-semibold">
 								{isSyncing ? "Sincronizando…" : "Sincronizar dados"}
 							</span>

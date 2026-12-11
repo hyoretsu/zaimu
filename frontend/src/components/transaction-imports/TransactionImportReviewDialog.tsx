@@ -6,7 +6,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { LuCircleAlert, LuFileCheck2, LuLoaderCircle, LuSearch, LuTrash2 } from "react-icons/lu";
+import { LuCircleAlert, LuFileCheck2, LuSearch, LuTrash2 } from "react-icons/lu";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import {
 	type PendingImportRecurrence,
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { useInfiniteScroll } from "@/hooks/use-infinite-scroll";
 import { primaryCurrency } from "@/lib/account-assets";
@@ -756,11 +757,7 @@ export function TransactionImportReviewDialog({
 							}
 							onClick={finishImport}
 						>
-							{approve.isPending ? (
-								<LuLoaderCircle className="animate-spin" />
-							) : (
-								<LuFileCheck2 />
-							)}
+							{approve.isPending ? <CatSpinner size={20} /> : <LuFileCheck2 />}
 							{approve.isPending ? (
 								"Aprovando…"
 							) : (
@@ -796,7 +793,8 @@ export function TransactionImportReviewDialog({
 							disabled={discardPending}
 							onClick={() => discardImport()}
 						>
-							<LuTrash2 /> {discardPending ? "Excluindo extrato…" : "Excluir extrato"}
+							{discardPending ? <CatSpinner size={20} /> : <LuTrash2 />}{" "}
+							{discardPending ? "Excluindo extrato…" : "Excluir extrato"}
 						</Button>
 					</DialogFooter>
 				</ImportDialogContent>

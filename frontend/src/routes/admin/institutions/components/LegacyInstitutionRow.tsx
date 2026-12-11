@@ -4,6 +4,7 @@ import { LuGlobe, LuLink } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { postFinancialInstitutionsReviewLegacyById } from "@/lib/api";
 import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from "@/lib/mutation-cache";
 import { showToast } from "@/stores";
@@ -75,7 +76,7 @@ export function LegacyInstitutionRow({
 			/>
 			<ActionGroup>
 				<Button disabled={pending} onClick={() => void consolidate()} type="button">
-					{publish ? <LuGlobe /> : <LuLink />}
+					{pending ? <CatSpinner size={20} /> : publish ? <LuGlobe /> : <LuLink />}
 					{pending ? "Processando..." : publish ? "Publicar" : "Associar"}
 				</Button>
 			</ActionGroup>

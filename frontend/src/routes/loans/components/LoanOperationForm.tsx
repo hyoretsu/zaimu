@@ -18,6 +18,7 @@ import { FormSection } from "@/components/ui/FormSection";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { primaryCurrency } from "@/lib/account-assets";
 import { dataService } from "@/lib/dataService";
 import { getLocalDateKey } from "@/lib/date";
@@ -301,7 +302,12 @@ export function LoanOperationForm({
 					{error}
 				</p>
 			)}
-			{pending && <p role="status">Processando operação...</p>}
+			{pending && (
+				<p className="flex items-center gap-2" role="status">
+					<CatSpinner size={20} />
+					Processando operação...
+				</p>
+			)}
 			<ActionGroup>
 				<Button
 					disabled={pending || accounts.isPending || accounts.isError || !rows.length}

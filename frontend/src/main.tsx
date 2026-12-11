@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { RouteLoader } from "@/components/layout/RouteLoader";
 import { Toaster } from "@/components/ui/Sonner";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { configureModalRecoveryNavigation } from "@/lib/background-modal-actions";
@@ -36,6 +37,7 @@ const router = createRouter({
 	context: {
 		queryClient,
 	},
+	defaultPendingComponent: () => <RouteLoader />,
 	defaultPreload: "intent",
 	defaultPreloadStaleTime: 0,
 	parseSearch: parseViewSearch,

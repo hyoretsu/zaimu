@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { CreditPurchase } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { formatLocalDate, getLocalDateKey } from "@/lib/date";
@@ -376,7 +377,11 @@ export function RefundCreditPurchaseDialog({
 							}
 							type="submit"
 						>
-							<LuCheck aria-hidden="true" className="size-4" />
+							{pending ? (
+								<CatSpinner size={20} />
+							) : (
+								<LuCheck aria-hidden="true" className="size-4" />
+							)}
 							{pending ? "Salvando..." : isEditing ? "Salvar reembolso" : "Registrar reembolso"}
 						</Button>
 					</GlassDialogFooter>

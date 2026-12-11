@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { LuLoaderCircle, LuUpload, LuX } from "react-icons/lu";
+import { LuUpload, LuX } from "react-icons/lu";
 import { usePdfFiles } from "@/components/transaction-imports";
 import { FieldLabel } from "@/components/transactions/NewTransactionDialog/FieldLabel";
+import { FillingCat } from "@/components/ui/ZaimuLoader";
 
 const sizeLabel = (bytes: number) =>
 	bytes >= 1024 * 1024
@@ -61,7 +62,7 @@ export function StatementPdfDropzone({
 			>
 				<span className="flex size-9 items-center justify-center rounded-full bg-[oklch(0.55_0.21_285/.22)] text-white">
 					{picking ? (
-						<LuLoaderCircle aria-hidden="true" className="size-[17px] animate-spin" />
+						<FillingCat width={24} />
 					) : (
 						<LuUpload aria-hidden="true" className="size-[17px]" />
 					)}

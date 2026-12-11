@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import type { CreditCardImport, CreditCardImportItem, CreditCardImportSummary } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
@@ -603,7 +604,8 @@ export function CreditCardImportReviewDialog({
 							disabled={discardPending}
 							onClick={() => discardImport()}
 						>
-							<LuTrash2 /> {discardPending ? "Excluindo…" : "Excluir lote"}
+							{discardPending ? <CatSpinner size={20} /> : <LuTrash2 />}{" "}
+							{discardPending ? "Excluindo…" : "Excluir lote"}
 						</Button>
 					</DialogFooter>
 				</ImportDialogContent>

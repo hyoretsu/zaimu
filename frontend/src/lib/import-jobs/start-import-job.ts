@@ -1,4 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { createElement } from "react";
+import { FillingCat } from "@/components/ui/ZaimuLoader";
 import {
 	type CacheMutationMeta,
 	captureCacheMutation,
@@ -49,6 +51,9 @@ export const isBatchTracked = (batchId: string) => trackedBatches.has(batchId);
 // Imports reconcile against the previous one of the same card/account, so only those never overlap.
 const tails = new Map<string, Promise<unknown>>();
 
+/** Import progress toasts show the cat filling up (the "Enchendo" loader) instead of the generic spinner. */
+const importIcon = () => createElement(FillingCat, { width: 20 });
+
 /** Lets the browser paint the closed dialog and the progress toast before heavy work (PDF parsing) blocks the main thread. */
 const yieldToPaint = () =>
 	new Promise<void>(resolve => {
@@ -80,7 +85,10 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 		`${options.label}: ${completed} de ${total}`;
 	const tailKey = `${options.kind}:${options.scopeId ?? ""}`;
 	const previous = tails.get(tailKey);
-	toast.loading(previous ? `${options.label}: na fila` : progressMessage(0, options.fileCount), { id });
+	toast.loading(previous ? `${options.label}: na fila` : progressMessage(0, options.fileCount), {
+		icon: importIcon(),
+		id,
+	});
 
 	const execute = async () => {
 		await yieldToPaint();
@@ -99,7 +107,7 @@ export function startImportJob(options: StartImportJobOptions): { started: boole
 				},
 				onProgress: ({ completed, total }) => {
 					patch(id, { completed, total });
-					toast.loading(progressMessage(completed, total), { id });
+					toast.loading(progressMessage(completed, total), { icon: importIcon(), id });
 				},
 			});
 			const failures = outcome.results

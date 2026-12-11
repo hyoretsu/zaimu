@@ -13,6 +13,7 @@ import {
 	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { Transaction } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
@@ -214,7 +215,11 @@ export function EditStatementPaymentDialog({
 						onClick={() => update.mutate()}
 						type="button"
 					>
-						<LuCheck aria-hidden="true" className="size-4" />
+						{update.isPending ? (
+							<CatSpinner />
+						) : (
+							<LuCheck aria-hidden="true" className="size-4" />
+						)}
 						{update.isPending ? "Salvando…" : "Salvar"}
 					</button>
 				</GlassDialogFooter>

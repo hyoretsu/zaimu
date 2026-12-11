@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { AuthAlert } from "./AuthAlert";
-import { LoadingBars } from "./LoadingBars";
 import { emptyDigits } from "./otp-digits";
 import { OtpInput } from "./OtpInput";
 import { ResendCode } from "./ResendCode";
@@ -49,7 +49,7 @@ export function OtpStep({
 			<div className="flex min-h-5.5 items-center justify-center gap-2 text-[0.8125rem] text-(--za-muted)">
 				{checking ? (
 					<span className="text-primary flex items-center gap-2" role="status">
-						<LoadingBars />
+						<CatSpinner size={20} />
 						<span className="font-semibold text-(--za-ink)">Verificando código…</span>
 					</span>
 				) : (

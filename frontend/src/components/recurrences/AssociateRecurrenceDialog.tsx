@@ -13,7 +13,6 @@ import {
 	LuCalendarSearch,
 	LuInfo,
 	LuLink,
-	LuLoaderCircle,
 	LuRepeat,
 } from "react-icons/lu";
 import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
@@ -36,6 +35,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { dataService } from "@/lib/dataService";
 import { getCurrentCacheIdentity, queryKeys } from "@/lib/query-cache";
 import { showToast } from "@/stores";
@@ -283,7 +283,7 @@ export default function AssociateRecurrenceDialog({
 							type="submit"
 						>
 							{mutation.isPending ? (
-								<LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+								<CatSpinner />
 							) : (
 								<LuLink aria-hidden="true" className="size-4" />
 							)}

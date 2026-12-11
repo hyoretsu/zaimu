@@ -1,6 +1,7 @@
-import { LuLoaderCircle, LuSparkles } from "react-icons/lu";
+import { LuSparkles } from "react-icons/lu";
 import { AiSuggestedTags, useAiEnabled, useAiTagSuggestions } from "@/components/ai";
 import { Button } from "@/components/ui/Button";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { addTagText } from "../tag-text";
 
 export interface TagAiContext {
@@ -64,7 +65,7 @@ export function AiTagSuggestionsPanel({
 					type="button"
 				>
 					{ai.isPending ? (
-						<LuLoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+						<CatSpinner size={18} />
 					) : (
 						<LuSparkles aria-hidden="true" className="size-3.5 text-[oklch(0.76_0.17_285)]" />
 					)}

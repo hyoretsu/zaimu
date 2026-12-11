@@ -16,7 +16,7 @@ import {
 	updateMobileTabRoute,
 } from "./mobile-tabs";
 import { MobileNavigation } from "./MobileNavigation";
-import { MobileScreenSkeleton } from "./MobileScreenSkeleton";
+import { RouteLoader } from "./RouteLoader";
 import { ShellBackdrop, shellFont } from "./ShellBackdrop";
 import { userFirstName, userInitials } from "./user-display";
 
@@ -250,7 +250,7 @@ export function MobileAppShell() {
 										</div>
 									</div>
 								)}
-								<Suspense fallback={<MobileScreenSkeleton />}>
+								<Suspense fallback={<RouteLoader pathname={screenPath} />}>
 									<Screen />
 								</Suspense>
 							</main>

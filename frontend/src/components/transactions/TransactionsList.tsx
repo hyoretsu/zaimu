@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { HiArrowsRightLeft } from "react-icons/hi2";
-import { LuLoaderCircle } from "react-icons/lu";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { SectionLoader } from "@/components/ui/ZaimuLoader";
 import type { Transaction } from "@/lib/api";
 import { formatLocalTime, getLocalDateKey } from "@/lib/date";
 import type { FinancialAccountYieldEntry } from "@/lib/financial-account";
@@ -367,14 +367,11 @@ export function TransactionsList({
 					{hasMore ? (
 						<div
 							aria-live="polite"
-							className="flex h-[52px] items-center justify-center sm:h-14"
+							className="flex min-h-[52px] flex-col justify-center sm:min-h-14"
 							ref={loadMoreRef}
 						>
 							{isFetchingMore ? (
-								<span className="flex items-center gap-2 text-[13px] text-[#a3a3b4] sm:h-[34px] sm:rounded-full sm:border sm:border-white/7 sm:bg-white/3 sm:px-3.5">
-									<LuLoaderCircle aria-hidden className="size-[15px] animate-spin" />
-									Carregando transações anteriores...
-								</span>
+								<SectionLoader label="Carregando transações anteriores..." />
 							) : null}
 						</div>
 					) : null}

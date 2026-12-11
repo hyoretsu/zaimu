@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { LuDownload } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { canUpdateNatively, checkNativeUpdate } from "@/lib/native-updater";
 import { toast } from "@/lib/toast";
 
@@ -37,7 +38,7 @@ export function DesktopUpdateBanner() {
 					type="button"
 					variant="outline"
 				>
-					<LuDownload />
+					{installMutation.isPending ? <CatSpinner size={20} /> : <LuDownload />}
 					{installMutation.isPending ? "Atualizando..." : "Atualizar e reiniciar"}
 				</Button>
 			</section>

@@ -420,6 +420,147 @@
 		transform: translateY(16px);
 	}
 }
+/* Zaimu cat loaders (ZaimuLoader): breathing splash, orbit, hop, fill and the compact spinner. */
+@keyframes zlBreath {
+	from {
+		transform: scale(0.97);
+	}
+	to {
+		transform: scale(1.04);
+	}
+}
+@keyframes zlGlow {
+	from {
+		opacity: 0.5;
+		transform: scale(0.85);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1.1);
+	}
+}
+@keyframes zlBlink {
+	0%,
+	90%,
+	100% {
+		transform: scaleY(1);
+	}
+	94% {
+		transform: scaleY(0.15);
+	}
+}
+@keyframes zlDot {
+	0%,
+	100% {
+		opacity: 0.25;
+		transform: translateY(0);
+	}
+	40% {
+		opacity: 1;
+		transform: translateY(-3px);
+	}
+}
+@keyframes zlSpin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes zlHop {
+	0%,
+	100% {
+		transform: translateY(0) scale(1.07, 0.93);
+	}
+	15% {
+		transform: translateY(0) scale(0.97, 1.03);
+	}
+	50% {
+		transform: translateY(-34px) scale(1, 1);
+	}
+	85% {
+		transform: translateY(0) scale(1.03, 0.97);
+	}
+}
+@keyframes zlShadow {
+	0%,
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.4;
+		transform: scale(0.55);
+	}
+}
+@keyframes zlEarL {
+	0%,
+	40%,
+	100% {
+		transform: rotate(0);
+	}
+	55% {
+		transform: rotate(-9deg);
+	}
+	70% {
+		transform: rotate(3deg);
+	}
+}
+@keyframes zlEarR {
+	0%,
+	40%,
+	100% {
+		transform: rotate(0);
+	}
+	55% {
+		transform: rotate(9deg);
+	}
+	70% {
+		transform: rotate(-3deg);
+	}
+}
+@keyframes zlFill {
+	0% {
+		clip-path: inset(100% 0 0 0);
+	}
+	70%,
+	88% {
+		opacity: 1;
+		clip-path: inset(0 0 0 0);
+	}
+	100% {
+		opacity: 0;
+		clip-path: inset(0 0 0 0);
+	}
+}
+@keyframes zlBar {
+	0% {
+		transform: scaleX(0);
+	}
+	70%,
+	88% {
+		opacity: 1;
+		transform: scaleX(1);
+	}
+	100% {
+		opacity: 0;
+		transform: scaleX(1);
+	}
+}
+@keyframes zlShim {
+	from {
+		background-position: 200% 0;
+	}
+	to {
+		background-position: -200% 0;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	[data-zaimu-loader],
+	[data-zaimu-loader] *,
+	[data-slot="skeleton"] {
+		animation-duration: 0s !important;
+		animation-iteration-count: 1 !important;
+	}
+}
 @keyframes dash-shimmer {
 	0% {
 		background-position: 150% 0;

@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { LuCheck, LuImage, LuLoaderCircle, LuMic, LuSparkles, LuTriangleAlert, LuX } from "react-icons/lu";
+import { LuCheck, LuImage, LuMic, LuSparkles, LuTriangleAlert, LuX } from "react-icons/lu";
 import {
 	flowPrimaryButton,
 	flowPrimaryButtonStyle,
 } from "@/components/transactions/NewTransactionDialog/flow-styles";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import {
 	type AiEntryCandidate,
 	aiEntryFieldLabels,
@@ -164,7 +165,7 @@ export function AiEntryFlowPanel({
 					type="button"
 				>
 					{entry.isParsing ? (
-						<LuLoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+						<CatSpinner size={20} />
 					) : (
 						<LuSparkles aria-hidden="true" className="size-4" />
 					)}

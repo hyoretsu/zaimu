@@ -1,6 +1,6 @@
 import { importedAnticipation, withoutImportedAnticipation } from "@zaimu/finance/imported-anticipation";
 import { type ReactNode, useState } from "react";
-import { LuCheck, LuCircleAlert, LuLink, LuLoaderCircle, LuPencil, LuTrash2, LuUndo2 } from "react-icons/lu";
+import { LuCheck, LuCircleAlert, LuLink, LuPencil, LuTrash2, LuUndo2 } from "react-icons/lu";
 import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import {
 	AssociateImportedRecurrenceDialog,
@@ -12,6 +12,7 @@ import { TransactionBadges } from "@/components/transactions/TransactionListItem
 import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { CreditCardImportItem, Transaction } from "@/lib/api";
 import { formatDebtSplitBadge } from "@/lib/debt-split";
 import {
@@ -182,7 +183,7 @@ export function CreditCardImportItemRow({
 									: item.duplicates.length > 0 ||
 										Boolean(requiresOriginal && !item.reconciledCreditPurchaseId))
 							}
-							icon={pending ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />}
+							icon={pending ? <CatSpinner size={20} /> : <LuCheck />}
 							onClick={onApprove}
 							text="Aprovar"
 						/>

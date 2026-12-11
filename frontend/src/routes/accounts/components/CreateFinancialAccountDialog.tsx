@@ -34,6 +34,7 @@ import { FormSection } from "@/components/ui/FormSection";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { NumericField } from "@/components/ui/NumericField";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import { ACCOUNT_TYPE_OPTIONS, offeredAccountTypes } from "@/lib/account-types";
@@ -815,6 +816,7 @@ export function CreateFinancialAccountDialog({
 							}
 							type="submit"
 						>
+							{pending ? <CatSpinner size={20} /> : null}
 							{pending ? "Salvando…" : "Salvar"}
 						</Button>
 					</DialogFooter>

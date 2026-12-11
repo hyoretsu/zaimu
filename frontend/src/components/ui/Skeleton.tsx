@@ -5,7 +5,7 @@ function Skeleton({ className, ...props }: ComponentProps<"div">) {
 	return (
 		<div
 			className={cn(
-				"animate-[dash-shimmer_1.6s_ease-in-out_infinite] rounded-xl bg-[linear-gradient(100deg,var(--muted)_30%,color-mix(in_srgb,var(--muted)_55%,var(--foreground)_14%)_50%,var(--muted)_70%)] bg-[length:250%_100%]",
+				"animate-[zlShim_1.4s_linear_infinite] rounded-xl bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_4%,transparent),color-mix(in_srgb,var(--foreground)_10%,transparent),color-mix(in_srgb,var(--foreground)_4%,transparent))] bg-[length:200%_100%]",
 				className,
 			)}
 			data-slot="skeleton"

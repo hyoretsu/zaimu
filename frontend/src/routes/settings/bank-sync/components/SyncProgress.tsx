@@ -5,6 +5,7 @@ import { TransactionImportReviewDialog } from "@/components/transaction-imports/
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner, FillLoader } from "@/components/ui/ZaimuLoader";
 import { useBankSyncStatus } from "@/hooks/use-bank-sync";
 import { bankSyncApi } from "@/lib/api";
 import { showToast } from "@/stores";
@@ -40,7 +41,7 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 						},
 					].map(({ full, label, variant }) => (
 						<Button disabled={running} key={label} onClick={() => start(full)} variant={variant}>
-							<LuRefreshCw />
+							{running && !full ? <CatSpinner size={20} /> : <LuRefreshCw />}
 							{label}
 						</Button>
 					))}
@@ -65,7 +66,14 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 							<p>{run.pending} pendências nesta busca</p>
 						</div>
 					)}
-					{running && <p role="status">Busca em andamento. Pode continuar usando o aplicativo.</p>}
+					{running && (
+						<div className="flex flex-col items-center gap-3 py-4">
+							<FillLoader label="Sincronizando contas" />
+							<p className="text-muted-foreground m-0 text-sm">
+								Pode continuar usando o aplicativo.
+							</p>
+						</div>
+					)}
 					{run?.errors.map((error, i) => (
 						<p className="text-destructive text-sm" key={`${error.connectionId}:${i}`}>
 							{error.message}

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormField } from "@/components/ui/FormField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { bankSyncApi, type BankSyncInstitution, type BankSyncProvider } from "@/lib/api";
 import { sortByLabel } from "@/lib/sort-by-label";
 import { InstitutionPicker } from "./InstitutionPicker";
@@ -141,7 +142,7 @@ export function ConnectBankForm({
 			)}
 			<ActionGroup>
 				<Button disabled={pending || !valid} type="submit">
-					<LuLink />
+					{pending ? <CatSpinner size={20} /> : <LuLink />}
 					{pending ? "Gerando link de autorização..." : "Conectar banco"}
 				</Button>
 			</ActionGroup>

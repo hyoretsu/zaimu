@@ -14,6 +14,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { primaryCurrency } from "@/lib/account-assets";
 import type { DebtSplitInput, FinancialAccount, TransactionImportItem } from "@/lib/api";
@@ -369,6 +370,7 @@ export function EditImportedTransactionDialog({
 							})
 						}
 					>
+						{pending ? <CatSpinner size={20} /> : null}
 						{pending ? "Salvando…" : "Salvar"}
 					</Button>
 				</DialogFooter>

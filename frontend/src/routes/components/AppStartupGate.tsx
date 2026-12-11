@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { HopLoader } from "@/components/ui/ZaimuLoader";
 import { AppLoadingState } from "./AppLoadingState";
 import { LocalStorageError } from "./LocalStorageError";
 import { SessionUnavailable } from "./SessionUnavailable";
@@ -29,7 +30,9 @@ export function AppStartupGate({
 	if (session?.unavailable && !isGuestMode)
 		return <SessionUnavailable onRetry={session.retry} pending={session.pending} />;
 	if (isGuestMode && !isAuthenticated) {
-		if (localDatabase.isPending || localDatabase.isFetching) return <AppLoadingState />;
+		// 1c "Pulinho": first load of the data kept on this device.
+		if (localDatabase.isPending || localDatabase.isFetching)
+			return <HopLoader className="min-h-dvh w-full bg-[#08080b]" />;
 		if (localDatabase.isError)
 			return (
 				<LocalStorageError

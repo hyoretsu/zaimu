@@ -10,6 +10,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/Dialog";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { aiErrorMessage } from "@/lib/ai-errors";
 import { useAiSettings, useExtractAiStatement } from "@/lib/api";
 import { type ImportJobFailure, useImportJobsStore } from "@/lib/import-jobs/import-job-store";
@@ -57,7 +58,7 @@ function AiRetryButton({ failure, onDone }: { failure: ImportJobFailure; onDone:
 				type="button"
 				variant="outline"
 			>
-				<LuSparkles aria-hidden="true" />{" "}
+				{extract.isPending ? <CatSpinner size={20} /> : <LuSparkles aria-hidden="true" />}{" "}
 				{extract.isPending ? "Lendo com IA…" : "Tentar leitura por IA"}
 			</Button>
 			<span className="text-muted-foreground text-xs">

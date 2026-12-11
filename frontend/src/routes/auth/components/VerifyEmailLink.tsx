@@ -2,13 +2,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { LuExternalLink } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { authClient } from "@/lib/auth-client";
 import { dataService } from "@/lib/dataService";
 import { useAuthStore } from "@/stores";
 import { AuthAlert } from "./AuthAlert";
 import { AuthLinkButton } from "./AuthLinkButton";
 import { AuthShell } from "./AuthShell";
-import { LoadingBars } from "./LoadingBars";
 
 const content = {
 	error: {
@@ -61,8 +61,8 @@ export function VerifyEmailLink({ token }: { token: string }) {
 			title={content[status].title}
 		>
 			{status === "loading" && (
-				<div className="text-primary flex justify-center">
-					<LoadingBars />
+				<div className="flex justify-center">
+					<CatSpinner size={48} />
 				</div>
 			)}
 			{status === "success" && <AuthLinkButton label="Entrar" to="/auth" />}
