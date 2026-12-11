@@ -100,6 +100,7 @@ export function dashboardFinancialContext(
 			amount: Number(payment.totalPaid),
 			currency: payment.currency ?? "BRL",
 			date: payment.dueDate,
+			tags: payment.tags,
 			type: "EXPENSE",
 		});
 	for (const statement of loaded.projectedStatements.filter(

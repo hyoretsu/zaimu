@@ -28,10 +28,10 @@ Juros e CET não entram: o contrato tem sempre um valor final e uma quantidade d
 4. [x] Backend de empréstimos: `POST /loans` aceita loja, horário, tags e cashback; snapshot gravado na criação. Edição de empréstimo existente ainda não aceita esses campos.
 5. [x] Saldos de recompensas leem compras e empréstimos.
 6. [x] Dívida abate o cashback em moeda do contrato (`loan-debt.ts`).
-7. [ ] Consumo: pendente. Não existe hoje relatório de consumo que leia compras no backend ou frontend (`purchaseSpending` em `packages/finance` não tem consumidor); o empréstimo deve entrar nele pelo total das parcelas quando existir.
-8. [x] Cartão de loja: `restrictedStoreId` em criação/edição de conta e validação nas compras manuais.
-9. [~] Frontend: criação de empréstimo com loja, horário, tags e cashback (`LoanContractEditor`). Sem i18n no projeto ainda, então não há chaves. Pendente: tela do cartão de loja (o `StorePicker` trabalha com nome, `restrictedStoreId` exige id), edição de empréstimo existente e SDK gerado (a chamada usa `loanContractsApi` manual).
-10. [x] Teste de integração `loan-purchase.integration.test.ts` (4 casos, incluindo dívida 34,90 - 2,09) e `loan-debt` seguem passando, rodados em Postgres descartável. Suíte completa não rodou: RabbitMQ/Valkey indisponíveis neste ambiente.
+7. [~] Consumo: não existe relatório de consumo agregado no produto, então não há onde somar o empréstimo pelo total das parcelas. Entregue o que existe: as parcelas de empréstimos com tags contam no planejamento mensal por tag, mês a mês (`load-dashboard-data.ts`). O consumo pelo total fica para quando o relatório existir.
+8. [x] Cartão de loja: `restrictedStoreId` na API, retorno do cartão (`restrictedStoreId`/`restrictedStoreName`) e campo "loja exclusiva" no cadastro do cartão. Edição do cartão na tela não foi feita.
+9. [x] Frontend: criação e edição (loja, horário, tags) de empréstimo; `PATCH /loans/:id/purchase`. Cashback não é editável depois da contratação. Sem i18n no projeto ainda. Guest mode oculta a seção.
+10. [x] Testes de integração em `loan-purchase.integration.test.ts`; sem teste para `PATCH /purchase`, a listagem com tags nem o campo do cartão (não rodei a suíte completa: RabbitMQ/Valkey indisponíveis).
 
 ## Riscos
 
