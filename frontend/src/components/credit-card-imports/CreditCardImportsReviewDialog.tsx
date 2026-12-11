@@ -36,7 +36,9 @@ export function CreditCardImportsReviewDialog({
 	const [cardId, setCardId] = useState<null | string>(null);
 	if (!open && cardId !== null) setCardId(null);
 	else if (found && found !== cardId) setCardId(found);
-	const siblings = cardId && pending.data ? pending.data.filter(item => item.creditCardId === cardId) : [];
+	const siblings = (cardId && pending.data ? pending.data.filter(item => item.creditCardId === cardId) : [])
+		// Fewest pending items first, then the most recent statement.
+		.sort((a, b) => a.pendingItemCount - b.pendingItemCount || b.dueDate.localeCompare(a.dueDate));
 	// Keep the single-review dialog until the siblings are known; a lone import never needs sections.
 	if (siblings.length < 2)
 		return <CreditCardImportReviewDialog importId={importId} onOpenChange={onOpenChange} open={open} />;
