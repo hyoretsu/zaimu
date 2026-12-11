@@ -27,6 +27,7 @@ export interface TransactionBadgeAccount {
 export function TransactionBadges({
 	accounts,
 	appearance = "default",
+	chipClassName,
 	creditCardPayment,
 	debtPersonName,
 	detachedLabel,
@@ -37,6 +38,8 @@ export function TransactionBadges({
 	accounts: TransactionBadgeAccount[];
 	/** `glass` flows the chips into the statement row's metadata line. */
 	appearance?: "default" | "glass";
+	/** Extra classes for every chip (the import review renders them as pills). */
+	chipClassName?: string;
 	creditCardPayment?: { cardName: string; cardId: string; statementDate?: string };
 	debtPersonName?: string;
 	detachedLabel?: string;
@@ -61,7 +64,7 @@ export function TransactionBadges({
 							)}
 						/>
 					) : null}
-					<TransactionChip glass={glass}>
+					<TransactionChip className={chipClassName} glass={glass}>
 						{account.person ? (
 							account.person.image ? (
 								<img
@@ -93,7 +96,7 @@ export function TransactionBadges({
 			))}
 			{detachedLabel ? (
 				<li>
-					<TransactionChip glass={glass}>
+					<TransactionChip className={chipClassName} glass={glass}>
 						<LuUnlink
 							aria-hidden="true"
 							className={glass ? "!text-[#d97706]" : "text-amber-600"}
@@ -105,7 +108,7 @@ export function TransactionBadges({
 			{creditCardPayment ? (
 				<>
 					<li className="min-w-0">
-						<TransactionChip glass={glass}>
+						<TransactionChip className={chipClassName} glass={glass}>
 							<LuCreditCard aria-hidden="true" />
 							<span className="min-w-0 truncate">
 								<span className="text-muted-foreground">Cartão</span>{" "}
@@ -115,7 +118,7 @@ export function TransactionBadges({
 					</li>
 					{creditCardPayment.statementDate ? (
 						<li className="min-w-0">
-							<TransactionChip glass={glass}>
+							<TransactionChip className={chipClassName} glass={glass}>
 								<LuReceiptText aria-hidden="true" />
 								<span className="min-w-0 truncate">
 									<span className="text-muted-foreground">Fatura</span>{" "}
@@ -131,7 +134,7 @@ export function TransactionBadges({
 			) : null}
 			{storeName ? (
 				<li className="min-w-0">
-					<TransactionChip glass={glass}>
+					<TransactionChip className={chipClassName} glass={glass}>
 						<LuStore aria-hidden="true" />
 						<span className="min-w-0 truncate">
 							<span className="text-muted-foreground">Loja</span> {storeName}
@@ -141,7 +144,7 @@ export function TransactionBadges({
 			) : null}
 			{debtPersonName ? (
 				<li className="min-w-0">
-					<TransactionChip glass={glass}>
+					<TransactionChip className={chipClassName} glass={glass}>
 						<LuUsersRound aria-hidden="true" />
 						<span className="truncate">
 							<span className="text-muted-foreground">Dívida</span> {debtPersonName}
@@ -151,7 +154,7 @@ export function TransactionBadges({
 			) : null}
 			{isRecurring ? (
 				<li>
-					<TransactionChip glass={glass}>
+					<TransactionChip className={chipClassName} glass={glass}>
 						<LuRepeat2
 							aria-hidden="true"
 							className={glass ? "!text-[#8e92e5]" : "text-primary"}
@@ -162,7 +165,7 @@ export function TransactionBadges({
 			) : null}
 			{tags?.map(tag => (
 				<li className="min-w-0" key={tag}>
-					<TransactionChip glass={glass}>
+					<TransactionChip className={chipClassName} glass={glass}>
 						<span className="truncate">{tag}</span>
 					</TransactionChip>
 				</li>

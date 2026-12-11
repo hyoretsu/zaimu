@@ -90,7 +90,7 @@ export function GlassDialogContent({
 	);
 }
 
-/** Icon tile, title, description and close button of a glass dialog; `badge` follows the title and `actions` precede the close button. */
+/** Optional icon tile, title, description and close button of a glass dialog; `badge` follows the title and `actions` precede the close button. */
 export function GlassDialogHeader({
 	actions,
 	badge,
@@ -103,12 +103,12 @@ export function GlassDialogHeader({
 	badge?: ReactNode;
 	closeDisabled?: boolean;
 	description?: ReactNode;
-	icon: ReactNode;
+	icon?: ReactNode;
 	title: ReactNode;
 }) {
 	return (
 		<div className="flex shrink-0 items-start gap-3.5 px-[22px] pt-[22px]" data-slot="dialog-header">
-			<AuroraTile size={42}>{icon}</AuroraTile>
+			{icon ? <AuroraTile size={42}>{icon}</AuroraTile> : null}
 			<div className="flex min-w-0 flex-1 flex-col gap-[3px]">
 				<div className="flex flex-wrap items-center gap-2">
 					<DialogTitle className="m-0 text-[19px] leading-[1.2] font-extrabold tracking-[-0.02em] text-[#f4f4f8]">

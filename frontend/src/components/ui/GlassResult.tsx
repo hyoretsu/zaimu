@@ -1,37 +1,43 @@
-import { LuArrowLeftRight, LuCheck, LuX } from "react-icons/lu";
-import { suggestionSideTitle } from "./SuggestionSideCard";
-import type { TransferSuggestionOutcome, TransferSuggestionPair } from "./types";
+import type { ReactNode } from "react";
+import type { IconType } from "react-icons";
 
-const results = {
-	accepted: {
-		background: "linear-gradient(160deg,#34d399,#059669)",
-		color: "#34d399",
-		description: "As duas transações agora formam uma única transferência.",
-		glow: "rgba(52,211,153,.45)",
-		Icon: LuCheck,
-		title: "Transferência combinada",
-	},
-	rejected: {
+const tones = {
+	negative: {
 		background: "linear-gradient(160deg,#fb7185,#e11d48)",
 		color: "#fb7185",
-		description: "Este par não será sugerido novamente.",
 		glow: "rgba(251,113,133,.45)",
-		Icon: LuX,
-		title: "Sugestão recusada",
+	},
+	positive: {
+		background: "linear-gradient(160deg,#34d399,#059669)",
+		color: "#34d399",
+		glow: "rgba(52,211,153,.45)",
 	},
 } as const;
 
-const rise = (delay: number) => `zgRise .4s ${delay}s cubic-bezier(.22,.8,.3,1) both`;
+/** Entrance of the result texts, staggered by `delay` seconds. */
+export const glassResultRise = (delay: number) => `zgRise .4s ${delay}s cubic-bezier(.22,.8,.3,1) both`;
 
-/** Animated confirmation shown after a pair is combined or refused, with a bar draining until it closes. */
-export function SuggestionResult({
-	outcome,
-	pair,
+/**
+ * Animated outcome of a glass dialog step: a popping badge with two expanding rings, the title and description,
+ * optional details (`children`) and a bar draining while the result stays on screen.
+ */
+export function GlassResult({
+	barRise = false,
+	children,
+	description,
+	icon: Icon,
+	title,
+	tone,
 }: {
-	outcome: TransferSuggestionOutcome;
-	pair: TransferSuggestionPair;
+	/** Let the drain bar rise in after the details, as in the transfer decision result. */
+	barRise?: boolean;
+	children?: ReactNode;
+	description: ReactNode;
+	icon: IconType;
+	title: ReactNode;
+	tone: keyof typeof tones;
 }) {
-	const { background, color, description, glow, Icon, title } = results[outcome];
+	const { background, color, glow } = tones[tone];
 	return (
 		<div
 			className="flex flex-col items-center gap-3.5 px-[22px] pt-[30px] pb-[26px] text-center max-sm:pb-8"
@@ -63,22 +69,15 @@ export function SuggestionResult({
 					/>
 				</span>
 			</div>
-			<div className="flex flex-col gap-[5px]" style={{ animation: rise(0.2) }}>
+			<div className="flex flex-col gap-[5px]" style={{ animation: glassResultRise(0.2) }}>
 				<h4 className="m-0 text-[19px] font-extrabold tracking-[-0.02em] text-[#f4f4f8]">{title}</h4>
 				<p className="m-0 text-[13.5px] text-pretty text-[#a3a3b4]">{description}</p>
 			</div>
-			<div
-				className="flex max-w-full items-center gap-2 rounded-[12px] border border-white/8 bg-white/[.035] px-3 py-2 text-[12.5px] text-[#c4c4d2]"
-				style={{ animation: rise(0.3) }}
-			>
-				<span className="min-w-0 truncate">{suggestionSideTitle(pair.transaction)}</span>
-				<LuArrowLeftRight aria-hidden="true" className="size-[13px] shrink-0 text-[#f4f4f8]" />
-				<span className="min-w-0 truncate">{suggestionSideTitle(pair.counterpart)}</span>
-			</div>
+			{children}
 			<div
 				aria-hidden="true"
 				className="h-[3px] w-[180px] overflow-hidden rounded-full bg-white/8"
-				style={{ animation: rise(0.35) }}
+				style={barRise ? { animation: glassResultRise(0.35) } : undefined}
 			>
 				<span
 					className="block h-full origin-left"

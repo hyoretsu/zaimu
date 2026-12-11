@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { LuArrowLeft, LuArrowLeftRight } from "react-icons/lu";
+import {
+	formatPairCount,
+	pairKey,
+	sortPairsNewestFirst,
+	SuggestionDecision,
+	SuggestionResult,
+	type TransferSuggestionOutcome,
+	type TransferSuggestionPair,
+} from "@/components/transfer-suggestions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
@@ -9,13 +18,9 @@ import {
 	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { SuggestionDecision } from "./SuggestionDecision";
 import { SuggestionPairCard } from "./SuggestionPairCard";
-import { SuggestionResult } from "./SuggestionResult";
-import { formatPairCount, pairKey, sortPairsNewestFirst } from "./transfer-suggestion-display";
-import type { TransferSuggestionOutcome, TransferSuggestionPair } from "./types";
 
-export type { TransferSuggestionPair } from "./types";
+export type { TransferSuggestionPair } from "@/components/transfer-suggestions";
 
 /** How long the result screen stays before returning to the list (or closing when no pair is left). */
 const RESULT_DURATION = 2300;

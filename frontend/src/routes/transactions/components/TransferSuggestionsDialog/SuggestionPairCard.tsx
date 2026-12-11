@@ -1,10 +1,8 @@
 import { LuArrowUpDown, LuCalendarDays, LuEye } from "react-icons/lu";
+import { timeGap, TimeGapBadge, type TransferSuggestionPair } from "@/components/transfer-suggestions";
 import type { Transaction } from "@/lib/api";
 import { formatLocalDate, formatLocalTime } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
-import { TimeGapBadge } from "./TimeGapBadge";
-import { timeGap } from "./transfer-suggestion-display";
-import type { TransferSuggestionPair } from "./types";
 
 function TimelineEntry({ transaction }: { transaction: Transaction }) {
 	return (

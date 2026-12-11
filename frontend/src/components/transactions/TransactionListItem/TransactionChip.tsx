@@ -4,14 +4,28 @@ import { cn } from "@/lib/utils";
 import { statementChip } from "../statement-styles";
 
 /** One badge: the outlined app badge, or the statement's glass chip. */
-export function TransactionChip({ children, glass }: { children: ReactNode; glass: boolean }) {
+export function TransactionChip({
+	children,
+	className,
+	glass,
+}: {
+	children: ReactNode;
+	className?: string;
+	glass: boolean;
+}) {
 	return glass ? (
 		<span
-			className={cn(statementChip, "[&_.text-muted-foreground]:text-[#8b8b9e] [&_svg]:text-[#8b8b9e]")}
+			className={cn(
+				statementChip,
+				"[&_.text-muted-foreground]:text-[#8b8b9e] [&_svg]:text-[#8b8b9e]",
+				className,
+			)}
 		>
 			{children}
 		</span>
 	) : (
-		<AppBadge variant="outline">{children}</AppBadge>
+		<AppBadge className={className} variant="outline">
+			{children}
+		</AppBadge>
 	);
 }
