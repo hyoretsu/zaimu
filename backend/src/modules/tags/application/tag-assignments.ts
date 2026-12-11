@@ -5,6 +5,7 @@ export { normalizeTags } from "./tag-text";
 
 export const tagEntityType = {
 	creditPurchase: "CREDIT_PURCHASE",
+	loan: "LOAN",
 	recurringPayment: "RECURRING_PAYMENT",
 	salary: "SALARY",
 	subscription: "SUBSCRIPTION",

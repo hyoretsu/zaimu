@@ -177,6 +177,7 @@ export async function loadFinancialAccountBalanceInput(
   FROM "CreditRefundRecord" r WHERE r."deletedAt" IS NULL
  )
  SELECT p."cashbackAccountId",p."cashbackAmount",p."cashbackYieldPeriod",p."cashbackYieldReferenceRate",p."cashbackYieldReferencePercentage",p."purchaseDate" FROM "CreditPurchaseRecord" p WHERE p."cashbackAccountId"=ANY($1) AND p."purchaseDate"<=${businessDateSql}
+ UNION ALL SELECT l."cashbackAccountId",l."cashbackAmount",l."cashbackYieldPeriod",l."cashbackYieldReferenceRate",l."cashbackYieldReferencePercentage",l."startDate" FROM "Loan" l WHERE l."cashbackAccountId"=ANY($1) AND l."cashbackAmount">0 AND l."startDate"<=${businessDateSql}
  UNION ALL SELECT p."cashbackAccountId",r.amount,p."cashbackYieldPeriod",p."cashbackYieldReferenceRate",p."cashbackYieldReferencePercentage",r."date"
  FROM (${cashbackReversalsSql}) r JOIN "CreditPurchaseRecord" p ON p."id"=r."purchaseId"
  WHERE p."cashbackAccountId"=ANY($1) AND r."date"<=${businessDateSql}

@@ -5,6 +5,7 @@ import {
 	loanScheduleTotal,
 	outstandingLoanSchedule,
 } from "@zaimu/finance/loan-contract";
+import { roundMoney } from "@zaimu/finance/money";
 import { businessNow } from "@zaimu/finance/time-zone";
 import { differenceInMonths } from "date-fns";
 import Elysia, { t } from "elysia";
@@ -22,6 +23,7 @@ import {
 	scopeValues,
 	viewCacheParameters,
 } from "~/modules/sharing/application/shared-scope";
+import { replaceEntityTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { userFinancialDate } from "~/shared/application/financial-date";
 import {
 	decodePaginationCursor,
@@ -40,6 +42,7 @@ import {
 	withRawTransaction,
 } from "~/shared/infra/sql";
 import { loanPaymentTotals, visibleLoanOwner } from "../../application/loan-contracts";
+import { assertLoanPurchaseInput, loanRewardSnapshot } from "../../application/loan-purchase";
 import { decodePaymentCursor, paymentFilterHash, paymentPage } from "./loan-payment-pagination";
 import { LoanContractsController } from "./LoanContractsController";
 import { LoanPaymentPageReturn, LoanPaymentReturn } from "./LoansDTO";
@@ -60,6 +63,12 @@ const loanColumns = [
 	"firstDueDate",
 	"description",
 	"amortization",
+	"storeName",
+	"time",
+	"cashbackAccountId",
+	"cashbackAmount",
+	"cashbackCurrency",
+	"cashbackSourceAmount",
 ] as const;
 const loanPaymentColumns = [
 	"accountAmount",
@@ -457,6 +466,18 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 					currency,
 				);
 				const installmentAmount = schedule[0].total;
+				assertLoanPurchaseInput(body);
+				const originalTotal = roundMoney(
+					schedule.reduce((sum, inst) => sum + inst.total, 0),
+					currency,
+				);
+				const reward = await loanRewardSnapshot(
+					body,
+					userId,
+					originalTotal,
+					currency,
+					body.startDate,
+				);
 
 				const loan = await queryFirst(
 					db.sql.public.Loan.insert([
@@ -472,8 +493,11 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 							lender: body.lender,
 							principalAmount: String(body.principalAmount),
 							startDate: body.startDate,
+							storeName: body.storeName?.trim() || null,
+							time: body.time ?? null,
 							totalInstallments: body.totalInstallments,
 							userId,
+							...reward,
 						},
 					])
 						.returning(...loanColumns)
@@ -493,6 +517,13 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 
 				if (paymentEntries.length > 0)
 					await executeStatement(db.sql.public.LoanPayment.insert(paymentEntries).build());
+				if (body.tags?.length)
+					await replaceEntityTags({
+						entityIds: [loan.id],
+						entityType: tagEntityType.loan,
+						tags: body.tags,
+						userId,
+					});
 
 				return loan;
 			});
@@ -500,6 +531,8 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 		{
 			body: t.Object({
 				amortization: t.Optional(AmortizationType),
+				cashbackAccountId: t.Optional(t.Nullable(t.String({ maxLength: 36 }))),
+				cashbackRate: t.Optional(t.Nullable(t.Number({ exclusiveMinimum: 0, maximum: 100 }))),
 				currency: t.Optional(t.String({ maxLength: 3, minLength: 3 })),
 				description: t.Optional(t.String({ maxLength: 500 })),
 				dueDay: t.Number({ maximum: 31, minimum: 1 }),
@@ -511,6 +544,9 @@ const LegacyLoansController = new Elysia({ detail: { tags: ["Loans"] }, prefix: 
 				ownerId: t.Optional(t.String({ maxLength: 36 })),
 				principalAmount: t.Number({ exclusiveMinimum: 0 }),
 				startDate: t.String(),
+				storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
+				tags: t.Optional(t.Array(t.String({ maxLength: 50 }), { maxItems: 20 })),
+				time: t.Optional(t.Nullable(t.String({ maxLength: 12 }))),
 				totalInstallments: t.Integer({ maximum: 1200, minimum: 1 }),
 			}),
 			detail: { operationId: "postLoans", tags: ["Loans"] },

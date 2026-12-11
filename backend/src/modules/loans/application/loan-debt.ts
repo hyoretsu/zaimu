@@ -18,13 +18,15 @@ type LoadLoanBook = (userId: string, id: string) => Promise<LoanContractBook>;
 interface LoanDebtRow extends Record<string, unknown> {
 	debtEventId: string | null;
 	debtPersonId: string | null;
+	cashbackCurrency: string | null;
+	cashbackSourceAmount: string | null;
 	description: string | null;
 	lender: string;
 }
 
 const selectLoanDebt = (userId: string, loanId: string) =>
 	queryRaw<LoanDebtRow>(
-		'SELECT "debtEventId","debtPersonId","description","lender" FROM "Loan" WHERE "id"=$1 AND "userId"=$2',
+		'SELECT "debtEventId","debtPersonId","description","lender","cashbackCurrency","cashbackSourceAmount" FROM "Loan" WHERE "id"=$1 AND "userId"=$2',
 		[loanId, userId],
 	);
 
@@ -44,6 +46,10 @@ async function loanChainCost(userId: string, book: LoanContractBook, loadLoanBoo
 	}
 	return roundMoney(total, activeLoanVersion(book).terms.currency);
 }
+
+/** Cashback paid in the contract currency lowers the cost; points or other assets do not. */
+const monetaryCashback = (loan: LoanDebtRow, currency: string) =>
+	loan.cashbackCurrency === currency ? Number(loan.cashbackSourceAmount ?? 0) : 0;
 
 const eventDescription = (loan: LoanDebtRow) =>
 	`Empréstimo ${loan.lender}${loan.description ? ` - ${loan.description}` : ""}`.slice(0, 1000);
@@ -71,7 +77,13 @@ export async function syncLoanDebtEvent(
 		return;
 	}
 	const { terms } = activeLoanVersion(book);
-	const amount = await loanChainCost(userId, book, loadLoanBook);
+	const amount = roundMoney(
+		Math.max(
+			0,
+			(await loanChainCost(userId, book, loadLoanBook)) - monetaryCashback(loan, terms.currency),
+		),
+		terms.currency,
+	);
 	const description = eventDescription(loan);
 	if (loan.debtEventId) {
 		const connectionId = await resolveDebtPersonConnection(loan.debtPersonId, userId)

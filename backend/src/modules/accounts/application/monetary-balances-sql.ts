@@ -27,6 +27,9 @@ WITH requested_dates AS (
  SELECT purchase."cashbackAccountId" AS "accountId",purchase."cashbackCurrency" AS "assetCode",NULL::text AS "networkId",purchase."purchaseDate" AS date,purchase."cashbackAmount" AS amount,purchase."cashbackYieldPeriod"::text AS period,purchase."cashbackYieldReferenceRate" AS rate,purchase."cashbackYieldReferencePercentage" AS percentage
  FROM "CreditPurchaseRecord" purchase JOIN owned_accounts account ON account."id"=purchase."cashbackAccountId" AND account."assetCode"=purchase."cashbackCurrency" AND account."networkId" IS NULL WHERE purchase."userId"=$1
  UNION ALL
+ SELECT loan."cashbackAccountId",loan."cashbackCurrency",NULL::text,loan."startDate",loan."cashbackAmount",loan."cashbackYieldPeriod"::text,loan."cashbackYieldReferenceRate",loan."cashbackYieldReferencePercentage"
+ FROM "Loan" loan JOIN owned_accounts account ON account."id"=loan."cashbackAccountId" AND account."assetCode"=loan."cashbackCurrency" AND account."networkId" IS NULL WHERE loan."userId"=$1 AND loan."cashbackAmount">0
+ UNION ALL
  SELECT reversal."cashbackAccountId",reversal."assetCode",NULL::text,reversal.date,reversal.amount,purchase."cashbackYieldPeriod"::text,purchase."cashbackYieldReferenceRate",purchase."cashbackYieldReferencePercentage"
  FROM (${cashbackReversalsSql}) reversal JOIN "CreditPurchaseRecord" purchase ON purchase."id"=reversal."purchaseId" JOIN owned_accounts account ON account."id"=reversal."cashbackAccountId" AND account."assetCode"=reversal."assetCode" AND account."networkId" IS NULL
  UNION ALL
