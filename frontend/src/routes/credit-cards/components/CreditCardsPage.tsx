@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { LuCreditCard, LuFileUp, LuLightbulb, LuPlus, LuScale } from "react-icons/lu";
 import {
-	CreditCardImportReviewDialog,
+	CreditCardImportsReviewDialog,
 	ImportCreditCardStatementDialog,
 } from "@/components/credit-card-imports";
 import { CreateCreditCardDialog } from "@/components/credit-cards";
@@ -345,7 +345,7 @@ export function CreditCardsPage() {
 				onOpenChange={setIsImportOpen}
 				open={isImportOpen}
 			/>
-			<CreditCardImportReviewDialog
+			<CreditCardImportsReviewDialog
 				importId={reviewingImportId}
 				onOpenChange={open => !open && setReviewingImportId(null)}
 				open={reviewingImportId !== null}

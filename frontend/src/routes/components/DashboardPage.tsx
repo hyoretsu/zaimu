@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { format, startOfMonth } from "date-fns";
 import { type ComponentProps, useRef, useState } from "react";
 import { LuTrendingUp } from "react-icons/lu";
-import { CreditCardImportReviewDialog } from "@/components/credit-card-imports";
+import { CreditCardImportsReviewDialog } from "@/components/credit-card-imports";
 import { HistoryCollectionObserver, TravelCurrencyBanner } from "@/components/currency";
 import { PendingNotices } from "@/components/pending-notices";
 import { TransactionImportReviewDialog } from "@/components/transaction-imports";
@@ -253,7 +253,7 @@ export function DashboardPage() {
 				onOpenChange={nextOpen => !nextOpen && setReviewingImportId(null)}
 				open={reviewingImportId !== null}
 			/>
-			<CreditCardImportReviewDialog
+			<CreditCardImportsReviewDialog
 				importId={reviewingCreditCardImportId}
 				onOpenChange={nextOpen => !nextOpen && setReviewingCreditCardImportId(null)}
 				open={reviewingCreditCardImportId !== null}

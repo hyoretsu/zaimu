@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { LuFileCheck2, LuRefreshCw } from "react-icons/lu";
-import { CreditCardImportReviewDialog } from "@/components/credit-card-imports/CreditCardImportReviewDialog";
+import { CreditCardImportsReviewDialog } from "@/components/credit-card-imports/CreditCardImportsReviewDialog";
 import { TransactionImportReviewDialog } from "@/components/transaction-imports/TransactionImportReviewDialog";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
@@ -84,7 +84,7 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 									<span className="min-w-0">
 										Revisar {item.kind === "PURCHASE" ? "cartão" : "conta"} {item.name} (
 										{item.count} {item.count === 1 ? "registro" : "registros"}
-										{item.importIds.length > 1
+										{item.kind === "TRANSACTION" && item.importIds.length > 1
 											? `, ${item.importIds.length} importações`
 											: ""}
 										)
@@ -106,7 +106,7 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 				}}
 				open={review?.kind === "TRANSACTION"}
 			/>
-			<CreditCardImportReviewDialog
+			<CreditCardImportsReviewDialog
 				importId={review?.kind === "PURCHASE" ? review.id : null}
 				onOpenChange={open => {
 					if (!open) {

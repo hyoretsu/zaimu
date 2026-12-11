@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { importedAnticipation } from "@zaimu/finance/imported-anticipation";
 import { useRef, useState } from "react";
-import { LuCircleAlert, LuFileCheck2, LuLink, LuTrash2 } from "react-icons/lu";
+import { LuChevronDown, LuChevronUp, LuCircleAlert, LuFileCheck2, LuLink, LuTrash2 } from "react-icons/lu";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import type { PendingImportRecurrence } from "@/components/recurrences/AssociateImportedRecurrenceDialog";
 import { isForeign } from "@/components/sharing";
@@ -23,7 +23,7 @@ import {
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
-import type { CreditCardImport, CreditCardImportItem } from "@/lib/api";
+import type { CreditCardImport, CreditCardImportItem, CreditCardImportSummary } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
@@ -35,12 +35,16 @@ import { EditImportedCreditPurchaseDialog } from "./EditImportedCreditPurchaseDi
 import { RefundImportReviewDialog } from "./RefundImportReviewDialog";
 
 export function CreditCardImportReviewDialog({
+	embedded,
 	importId: suppliedImportId,
 	onOpenChange: suppliedOnOpenChange,
 	open: suppliedOpen,
 }: {
+	/** Renders the review as a collapsible section of a parent dialog instead of its own dialog. */
+	embedded?: { onToggle: () => void; summary: CreditCardImportSummary };
 	importId: null | string;
 	onOpenChange: (open: boolean) => void;
+	/** Embedded: whether the section is expanded (its data loads lazily). */
 	open: boolean;
 }) {
 	const [recoveryImportId, setRecoveryImportId] = useState<string | null>(null);
@@ -310,109 +314,222 @@ export function CreditCardImportReviewDialog({
 
 	return (
 		<>
-			<ImportDialog
-				childDialogOpen={Boolean(
-					editingItem ||
-					reviewingRefund ||
-					reconcilingImport ||
-					discardConfirmationOpen ||
-					approvalModeOpen ||
-					discardingItem,
-				)}
-				onOpenChange={onOpenChange}
-				open={open}
-			>
-				<ImportDialogContent className="sm:max-w-2xl">
-					<DialogHeader>
-						<DialogTitle>{creditCardImportData?.fileName ?? "Carregando fatura..."}</DialogTitle>
-						{creditCard && <DialogDescription>Cartão {creditCardName}</DialogDescription>}
-					</DialogHeader>
-					<DialogBody>
-						{reviewLoading || creditCards.isPending ? (
-							<div className="space-y-3">
-								{[1, 2, 3].map(item => (
-									<Skeleton className="h-20 rounded-2xl" key={item} />
-								))}
-							</div>
-						) : reviewLoadFailed ||
-						  (creditCardImport.isError && !creditCardImport.data) ||
-						  creditCards.isError ? (
-							<EmptyState
-								description="Tente novamente em instantes."
-								icon={<LuCircleAlert className="size-7" />}
-								title="Não foi possível carregar a importação"
-							/>
-						) : (
-							<div className="pr-3">
-								<div className="grid gap-3">
-									{items.map(item => (
-										<CreditCardImportItemRow
-											creditCardId={creditCardImportData!.creditCardId}
-											creditCardName={creditCardName}
-											currencyCode={currencyCode}
-											disabled={rowBusy(item.id)}
-											importId={importId ?? undefined}
-											item={item}
-											key={item.id}
-											onApprove={() => approveItem(item, recurrences[item.id])}
-											onDiscard={() => setDiscardingItem(item)}
-											onEdit={() => setEditingItem(item)}
-											onReconcile={() => {
-												if (!importId) return;
-												setReconcilingImport({ id: importId, item });
-											}}
-											onRecurrenceChange={recurrence =>
-												setRecurrences(current => ({
-													...current,
-													[item.id]: recurrence,
-												}))
-											}
-											onReviewRefund={() => setReviewingRefund(item)}
-											pending={rowBusy(item.id)}
-											recurrence={recurrences[item.id]}
-										/>
-									))}
-									{creditCardImport.hasNextPage && (
-										<ActionGroup>
-											<Button
-												className="cursor-pointer disabled:cursor-not-allowed"
-												disabled={creditCardImport.isFetchingNextPage}
-												onClick={() => creditCardImport.fetchNextPage()}
-												variant="outline"
-											>
-												{creditCardImport.isFetchingNextPage
-													? "Carregando..."
-													: creditCardImport.isFetchNextPageError
-														? "Tentar novamente"
-														: "Carregar mais"}
-											</Button>
-										</ActionGroup>
-									)}
-								</div>
-							</div>
-						)}
-					</DialogBody>
-					<DialogFooter className="flex-row justify-end">
-						<Button
-							className="bg-destructive text-destructive-foreground hover:bg-destructive/80 cursor-pointer"
-							disabled={reviewBusy || hasApprovingItems}
-							onClick={() => setDiscardConfirmationOpen(true)}
-						>
-							<LuTrash2 />
-							<span>
-								Descartar<span className="hidden sm:inline"> lote</span>
+			{embedded ? (
+				<section className="rounded-2xl border">
+					<button
+						aria-expanded={open}
+						className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-left"
+						onClick={embedded.onToggle}
+						type="button"
+					>
+						<span className="min-w-0">
+							<span className="block truncate font-medium">{embedded.summary.fileName}</span>
+							<span className="text-muted-foreground block text-sm">
+								Vence {embedded.summary.dueDate.slice(0, 10).split("-").reverse().join("/")} ·{" "}
+								{embedded.summary.pendingItemCount}{" "}
+								{embedded.summary.pendingItemCount === 1 ? "compra" : "compras"}
 							</span>
-						</Button>
-						<Button
-							className="cursor-pointer disabled:cursor-not-allowed"
-							disabled={reviewBusy || hasApprovingItems || items.length === 0}
-							onClick={() => setApprovalModeOpen(true)}
-						>
-							<LuFileCheck2 /> {approve.isPending ? "Aprovando…" : <span>Aprovar itens</span>}
-						</Button>
-					</DialogFooter>
-				</ImportDialogContent>
-			</ImportDialog>
+						</span>
+						{open ? <LuChevronUp className="shrink-0" /> : <LuChevronDown className="shrink-0" />}
+					</button>
+					{open && (
+						<div className="space-y-4 border-t p-4">
+							<div>
+								{reviewLoading || creditCards.isPending ? (
+									<div className="space-y-3">
+										{[1, 2, 3].map(item => (
+											<Skeleton className="h-20 rounded-2xl" key={item} />
+										))}
+									</div>
+								) : reviewLoadFailed ||
+								  (creditCardImport.isError && !creditCardImport.data) ||
+								  creditCards.isError ? (
+									<EmptyState
+										description="Tente novamente em instantes."
+										icon={<LuCircleAlert className="size-7" />}
+										title="Não foi possível carregar a importação"
+									/>
+								) : (
+									<div className="pr-3">
+										<div className="grid gap-3">
+											{items.map(item => (
+												<CreditCardImportItemRow
+													creditCardId={creditCardImportData!.creditCardId}
+													creditCardName={creditCardName}
+													currencyCode={currencyCode}
+													disabled={rowBusy(item.id)}
+													importId={importId ?? undefined}
+													item={item}
+													key={item.id}
+													onApprove={() => approveItem(item, recurrences[item.id])}
+													onDiscard={() => setDiscardingItem(item)}
+													onEdit={() => setEditingItem(item)}
+													onReconcile={() => {
+														if (!importId) return;
+														setReconcilingImport({ id: importId, item });
+													}}
+													onRecurrenceChange={recurrence =>
+														setRecurrences(current => ({
+															...current,
+															[item.id]: recurrence,
+														}))
+													}
+													onReviewRefund={() => setReviewingRefund(item)}
+													pending={rowBusy(item.id)}
+													recurrence={recurrences[item.id]}
+												/>
+											))}
+											{creditCardImport.hasNextPage && (
+												<ActionGroup>
+													<Button
+														className="cursor-pointer disabled:cursor-not-allowed"
+														disabled={creditCardImport.isFetchingNextPage}
+														onClick={() => creditCardImport.fetchNextPage()}
+														variant="outline"
+													>
+														{creditCardImport.isFetchingNextPage
+															? "Carregando..."
+															: creditCardImport.isFetchNextPageError
+																? "Tentar novamente"
+																: "Carregar mais"}
+													</Button>
+												</ActionGroup>
+											)}
+										</div>
+									</div>
+								)}
+							</div>
+							<div className="flex flex-wrap justify-end gap-2">
+								<Button
+									className="bg-destructive text-destructive-foreground hover:bg-destructive/80 cursor-pointer"
+									disabled={reviewBusy || hasApprovingItems}
+									onClick={() => setDiscardConfirmationOpen(true)}
+								>
+									<LuTrash2 />
+									<span>
+										Descartar<span className="hidden sm:inline"> lote</span>
+									</span>
+								</Button>
+								<Button
+									className="cursor-pointer disabled:cursor-not-allowed"
+									disabled={reviewBusy || hasApprovingItems || items.length === 0}
+									onClick={() => setApprovalModeOpen(true)}
+								>
+									<LuFileCheck2 />{" "}
+									{approve.isPending ? "Aprovando…" : <span>Aprovar itens</span>}
+								</Button>
+							</div>
+						</div>
+					)}
+				</section>
+			) : (
+				<ImportDialog
+					childDialogOpen={Boolean(
+						editingItem ||
+						reviewingRefund ||
+						reconcilingImport ||
+						discardConfirmationOpen ||
+						approvalModeOpen ||
+						discardingItem,
+					)}
+					onOpenChange={onOpenChange}
+					open={open}
+				>
+					<ImportDialogContent className="sm:max-w-2xl">
+						<DialogHeader>
+							<DialogTitle>
+								{creditCardImportData?.fileName ?? "Carregando fatura..."}
+							</DialogTitle>
+							{creditCard && <DialogDescription>Cartão {creditCardName}</DialogDescription>}
+						</DialogHeader>
+						<DialogBody>
+							{reviewLoading || creditCards.isPending ? (
+								<div className="space-y-3">
+									{[1, 2, 3].map(item => (
+										<Skeleton className="h-20 rounded-2xl" key={item} />
+									))}
+								</div>
+							) : reviewLoadFailed ||
+							  (creditCardImport.isError && !creditCardImport.data) ||
+							  creditCards.isError ? (
+								<EmptyState
+									description="Tente novamente em instantes."
+									icon={<LuCircleAlert className="size-7" />}
+									title="Não foi possível carregar a importação"
+								/>
+							) : (
+								<div className="pr-3">
+									<div className="grid gap-3">
+										{items.map(item => (
+											<CreditCardImportItemRow
+												creditCardId={creditCardImportData!.creditCardId}
+												creditCardName={creditCardName}
+												currencyCode={currencyCode}
+												disabled={rowBusy(item.id)}
+												importId={importId ?? undefined}
+												item={item}
+												key={item.id}
+												onApprove={() => approveItem(item, recurrences[item.id])}
+												onDiscard={() => setDiscardingItem(item)}
+												onEdit={() => setEditingItem(item)}
+												onReconcile={() => {
+													if (!importId) return;
+													setReconcilingImport({ id: importId, item });
+												}}
+												onRecurrenceChange={recurrence =>
+													setRecurrences(current => ({
+														...current,
+														[item.id]: recurrence,
+													}))
+												}
+												onReviewRefund={() => setReviewingRefund(item)}
+												pending={rowBusy(item.id)}
+												recurrence={recurrences[item.id]}
+											/>
+										))}
+										{creditCardImport.hasNextPage && (
+											<ActionGroup>
+												<Button
+													className="cursor-pointer disabled:cursor-not-allowed"
+													disabled={creditCardImport.isFetchingNextPage}
+													onClick={() => creditCardImport.fetchNextPage()}
+													variant="outline"
+												>
+													{creditCardImport.isFetchingNextPage
+														? "Carregando..."
+														: creditCardImport.isFetchNextPageError
+															? "Tentar novamente"
+															: "Carregar mais"}
+												</Button>
+											</ActionGroup>
+										)}
+									</div>
+								</div>
+							)}
+						</DialogBody>
+						<DialogFooter className="flex-row justify-end">
+							<Button
+								className="bg-destructive text-destructive-foreground hover:bg-destructive/80 cursor-pointer"
+								disabled={reviewBusy || hasApprovingItems}
+								onClick={() => setDiscardConfirmationOpen(true)}
+							>
+								<LuTrash2 />
+								<span>
+									Descartar<span className="hidden sm:inline"> lote</span>
+								</span>
+							</Button>
+							<Button
+								className="cursor-pointer disabled:cursor-not-allowed"
+								disabled={reviewBusy || hasApprovingItems || items.length === 0}
+								onClick={() => setApprovalModeOpen(true)}
+							>
+								<LuFileCheck2 />{" "}
+								{approve.isPending ? "Aprovando…" : <span>Aprovar itens</span>}
+							</Button>
+						</DialogFooter>
+					</ImportDialogContent>
+				</ImportDialog>
+			)}
 
 			<ImportDialog onOpenChange={setApprovalModeOpen} open={approvalModeOpen}>
 				<ImportDialogContent showCloseButton={false}>

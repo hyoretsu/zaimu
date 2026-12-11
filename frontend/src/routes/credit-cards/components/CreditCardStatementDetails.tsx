@@ -12,7 +12,7 @@ import {
 	LuSlidersHorizontal,
 } from "react-icons/lu";
 import {
-	CreditCardImportReviewDialog,
+	CreditCardImportsReviewDialog,
 	ImportCreditCardStatementDialog,
 } from "@/components/credit-card-imports";
 import { usePendingStatementImports } from "@/components/credit-card-imports/use-pending-statement-imports";
@@ -612,7 +612,7 @@ export function CreditCardStatementDetails({
 				onOpenChange={setIsImportOpen}
 				open={isImportOpen}
 			/>
-			<CreditCardImportReviewDialog
+			<CreditCardImportsReviewDialog
 				importId={reviewingImportId}
 				onOpenChange={open => !open && setReviewingImportId(null)}
 				open={reviewingImportId !== null}
