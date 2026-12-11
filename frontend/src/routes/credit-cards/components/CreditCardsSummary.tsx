@@ -1,14 +1,15 @@
 import { type CSSProperties, useState } from "react";
 import { LuChevronDown, LuCreditCard, LuPlus, LuSearch, LuTicket, LuX } from "react-icons/lu";
 import { CardFace } from "@/components/credit-cards";
+import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { accountBrand } from "@/components/transactions/NewTransactionDialog/use-account-options";
 import { useIncomingShares } from "@/hooks/use-data-shares";
+import { usePreferredRates } from "@/hooks/use-preferred-rates";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
 import { asCardNetwork, CARD_NETWORK_LABELS } from "@/lib/card-network";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { getLocalDateKey } from "@/lib/date";
-import { useCurrencyStore } from "@/stores/currency";
 import { cardMatchesSearch, STACK_SIZE, stackOrder } from "./card-stack";
 
 /** Legend colors of the limit bar, one per card in wallet order. */
@@ -41,14 +42,6 @@ const glass: CSSProperties = {
 	WebkitBackdropFilter: "blur(32px) saturate(1.6)",
 };
 
-/** Sum per currency, joined as "R$ 1.000,00 + US$ 200,00". */
-function currencyTotals(values: { amount: number; currency: string }[], fallback: string) {
-	const totals = new Map<string, number>();
-	for (const { amount, currency } of values) totals.set(currency, (totals.get(currency) ?? 0) + amount);
-	if (!totals.size) return formatAmount("0", fallback);
-	return [...totals].map(([currency, amount]) => formatAmount(String(amount), currency)).join(" + ");
-}
-
 /** Current statement of a card: what it owes so far and whether the statement already closed. */
 export function currentBill(card: CreditCard) {
 	const statement = card.currentStatement;
@@ -75,7 +68,6 @@ export function CreditLimitHero({
 	loading: boolean;
 	sharedCards: { items: CreditCard[]; ownerId: string }[];
 }) {
-	const userCurrency = useCurrencyStore(state => state.currency);
 	const shares = useIncomingShares();
 	const [legendExpanded, setLegendExpanded] = useState(false);
 	const sorted = sortCards(cards);
@@ -83,7 +75,11 @@ export function CreditLimitHero({
 		amount: card.limit.effectiveLimit,
 		currency: card.currency ?? "BRL",
 	});
-	const totalLimit = sorted.reduce((sum, card) => sum + Math.max(0, card.limit.effectiveLimit), 0);
+	const rates = usePreferredRates(sorted.map(card => card.currency ?? "BRL"));
+	// Weights in the user's default currency, so cards in other currencies are comparable.
+	const weightOf = (card: CreditCard) =>
+		Math.max(0, card.limit.effectiveLimit) * (rates.get(card.currency ?? "BRL") ?? 0);
+	const totalWeight = sorted.reduce((sum, card) => sum + weightOf(card), 0);
 	const count = sorted.length;
 	// Largest limits first; colors keep the wallet order so they match the bar.
 	const legend = [
@@ -92,9 +88,9 @@ export function CreditLimitHero({
 				color: LEGEND_COLORS[index % LEGEND_COLORS.length]!,
 				key: card.id,
 				label: getCreditCardDisplayName(card),
-				limit: Math.max(0, card.limit.effectiveLimit),
-				share: totalLimit > 0 ? Math.max(0, card.limit.effectiveLimit) / totalLimit : 0,
-				value: formatAmount(String(card.limit.effectiveLimit), card.currency ?? "BRL"),
+				limit: weightOf(card),
+				share: totalWeight > 0 ? weightOf(card) / totalWeight : 0,
+				value: <>{formatAmount(String(card.limit.effectiveLimit), card.currency ?? "BRL")}</>,
 			}))
 			.sort((first, second) => second.limit - first.limit),
 		...sharedCards.map(group => ({
@@ -102,7 +98,7 @@ export function CreditLimitHero({
 			key: `owner-${group.ownerId}`,
 			label: `Cartões de ${shares.find(share => share.ownerId === group.ownerId)?.ownerName ?? "outra pessoa"}`,
 			share: null,
-			value: currencyTotals(group.items.map(limitOf), userCurrency),
+			value: <PreferredMoneyAmount values={group.items.map(limitOf)} />,
 		})),
 	];
 	const hiddenRows = legend.length - LEGEND_ROWS;
@@ -138,7 +134,7 @@ export function CreditLimitHero({
 					{loading ? (
 						<span style={{ ...shimmer, height: "0.8em", width: 220 }} />
 					) : (
-						currencyTotals(sorted.map(limitOf), userCurrency)
+						<PreferredMoneyAmount values={sorted.map(limitOf)} />
 					)}
 				</p>
 				<span className="inline-flex items-center gap-1.5 self-start rounded-full border border-white/16 bg-white/12 px-2.5 py-[5px] text-xs font-semibold text-white/92">
@@ -147,13 +143,12 @@ export function CreditLimitHero({
 					) : count ? (
 						<span>
 							<span style={money}>
-								{currencyTotals(
-									sorted.map(card => ({
+								<PreferredMoneyAmount
+									values={sorted.map(card => ({
 										amount: card.limit.availableLimit,
 										currency: card.currency ?? "BRL",
-									})),
-									userCurrency,
-								)}
+									}))}
+								/>
 							</span>{" "}
 							disponível · {count} {count === 1 ? "cartão" : "cartões"}
 						</span>
@@ -163,14 +158,14 @@ export function CreditLimitHero({
 				</span>
 			</div>
 			<div aria-hidden="true" className="relative flex h-2.5 gap-1">
-				{count && totalLimit > 0 ? (
+				{count && totalWeight > 0 ? (
 					sorted.map((card, index) => (
 						<span
 							className="rounded-full"
 							key={card.id}
 							style={{
 								background: LEGEND_COLORS[index % LEGEND_COLORS.length],
-								flex: `${Math.max(0, card.limit.effectiveLimit)} 1 0`,
+								flex: `${weightOf(card)} 1 0`,
 							}}
 						/>
 					))
