@@ -273,7 +273,7 @@ export function PurchaseFlow({
 				cards={writableCards}
 				error={required(Boolean(card), "Escolha um cartão")}
 				loadError={cardsQuery.isError}
-				loading={cardsQuery.isPending}
+				loading={cardsQuery.isPending || accountsQuery.isPending}
 				onAddCard={() => void navigate({ to: "/credit-cards" })}
 				onRetry={() => void cardsQuery.refetch()}
 				onValueChange={id => {
