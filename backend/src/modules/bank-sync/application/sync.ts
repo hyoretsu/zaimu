@@ -20,7 +20,7 @@ import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
 import { YieldRecalculations } from "./yield-recalculations";
 
-/** Narrows a run to one remote account (and optionally a time window); set by webhook signals. */
+/** Narrows a run to one remote account; its window is a hint, widened back to the binding's checkpoint. */
 export interface RunScope {
 	remoteAccountId: string;
 	window?: TransactionWindow | null;
@@ -351,8 +351,8 @@ async function processBinding(input: {
 			});
 		}
 	}
-	// A read narrowed by a webhook window, or one with failures, proves nothing about the whole history.
-	if (input.scopeWindow || input.errors.length > errorsBefore) return;
+	// A read with failures proves nothing about the history; a webhook read is open-ended and counts.
+	if (input.errors.length > errorsBefore) return;
 	await executeRaw(
 		`UPDATE "BankSyncBinding" SET "syncedThrough"=$2 WHERE "id"=$1 AND "financialAccountId" IS NOT DISTINCT FROM $3 AND "creditCardId" IS NOT DISTINCT FROM $4`,
 		[binding.id, readStartedAt, binding.financialAccountId, binding.creditCardId],

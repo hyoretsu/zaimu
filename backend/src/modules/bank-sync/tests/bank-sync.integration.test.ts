@@ -924,6 +924,10 @@ describe("bank sync local integration", () => {
 		);
 		const previousFetch = globalThis.fetch;
 		const queries: string[] = [];
+		// The last complete read predates the hint: the webhook run must also cover the gap before it.
+		await sql.executeRaw(
+			`UPDATE "BankSyncBinding" SET "syncedThrough"='2026-05-10T12:00:00Z' WHERE "id"='binding'`,
+		);
 		globalThis.fetch = polpMock(request => {
 			if (!/^\/accounts\/remote\/transactions$/.test(request.path)) return null;
 			queries.push(request.search);
@@ -933,7 +937,7 @@ describe("bank sync local integration", () => {
 			await handleBankSyncSync(syncEvent(scoped[0].id));
 			expect((await syncStatus("owner", scoped[0].id)).run?.status).toBe("COMPLETED");
 			expect(queries).toHaveLength(1);
-			expect(queries[0]).toContain("fromUpdatedAt=2026-06-01T00%3A00%3A00Z");
+			expect(queries[0]).toContain("fromUpdatedAt=2026-05-09T12%3A00%3A00.000Z");
 		} finally {
 			globalThis.fetch = previousFetch;
 		}
