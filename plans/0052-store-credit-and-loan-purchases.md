@@ -22,16 +22,16 @@ Juros e CET não entram: o contrato tem sempre um valor final e uma quantidade d
 
 ## Passos
 
-1. Regras de negócio em `docs/business-rules.md` (cashback, dívida de empréstimo, consumo, cartão de loja).
-2. Módulo `rewards`: extrair o cálculo do snapshot de `creditCards/application/cashback-snapshot.ts`, mantendo o comportamento do cartão.
-3. Migração SQL: colunas opcionais em `Loan` (`storeName`, `time`, `cashback*`, `cashbackSourceAmount`) e `CreditCard.restrictedStoreId`.
-4. Backend de empréstimos: criação e edição aceitam loja, horário, tags e cashback; snapshot gravado na criação.
-5. Saldos de recompensas leem compras e empréstimos pela fonte compartilhada.
-6. Dívida: `loanChainCost` abate o cashback; testes de integração com o cenário 34,90 / 6% / quitação por 31,86 (dívida 29,77).
-7. Consumo: empréstimos pelo total das parcelas.
-8. Cartão de loja: campo, validação e DTOs.
-9. SDK, frontend e i18n (todos os locales).
-10. Testes de integração e, ao final, mover o plano para `plans/done/`.
+1. [x] Regras de negócio em `docs/business-rules.md`.
+2. [x] Módulo `rewards`: snapshot extraído de `creditCards/application/cashback-snapshot.ts`; teste do cartão segue passando.
+3. [x] Migração SQL `20261211T0411_store_credit_and_loan_purchase` (aditiva, não aplicada em nenhum banco).
+4. [x] Backend de empréstimos: `POST /loans` aceita loja, horário, tags e cashback; snapshot gravado na criação. Edição de empréstimo existente ainda não aceita esses campos.
+5. [x] Saldos de recompensas leem compras e empréstimos.
+6. [x] Dívida abate o cashback em moeda do contrato (`loan-debt.ts`).
+7. [ ] Consumo: pendente. Não existe hoje relatório de consumo que leia compras no backend ou frontend (`purchaseSpending` em `packages/finance` não tem consumidor); o empréstimo deve entrar nele pelo total das parcelas quando existir.
+8. [x] Cartão de loja: `restrictedStoreId` em criação/edição de conta e validação nas compras manuais.
+9. [ ] SDK, frontend e i18n (todos os locales).
+10. [ ] Testes de integração (cenário 34,90 / 6% / quitação por 31,86 = dívida 29,77; saldo de recompensas; cartão de loja) e mover o plano para `plans/done/`.
 
 ## Riscos
 
