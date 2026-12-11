@@ -143,6 +143,16 @@ export function assertTaxIds(
 	if (!hasDigits(input.businessTaxId, business.digits))
 		throw new HttpException(`${business.label} inválido: informe ${business.digits} dígitos`, 422);
 }
+/** Business-only institutions require the company document; personal-only ones reject it. */
+export function assertInstitutionTaxIds(
+	input: Pick<ConnectInput, "businessTaxId">,
+	type: "PERSONAL" | "BUSINESS" | "BOTH",
+) {
+	if (input.businessTaxId && type === "PERSONAL")
+		throw new HttpException("Esta instituição não aceita conta empresarial", 422);
+	if (!input.businessTaxId && type === "BUSINESS")
+		throw new HttpException("Esta instituição é exclusivamente empresarial: informe o CNPJ", 422);
+}
 /** Inserts or updates the connection for this user. Returns null when another user owns the external id. */
 async function persistConnection(
 	userId: string,
@@ -206,8 +216,7 @@ export async function createConnection(userId: string, input: ConnectInput & { p
 	assertTaxIds(input, provider.credentials[country as string]!);
 	const institution = (await provider.institutions()).find(i => i.id === input.institutionId);
 	if (!institution) throw new HttpException("Instituição não encontrada", 422);
-	if (input.businessTaxId && institution.type === "PERSONAL")
-		throw new HttpException("Esta instituição não aceita conta empresarial", 422);
+	assertInstitutionTaxIds(input, institution.type);
 	const { authorizeUrl, availableAt, externalId, status } = await startConsent(provider, input);
 	const remote =
 		status === "AUTHORISED"
@@ -257,8 +266,7 @@ export async function reauthorizeConnection(
 	assertTaxIds(input, provider.credentials[country as string]!);
 	const institution = (await provider.institutions()).find(i => i.id === connection.institutionId);
 	if (!institution) throw new HttpException("Instituição não encontrada", 422);
-	if (input.businessTaxId && institution.type === "PERSONAL")
-		throw new HttpException("Esta instituição não aceita conta empresarial", 422);
+	assertInstitutionTaxIds(input, institution.type);
 	const consent = await startConsent(provider, { ...input, institutionId: institution.id });
 	const remote =
 		consent.status === "AUTHORISED"

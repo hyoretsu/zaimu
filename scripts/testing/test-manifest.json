@@ -169,6 +169,7 @@
 		"backend/src/modules/debts/domain/debt-split.test.ts",
 		"backend/src/modules/debts/infra/elysia/debt-invitation.test.ts",
 		"backend/src/modules/debts/infra/elysia/debt-ledger-person.test.ts",
+		"backend/src/modules/bank-sync/application/configuration.test.ts",
 		"backend/src/modules/bank-sync/application/native-review-money.test.ts",
 		"backend/src/modules/bank-sync/domain/category-tags.test.ts",
 		"backend/src/modules/bank-sync/domain/incremental-window.test.ts",
