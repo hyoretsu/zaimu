@@ -54,6 +54,11 @@ export const loanContractsApi = {
 		disbursementTransactionId?: string;
 		disbursementAccountId?: string;
 		ownerId?: string;
+		cashbackAccountId?: string | null;
+		cashbackRate?: number | null;
+		storeName?: string | null;
+		tags?: string[];
+		time?: string | null;
 	}) => request<LoanContractBook>("POST", "/loans/contracts", input),
 	deleteScenario: (id: string) =>
 		request<{ success: boolean }>("DELETE", `/loans/scenarios/${encodeURIComponent(id)}`),

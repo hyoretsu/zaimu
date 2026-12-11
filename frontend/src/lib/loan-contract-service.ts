@@ -145,6 +145,11 @@ export const loanContractService = {
 		disbursementTransactionId?: string;
 		disbursementAccountId?: string;
 		ownerId?: string;
+		cashbackAccountId?: string | null;
+		cashbackRate?: number | null;
+		storeName?: string | null;
+		tags?: string[];
+		time?: string | null;
 	}) {
 		if (!input.institutionId) throw new Error("Selecione instituição");
 		if (!useAuthStore.getState().isGuestMode) return loanContractsApi.create(withoutGuestOwner(input));

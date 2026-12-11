@@ -10,6 +10,8 @@ import {
 import { useState } from "react";
 import { DebtPersonPicker } from "@/components/debts";
 import { CreateForField, ownerKey, rowsOwnedBy, useOwnerLabel } from "@/components/sharing";
+import { StorePicker } from "@/components/stores";
+import { TagPicker } from "@/components/tags";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -23,8 +25,11 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
+import { FormSection } from "@/components/ui/FormSection";
 import { MoneyField } from "@/components/ui/MoneyField";
+import { PercentageField } from "@/components/ui/PercentageField";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { TimeField } from "@/components/ui/TimeField";
 import { primaryCurrency } from "@/lib/account-assets";
 import { dataService } from "@/lib/dataService";
 import { formatLocalDate, getLocalDateKey } from "@/lib/date";
@@ -99,6 +104,12 @@ export function LoanContractEditor({
 	const [institutionId, setInstitutionId] = useState(book?.institutionId ?? "");
 	const [ownerId, setOwnerId] = useState("");
 	const [disbursementAccountId, setDisbursementAccountId] = useState("");
+	// Store-financed purchase (e.g. Shopee SParcelado): all optional, creation only.
+	const [storeName, setStoreName] = useState("");
+	const [purchaseTime, setPurchaseTime] = useState("");
+	const [tags, setTags] = useState<string[]>([]);
+	const [cashbackAccountId, setCashbackAccountId] = useState("");
+	const [cashbackRate, setCashbackRate] = useState("");
 	// Payroll deduction (consignado): undefined = untouched, "" = none.
 	// Person who owes the contract cost: undefined = untouched, "" = none.
 	const [debtPersonChoice, setDebtPersonChoice] = useState<string | undefined>();
@@ -226,6 +237,12 @@ export function LoanContractEditor({
 										: undefined,
 									institutionId,
 									...(ownerId ? { ownerId } : {}),
+									...(storeName ? { storeName } : {}),
+									...(purchaseTime ? { time: purchaseTime } : {}),
+									...(tags.length ? { tags } : {}),
+									...(cashbackAccountId && Number(cashbackRate) > 0
+										? { cashbackAccountId, cashbackRate: Number(cashbackRate) }
+										: {}),
 									terms,
 								});
 								if (payrollEnabled && debtPersonId)
@@ -411,6 +428,60 @@ export function LoanContractEditor({
 										</p>
 									</div>
 								))}
+							{!book && !useAuthStore.getState().isGuestMode && (
+								<FormSection
+									summary={storeName || "Loja, horário, tags e cashback"}
+									title="Compra financiada (opcional)"
+								>
+									<StorePicker onValueChange={setStoreName} value={storeName} />
+									<FormFieldRow>
+										<TimeField
+											id="loan-time"
+											label="Horário"
+											onValueChange={setPurchaseTime}
+											value={purchaseTime}
+										/>
+										<TagPicker onValueChange={setTags} value={tags} />
+									</FormFieldRow>
+									<FormFieldRow>
+										<CustomSelect
+											label="Conta de cashback"
+											onValueChange={setCashbackAccountId}
+											options={[
+												{ label: "Sem cashback", special: true, value: "" },
+												...rowsOwnedBy(accounts.data ?? [], ownerId)
+													.filter(
+														row =>
+															row.type === "REWARDS" &&
+															row.rewardsAccount?.kind === "CASHBACK",
+													)
+													.toSorted(compareFinancialAccountsByDisplayName)
+													.map(row => ({
+														label: ownerLabel(
+															getFinancialAccountDisplayName(row),
+															row,
+														),
+														value: row.id,
+													})),
+											]}
+											placeholder="Ex: Cashback Shopee"
+											searchable
+											value={cashbackAccountId}
+										/>
+										<PercentageField
+											id="loan-cashback-rate"
+											label="Cashback"
+											onValueChange={setCashbackRate}
+											placeholder="6,00%"
+											value={cashbackRate}
+										/>
+									</FormFieldRow>
+									<p className="text-muted-foreground text-xs">
+										O cashback é calculado sobre o total das parcelas e não muda se você
+										quitar por menos. Com dívida vinculada, ele é abatido do valor devido.
+									</p>
+								</FormSection>
+							)}
 							{restructure && (
 								<MoneyField
 									currencyCode={draft.currency}
