@@ -14,6 +14,10 @@ export function isPendingAuthorization(status: string) {
 	return (pendingAuthorizationStatuses as readonly string[]).includes(status);
 }
 
+export function isAuthorized(status: string) {
+	return status === "AUTHORISED" || status === "AUTHORIZED";
+}
+
 export function bankSyncStatusLabel(status: string) {
 	return connectionStatusLabels[status] ?? status;
 }

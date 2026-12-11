@@ -4,24 +4,27 @@ import { LuTrash2 } from "react-icons/lu";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { bankSyncApi, type BankSyncProvider } from "@/lib/api";
-import { bankSyncStatusLabel, isPendingAuthorization } from "@/lib/bank-sync-status";
+import { bankSyncStatusLabel, isAuthorized, isPendingAuthorization } from "@/lib/bank-sync-status";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { sortByLabel } from "@/lib/sort-by-label";
 import { showToast } from "@/stores";
 import { AccountBindingRow } from "./AccountBindingRow";
 import { PendingAuthorizationNotice } from "./PendingAuthorizationNotice";
+import { ReauthorizeConnection } from "./ReauthorizeConnection";
 import type { BankSyncConnectionSummary, PendingAuthorization } from "./types";
 export function ConnectionsList({
 	authorization,
 	connections,
 	onCheckAuthorization,
+	onReauthorized,
 	onSaved,
 	providers,
 }: {
 	authorization: PendingAuthorization | null;
 	connections: BankSyncConnectionSummary[];
 	onCheckAuthorization: (connectionId: string) => Promise<void>;
+	onReauthorized: (result: PendingAuthorization) => Promise<void>;
 	onSaved: () => Promise<void>;
 	providers: BankSyncProvider[];
 }) {
@@ -112,6 +115,13 @@ export function ConnectionsList({
 							Remover conexão
 						</ConfirmActionButton>
 					</div>
+					{!isAuthorized(connection.status) && (
+						<ReauthorizeConnection
+							connection={connection}
+							onReauthorized={onReauthorized}
+							provider={providers.find(provider => provider.id === connection.provider)}
+						/>
+					)}
 					{isPendingAuthorization(connection.status) ? (
 						<PendingAuthorizationNotice
 							authorization={

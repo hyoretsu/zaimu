@@ -8,21 +8,8 @@ import { FormField } from "@/components/ui/FormField";
 import { bankSyncApi, type BankSyncInstitution, type BankSyncProvider } from "@/lib/api";
 import { sortByLabel } from "@/lib/sort-by-label";
 import { InstitutionPicker } from "./InstitutionPicker";
+import { applyMask, digits } from "./tax-id";
 import type { PendingAuthorization } from "./types";
-
-const digits = (value: string, max: number) => value.replace(/\D/g, "").slice(0, max);
-
-/** Applies a provider mask such as `000.000.000-00`, where each `0` takes the next digit. */
-function applyMask(value: string, mask: string) {
-	let index = 0;
-	let result = "";
-	for (const char of mask) {
-		if (index >= value.length) break;
-		if (char === "0") result += value[index++];
-		else result += char;
-	}
-	return result;
-}
 
 export function ConnectBankForm({
 	onConnected,

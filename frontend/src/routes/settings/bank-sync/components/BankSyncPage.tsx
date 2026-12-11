@@ -122,6 +122,7 @@ export function BankSyncPage() {
 								authorization={authorization}
 								connections={data.connections}
 								onCheckAuthorization={checkAuthorization}
+								onReauthorized={connected}
 								onSaved={finishBindings}
 								providers={data.providers}
 							/>

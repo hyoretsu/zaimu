@@ -6,6 +6,7 @@ import { getBankSyncCountries } from "./generated/api/clients/getBankSyncCountri
 import { getBankSyncProvidersByProviderInstitutions } from "./generated/api/clients/getBankSyncProvidersByProviderInstitutions";
 import { getBankSyncSync } from "./generated/api/clients/getBankSyncSync";
 import { postBankSyncConnections } from "./generated/api/clients/postBankSyncConnections";
+import { postBankSyncConnectionsByIdReauthorize } from "./generated/api/clients/postBankSyncConnectionsByIdReauthorize";
 import { postBankSyncConnectionsByIdRefresh } from "./generated/api/clients/postBankSyncConnectionsByIdRefresh";
 import { postBankSyncSync } from "./generated/api/clients/postBankSyncSync";
 import { putBankSyncConnectionsByIdBindings } from "./generated/api/clients/putBankSyncConnectionsByIdBindings";
@@ -19,6 +20,8 @@ export type BankSyncInstitution = Awaited<
 >["data"][number];
 export type BankSyncConnectionInput = Parameters<typeof postBankSyncConnections>[0]["body"];
 
+export type BankSyncReauthorizeInput = Parameters<typeof postBankSyncConnectionsByIdReauthorize>[0]["body"];
+
 export const bankSyncApi = {
 	connect: (body: BankSyncConnectionInput) => postBankSyncConnections({ body }).then(result => result.data),
 	countries: () => getBankSyncCountries({}).then(result => result.data.countries),
@@ -29,6 +32,10 @@ export const bankSyncApi = {
 	institutions: (provider: string) =>
 		getBankSyncProvidersByProviderInstitutions({ path: { provider } }).then(result => result.data),
 	overview: () => getBankSync({}).then(result => result.data),
+	reauthorizeConnection: (connectionId: string, body: BankSyncReauthorizeInput) =>
+		postBankSyncConnectionsByIdReauthorize({ body, path: { id: connectionId } }).then(
+			result => result.data,
+		),
 	refreshConnection: (connectionId: string) =>
 		postBankSyncConnectionsByIdRefresh({ path: { id: connectionId } }).then(result => result.data),
 	saveBinding: (

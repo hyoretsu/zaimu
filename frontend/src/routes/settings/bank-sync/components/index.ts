@@ -5,4 +5,5 @@ export { ConnectBankForm } from "./ConnectBankForm";
 export { ConnectionsList } from "./ConnectionsList";
 export { InstitutionPicker } from "./InstitutionPicker";
 export { PendingAuthorizationNotice } from "./PendingAuthorizationNotice";
+export { ReauthorizeConnection } from "./ReauthorizeConnection";
 export { SyncProgress } from "./SyncProgress";
