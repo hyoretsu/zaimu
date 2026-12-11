@@ -13,7 +13,7 @@ patches:
     patch: |-
       - { op: replace, path: /spec/rules/0/host, value: zaimu.me }
       - { op: replace, path: /spec/rules/1/host, value: api.zaimu.me }
-      - { op: add, path: /spec/tls, value: [{ hosts: [zaimu.me, api.zaimu.me], secretName: zaimu-tls }] }
+      - { op: add, path: /spec/tls, value: [{ hosts: [zaimu.me, api.zaimu.me] }] }
   - target: { kind: Deployment, name: zaimu-backend }
     patch: |-
       - { op: replace, path: /spec/replicas, value: 2 }

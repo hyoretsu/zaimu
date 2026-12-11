@@ -260,13 +260,27 @@ uploads require their respective runners and configured credentials.
 ## Kubernetes and Argo CD
 
 Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
-Ingress (Traefik, the k3s default); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
+Ingress (class `caddy`); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
 `staging.zaimu.me` / `api.staging.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
 `zaimu.me` / `api.zaimu.me`, 2 replicas of backend and frontend) only patch tag, hosts and replicas.
 `deploy/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
 Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migrate:deploy`, equivalent to
 the compose `migrate` service. Both environments read one Secret, `zaimu-env`, with the variables of
 `backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is never committed.
+
+Ingress controller: the cluster runs the [Caddy ingress controller](https://github.com/caddyserver/ingress) instead of
+k3s's Traefik. Install it once per cluster, before the first sync (existing Traefik Ingresses stop working):
+
+```bash
+# /etc/rancher/k3s/config.yaml: disable: [traefik]   (then: sudo systemctl restart k3s)
+helm repo add caddyserver https://caddyserver.github.io/ingress/
+helm install caddy-ingress-controller caddyserver/caddy-ingress-controller \
+  -n caddy-system --create-namespace --set ingressController.config.email=<acme-email>
+```
+
+DNS A records for `zaimu.me`, `api.zaimu.me`, `staging.zaimu.me` and `api.staging.zaimu.me` must point at the
+node, with ports 80 and 443 open. Caddy obtains and renews one certificate per host and stores it in the cluster,
+so no cert-manager or TLS Secret is needed.
 
 Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
 the API URL baked into the image (see [Same API for both channels](#same-api-for-both-channels)).

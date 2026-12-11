@@ -13,4 +13,4 @@ patches:
     patch: |-
       - { op: replace, path: /spec/rules/0/host, value: staging.zaimu.me }
       - { op: replace, path: /spec/rules/1/host, value: api.staging.zaimu.me }
-      - { op: add, path: /spec/tls, value: [{ hosts: [staging.zaimu.me, api.staging.zaimu.me], secretName: zaimu-tls }] }
+      - { op: add, path: /spec/tls, value: [{ hosts: [staging.zaimu.me, api.staging.zaimu.me] }] }
