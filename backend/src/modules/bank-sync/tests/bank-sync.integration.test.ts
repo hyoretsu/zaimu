@@ -203,7 +203,13 @@ describe("bank sync local integration", () => {
 				"other",
 			),
 		).toBe("imported");
-		expect(await processRemote(remote("reconnected", { description: " MERCADO " }))).toBe("linked");
+		// A reconnection brings a new remote account: it adopts the entries the old one had bound.
+		expect(
+			await processRemote(remote("reconnected", { description: " MERCADO " }), {
+				...binding,
+				remoteAccountId: "remote-reconnected",
+			}),
+		).toBe("linked");
 		expect(
 			(
 				await sql.queryRaw<{ count: number }>(
@@ -975,6 +981,23 @@ describe("bank sync local integration", () => {
 		).toBe("imported");
 		expect(await count()).toBe(3);
 	});
+	test("a record fetched later never takes over an entry already bound to another record", async () => {
+		const description = "Débito de Cashback para Fatura do Cartão";
+		const first = remote("cashback-a", { amount: -0.82, date: "2025-12-19", description });
+		const second = remote("cashback-b", { amount: -0.82, date: "2025-12-19", description });
+		// Separate fetches: neither knows the other as a twin and the first claim is gone from memory.
+		expect(await processRemote(first, binding, "owner", { claimed: new Set(), twins: [] })).toBe(
+			"imported",
+		);
+		expect(await processRemote(second, binding, "owner", { claimed: new Set(), twins: [] })).toBe(
+			"imported",
+		);
+		const bound = await sql.queryRaw<{ count: number }>(
+			`SELECT count(*)::integer AS "count" FROM "BankSyncRecord" WHERE "identity" = ANY($1::text[]) AND "state"='APPLIED' GROUP BY "localId"`,
+			[[first.identity, second.identity]],
+		);
+		expect(bound.map(row => row.count)).toEqual([1, 1]);
+	});
 	test("a single same-day, same-value entry links on its own; a clearly different time does not", async () => {
 		await sql.executeRaw(
 			`INSERT INTO "Transaction" ("id","userId","amount","date","time","description","type","originFinancialAccountId") VALUES ('manual-a','owner',10,'2026-04-01','19:52:00','2 espetinhos','EXPENSE','account'),('manual-b','owner',11,'2026-04-02','19:30:00','Espetinho','EXPENSE','account'),('manual-c','owner',12,'2026-04-03','19:30:00','Lanche','INCOME','account')`,
@@ -1022,7 +1045,7 @@ describe("bank sync local integration", () => {
 			await processRemote(
 				remote("opposite-sign", { amount: -12, date: "2026-04-03", description: "Lanche" }),
 			),
-		).toBe("pending");
+		).toBe("imported");
 	});
 	test("a recurrence entry the bank confirms takes the bank's value and keeps its name", async () => {
 		await sql.executeRaw(

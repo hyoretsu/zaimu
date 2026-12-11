@@ -66,6 +66,7 @@ export async function findCandidates(
 `
 							: `SELECT t.*, 'LOCAL' AS "source", NULL::text AS "importId",
    EXISTS (SELECT 1 FROM "TransactionExternalReference" x WHERE x."transactionId"=t."id" AND x."externalId" LIKE 'banksync:%') AS "bankSynced",
+   (SELECT count(*)::integer FROM "BankSyncRecord" k WHERE k."localId"=t."id" AND k."state"='APPLIED' AND k."id"<>$3 AND k."remoteAccountId"=$4) AS "boundRecords",
    (t."recurrenceId" IS NOT NULL OR EXISTS (SELECT 1 FROM "RecurrenceOccurrence" o WHERE o."transactionId"=t."id")
     OR EXISTS (SELECT 1 FROM "RecurrenceOccurrence" o JOIN "Recurrence" r ON r."id"=o."recurrenceId" WHERE r."userId"=t."userId" AND r."movement"='INCOME' AND o."transactionId" IS NULL AND o."date"=t."date" AND r."name"=t."description")) AS "fromRecurrence"
    FROM "Transaction" t WHERE t."userId"=$1 AND (t."originFinancialAccountId"=$2 OR t."destinationFinancialAccountId"=$2)`,
@@ -73,7 +74,12 @@ export async function findCandidates(
 						? remote.operation === "CHARGE"
 							? [userId, binding.creditCardId]
 							: [userId, binding.creditCardId, remote.installmentNumber]
-						: [userId, binding.financialAccountId],
+						: [
+								userId,
+								binding.financialAccountId,
+								options.recordId ?? "",
+								binding.remoteAccountId,
+							],
 				);
 	const pending = await queryRaw<Record<string, unknown>>(
 		card
@@ -84,6 +90,10 @@ export async function findCandidates(
 	const candidates: Candidate[] = [];
 	for (const raw of [...rows, ...pending]) {
 		if (taken.has(String(raw.id))) continue;
+		// One bank transaction is one entry. Another record of the same remote account already holds it, so this one
+		// is a different transaction (a transfer is still seen once from each of its two accounts, and a reconnection
+		// brings a new remote account that may adopt the entries of the old one).
+		if (!card && raw.source === "LOCAL" && Number(raw.boundRecords) > 0) continue;
 		if (!card && (raw.type === "YIELD") !== (remote.operation === "YIELD")) continue;
 		if (
 			card &&
