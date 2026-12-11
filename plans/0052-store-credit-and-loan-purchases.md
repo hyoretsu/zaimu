@@ -1,6 +1,6 @@
 # 0052 - Crédito de loja e empréstimos com atributos de compra
 
-Status: em andamento.
+Status: em andamento (backend entregue; ver passos 7 e 9 pendentes).
 
 ## Contexto
 
@@ -17,7 +17,7 @@ Juros e CET não entram: o contrato tem sempre um valor final e uma quantidade d
 2. **Sem tabela nova de recompensas.** `Loan` ganha as mesmas colunas de snapshot da compra. As duas consultas de saldo de recompensas (`monetary-balances-sql.ts` e `get-financial-account-balances.ts`) passam a ler uma fonte compartilhada (`UNION` de compras e empréstimos). Evita migrar dados existentes. Empréstimo não tem estorno, então não entra em `cashbackReversalsSql`.
 3. **Dívida do empréstimo = custo do contrato - cashback.** O cashback é calculado sobre o valor original (soma das parcelas na contratação) e permanece mesmo que a quitação antecipada seja mais barata. Guarda-se o valor do cashback na moeda do contrato (`cashbackSourceAmount`) para abater da dívida sem reconverter.
 4. **Consumo**: o empréstimo entra pelo valor total das parcelas, na data da compra, não pelo valor à vista.
-5. **Loja e tags do empréstimo**: `storeName` livre (como na compra) resolvido por `resolveStore`; tags por `TagAssignment` com `entityType = "LOAN"`; `time` opcional.
+5. **Loja e tags do empréstimo**: `storeName` livre, gravado como texto (como na compra); tags por `TagAssignment` com `entityType = "LOAN"`; `time` opcional.
 6. **Cartão de loja**: `CreditCard.restrictedStoreId` opcional (FK para `Store`). Valida a loja nas compras do cartão e esconde campos de bandeira no cadastro.
 
 ## Passos
@@ -30,8 +30,8 @@ Juros e CET não entram: o contrato tem sempre um valor final e uma quantidade d
 6. [x] Dívida abate o cashback em moeda do contrato (`loan-debt.ts`).
 7. [ ] Consumo: pendente. Não existe hoje relatório de consumo que leia compras no backend ou frontend (`purchaseSpending` em `packages/finance` não tem consumidor); o empréstimo deve entrar nele pelo total das parcelas quando existir.
 8. [x] Cartão de loja: `restrictedStoreId` em criação/edição de conta e validação nas compras manuais.
-9. [ ] SDK, frontend e i18n (todos os locales).
-10. [ ] Testes de integração (cenário 34,90 / 6% / quitação por 31,86 = dívida 29,77; saldo de recompensas; cartão de loja) e mover o plano para `plans/done/`.
+9. [~] Frontend: criação de empréstimo com loja, horário, tags e cashback (`LoanContractEditor`). Sem i18n no projeto ainda, então não há chaves. Pendente: tela do cartão de loja (o `StorePicker` trabalha com nome, `restrictedStoreId` exige id), edição de empréstimo existente e SDK gerado (a chamada usa `loanContractsApi` manual).
+10. [x] Teste de integração `loan-purchase.integration.test.ts` (4 casos, incluindo dívida 34,90 - 2,09) e `loan-debt` seguem passando, rodados em Postgres descartável. Suíte completa não rodou: RabbitMQ/Valkey indisponíveis neste ambiente.
 
 ## Riscos
 
