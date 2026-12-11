@@ -235,6 +235,7 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 					body.terms,
 					body.description,
 					context.reference,
+					body,
 				);
 				if (body.disbursementAccountId && body.disbursementTransactionId)
 					throw new HttpException("Selecione apenas criar ou vincular crédito", 400);
@@ -298,12 +299,17 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 		},
 		{
 			body: t.Object({
+				cashbackAccountId: t.Optional(t.Nullable(t.String({ maxLength: 36 }))),
+				cashbackRate: t.Optional(t.Nullable(t.Number({ exclusiveMinimum: 0, maximum: 100 }))),
 				description: t.Optional(t.String({ maxLength: 500 })),
 				disbursementAccountId: t.Optional(t.String({ maxLength: 36 })),
 				disbursementTransactionId: t.Optional(t.String({ maxLength: 36 })),
 				institutionId: t.String({ maxLength: 36, minLength: 1 }),
 				ownerId: t.Optional(t.String({ maxLength: 36 })),
+				storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
+				tags: t.Optional(t.Array(t.String({ maxLength: 50 }), { maxItems: 20 })),
 				terms: LoanContractTermsDTO,
+				time: t.Optional(t.Nullable(t.String({ maxLength: 12 }))),
 			}),
 			response: LoanContractBookDTO,
 		},

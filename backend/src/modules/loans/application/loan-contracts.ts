@@ -2,6 +2,7 @@ import {
 	activeLoanVersion,
 	createLoanContract,
 	type LoanContractBook,
+	loanContractCost,
 	type LoanContractTerms,
 	type LoanReference,
 } from "@zaimu/finance/loan-contract";
@@ -11,9 +12,11 @@ import type { ViewContext } from "~/modules/auth/view-context";
 import { assertSupportedCurrency } from "~/modules/currencies/application/currency-defaults";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { loanScopeSql } from "~/modules/sharing/application/shared-scope";
+import { replaceEntityTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
 import { db, executeStatement, nullableNumeric, queryRaw, queryRows } from "~/shared/infra/sql";
 import { syncLoanDebtEvent } from "./loan-debt";
+import { assertLoanPurchaseInput, type LoanPurchaseInput, loanRewardSnapshot } from "./loan-purchase";
 
 export { financialIndicatorContext as loanReferenceContext } from "~/modules/reference-rates/application/financial-indicators";
 const loanColumns = [
@@ -217,11 +220,17 @@ export async function insertLoanBook(
 	terms: LoanContractTerms,
 	description?: string,
 	reference?: LoanReference,
+	purchase?: LoanPurchaseInput & { tags?: readonly string[] },
 ): Promise<LoanContractBook> {
 	const institution = await visibleInstitution(userId, institutionId);
 	await assertSupportedCurrency(terms.currency);
 	const id = crypto.randomUUID();
 	const book = createLoanContract(id, institutionId, terms, reference);
+	if (purchase) assertLoanPurchaseInput(purchase);
+	// Reward is fixed over the original total of the installments at contracting.
+	const reward = purchase
+		? await loanRewardSnapshot(purchase, userId, loanContractCost(book), terms.currency, terms.startDate)
+		: {};
 	const initial = activeLoanVersion(book).schedule[0]!;
 	await executeStatement(
 		db.sql.public.Loan.insert([
@@ -238,12 +247,22 @@ export async function insertLoanBook(
 				lender: institution.name,
 				principalAmount: String(terms.principalAmount),
 				startDate: terms.startDate,
+				storeName: purchase?.storeName?.trim() || null,
+				time: purchase?.time ?? null,
 				totalInstallments: terms.totalInstallments,
 				updatedAt: new Date(),
 				userId,
+				...reward,
 			},
 		]).build(),
 	);
+	if (purchase?.tags?.length)
+		await replaceEntityTags({
+			entityIds: [id],
+			entityType: tagEntityType.loan,
+			tags: purchase.tags,
+			userId,
+		});
 	await saveLoanBook(userId, book);
 	return book;
 }
