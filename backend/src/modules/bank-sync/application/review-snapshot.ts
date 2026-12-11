@@ -1,3 +1,4 @@
+import { findOrCreateBankSyncCardBatch } from "~/modules/transaction-imports/application/import-batches";
 import { executeRaw, queryRaw } from "~/shared/infra/sql";
 import type { NormalizedRecord } from "../domain/normalize";
 import { sameSnapshot } from "./local-snapshot";
@@ -35,9 +36,10 @@ export async function refreshUntouchedReview(
 				remote.storeName,
 			],
 		);
-		await executeRaw(
-			`UPDATE "CreditCardImport" b SET "statementDate"=$2, "dueDate"=$3 FROM "CreditCardImportItem" i WHERE i."id"=$1 AND b."id"=i."creditCardImportId"`,
-			[record.reviewItemId, remote.statementDate ?? remote.date, remote.dueDate ?? remote.date],
+		await moveToStatementBatch(
+			record.reviewItemId,
+			remote.statementDate ?? remote.date,
+			remote.dueDate ?? remote.date,
 		);
 	} else {
 		await executeRaw(
@@ -67,4 +69,49 @@ export async function refreshUntouchedReview(
 		record.id,
 		JSON.stringify(await reviewSnapshot(record.reviewItemId, card)),
 	]);
+}
+
+/** The bank corrected the bill dates: the draft follows them into the batch of its real statement. */
+async function moveToStatementBatch(itemId: string, statementDate: string, dueDate: string) {
+	const [row] = await queryRaw<{
+		batchId: string;
+		creditCardId: string;
+		dueDate: string;
+		provider: string;
+		statementDate: string;
+		userId: string;
+	}>(
+		`SELECT b."id" AS "batchId", b."userId", b."creditCardId", b."provider", to_char(b."statementDate",'YYYY-MM-DD') AS "statementDate", to_char(b."dueDate",'YYYY-MM-DD') AS "dueDate" FROM "CreditCardImportItem" i JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE i."id"=$1`,
+		[itemId],
+	);
+	if (!row || (row.statementDate === statementDate && row.dueDate === dueDate)) return;
+	if (row.provider !== "BANK_SYNC") {
+		await executeRaw(`UPDATE "CreditCardImport" SET "statementDate"=$2, "dueDate"=$3 WHERE "id"=$1`, [
+			row.batchId,
+			statementDate,
+			dueDate,
+		]);
+		return;
+	}
+	const target = await findOrCreateBankSyncCardBatch({
+		calendarKnown: true,
+		creditCardId: row.creditCardId,
+		dueDate: new Date(`${dueDate}T00:00:00Z`),
+		fileName: "Sincronização bancária - revisão",
+		statementDate: new Date(`${statementDate}T00:00:00Z`),
+		userId: row.userId,
+	});
+	if (target.id === row.batchId) return;
+	await executeRaw(`UPDATE "CreditCardImportItem" SET "creditCardImportId"=$2 WHERE "id"=$1`, [
+		itemId,
+		target.id,
+	]);
+	await executeRaw(`UPDATE "BankSyncRecord" SET "importId"=$2 WHERE "reviewItemId"=$1`, [
+		itemId,
+		target.id,
+	]);
+	await executeRaw(
+		`DELETE FROM "CreditCardImport" b WHERE b."id"=$1 AND NOT EXISTS (SELECT 1 FROM "CreditCardImportItem" i WHERE i."creditCardImportId"=b."id")`,
+		[row.batchId],
+	);
 }

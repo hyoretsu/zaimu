@@ -319,6 +319,23 @@ export class PolpClient implements BankSyncProvider {
 			yield mapped;
 		}
 	}
+	async *billTransactions(
+		card: Pick<RemoteAccount, "id">,
+		bill: Pick<RemoteBill, "id">,
+		window?: TransactionWindow | null,
+	): AsyncGenerator<RemoteTransaction[]> {
+		const query = new URLSearchParams(Object.entries(window ?? {}).filter(([, value]) => value));
+		const base = `/bills/${encodeURIComponent(bill.id)}/transactions`;
+		for await (const page of this.pages(`${base}${query.size ? `?${query}` : ""}`, 500)) {
+			const mapped: RemoteTransaction[] = [];
+			for (const raw of page) {
+				const transaction = mapCardTransaction(raw, card.id);
+				if (!transaction) throw new HttpException("Transação do provedor inválida", 502);
+				mapped.push({ ...transaction, billId: transaction.billId ?? bill.id });
+			}
+			yield mapped;
+		}
+	}
 	async bills(card: Pick<RemoteAccount, "id">) {
 		return (await this.collect(`/credit-cards/${encodeURIComponent(card.id)}/bills`))
 			.map(mapBill)

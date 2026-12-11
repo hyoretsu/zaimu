@@ -14,6 +14,7 @@ import type { BankSyncProvider } from "../domain/provider";
 import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
 import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
+import { loadCardCalendar, withCardCalendar } from "./card-calendar";
 import { fillCardIdentity } from "./card-identity";
 import { applyRemoteConnection, lockConfiguration, userCountry } from "./configuration";
 import { processRecord } from "./process-record";
@@ -276,16 +277,34 @@ async function processBinding(input: {
 	const claimed = new Set<string>();
 	const country = await userCountry(userId);
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
-	for await (const page of provider.transactions(
-		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : account.kind },
-		window,
-	)) {
+	const cardCalendar = binding.creditCardId ? await loadCardCalendar(binding.creditCardId) : null;
+	const card = { id: binding.remoteAccountId };
+	// Every card purchase belongs to a bill: read the bank's bills one by one, then only what no bill holds yet.
+	async function* feed() {
+		const kind = binding.creditCardId ? "CREDIT" : account.kind;
+		if (!binding.creditCardId || bills.length === 0) {
+			yield* provider.transactions({ id: binding.remoteAccountId, kind }, window);
+			return;
+		}
+		const billIds = new Set(bills.map(bill => bill.id));
+		for (const bill of bills) yield* provider.billTransactions(card, bill, window);
+		for await (const page of provider.transactions({ id: binding.remoteAccountId, kind }, window)) {
+			const unbilled = page.filter(
+				transaction => !transaction.billId || !billIds.has(transaction.billId),
+			);
+			if (unbilled.length) yield unbilled;
+		}
+	}
+	for await (const page of feed()) {
 		await renew();
 		for (const transaction of page)
 			if (transaction.accountId !== binding.remoteAccountId)
 				throw new Error("Transação de conta incompatível");
 		const remotes = page.map(transaction =>
-			normalizeTransaction(transaction, Boolean(binding.creditCardId), bills, country),
+			withCardCalendar(
+				normalizeTransaction(transaction, Boolean(binding.creditCardId), bills, country),
+				cardCalendar,
+			),
 		);
 		const twinsOf = indexTwins(remotes);
 		for (const remote of remotes) {

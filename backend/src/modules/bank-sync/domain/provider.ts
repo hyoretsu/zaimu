@@ -44,6 +44,12 @@ export interface BankSyncProvider {
 	/** Gross value of an aggregated investment account or current balance of a bank account; null when the provider has no reading. */
 	positionBalance(account: Pick<RemoteAccount, "id">): Promise<RemotePosition | null>;
 	bills(card: Pick<RemoteAccount, "id">): Promise<RemoteBill[]>;
+	/** Every purchase the bank posted to one bill of the card. */
+	billTransactions(
+		card: Pick<RemoteAccount, "id">,
+		bill: Pick<RemoteBill, "id">,
+		window?: TransactionWindow | null,
+	): AsyncIterable<RemoteTransaction[]>;
 	/** The instance has a webhook signing secret; without it the webhook route stays disabled. */
 	webhookEnabled(): boolean;
 	/** Constant-time signature check over the exact raw body; fails closed without a signing secret. */
