@@ -1,4 +1,5 @@
-import { memo } from "react";
+import { currencyDigits, isCryptoAsset } from "@zaimu/finance/money";
+import { memo, useMemo } from "react";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { TransactionDateHeader } from "./TransactionDateHeader";
 
@@ -18,15 +19,21 @@ export const TransactionsListDayHeader = memo(function TransactionsListDayHeader
 	endingBalances,
 	relativeLabel,
 }: TransactionsListDayHeaderProps) {
+	// The API sends every balance as a number, but crypto positions are valued from an exact decimal string.
+	const positions = useMemo(
+		() =>
+			endingBalances?.map(({ amount, currency }) => ({
+				amount: isCryptoAsset(currency) ? Number(amount).toFixed(currencyDigits(currency)) : amount,
+				currency,
+			})),
+		[endingBalances],
+	);
 	return (
 		<TransactionDateHeader
 			date={date}
 			endingBalance={
-				endingBalances ? (
-					<PreferredMoneyAmount
-						date={date >= referenceDate ? "latest" : date}
-						values={endingBalances}
-					/>
+				positions ? (
+					<PreferredMoneyAmount date={date >= referenceDate ? "latest" : date} values={positions} />
 				) : undefined
 			}
 			relativeLabel={relativeLabel}
