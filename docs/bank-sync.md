@@ -43,7 +43,7 @@ O consentimento não envia `products`: a Polp então pede todos os produtos (`AC
 1. Ajustes - Sincronização bancária (só em países atendidos): escolher provedor, banco e informar o documento do país (no Brasil, CPF; CNPJ em conexão empresarial; o CPF é sempre exigido, pois a Polp aceita CPF ou CPF + CNPJ, nunca só CNPJ). Instituições `BUSINESS` exigem CPF do representante + CNPJ e a opção empresarial vem marcada e travada; `PERSONAL` rejeita CNPJ. Documentos vão só na criação do consentimento; não são gravados nem registrados em log.
 2. O app redireciona na hora para o link de autorização do banco (uso único, vale cerca de 1 minuto). Sem `redirectUrl` (planos Pro/Ultra), o usuário volta manualmente ao app.
 3. Webhook `consents` com `AUTHORISED` busca contas e cartões; a tela consulta o próprio backend até o status mudar.
-4. O usuário vincula cada conta/cartão remoto a um destino local compatível. Contas sem vínculo ou pausadas não são importadas.
+4. Para reconhecer cada conta/cartão remoto, "Ver transações" mostra as últimas 15 transações dos últimos 60 dias que o banco informa (lidas na hora da Polp, sem gravar nada; indisponível para renda fixa). O usuário vincula cada conta/cartão remoto a um destino local compatível. Contas sem vínculo ou pausadas não são importadas.
 5. Transações chegam por webhook (`*.transactions`, com a janela `fromUpdatedAt`…); o botão Buscar agora lê só o que a Polp alterou desde a última leitura completa do vínculo e Reconsultar tudo executa a reconciliação completa e idempotente do histórico.
 
 **Busca incremental.** Cada vínculo guarda `syncedThrough`: o instante em que começou sua última leitura completa e sem falhas. A próxima busca sem `full` pede à Polp só as transações com `fromUpdatedAt` 24 h antes desse instante (a folga absorve atraso e relógio). Leem tudo: vínculo sem marco (novo, religado ou movido) e `full: true` (botão Reconsultar tudo). **Webhooks:** a janela do aviso é só uma dica; a busca do sinal começa no marco do vínculo (ou na dica, se for mais antiga), então uma transação cujo webhook se perdeu é recuperada pelo próximo aviso da mesma conta. A busca do sinal também avança o marco. Leituras com falha não o avançam. A deduplicação segue idempotente, então reler é seguro; só custa mais.
@@ -61,6 +61,7 @@ Desconectar revoga o consentimento na Polp e remove vínculos, preservando hist�
 - `GET /bank-sync/providers/:provider/institutions`: instituições do provedor, com a instituição Zaimu mapeada (`financialInstitutionId`) e o logo armazenado.
 - `POST /bank-sync/connections`: cria consentimento e devolve `authorizeUrl`/`availableAt`.
 - `POST /bank-sync/connections/:id/refresh`: atualiza status, contas e cartões sob demanda.
+- `GET /bank-sync/connections/:id/accounts/:accountId/transactions`: prévia somente leitura das transações recentes da conta remota, direto do provedor.
 - `PUT /bank-sync/connections/:id/bindings`: configura, pausa ou remove vínculo; valida proprietário e compatibilidade.
 - `DELETE /bank-sync/connections/:id` e `DELETE /bank-sync`: desconectam.
 - `POST /bank-sync/sync` (`force`, `full`) / `GET /bank-sync/sync?runId=...`: busca e progresso. A busca é incremental por padrão; `full: true` lê todo o histórico.

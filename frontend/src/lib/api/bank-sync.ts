@@ -2,6 +2,7 @@ import type { BankSyncBinding } from "./domain";
 import { deleteBankSync } from "./generated/api/clients/deleteBankSync";
 import { deleteBankSyncConnectionsById } from "./generated/api/clients/deleteBankSyncConnectionsById";
 import { getBankSync } from "./generated/api/clients/getBankSync";
+import { getBankSyncConnectionsByIdAccountsByAccountIdTransactions } from "./generated/api/clients/getBankSyncConnectionsByIdAccountsByAccountIdTransactions";
 import { getBankSyncCountries } from "./generated/api/clients/getBankSyncCountries";
 import { getBankSyncProvidersByProviderInstitutions } from "./generated/api/clients/getBankSyncProvidersByProviderInstitutions";
 import { getBankSyncSync } from "./generated/api/clients/getBankSyncSync";
@@ -38,6 +39,10 @@ export const bankSyncApi = {
 		),
 	refreshConnection: (connectionId: string) =>
 		postBankSyncConnectionsByIdRefresh({ path: { id: connectionId } }).then(result => result.data),
+	remoteTransactions: (connectionId: string, accountId: string) =>
+		getBankSyncConnectionsByIdAccountsByAccountIdTransactions({
+			path: { accountId, id: connectionId },
+		}).then(result => result.data),
 	saveBinding: (
 		connectionId: string,
 		input: Pick<BankSyncBinding, "remoteAccountId" | "creditCardId" | "financialAccountId" | "paused">,

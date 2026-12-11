@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LuPause, LuPlay, LuSave, LuUnplug } from "react-icons/lu";
+import { LuListChecks, LuPause, LuPlay, LuSave, LuUnplug } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
@@ -8,6 +8,7 @@ import { primaryCurrency } from "@/lib/account-assets";
 import { bankSyncApi, type FinancialAccount } from "@/lib/api";
 import { sortByLabel } from "@/lib/sort-by-label";
 import { showToast } from "@/stores";
+import { RemoteTransactions } from "./RemoteTransactions";
 import type { BankSyncConnectionSummary } from "./types";
 export function AccountBindingRow({
 	account,
@@ -26,6 +27,7 @@ export function AccountBindingRow({
 		binding?.creditCardId ?? binding?.financialAccountId ?? "none",
 	);
 	const [pending, setPending] = useState(false);
+	const [showTransactions, setShowTransactions] = useState(false);
 	const card = account.kind === "CREDIT";
 	const investment = account.kind === "INVESTMENT";
 	const options = sortByLabel(
@@ -121,7 +123,19 @@ export function AccountBindingRow({
 						</Button>
 					</>
 				)}
+				{!investment && (
+					<Button
+						aria-expanded={showTransactions}
+						onClick={() => setShowTransactions(shown => !shown)}
+						size="sm"
+						variant="outline"
+					>
+						<LuListChecks />
+						{showTransactions ? "Ocultar transações" : "Ver transações"}
+					</Button>
+				)}
 			</ActionGroup>
+			{showTransactions && <RemoteTransactions accountId={account.id} connectionId={connection.id} />}
 		</div>
 	);
 }

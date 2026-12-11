@@ -107,3 +107,13 @@ export const SyncStatusReturn = t.Object({
 	),
 });
 export type SyncStatusReturn = typeof SyncStatusReturn.static;
+export const RemoteTransactionsReturn = t.Array(
+	t.Object({
+		amount: t.Number(),
+		currencyCode: t.String(),
+		date: t.String(),
+		description: t.String(),
+		id: t.String(),
+		pending: t.Boolean(),
+	}),
+);

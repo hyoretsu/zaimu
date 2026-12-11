@@ -10,6 +10,7 @@ import {
 	saveBinding,
 	supportedCountries,
 } from "../application/configuration";
+import { previewRemoteTransactions } from "../application/remote-transactions";
 import { startSync, syncStatus } from "../application/sync";
 import {
 	BindingDTO,
@@ -18,6 +19,7 @@ import {
 	CreateConnectionReturn,
 	InstitutionsReturn,
 	ReauthorizeConnectionDTO,
+	RemoteTransactionsReturn,
 	SuccessReturn,
 	SupportedCountriesReturn,
 	SyncStartReturn,
@@ -63,6 +65,15 @@ export const BankSyncController = new Elysia({ prefix: "/bank-sync" })
 			body: ReauthorizeConnectionDTO,
 			detail: { operationId: "postBankSyncConnectionsByIdReauthorize" },
 			response: CreateConnectionReturn,
+		},
+	)
+	.get(
+		"/connections/:id/accounts/:accountId/transactions",
+		async ({ request, params }) =>
+			previewRemoteTransactions(await requireUserId(request), params.id, params.accountId),
+		{
+			detail: { operationId: "getBankSyncConnectionsByIdAccountsByAccountIdTransactions" },
+			response: RemoteTransactionsReturn,
 		},
 	)
 	.put(

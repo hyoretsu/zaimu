@@ -14,6 +14,8 @@ export const bankSyncKeys = {
 	institutions: (identity: string | null, provider: string) =>
 		["identity", identity, "bank-sync", "institutions", provider] as const,
 	overview: (identity: string | null) => ["identity", identity, "bank-sync", "overview"] as const,
+	remoteTransactions: (identity: string | null, connectionId: string, accountId: string) =>
+		["identity", identity, "bank-sync", "transactions", connectionId, accountId] as const,
 	status: (identity: string | null) => ["identity", identity, "bank-sync", "status"] as const,
 };
 
@@ -67,6 +69,17 @@ export function useBankSyncInstitutions(provider: string | null) {
 		queryKey: bankSyncKeys.institutions(identity, provider ?? ""),
 		retry: false,
 		staleTime: 5 * 60 * 1000,
+	});
+}
+
+export function useRemoteAccountTransactions(connectionId: string, accountId: string, enabled: boolean) {
+	const identity = useCacheIdentity();
+	return useQuery({
+		enabled: enabled && Boolean(identity),
+		queryFn: () => bankSyncApi.remoteTransactions(connectionId, accountId),
+		queryKey: bankSyncKeys.remoteTransactions(identity, connectionId, accountId),
+		retry: false,
+		staleTime: 2 * 60 * 1000,
 	});
 }
 
