@@ -13,11 +13,20 @@ mock.module("./toast", () => ({
 	},
 }));
 
-const { createYieldRecalculationToast } = await import("./yield-recalculation-toast");
+const { createYieldRecalculationToast, expectManualYieldRecalculation } =
+	await import("./yield-recalculation-toast");
 
 describe("createYieldRecalculationToast", () => {
 	beforeEach(() => {
 		calls.length = 0;
+		for (const id of ["a", "b", "c"]) expectManualYieldRecalculation(id);
+	});
+
+	test("stays silent for recalculations nobody asked for", () => {
+		const toast = createYieldRecalculationToast();
+		toast.start("auto");
+		toast.finish("auto");
+		expect(calls).toEqual([]);
 	});
 
 	test("reports success once every started account finishes", () => {

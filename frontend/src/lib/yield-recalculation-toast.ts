@@ -5,6 +5,19 @@ const doneMessage = "Rendimentos recalculados";
 const failedMessage = "Não foi possível recalcular os rendimentos";
 const doneDurationMs = 2500;
 
+// How long a manual request may wait for the worker to start and finish the recalculation.
+const manualRequestTtlMs = 600_000;
+const manualRequests = new Map<string, number>();
+
+/** Only recalculations the user asked for here get toasts; automatic ones stay silent. */
+export function expectManualYieldRecalculation(accountId: string) {
+	const now = Date.now();
+	for (const [id, expiresAt] of manualRequests) if (expiresAt <= now) manualRequests.delete(id);
+	manualRequests.set(accountId, now + manualRequestTtlMs);
+}
+
+const isManualRequest = (accountId: string) => (manualRequests.get(accountId) ?? 0) > Date.now();
+
 /** Tracks accounts whose yields are being recalculated and keeps one loading toast while any remain. */
 export function createYieldRecalculationToast() {
 	const pending = new Set<string>();
@@ -35,12 +48,14 @@ export function createYieldRecalculationToast() {
 			settle();
 		},
 		finish(accountId: string | undefined) {
-			if (!accountId || !pending.delete(accountId)) return;
+			if (!accountId) return;
+			manualRequests.delete(accountId);
+			if (!pending.delete(accountId)) return;
 			failed.delete(accountId);
 			settle();
 		},
 		start(accountId: string | undefined) {
-			if (!accountId) return;
+			if (!accountId || !isManualRequest(accountId)) return;
 			pending.add(accountId);
 			// A dismissed or evicted toast forgets its id, so the next recalculation can show a new one.
 			toastId ??= toast.loading(message, {

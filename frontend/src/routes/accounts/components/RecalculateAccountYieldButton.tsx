@@ -4,14 +4,18 @@ import { Button } from "@/components/ui/Button";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { recalculateAccountYield } from "@/lib/account-yield-recalculation";
 import type { FinancialAccount } from "@/lib/api";
+import { expectManualYieldRecalculation } from "@/lib/yield-recalculation-toast";
 import { showToast, useAuthStore } from "@/stores";
 
 export function useRecalculateAccountYield(account: FinancialAccount) {
 	return useMutation({
 		meta: { cacheOperations: ["account"] },
-		mutationFn: () => recalculateAccountYield(account.id),
+		mutationFn: () => {
+			if (!useAuthStore.getState().isGuestMode) expectManualYieldRecalculation(account.id);
+			return recalculateAccountYield(account.id);
+		},
 		onError: error => showToast(error.message, "negative"),
-		// Connected accounts recalculate in the background and report completion via realtime toasts.
+		// Connected accounts recalculate in the background and report completion via a realtime toast (only for this manual request).
 		onSuccess: () => {
 			if (useAuthStore.getState().isGuestMode)
 				showToast("Rendimentos históricos recalculados.", "positive");
