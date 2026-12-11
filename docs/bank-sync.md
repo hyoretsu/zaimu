@@ -44,7 +44,9 @@ O consentimento não envia `products`: a Polp então pede todos os produtos (`AC
 2. O app redireciona na hora para o link de autorização do banco (uso único, vale cerca de 1 minuto). Sem `redirectUrl` (planos Pro/Ultra), o usuário volta manualmente ao app.
 3. Webhook `consents` com `AUTHORISED` busca contas e cartões; a tela consulta o próprio backend até o status mudar.
 4. O usuário vincula cada conta/cartão remoto a um destino local compatível. Contas sem vínculo ou pausadas não são importadas.
-5. Transações chegam por webhook (`*.transactions`, com a janela `fromUpdatedAt`…); o botão Buscar executa uma reconciliação completa e idempotente.
+5. Transações chegam por webhook (`*.transactions`, com a janela `fromUpdatedAt`…); o botão Buscar agora lê só o que a Polp alterou desde a última leitura completa do vínculo e Reconsultar tudo executa a reconciliação completa e idempotente do histórico.
+
+**Busca incremental.** Cada vínculo guarda `syncedThrough`: o instante em que começou sua última leitura completa e sem falhas. A próxima busca sem `full` pede à Polp só as transações com `fromUpdatedAt` 24 h antes desse instante (a folga absorve atraso e relógio). Leem tudo: vínculo sem marco (novo, religado ou movido), `full: true` (botão Reconsultar tudo) e a conta de um sinal com janela própria, que não avança o marco. Leituras com falha também não o avançam. A deduplicação segue idempotente, então reler é seguro; só custa mais.
 
 **Renda fixa.** Se o banco expõe renda fixa (`GET /consents/{id}/bank-fixed-incomes` e `/credit-fixed-incomes`), os títulos do consentimento aparecem como **uma única conta remota "Renda fixa"** (`kind: INVESTMENT`, id sintético `fixed-income:{consent}`), vinculável apenas a uma conta local do tipo poupança (Renda fixa no dashboard). Não há extrato: cada busca (completa ou por sinal `bank_fixed_incomes`/`credit_fixed_incomes`) soma o saldo **bruto** (`balance.gross_amount`) dos títulos em BRL e grava um ajuste de saldo na data da leitura mais recente (dia civil em São Paulo), atualizando o da mesma data. Usa-se o bruto porque o sistema aplica os próprios impostos da conta (diários ou no resgate); o líquido do banco não é gravado. Bancos sem renda fixa (hoje o Mercado Pago não expõe as caixinhas) não geram a conta. Fundos, Tesouro e renda variável não são lidos.
 
@@ -61,7 +63,7 @@ Desconectar revoga o consentimento na Polp e remove vínculos, preservando hist�
 - `POST /bank-sync/connections/:id/refresh`: atualiza status, contas e cartões sob demanda.
 - `PUT /bank-sync/connections/:id/bindings`: configura, pausa ou remove vínculo; valida proprietário e compatibilidade.
 - `DELETE /bank-sync/connections/:id` e `DELETE /bank-sync`: desconectam.
-- `POST /bank-sync/sync` / `GET /bank-sync/sync?runId=...`: busca completa e progresso.
+- `POST /bank-sync/sync` (`force`, `full`) / `GET /bank-sync/sync?runId=...`: busca e progresso. A busca é incremental por padrão; `full: true` lê todo o histórico.
 - `POST /webhooks/polp`: público, autenticado pela assinatura HMAC da Polp (módulo `webhooks`, ver abaixo).
 
 Execuções simultâneas por usuário são serializadas; sinais de webhook ficam em fila. Lease expirado volta à fila pelo worker. A API nunca devolve segredos. Falha da Polp (inclusive 429) não encerra a sessão Zaimu.

@@ -39,5 +39,6 @@ export const bankSyncApi = {
 			result => result.data,
 		),
 	status: () => getBankSyncSync({}).then(result => result.data),
-	sync: (force = false) => postBankSyncSync({ body: { force } }).then(result => result.data),
+	sync: (force = false, full = false) =>
+		postBankSyncSync({ body: { force, full } }).then(result => result.data),
 };
