@@ -1,8 +1,9 @@
-import { type PointerEvent, useRef } from "react";
+import { useRef } from "react";
 import { LuCheck, LuChevronLeft, LuChevronRight, LuPlus } from "react-icons/lu";
 import { isForeign, useOwnerLabel } from "@/components/sharing";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useIncomingShares } from "@/hooks/use-data-shares";
+import { useDragScroll } from "@/hooks/use-drag-scroll";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
 import { asCardNetwork } from "@/lib/card-network";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
@@ -53,29 +54,19 @@ export function CardCarousel({
 	const shares = useIncomingShares();
 	const userCurrency = useCurrencyStore(state => state.currency);
 	const rootRef = useRef<HTMLDivElement>(null);
-	const drag = useRef<{ moved: boolean; scrollLeft: number; x: number } | null>(null);
-	const justDragged = useRef(false);
 	const viewport = () => rootRef.current?.querySelector<HTMLElement>("[data-slot=scroll-area-viewport]");
+	const { handlers: dragHandlers, stopGlide, wasDragged } = useDragScroll(viewport);
 	const center = (element: HTMLElement) => {
+		stopGlide();
 		const container = viewport();
 		container?.scrollTo({
 			behavior: "smooth",
 			left: element.offsetLeft - (container.clientWidth - element.offsetWidth) / 2,
 		});
 	};
-	const step = (direction: number) =>
+	const step = (direction: number) => {
+		stopGlide();
 		viewport()?.scrollBy({ behavior: "smooth", left: direction * (CARD_WIDTH + CARD_GAP) });
-	const endDrag = () => {
-		const state = drag.current;
-		drag.current = null;
-		const container = viewport();
-		if (!state?.moved || !container) return;
-		justDragged.current = true;
-		setTimeout(() => {
-			justDragged.current = false;
-		}, 50);
-		container.style.cursor = "";
-		container.style.scrollSnapType = "";
 	};
 	const hasCards = !loading && !loadError && cards.length > 0;
 
@@ -155,39 +146,10 @@ export function CardCarousel({
 						</button>
 					</div>
 				) : (
-					<ScrollArea
-						className="[&>[data-slot=scroll-area-viewport]]:snap-x [&>[data-slot=scroll-area-viewport]]:snap-mandatory"
-						horizontalScrollbar
-						ref={rootRef}
-						verticalScrollbar={false}
-					>
+					<ScrollArea horizontalScrollbar ref={rootRef} verticalScrollbar={false}>
 						<div
 							className="flex w-max cursor-grab gap-3 px-[22px] pt-2 pb-4 select-none"
-							onPointerCancel={endDrag}
-							onPointerDown={(event: PointerEvent) => {
-								if (event.pointerType !== "mouse" || event.button !== 0) return;
-								const container = viewport();
-								if (container)
-									drag.current = {
-										moved: false,
-										scrollLeft: container.scrollLeft,
-										x: event.clientX,
-									};
-							}}
-							onPointerLeave={endDrag}
-							onPointerMove={(event: PointerEvent) => {
-								const state = drag.current;
-								const container = viewport();
-								if (!state || !container) return;
-								const delta = event.clientX - state.x;
-								if (!state.moved && Math.abs(delta) > 5) {
-									state.moved = true;
-									container.style.scrollSnapType = "none";
-									container.style.cursor = "grabbing";
-								}
-								if (state.moved) container.scrollLeft = state.scrollLeft - delta;
-							}}
-							onPointerUp={endDrag}
+							{...dragHandlers}
 						>
 							{cards.map(card => {
 								const cardAccount = accounts.find(
@@ -212,10 +174,10 @@ export function CardCarousel({
 									<button
 										aria-label={name}
 										aria-pressed={on}
-										className="relative h-[134px] shrink-0 cursor-pointer snap-center p-0"
+										className="relative h-[134px] shrink-0 cursor-pointer p-0"
 										key={card.id}
 										onClick={event => {
-											if (justDragged.current) return;
+											if (wasDragged()) return;
 											onValueChange(card.id);
 											center(event.currentTarget);
 										}}
