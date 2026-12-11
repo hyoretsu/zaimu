@@ -95,6 +95,8 @@ export async function findOrCreateBankSyncCardBatch(input: {
 	creditCardId: string;
 	dueDate: Date;
 	fileName: string;
+	/** Without the bank's closing and due dates every record would open its own batch by purchase date. */
+	calendarKnown: boolean;
 	statementDate: Date;
 	userId: string;
 }) {
@@ -102,11 +104,14 @@ export async function findOrCreateBankSyncCardBatch(input: {
 	const statementDate = input.statementDate.toISOString().slice(0, 10);
 	await queryRaw("SELECT pg_advisory_xact_lock(hashtext($1))", [`bank-sync-batch:${input.creditCardId}`]);
 	const pending = await queryRaw<{ id: string }>(
-		`SELECT "id" FROM "CreditCardImport" WHERE "userId"=$1 AND "creditCardId"=$2 AND "provider"='BANK_SYNC' AND "status"='PENDING' AND "statementDate"=$3::date AND "dueDate"=$4::date ORDER BY "createdAt", "id"`,
-		[input.userId, input.creditCardId, statementDate, dueDate],
+		`SELECT "id" FROM "CreditCardImport" WHERE "userId"=$1 AND "creditCardId"=$2 AND "provider"='BANK_SYNC' AND "status"='PENDING' AND ($5::boolean = false OR ("statementDate"=$3::date AND "dueDate"=$4::date)) AND "fileName"=$6 ORDER BY "createdAt", "id"`,
+		[input.userId, input.creditCardId, statementDate, dueDate, input.calendarKnown, input.fileName],
 	);
 	const [target, ...fragments] = pending;
-	if (!target) return createCreditCardBatch({ ...input, provider: "BANK_SYNC" });
+	if (!target) {
+		const { calendarKnown: _calendarKnown, ...batch } = input;
+		return createCreditCardBatch({ ...batch, provider: "BANK_SYNC" });
+	}
 	await mergeFragments(
 		"CreditCardImport",
 		"CreditCardImportItem",

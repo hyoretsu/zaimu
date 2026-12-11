@@ -129,9 +129,12 @@ async function createReview(
 	if (binding.creditCardId) {
 		// Missing calendar is visibly marked; these placeholders cannot pass approval until resolved.
 		const batch = await findOrCreateBankSyncCardBatch({
+			calendarKnown: !remote.incomplete.includes("calendar"),
 			creditCardId: binding.creditCardId,
 			dueDate: dateObject(remote.dueDate ?? remote.date),
-			fileName: "Sincronização bancária - revisão",
+			fileName: remote.incomplete.includes("calendar")
+				? "Sincronização bancária - sem calendário da fatura"
+				: "Sincronização bancária - revisão",
 			statementDate: dateObject(remote.statementDate ?? remote.date),
 			userId,
 		});
@@ -640,7 +643,7 @@ export async function processRecord(
 		(remote.operation === "PAYMENT" &&
 			!candidates.some(candidate => candidate.exact && candidate.raw.paymentCreditCardId)) ||
 		remote.currency !== nativeCurrency ||
-		remote.incomplete.length ||
+		(remote.incomplete.length && !bindsExistingCardEntry(binding, remote, candidates)) ||
 		remote.operation === "REFUND" ||
 		candidates.length > 1 ||
 		(candidates.length === 1 && !candidates[0].auto)
@@ -696,4 +699,21 @@ export async function processRecord(
 	await bindLocal(record.id, userId, binding, remote, result.kind, result.id);
 	if (!binding.creditCardId) context?.claimed.add(result.id);
 	return candidate ? "linked" : "imported";
+}
+
+/** A card record matched to an existing entry only links to it, so missing calendar or total cannot corrupt anything. */
+function bindsExistingCardEntry(
+	binding: Binding,
+	remote: NormalizedRecord,
+	candidates: Awaited<ReturnType<typeof findCandidates>>,
+) {
+	const [candidate] = candidates;
+	return Boolean(
+		binding.creditCardId &&
+		candidates.length === 1 &&
+		candidate.auto &&
+		(candidate.source === "REVIEW" ||
+			candidate.raw.hasImportedAmount === true ||
+			remote.operation === "CHARGE"),
+	);
 }
