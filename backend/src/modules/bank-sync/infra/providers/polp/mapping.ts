@@ -202,7 +202,7 @@ export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransa
 		purchaseTime: transactionTime(raw),
 	};
 }
-const CARD_PAYMENT = new Set(["PAGAMENTO", "PAGAMENTO_FATURA"]);
+const CARD_PAYMENT = new Set(["PAGAMENTO_FATURA"]);
 const CARD_CHARGE = new Set(["TARIFA", "OPERACOES_CREDITO_CONTRATADAS_CARTAO"]);
 const CARD_REFUND = new Set(["ESTORNO", "CASHBACK"]);
 export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransaction | null {
@@ -214,13 +214,15 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 	if (!value || !direction || !id || !date || !description) return null;
 	const type = text(raw.transaction_type ?? raw.type)?.toUpperCase() ?? "";
 	// Cards invert the account convention: debit is a purchase (+), credit a refund or payment (-).
-	const category: RemoteCategory = CARD_PAYMENT.has(type)
-		? "PAYMENT"
-		: CARD_CHARGE.has(type)
-			? "CHARGE"
-			: CARD_REFUND.has(type)
-				? "REFUND"
-				: null;
+	// PAGAMENTO is the Open Finance type of any card debit, purchases included: only its credit is a bill payment.
+	const category: RemoteCategory =
+		CARD_PAYMENT.has(type) || (type === "PAGAMENTO" && direction === 1)
+			? "PAYMENT"
+			: CARD_CHARGE.has(type)
+				? "CHARGE"
+				: CARD_REFUND.has(type)
+					? "REFUND"
+					: null;
 	return {
 		accountId,
 		amount: Math.abs(value.amount) * -direction,

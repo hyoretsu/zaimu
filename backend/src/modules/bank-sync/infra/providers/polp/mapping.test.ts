@@ -70,6 +70,16 @@ test("card transactions: debit is a purchase, credit a refund; types map to oper
 		).operation,
 	).toBe("PAYMENT");
 	expect(
+		normalizeTransaction(mapCardTransaction(card({ transaction_type: "PAGAMENTO" }), "k")!, true)
+			.operation,
+	).toBe("PURCHASE");
+	expect(
+		normalizeTransaction(
+			mapCardTransaction(card({ credit_debit_type: "CREDITO", transaction_type: "PAGAMENTO" }), "k")!,
+			true,
+		).operation,
+	).toBe("PAYMENT");
+	expect(
 		normalizeTransaction(mapCardTransaction(card({ transaction_type: "TARIFA" }), "k")!, true).operation,
 	).toBe("CHARGE");
 });
