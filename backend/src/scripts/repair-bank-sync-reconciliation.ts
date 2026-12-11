@@ -3,7 +3,7 @@ import { processRecord } from "~/modules/bank-sync/application/process-record";
 import { indexTwins, type RecordContext } from "~/modules/bank-sync/application/record-context";
 import { SYNC_NAMESPACES } from "~/modules/bank-sync/application/sync";
 import { YieldRecalculations } from "~/modules/bank-sync/application/yield-recalculations";
-import type { NormalizedRecord } from "~/modules/bank-sync/domain/normalize";
+import { externalReference, type NormalizedRecord } from "~/modules/bank-sync/domain/normalize";
 import { withShareRecipients } from "~/shared/infra/cache/worker-cache-commands";
 import { withWorkerCacheWrite } from "~/shared/infra/cache/worker-cache-write";
 import { closeDatabase, executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
@@ -12,10 +12,11 @@ const help = `Corrige conciliações da sincronização bancária já gravadas, 
 
 Uso: bun run bank-sync:repair [--user-id ID] [--apply]
 
-1. Lançamentos de conta que absorveram vários registros do banco (mesmo valor/dia) e nunca foram editados
-   são excluídos junto com seus registros; os registros voltam a ser processados e geram um lançamento cada.
+1. Lançamentos de conta que absorveram mais de um registro da mesma conta do banco (uma transferência admite
+   um por conta) ficam com o registro de mesmo horário; os demais são desvinculados e voltam a ser
+   processados, gerando um lançamento cada. O lançamento mantido e suas edições não são alterados.
 2. Pendências da sincronização que hoje só têm uma correspondência (ou rendimentos) são conciliadas.
-   Pendências editadas pelo usuário e lançamentos editados permanecem como estão.
+   Pendências editadas pelo usuário permanecem como estão.
 
 Sem --apply: simulação, nenhuma gravação. Usa os registros já guardados; não consulta o banco (Polp).`;
 
@@ -62,31 +63,42 @@ async function main() {
 	if (args.includes("--help")) return console.log(help);
 	const scope = userFilter ? 'AND r."userId"=$1' : "";
 	const values = userFilter ? [userFilter] : [];
-	const merged = await queryRaw<{ localId: string; ids: string[]; unedited: boolean }>(
-		`SELECT r."localId", array_agg(r."id" ORDER BY r."id") AS "ids",
-   bool_and(t."recurrenceId" IS NULL AND NOT EXISTS (SELECT 1 FROM "TagAssignment" a WHERE a."entityId"=t."id") AND NOT EXISTS (SELECT 1 FROM "DebtSplit" d WHERE d."transactionId"=t."id") AND t."updatedAt"=t."createdAt" AND t."description"=r."snapshot"->>'description') AS "unedited"
+	const merged = await queryRaw<{ localId: string; time: string | null; rows: Row[] }>(
+		`SELECT t."id" AS "localId", t."time" AS "time",
+   json_agg(json_build_object('id', r."id", 'userId', r."userId", 'remoteAccountId', r."remoteAccountId", 'snapshot', r."snapshot") ORDER BY r."id") AS "rows"
    FROM "BankSyncRecord" r JOIN "Transaction" t ON t."id"=r."localId" WHERE r."state"='APPLIED' AND r."localKind"='TRANSACTION' ${scope}
-   GROUP BY r."localId" HAVING count(*)>1`,
+   GROUP BY t."id", r."remoteAccountId" HAVING count(*) > 1`,
 		values,
 	);
-	console.log(`Lançamentos que absorveram vários registros: ${merged.length}`);
-	const removed: Row[] = [];
+	console.log(`Lançamentos que absorveram registros demais: ${merged.length}`);
+	const detached: Row[] = [];
 	for (const group of merged) {
+		// The record the entry was built from (same time) keeps it; the others each get an entry of their own.
+		const ordered = [...group.rows].sort(
+			(a, b) => Number(b.snapshot.time === group.time) - Number(a.snapshot.time === group.time),
+		);
+		const extra = ordered.slice(1);
 		console.log(
-			`- ${group.localId} (${group.ids.length} registros)${group.unedited ? "" : " editado: mantido"}`,
+			`- ${group.localId} (${group.rows.length} registros da mesma conta): ${extra.length} desvinculados`,
 		);
-		if (!group.unedited) continue;
-		const rows = await queryRaw<Row>(
-			`SELECT "id","userId","remoteAccountId","snapshot" FROM "BankSyncRecord" WHERE "id"=ANY($1::text[])`,
-			[group.ids],
-		);
-		if (apply) {
+		if (apply)
 			await withRawTransaction(async () => {
-				await executeRaw(`DELETE FROM "BankSyncRecord" WHERE "id"=ANY($1::text[])`, [group.ids]);
-				await executeRaw(`DELETE FROM "Transaction" WHERE "id"=$1`, [group.localId]);
+				for (const row of extra)
+					await executeRaw(
+						`DELETE FROM "TransactionExternalReference" WHERE "transactionId"=$1 AND "externalId"=ANY($2::text[])`,
+						[
+							group.localId,
+							row.snapshot.aliases.map(alias =>
+								externalReference(row.userId, row.remoteAccountId, alias),
+							),
+						],
+					);
+				await executeRaw(
+					`UPDATE "BankSyncRecord" SET "state"='NEW', "localKind"=NULL, "localId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "id"=ANY($1::text[])`,
+					[extra.map(row => row.id)],
+				);
 			});
-		}
-		removed.push(...rows);
+		detached.push(...extra);
 	}
 	const reviews = await queryRaw<Row>(
 		`SELECT r."id", r."userId", r."remoteAccountId", r."snapshot" FROM "BankSyncRecord" r JOIN "BankSyncBinding" b ON b."remoteAccountId"=r."remoteAccountId" AND b."creditCardId" IS NULL WHERE r."state"='REVIEW' ${scope} ORDER BY r."snapshot"->>'date', r."id"`,
@@ -95,7 +107,7 @@ async function main() {
 	console.log(`Pendências da sincronização em contas: ${reviews.length}`);
 	if (!apply) return console.log("Simulação: nada foi gravado. Use --apply para corrigir.");
 	const yields = new YieldRecalculations();
-	console.log("Reprocessados após exclusão:", await reprocess(removed, yields));
+	console.log("Reprocessados após desvincular:", await reprocess(detached, yields));
 	console.log("Pendências reavaliadas:", await reprocess(reviews, yields));
 	await yields.flush(`bank-sync-repair:${crypto.randomUUID()}`);
 	const [left] = await queryRaw<{ count: number }>(
