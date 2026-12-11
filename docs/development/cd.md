@@ -69,7 +69,7 @@ packages once, against the last successful CD run, and CD reuses that result.
 Backend changes select API and worker; frontend changes select the web image. Turbo detects
 transitive dependents. Manual dispatch (main only, after CI) selects `all`, `backend`, `worker` or
 `frontend`. Builds run in parallel (maximum six), with separate layer caches per service/variant.
-Built images receive `beta` and the full `sha-<commit>` tag. Services CI found unaffected are not
+Each image is built natively for `linux/amd64` and `linux/arm64` (the arm64 job runs on `ubuntu-24.04-arm`, no QEMU) and pushed by digest; a merge job then publishes one multi-architecture manifest list. Built images receive `beta` and the full `sha-<commit>` tag. Services CI found unaffected are not
 rebuilt: the current `beta` image is also tagged `sha-<commit>`, so every commit that passed main
 has a complete image set and a tag can promote it.
 
