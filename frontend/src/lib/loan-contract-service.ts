@@ -308,6 +308,10 @@ export const loanContractService = {
 		if (useAuthStore.getState().isGuestMode) throw new Error("Vincular dívida exige conta conectada");
 		return loanContractsApi.setDebtPerson(id, debtPersonId);
 	},
+	async setPurchase(id: string, input: { storeName: string | null; tags: string[]; time: string | null }) {
+		if (useAuthStore.getState().isGuestMode) throw new Error("Editar compra exige conta conectada");
+		return loanContractsApi.setPurchase(id, input);
+	},
 	/** Payroll deduction is applied by the server when the income recurrence materializes. */
 	async setRecurrence(id: string, recurrenceId: string | null, backfill = true) {
 		if (useAuthStore.getState().isGuestMode) throw new Error("Desconto em folha exige conta conectada");

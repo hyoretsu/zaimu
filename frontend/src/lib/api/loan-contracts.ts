@@ -105,6 +105,12 @@ export const loanContractsApi = {
 		request<{ debtPersonId: string | null }>("PATCH", `/loans/${encodeURIComponent(id)}/debt`, {
 			debtPersonId,
 		}),
+	setPurchase: (id: string, input: { storeName: string | null; tags: string[]; time: string | null }) =>
+		request<{ storeName: string | null; tags: string[]; time: string | null }>(
+			"PATCH",
+			`/loans/${encodeURIComponent(id)}/purchase`,
+			input,
+		),
 	setRecurrence: (id: string, recurrenceId: string | null, backfill = true) =>
 		request<{ backfilled: number; recurrenceId: string | null }>(
 			"PATCH",

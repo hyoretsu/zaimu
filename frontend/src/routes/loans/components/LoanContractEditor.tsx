@@ -142,6 +142,18 @@ export function LoanContractEditor({
 		? (loans.data?.find(row => row.id === book.loanId)?.debtPersonId ?? "")
 		: "";
 	const debtPersonId = debtPersonChoice ?? currentDebtPersonId;
+	const currentLoan = book ? loans.data?.find(row => row.id === book.loanId) : undefined;
+	const currentStore = currentLoan?.storeName ?? "";
+	const currentTime = currentLoan?.time?.slice(0, 5) ?? "";
+	const currentTags = currentLoan?.tags ?? [];
+	// Edit mode: undefined = untouched, so the saved value shows until the person changes it.
+	const [storeChoice, setStoreChoice] = useState<string | undefined>();
+	const [timeChoice, setTimeChoice] = useState<string | undefined>();
+	const [tagsChoice, setTagsChoice] = useState<string[] | undefined>();
+	const shownStore = book ? (storeChoice ?? currentStore) : storeName;
+	const shownTime = book ? (timeChoice ?? currentTime) : purchaseTime;
+	const shownTags = book ? (tagsChoice ?? currentTags) : tags;
+	const purchaseChanged = storeChoice !== undefined || timeChoice !== undefined || tagsChoice !== undefined;
 	const currentRecurrenceId = book
 		? (loans.data?.find(row => row.id === book.loanId)?.recurrenceId ?? "")
 		: "";
@@ -213,6 +225,12 @@ export function LoanContractEditor({
 									institutionId,
 									terms,
 								});
+								if (payrollEnabled && purchaseChanged)
+									await loanContractService.setPurchase(book.loanId, {
+										storeName: shownStore || null,
+										tags: shownTags,
+										time: shownTime || null,
+									});
 								if (payrollEnabled && debtPersonId !== currentDebtPersonId)
 									await loanContractService.setDebtPerson(
 										book.loanId,
@@ -428,57 +446,66 @@ export function LoanContractEditor({
 										</p>
 									</div>
 								))}
-							{!book && !useAuthStore.getState().isGuestMode && (
+							{!restructure && !useAuthStore.getState().isGuestMode && (
 								<FormSection
-									summary={storeName || "Loja, horário, tags e cashback"}
+									summary={shownStore || "Loja, horário, tags e cashback"}
 									title="Compra financiada (opcional)"
 								>
-									<StorePicker onValueChange={setStoreName} value={storeName} />
+									<StorePicker
+										onValueChange={book ? setStoreChoice : setStoreName}
+										value={shownStore}
+									/>
 									<FormFieldRow>
 										<TimeField
 											id="loan-time"
 											label="Horário"
-											onValueChange={setPurchaseTime}
-											value={purchaseTime}
+											onValueChange={book ? setTimeChoice : setPurchaseTime}
+											value={shownTime}
 										/>
-										<TagPicker onValueChange={setTags} value={tags} />
-									</FormFieldRow>
-									<FormFieldRow>
-										<CustomSelect
-											label="Conta de cashback"
-											onValueChange={setCashbackAccountId}
-											options={[
-												{ label: "Sem cashback", special: true, value: "" },
-												...rowsOwnedBy(accounts.data ?? [], ownerId)
-													.filter(
-														row =>
-															row.type === "REWARDS" &&
-															row.rewardsAccount?.kind === "CASHBACK",
-													)
-													.toSorted(compareFinancialAccountsByDisplayName)
-													.map(row => ({
-														label: ownerLabel(
-															getFinancialAccountDisplayName(row),
-															row,
-														),
-														value: row.id,
-													})),
-											]}
-											placeholder="Ex: Cashback Shopee"
-											searchable
-											value={cashbackAccountId}
-										/>
-										<PercentageField
-											id="loan-cashback-rate"
-											label="Cashback"
-											onValueChange={setCashbackRate}
-											placeholder="6,00%"
-											value={cashbackRate}
+										<TagPicker
+											onValueChange={book ? setTagsChoice : setTags}
+											value={shownTags}
 										/>
 									</FormFieldRow>
+									{!book && (
+										<FormFieldRow>
+											<CustomSelect
+												label="Conta de cashback"
+												onValueChange={setCashbackAccountId}
+												options={[
+													{ label: "Sem cashback", special: true, value: "" },
+													...rowsOwnedBy(accounts.data ?? [], ownerId)
+														.filter(
+															row =>
+																row.type === "REWARDS" &&
+																row.rewardsAccount?.kind === "CASHBACK",
+														)
+														.toSorted(compareFinancialAccountsByDisplayName)
+														.map(row => ({
+															label: ownerLabel(
+																getFinancialAccountDisplayName(row),
+																row,
+															),
+															value: row.id,
+														})),
+												]}
+												placeholder="Ex: Cashback Shopee"
+												searchable
+												value={cashbackAccountId}
+											/>
+											<PercentageField
+												id="loan-cashback-rate"
+												label="Cashback"
+												onValueChange={setCashbackRate}
+												placeholder="6,00%"
+												value={cashbackRate}
+											/>
+										</FormFieldRow>
+									)}
 									<p className="text-muted-foreground text-xs">
-										O cashback é calculado sobre o total das parcelas e não muda se você
-										quitar por menos. Com dívida vinculada, ele é abatido do valor devido.
+										{book
+											? "O cashback é definido na contratação e não pode ser alterado."
+											: "O cashback é calculado sobre o total das parcelas e não muda se você quitar por menos. Com dívida vinculada, ele é abatido do valor devido."}
 									</p>
 								</FormSection>
 							)}
