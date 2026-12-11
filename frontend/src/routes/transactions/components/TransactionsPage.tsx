@@ -8,12 +8,7 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { LuArrowLeftRight, LuEye, LuFileUp } from "react-icons/lu";
 import { PendingNotices } from "@/components/pending-notices";
-import {
-	ImportTransactionsDialog,
-	TransactionImportReviewDialog,
-	TransferSuggestionsDialog,
-} from "@/components/transaction-imports";
-import { TransferSuggestionDecisionDialog } from "@/components/transaction-imports/TransferSuggestionDecisionDialog";
+import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
 import { EditTransactionDialog, TransactionsList } from "@/components/transactions";
 import { statementChip, StatementTime } from "@/components/transactions/StatementRow";
 import { ActionNotice, ActionNoticeRail } from "@/components/ui/ActionNotice";
@@ -43,6 +38,7 @@ import { transactionToCreditPurchase } from "@/routes/transactions/-transaction-
 import { uniqueTransactions } from "@/routes/transactions/-unique-transactions";
 import { TransactionFilters, TransactionsHeader } from "@/routes/transactions/components";
 import { showToast } from "@/stores";
+import { TransferSuggestionsDialog } from "./TransferSuggestionsDialog";
 
 const noTransferSuggestions: Awaited<ReturnType<typeof dataService.transactions.getTransferSuggestions>> = [];
 const transactionsPageSize = 50;
@@ -84,10 +80,6 @@ export function TransactionsPage() {
 		transactionFilterParameters,
 	);
 	const [transferSuggestionsOpen, setTransferSuggestionsOpen] = useState(false);
-	const [transferSuggestionDecision, setTransferSuggestionDecision] = useState<{
-		counterpart: Transaction;
-		transaction: Transaction;
-	} | null>(null);
 	const queryClient = useQueryClient();
 	const identity = useCacheIdentity();
 
@@ -192,20 +184,12 @@ export function TransactionsPage() {
 		mutationFn: ({ counterpart, transaction }: { counterpart: Transaction; transaction: Transaction }) =>
 			dataService.transactions.acceptTransferSuggestion(transaction.id, counterpart.id),
 		onError: error => showToast(error.message, "negative"),
-		onSuccess: async () => {
-			setTransferSuggestionDecision(null);
-			showToast("Movimentos combinados como transferência.", "positive");
-		},
 	});
 	const rejectTransferSuggestion = useMutation({
 		meta: { cacheOperations: ["transaction"] },
 		mutationFn: ({ counterpart, transaction }: { counterpart: Transaction; transaction: Transaction }) =>
 			dataService.transactions.rejectTransferSuggestion(transaction.id, counterpart.id),
 		onError: error => showToast(error.message, "negative"),
-		onSuccess: async () => {
-			setTransferSuggestionDecision(null);
-			showToast("Sugestão de transferência ignorada.", "info");
-		},
 	});
 
 	const dailyEndingBalances = useMemo(
@@ -424,31 +408,12 @@ export function TransactionsPage() {
 			<TransferSuggestionsDialog
 				error={transferSuggestionsQuery.error?.message}
 				isPending={transferSuggestionsQuery.isPending}
+				onAccept={acceptTransferSuggestion.mutateAsync}
 				onOpenChange={setTransferSuggestionsOpen}
+				onReject={rejectTransferSuggestion.mutateAsync}
 				onRetry={() => void transferSuggestionsQuery.refetch()}
-				onSelect={suggestion => {
-					setTransferSuggestionsOpen(false);
-					setTransferSuggestionDecision(suggestion);
-				}}
 				open={transferSuggestionsOpen}
 				suggestions={visibleTransferSuggestions}
-			/>
-			<TransferSuggestionDecisionDialog
-				counterpartTransaction={transferSuggestionDecision?.counterpart ?? null}
-				currentTransaction={transferSuggestionDecision?.transaction ?? null}
-				onAccept={() => {
-					if (transferSuggestionDecision)
-						acceptTransferSuggestion.mutate(transferSuggestionDecision);
-				}}
-				onOpenChange={open => !open && setTransferSuggestionDecision(null)}
-				onReject={() => {
-					if (!transferSuggestionDecision) return;
-					rejectTransferSuggestion.mutate(transferSuggestionDecision);
-				}}
-				open={transferSuggestionDecision !== null}
-				pending={acceptTransferSuggestion.isPending || rejectTransferSuggestion.isPending}
-				rejectConfirmation={null}
-				rejectLabel="Ignorar"
 			/>
 
 			<TransactionFilters

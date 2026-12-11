@@ -90,13 +90,17 @@ export function GlassDialogContent({
 	);
 }
 
-/** Icon tile, title, description and close button of a glass dialog. */
+/** Icon tile, title, description and close button of a glass dialog; `badge` follows the title and `actions` precede the close button. */
 export function GlassDialogHeader({
+	actions,
+	badge,
 	closeDisabled = false,
 	description,
 	icon,
 	title,
 }: {
+	actions?: ReactNode;
+	badge?: ReactNode;
 	closeDisabled?: boolean;
 	description?: ReactNode;
 	icon: ReactNode;
@@ -106,19 +110,23 @@ export function GlassDialogHeader({
 		<div className="flex shrink-0 items-start gap-3.5 px-[22px] pt-[22px]" data-slot="dialog-header">
 			<AuroraTile size={42}>{icon}</AuroraTile>
 			<div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-				<DialogTitle className="m-0 text-[19px] leading-[1.2] font-extrabold tracking-[-0.02em] text-[#f4f4f8]">
-					{title}
-				</DialogTitle>
+				<div className="flex flex-wrap items-center gap-2">
+					<DialogTitle className="m-0 text-[19px] leading-[1.2] font-extrabold tracking-[-0.02em] text-[#f4f4f8]">
+						{title}
+					</DialogTitle>
+					{badge}
+				</div>
 				{description ? (
 					<DialogDescription className="m-0 text-[13px] text-pretty text-[#8b8b9e]">
 						{description}
 					</DialogDescription>
 				) : null}
 			</div>
+			{actions}
 			<DialogClose asChild>
 				<button
 					aria-label="Fechar"
-					className="flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/10 bg-white/4 text-[#f4f4f8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+					className={glassHeaderButton}
 					disabled={closeDisabled}
 					type="button"
 				>
@@ -147,6 +155,10 @@ export function GlassDialogFooter({ children, className }: { children: ReactNode
 		</div>
 	);
 }
+
+/** Square outlined header button, matching the close button (back, extra header actions). */
+export const glassHeaderButton =
+	"flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/10 bg-white/4 text-[#f4f4f8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Outlined footer button (cancel, back, secondary actions). */
 export const glassSecondaryButton =
