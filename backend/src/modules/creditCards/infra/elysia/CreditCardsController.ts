@@ -277,7 +277,7 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 			const cached = await distributedCache.remember(
 				userId,
 				"credit-cards:overview",
-				viewCacheParameters(view, {}),
+				viewCacheParameters(view, { version: 2 }),
 				async () => {
 					const cards = await queryRaw<{
 						accountName: string | null;
@@ -300,6 +300,8 @@ export const CreditCardsController = new Elysia({ prefix: "/credit-cards" })
 						ownerId: string;
 						paymentAccountId: string | null;
 						paymentSuggestionsEnabled: boolean;
+						restrictedStoreId: string | null;
+						restrictedStoreName: string | null;
 						securityDeposit: number | null;
 						statementDay: number;
 						workingDueDate: boolean;
@@ -309,8 +311,10 @@ card."calendarHistory", card."cardNetwork", card."lastFourDigits", card."cashbac
 card."cashbackYieldReferencePercentage"::float8 AS "cashbackYieldReferencePercentage", card."cashbackYieldReferenceRate"::float8 AS "cashbackYieldReferenceRate",
 card."creditLimit"::float8 AS "creditLimit", card."currency", card."dueDay", card."excludeFromTotals", card."financialAccountId", card."id",
 card."ignoreStatementsBefore", card."paymentAccountId", card."paymentSuggestionsEnabled", card."securityDeposit"::float8 AS "securityDeposit", card."statementDay", card."workingDueDate",
+card."restrictedStoreId", restricted_store."name" AS "restrictedStoreName",
 account."userId" AS "ownerId", ${accessSql("account", "FinancialAccount", scope)} AS "access"
 FROM "CreditCard" card JOIN "FinancialAccount" account ON account."id"=card."financialAccountId"
+LEFT JOIN "Store" restricted_store ON restricted_store."id"=card."restrictedStoreId"
 LEFT JOIN "FinancialInstitution" institution ON institution."id"=account."institutionId"
 WHERE ${accountScopeSql(view, "account", scope)} AND NOT account."isHidden"
 ORDER BY account."name" ASC, card."id" ASC`,
@@ -411,6 +415,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						lastFourDigits: fields.CreditCard.lastFourDigits,
 						paymentAccountId: fields.CreditCard.paymentAccountId,
 						paymentSuggestionsEnabled: fields.CreditCard.paymentSuggestionsEnabled,
+						restrictedStoreId: fields.CreditCard.restrictedStoreId,
 						securityDeposit: fields.CreditCard.securityDeposit,
 						statementDay: fields.CreditCard.statementDay,
 						workingDueDate: fields.CreditCard.workingDueDate,

@@ -21,6 +21,7 @@ import { getCurrencyRate } from "~/modules/currencies/infra/currency-exchange";
 import { backfillLinkedLoan } from "~/modules/recurring/application/backfill-linked-loan";
 import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { viewCacheParameters } from "~/modules/sharing/application/shared-scope";
+import { replaceEntityTags, tagEntityType } from "~/modules/tags/application/tag-assignments";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
 import {
@@ -46,6 +47,7 @@ import {
 	deleteLoanPaymentTransaction,
 } from "../../application/loan-payment-transactions";
 import { loanPlannerContext } from "../../application/loan-planner-context";
+import { assertLoanPurchaseInput } from "../../application/loan-purchase";
 import { setLoanRecurrence } from "../../application/loan-recurrence";
 import { associateTransactionWithLoan } from "../../application/loan-transaction-association";
 import {
@@ -356,6 +358,43 @@ export const LoanContractsController = new Elysia({ detail: { tags: ["Loans"] },
 			}),
 			params: Params,
 			response: LoanContractBookDTO,
+		},
+	)
+	.patch(
+		"/:id/purchase",
+		async ({ params, body, request }) => {
+			const userId = await requireEditableOwner("Loan", params.id, await requireUserId(request));
+			assertLoanPurchaseInput({ time: body.time });
+			await withRawTransaction(async () => {
+				await queryRaw(
+					'UPDATE "Loan" SET "storeName"=$1,"time"=$2,"updatedAt"=now() WHERE "id"=$3 AND "userId"=$4',
+					[body.storeName?.trim() || null, body.time || null, params.id, userId],
+				);
+				await replaceEntityTags({
+					entityIds: [params.id],
+					entityType: tagEntityType.loan,
+					tags: body.tags ?? [],
+					userId,
+				});
+			});
+			return {
+				storeName: body.storeName?.trim() || null,
+				tags: body.tags ?? [],
+				time: body.time || null,
+			};
+		},
+		{
+			body: t.Object({
+				storeName: t.Nullable(t.String({ maxLength: 200 })),
+				tags: t.Optional(t.Array(t.String({ maxLength: 50 }), { maxItems: 20 })),
+				time: t.Nullable(t.String({ maxLength: 12 })),
+			}),
+			params: Params,
+			response: t.Object({
+				storeName: t.Nullable(t.String()),
+				tags: t.Array(t.String()),
+				time: t.Nullable(t.String()),
+			}),
 		},
 	)
 	.patch(
