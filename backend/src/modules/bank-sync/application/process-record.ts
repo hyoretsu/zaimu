@@ -9,8 +9,8 @@ import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/appl
 import { resolveStore } from "~/modules/stores/application/resolve-store";
 import { getTagsByEntity, replaceEntityTags } from "~/modules/tags/application/tag-assignments";
 import {
-	createCreditCardBatch,
-	createTransactionBatch,
+	findOrCreateBankSyncCardBatch,
+	findOrCreateBankSyncTransactionBatch,
 } from "~/modules/transaction-imports/application/import-batches";
 import {
 	type ImportItemToApprove,
@@ -128,11 +128,10 @@ async function createReview(
 	let importId: string;
 	if (binding.creditCardId) {
 		// Missing calendar is visibly marked; these placeholders cannot pass approval until resolved.
-		const batch = await createCreditCardBatch({
+		const batch = await findOrCreateBankSyncCardBatch({
 			creditCardId: binding.creditCardId,
 			dueDate: dateObject(remote.dueDate ?? remote.date),
 			fileName: "Sincronização bancária - revisão",
-			provider: "BANK_SYNC",
 			statementDate: dateObject(remote.statementDate ?? remote.date),
 			userId,
 		});
@@ -156,10 +155,9 @@ async function createReview(
 			],
 		);
 	} else {
-		const batch = await createTransactionBatch({
+		const batch = await findOrCreateBankSyncTransactionBatch({
 			fileName: "Sincronização bancária - revisão",
 			financialAccountId: binding.financialAccountId!,
-			provider: "BANK_SYNC",
 			userId,
 		});
 		importId = batch.id;
