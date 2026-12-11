@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { lazy, Suspense, useState } from "react";
 import { LuChartNoAxesCombined, LuPlus, LuScale } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { isReadOnly } from "@/components/sharing";
+import { isReadOnly, ViewScopeSelect } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -102,6 +102,7 @@ export function EmpréstimosPage() {
 					},
 				]}
 				backTo="/more"
+				controls={<ViewScopeSelect />}
 				description="Acompanhe empréstimos, financiamentos e suas parcelas."
 				title="Empréstimos"
 			/>

@@ -4,11 +4,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover
 import { useDataShares, useIncomingShares } from "@/hooks/use-data-shares";
 import { cn } from "@/lib/utils";
 import { setActiveViewScope, useOverviewViewScope } from "@/lib/view-scope";
+import { dashboardColors } from "@/routes/components/dashboard-motion";
 import type { ViewScope } from "@/stores/view-scope";
-import { dashboardColors } from "./dashboard-motion";
 
-/** Overview view picker (own data, plus everything shared, or plus one owner) in the dashboard's look. */
-export function DashboardViewSelect({ mobile }: { mobile: boolean }) {
+/** View picker (own data, plus everything shared, or plus one owner) for every screen that aggregates accounts. */
+export function ViewScopeSelect({ mobile = false }: { mobile?: boolean }) {
 	const shares = useDataShares();
 	const incoming = useIncomingShares();
 	const scope = useOverviewViewScope();
@@ -24,6 +24,8 @@ export function DashboardViewSelect({ mobile }: { mobile: boolean }) {
 		if (noneLeft) setActiveViewScope("own");
 		else if (stale) setActiveViewScope("all");
 	}, [noneLeft, stale]);
+
+	if (shares.isSuccess && !incoming.length) return null;
 
 	const options = [
 		{ label: "Minhas finanças", value: "own" },

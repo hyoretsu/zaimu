@@ -3,6 +3,7 @@ import { isMonthlyAdjustment } from "@zaimu/finance/monthly-budget";
 import { format } from "date-fns";
 import { useState } from "react";
 import { LuCalendarDays, LuPlus, LuWallet } from "react-icons/lu";
+import { ViewScopeSelect } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -90,6 +91,7 @@ export function BudgetPage() {
 					},
 				]}
 				backTo="/more"
+				controls={<ViewScopeSelect />}
 				description="Seu plano geral de despesas, mês a mês."
 				title="Orçamento mensal"
 			/>

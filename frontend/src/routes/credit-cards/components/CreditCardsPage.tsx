@@ -9,7 +9,7 @@ import { CreateCreditCardDialog } from "@/components/credit-cards";
 import { HiddenAccountsList } from "@/components/hidden-accounts";
 import { SuggestionHubDialog, type SuggestionType } from "@/components/institution-suggestions";
 import { PendingNotices } from "@/components/pending-notices";
-import { groupRowsByOwner } from "@/components/sharing";
+import { groupRowsByOwner, ViewScopeSelect } from "@/components/sharing";
 import { PageActions } from "@/components/ui/PageActions";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
@@ -20,6 +20,7 @@ import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { scopeIncludesOwner, useOverviewViewScope } from "@/lib/view-scope";
 import { viewNullableId } from "@/lib/view-state";
 import { dashboardListButtonClass, DashboardListCard } from "@/routes/components/DashboardListCard";
 import {
@@ -134,7 +135,11 @@ export function CreditCardsPage() {
 	const desktop = useMediaQuery("(min-width: 1024px)");
 	const hasCards = Boolean(cards.data?.length);
 	const openCreateCard = useCallback(() => setIsCreateCardOpen(true), []);
-	const sharedCards = cardsByOwner.filter(group => group.ownerId !== "");
+	const viewScope = useOverviewViewScope();
+	// The wallet lists everything; only the limit total follows the chosen view.
+	const sharedCards = cardsByOwner.filter(
+		group => group.ownerId !== "" && scopeIncludesOwner(viewScope, group.ownerId),
+	);
 	const handleDelete = useCallback((id: string) => deleteCard.mutateAsync(id), [deleteCard.mutateAsync]);
 	const handleHide = useCallback((id: string) => hideCard.mutateAsync(id), [hideCard.mutateAsync]);
 	const handleUpdate = useCallback(
@@ -164,6 +169,9 @@ export function CreditCardsPage() {
 					<p className="m-0 text-[15px] text-pretty text-[#8b8b9e]">
 						Acompanhe limite, previsão de fatura e parcelamentos.
 					</p>
+					<div className="mt-2">
+						<ViewScopeSelect mobile={!desktop} />
+					</div>
 				</div>
 				{desktop ? (
 					<div className="flex gap-2.5">

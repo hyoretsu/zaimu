@@ -13,7 +13,7 @@ import { NativeMoneyTotals } from "@/components/currency/NativeMoneyTotals";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { SuggestionHubDialog, type SuggestionType } from "@/components/institution-suggestions";
 import { PendingNotices } from "@/components/pending-notices";
-import { groupRowsByOwner, OwnerTotalLine } from "@/components/sharing";
+import { groupRowsByOwner, OwnerTotalLine, ViewScopeSelect } from "@/components/sharing";
 import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -27,6 +27,7 @@ import { dataService } from "@/lib/dataService";
 import { compareFinancialAccountsByTitle, getFinancialAccountMoneyPositions } from "@/lib/financial-account";
 import { getFinancialInstitutions } from "@/lib/financial-institution";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { scopeIncludesOwner, useOverviewViewScope } from "@/lib/view-scope";
 import {
 	AccountDefaultsDialog,
 	BalanceAdjustmentsDialog,
@@ -126,8 +127,12 @@ export function AccountsPage() {
 	const hiddenAccounts =
 		accounts.data?.filter(account => account.type !== "CREDIT_CARD" && account.isHidden) ?? [];
 	const ownerSummaries = useMemo(() => groupRowsByOwner(visibleAccounts), [visibleAccounts]);
+	const viewScope = useOverviewViewScope();
 	const ownAccounts = ownerSummaries.find(summary => summary.ownerId === "")?.items ?? [];
-	const sharedSummaries = ownerSummaries.filter(summary => summary.ownerId !== "");
+	// The listing always shows everything; only the headline totals follow the chosen view.
+	const sharedSummaries = ownerSummaries.filter(
+		summary => summary.ownerId !== "" && scopeIncludesOwner(viewScope, summary.ownerId),
+	);
 	const organization = useMemo(() => {
 		const groups: Array<{
 			accounts: FinancialAccount[];
@@ -188,6 +193,7 @@ export function AccountsPage() {
 						onClick: () => setIsSuggestionOpen(true),
 					},
 				]}
+				controls={<ViewScopeSelect />}
 				description="Organize contas bancárias, dinheiro, investimentos e recompensas."
 				subtitle="Patrimônio"
 				title="Contas financeiras"

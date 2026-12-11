@@ -3,6 +3,7 @@ import { endOfMonth, format } from "date-fns";
 import { useState } from "react";
 import { HiArrowDown, HiArrowPath, HiArrowUp, HiPlus } from "react-icons/hi2";
 import { z } from "zod";
+import { ViewScopeSelect } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -185,6 +186,7 @@ export function RecurringPage() {
 					},
 				]}
 				backTo="/more"
+				controls={<ViewScopeSelect />}
 				description="Agende entradas, saídas, compras e transferências em um único fluxo."
 				title="Recorrências"
 			/>

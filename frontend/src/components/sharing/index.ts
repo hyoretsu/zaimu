@@ -11,7 +11,7 @@ export { OwnerBadge } from "./OwnerBadge";
 export { OwnerTotalLine } from "./OwnerTotalLine";
 export { ownerColorKeys, ownerColorLabels, ownerPalette } from "./owner-colors";
 export { useOwnerAccent, useOwnerStripe } from "./use-owner-accent";
-export { DataViewSelect } from "./DataViewSelect";
+export { ViewScopeSelect } from "./ViewScopeSelect";
 export {
 	groupRowsByOwner,
 	isForeign,

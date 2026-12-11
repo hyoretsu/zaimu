@@ -2,7 +2,7 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { type AuthState, useAuthStore } from "@/stores/auth";
 import { activeCurrency } from "./currency-context";
 import { refreshQueries } from "./refresh-queries";
-import { getDashboardViewScope } from "./view-scope";
+import { getChosenViewScope, useOverviewViewScope } from "./view-scope";
 
 export type CacheIdentity = `guest:${string}` | `user:${string}`;
 
@@ -19,10 +19,15 @@ export function getCurrentCacheIdentity(): CacheIdentity | null {
 }
 
 export function useCacheIdentity(): CacheIdentity | null {
+	// Scoped query keys embed the chosen view, so every keyed component re-renders when it changes.
+	useOverviewViewScope();
 	return useAuthStore(getCacheIdentity);
 }
 
 const domainKey = (identity: CacheIdentity, domain: string) => ["identity", identity, domain] as const;
+/** Leaf keys of reads that follow the chosen view; `all` stays scope-free so it invalidates every view. */
+const scopedKey = (identity: CacheIdentity, domain: string) =>
+	[...domainKey(identity, domain), getChosenViewScope()] as const;
 
 export const queryKeys = {
 	accounts: {
@@ -40,9 +45,9 @@ export const queryKeys = {
 	balanceAdjustments: { all: (identity: CacheIdentity) => domainKey(identity, "balance-adjustments") },
 	budgets: {
 		all: (identity: CacheIdentity) => domainKey(identity, "budgets"),
-		list: (identity: CacheIdentity) => [...domainKey(identity, "budgets"), "list"] as const,
+		list: (identity: CacheIdentity) => [...scopedKey(identity, "budgets"), "list"] as const,
 		summary: (identity: CacheIdentity, month: string) =>
-			[...domainKey(identity, "budgets"), "summary", activeCurrency(), month] as const,
+			[...scopedKey(identity, "budgets"), "summary", activeCurrency(), month] as const,
 	},
 	creditCardImports: {
 		all: (identity: CacheIdentity) => domainKey(identity, "credit-card-imports"),
@@ -75,21 +80,9 @@ export const queryKeys = {
 	dashboard: {
 		all: (identity: CacheIdentity) => domainKey(identity, "dashboard"),
 		comparison: (identity: CacheIdentity, parameters: unknown) =>
-			[
-				...domainKey(identity, "dashboard"),
-				"comparison",
-				activeCurrency(),
-				getDashboardViewScope(),
-				parameters,
-			] as const,
+			[...scopedKey(identity, "dashboard"), "comparison", activeCurrency(), parameters] as const,
 		detail: (identity: CacheIdentity, parameters: unknown) =>
-			[
-				...domainKey(identity, "dashboard"),
-				"detail",
-				activeCurrency(),
-				getDashboardViewScope(),
-				parameters,
-			] as const,
+			[...scopedKey(identity, "dashboard"), "detail", activeCurrency(), parameters] as const,
 	},
 	debts: {
 		all: (identity: CacheIdentity) => domainKey(identity, "debts"),
@@ -101,15 +94,15 @@ export const queryKeys = {
 	loans: {
 		all: (identity: CacheIdentity) => domainKey(identity, "loans"),
 		earlyPayoff: (identity: CacheIdentity, loanId: string | null, advanceType: string) =>
-			[...domainKey(identity, "loans"), "early-payoff", loanId, advanceType] as const,
-		list: (identity: CacheIdentity) => [...domainKey(identity, "loans"), "list"] as const,
+			[...scopedKey(identity, "loans"), "early-payoff", loanId, advanceType] as const,
+		list: (identity: CacheIdentity) => [...scopedKey(identity, "loans"), "list"] as const,
 	},
 	recurring: {
 		all: (identity: CacheIdentity) => domainKey(identity, "recurring"),
-		payments: (identity: CacheIdentity) => [...domainKey(identity, "recurring"), "payments"] as const,
-		salaries: (identity: CacheIdentity) => [...domainKey(identity, "recurring"), "salaries"] as const,
+		payments: (identity: CacheIdentity) => [...scopedKey(identity, "recurring"), "payments"] as const,
+		salaries: (identity: CacheIdentity) => [...scopedKey(identity, "recurring"), "salaries"] as const,
 		subscriptions: (identity: CacheIdentity) =>
-			[...domainKey(identity, "recurring"), "subscriptions"] as const,
+			[...scopedKey(identity, "recurring"), "subscriptions"] as const,
 	},
 	stores: {
 		all: (identity: CacheIdentity) => domainKey(identity, "stores"),
@@ -117,7 +110,7 @@ export const queryKeys = {
 	},
 	tags: {
 		all: (identity: CacheIdentity) => domainKey(identity, "tags"),
-		list: (identity: CacheIdentity) => [...domainKey(identity, "tags"), "list"] as const,
+		list: (identity: CacheIdentity) => [...scopedKey(identity, "tags"), "list"] as const,
 	},
 	transactionImports: {
 		all: (identity: CacheIdentity) => domainKey(identity, "transaction-imports"),
@@ -129,9 +122,9 @@ export const queryKeys = {
 	transactions: {
 		all: (identity: CacheIdentity) => domainKey(identity, "transactions"),
 		byAccount: (identity: CacheIdentity, accountId: string) =>
-			[...domainKey(identity, "transactions"), "account", accountId] as const,
+			[...scopedKey(identity, "transactions"), "account", accountId] as const,
 		list: (identity: CacheIdentity, filters: unknown = {}) =>
-			[...domainKey(identity, "transactions"), "list", filters] as const,
+			[...scopedKey(identity, "transactions"), "list", filters] as const,
 	},
 } as const;
 

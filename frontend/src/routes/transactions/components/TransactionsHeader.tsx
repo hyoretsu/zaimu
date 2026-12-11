@@ -1,4 +1,5 @@
 import { LuFileUp, LuPlus } from "react-icons/lu";
+import { ViewScopeSelect } from "@/components/sharing";
 import type { PageAction } from "@/components/ui/page-action";
 import { PageActions } from "@/components/ui/PageActions";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -32,6 +33,9 @@ export function TransactionsHeader({ actions, onImport, onNewTransaction }: Tran
 					<p className="m-0 text-sm text-pretty text-[#8b8b9e] sm:text-[15px]">
 						Acompanhe entradas, saídas, transferências e rendimentos.
 					</p>
+					<div className="mt-2">
+						<ViewScopeSelect mobile={!desktop} />
+					</div>
 				</div>
 				{desktop ? (
 					<div className="flex gap-2.5">

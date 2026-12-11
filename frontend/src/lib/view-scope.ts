@@ -9,16 +9,26 @@ const chosenScope = (): ViewScope => {
 };
 
 /**
- * The chosen view only shapes the overview's aggregates. Everywhere else the signed-in user sees
- * their own data together with everything shared with them, each item marked with its owner.
+ * Routes whose reads aggregate several accounts follow the chosen view. Everything else (accounts,
+ * cards and their pickers) always lists the user's own data together with everything shared, each
+ * item marked with its owner; only the totals on those screens follow the view (`scopeIncludesOwner`).
  */
+const SCOPED_PATHS = ["/dashboard", "/loans", "/monthly-budgets", "/recurring", "/tags", "/transactions"];
+
+const followsChosenScope = (url: string) =>
+	SCOPED_PATHS.some(path => url === path || url.startsWith(`${path}/`) || url.startsWith(`${path}?`));
+
 export function getRequestViewScope(url?: string): ViewScope {
 	if (!useAuthStore.getState().isAuthenticated) return "own";
-	return url?.startsWith("/dashboard") && window.location.pathname === "/" ? chosenScope() : "all";
+	return url && followsChosenScope(url) ? chosenScope() : "all";
 }
 
-/** Scope of the overview aggregates currently on screen; part of their query keys. */
-export const getDashboardViewScope = () => getRequestViewScope("/dashboard");
+/** Scope of the aggregated reads currently on screen; part of their query keys. */
+export const getChosenViewScope = () => chosenScope();
+
+/** Whether rows of `ownerId` (`""` for the user's own) belong to the chosen view. */
+export const scopeIncludesOwner = (scope: ViewScope, ownerId: string) =>
+	ownerId === "" || scope === "all" || scope === `user:${ownerId}`;
 
 /** The view picked for the overview; subscribes the caller to changes. */
 export function useOverviewViewScope(): ViewScope {

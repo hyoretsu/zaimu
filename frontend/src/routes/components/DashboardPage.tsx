@@ -5,6 +5,7 @@ import { LuTrendingUp } from "react-icons/lu";
 import { CreditCardImportsReviewDialog } from "@/components/credit-card-imports";
 import { HistoryCollectionObserver, TravelCurrencyBanner } from "@/components/currency";
 import { PendingNotices } from "@/components/pending-notices";
+import { ViewScopeSelect } from "@/components/sharing";
 import { TransactionImportReviewDialog } from "@/components/transaction-imports";
 import type { DateRangeValue } from "@/components/ui/DateRangePicker/types";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -32,7 +33,6 @@ import { DashboardLists } from "./DashboardLists";
 import { DashboardPeriodFlowCard } from "./DashboardPeriodFlowCard";
 import { DashboardProjectedCashFlowCard } from "./DashboardProjectedCashFlowCard";
 import { DashboardQuickActions } from "./DashboardQuickActions";
-import { DashboardViewSelect } from "./DashboardViewSelect";
 
 type GettingStartedSteps = ComponentProps<typeof DashboardGettingStarted>["steps"];
 
@@ -158,7 +158,7 @@ export function DashboardPage() {
 							}}
 						>
 							<DashboardDateFilter mobile={mobile} onChange={setDateRange} value={dateRange} />
-							<DashboardViewSelect mobile={mobile} />
+							<ViewScopeSelect mobile={mobile} />
 						</section>
 						<PendingNotices
 							accountTransfers
