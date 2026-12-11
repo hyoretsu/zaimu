@@ -52,6 +52,7 @@ import {
 	viewCacheParameters,
 } from "~/modules/sharing/application/shared-scope";
 import { DataAccess } from "~/modules/sharing/infra/DataSharesDTO";
+import { assertOwnedStore } from "~/modules/stores/application/restricted-store";
 import { supportedCountryCodes } from "~/modules/yield-calendar/calendar-source";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
 import { HttpException } from "~/shared/errors";
@@ -132,6 +133,7 @@ const CreditCardCreate = t.Object({
 	excludeFromTotals: t.Optional(t.Boolean()),
 	paymentAccountId: t.Optional(t.Nullable(Id)),
 	paymentSuggestionsEnabled: t.Optional(t.Boolean()),
+	restrictedStoreId: t.Optional(t.Nullable(Id)),
 	securityDeposit: t.Optional(t.Number({ minimum: 0 })),
 	statementDay: t.Number({ maximum: 31, minimum: 1 }),
 	workingDueDate: t.Optional(t.Boolean()),
@@ -528,6 +530,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 									"workingDueDate",
 									"cardNetwork",
 									"lastFourDigits",
+									"restrictedStoreId",
 								)
 									.where((fields, functions) =>
 										functions.eq(fields.financialAccountId, account.id),
@@ -802,6 +805,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 
 				// If it's a credit card, create the credit card details
 				if (type === "CREDIT_CARD" && body.creditCard) {
+					if (body.creditCard.restrictedStoreId)
+						await assertOwnedStore(body.creditCard.restrictedStoreId, userId);
 					const cashbackAccountId = await rewardAccountForRules(account.id, creditRules);
 					const creditCard = await queryFirst(
 						db.sql.public.CreditCard.insert([
@@ -810,6 +815,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								currency,
 								paymentAccountId: body.creditCard.paymentAccountId ?? undefined,
 								paymentSuggestionsEnabled: body.creditCard.paymentSuggestionsEnabled ?? true,
+								restrictedStoreId: body.creditCard.restrictedStoreId ?? undefined,
 								...(body.creditCard.cashbackRate !== undefined && {
 									cashbackRate: String(body.creditCard.cashbackRate),
 								}),
@@ -858,6 +864,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								"workingDueDate",
 								"cardNetwork",
 								"lastFourDigits",
+								"restrictedStoreId",
 								"createdAt",
 								"updatedAt",
 							)
@@ -1257,6 +1264,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"workingDueDate",
 							"cardNetwork",
 							"lastFourDigits",
+							"restrictedStoreId",
 						)
 							.where((fields, functions) => functions.eq(fields.financialAccountId, params.id))
 							.limit(1)
@@ -1302,6 +1310,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								: body.creditCard.cashbackYieldReferenceRate,
 					};
 					assertCashbackSettings(nextCashback);
+					if (body.creditCard.restrictedStoreId)
+						await assertOwnedStore(body.creditCard.restrictedStoreId, userId);
 					if (nextCashback.cashbackAccountId)
 						await assertRewardsAccountOwnership(nextCashback.cashbackAccountId, userId);
 					const creditCard = await queryFirst(
@@ -1311,6 +1321,9 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							}),
 							...(body.creditCard.paymentSuggestionsEnabled !== undefined && {
 								paymentSuggestionsEnabled: body.creditCard.paymentSuggestionsEnabled,
+							}),
+							...(body.creditCard.restrictedStoreId !== undefined && {
+								restrictedStoreId: body.creditCard.restrictedStoreId,
 							}),
 							...(body.creditCard.cashbackAccountId !== undefined && {
 								cashbackAccountId: body.creditCard.cashbackAccountId,
@@ -1377,6 +1390,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 								"workingDueDate",
 								"cardNetwork",
 								"lastFourDigits",
+								"restrictedStoreId",
 								"createdAt",
 								"updatedAt",
 							)
@@ -1510,6 +1524,7 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						excludeFromTotals: t.Optional(t.Boolean()),
 						paymentAccountId: t.Optional(t.Nullable(Id)),
 						paymentSuggestionsEnabled: t.Optional(t.Boolean()),
+						restrictedStoreId: t.Optional(t.Nullable(Id)),
 						securityDeposit: t.Optional(t.Number({ minimum: 0 })),
 						statementDay: t.Optional(t.Number({ maximum: 31, minimum: 1 })),
 						workingDueDate: t.Optional(t.Boolean()),

@@ -83,6 +83,7 @@ import {
 	scopeValues,
 	viewCacheParameters,
 } from "~/modules/sharing/application/shared-scope";
+import { resolveRestrictedStoreName } from "~/modules/stores/application/restricted-store";
 import { TagList } from "~/modules/tags/infra/elysia/TagsDTO";
 import { HttpException } from "~/shared/errors";
 import { distributedCache } from "~/shared/infra/cache";
@@ -866,7 +867,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						fees: money.fees,
 						installments: body.installments ?? 1,
 						originalAmount: money.originalAmount,
-						storeName: body.storeName ?? null,
+						storeName: await resolveRestrictedStoreName(book.card.id, body.storeName),
 						tags: body.tags ?? [],
 						time: resolvePurchaseTime(body.time),
 						totalAmount: money.amount,
@@ -1100,7 +1101,8 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					}
 				}
 				if (body.description !== undefined) p.description = body.description;
-				if (body.storeName !== undefined) p.storeName = body.storeName;
+				if (body.storeName !== undefined)
+					p.storeName = await resolveRestrictedStoreName(book.card.id, body.storeName);
 				if (body.time !== undefined) p.time = body.time;
 				if (body.tags !== undefined) p.tags = body.tags;
 				if (body.debtSplit !== undefined)
