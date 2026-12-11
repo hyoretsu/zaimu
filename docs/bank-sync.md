@@ -40,7 +40,7 @@ O consentimento não envia `products`: a Polp então pede todos os produtos (`AC
 
 ## Fluxo do usuário
 
-1. Ajustes - Sincronização bancária (só em países atendidos): escolher provedor, banco e informar o documento do país (no Brasil, CPF; CNPJ em conexão empresarial). Documentos vão só na criação do consentimento; não são gravados nem registrados em log.
+1. Ajustes - Sincronização bancária (só em países atendidos): escolher provedor, banco e informar o documento do país (no Brasil, CPF; CNPJ em conexão empresarial; o CPF é sempre exigido, pois a Polp aceita CPF ou CPF + CNPJ, nunca só CNPJ). Instituições `BUSINESS` exigem CPF do representante + CNPJ e a opção empresarial vem marcada e travada; `PERSONAL` rejeita CNPJ. Documentos vão só na criação do consentimento; não são gravados nem registrados em log.
 2. O app redireciona na hora para o link de autorização do banco (uso único, vale cerca de 1 minuto). Sem `redirectUrl` (planos Pro/Ultra), o usuário volta manualmente ao app.
 3. Webhook `consents` com `AUTHORISED` busca contas e cartões; a tela consulta o próprio backend até o status mudar.
 4. O usuário vincula cada conta/cartão remoto a um destino local compatível. Contas sem vínculo ou pausadas não são importadas.
