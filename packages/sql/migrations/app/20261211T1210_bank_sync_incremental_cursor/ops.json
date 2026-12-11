@@ -1,0 +1,132 @@
+[
+  {
+    "id": "column.public.BankSyncBinding.syncedThrough",
+    "label": "Add column \"syncedThrough\" to \"BankSyncBinding\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "syncedThrough",
+        "table": "BankSyncBinding"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"syncedThrough\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncBinding",
+          "syncedThrough"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"syncedThrough\" on \"BankSyncBinding\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"syncedThrough\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncBinding\" ADD COLUMN \"syncedThrough\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"syncedThrough\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncBinding",
+          "syncedThrough"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"syncedThrough\" on \"BankSyncBinding\""
+        }
+      },
+      {
+        "description": "verify column \"syncedThrough\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncBinding",
+          "syncedThrough",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.BankSyncRun.full",
+    "label": "Add column \"full\" to \"BankSyncRun\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "full",
+        "table": "BankSyncRun"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"full\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "full"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"full\" on \"BankSyncRun\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"full\"",
+        "sql": "ALTER TABLE \"public\".\"BankSyncRun\" ADD COLUMN \"full\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"full\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "full"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"full\" on \"BankSyncRun\""
+        }
+      },
+      {
+        "description": "verify column \"full\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "full",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"full\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "BankSyncRun",
+          "full",
+          "NO"
+        ]
+      }
+    ]
+  }
+]

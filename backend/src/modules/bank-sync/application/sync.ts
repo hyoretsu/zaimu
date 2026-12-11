@@ -8,6 +8,7 @@ import { withShareRecipients } from "~/shared/infra/cache/worker-cache-commands"
 import { withWorkerCacheWrite } from "~/shared/infra/cache/worker-cache-write";
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
+import { incrementalWindow } from "../domain/incremental-window";
 import { normalizeTransaction } from "../domain/normalize";
 import type { BankSyncProvider } from "../domain/provider";
 import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
@@ -43,7 +44,7 @@ interface SyncError {
 	message: string;
 }
 const lease = "now()+interval '2 minutes'";
-export async function startSync(userId: string, force = false) {
+export async function startSync(userId: string, force = false, full = false) {
 	if (!bankSyncAvailable()) return { runId: null };
 	return withRawTransaction(async () => {
 		await lockConfiguration(userId);
@@ -55,7 +56,15 @@ export async function startSync(userId: string, force = false) {
 			`SELECT "id" FROM "BankSyncRun" WHERE "userId"=$1 AND "scope" IS NULL AND "status" IN ('QUEUED','RUNNING')`,
 			[userId],
 		);
-		if (active) return { runId: active.id };
+		if (active) {
+			// A full request upgrades a run that has not started yet; a running one keeps its mode.
+			if (full)
+				await executeRaw(
+					'UPDATE "BankSyncRun" SET "full"=true WHERE "id"=$1 AND "status"=\'QUEUED\'',
+					[active.id],
+				);
+			return { runId: active.id };
+		}
 		if (!force && !config?.eligible) return { runId: null };
 		const [binding] = await queryRaw<{ id: string }>(
 			`SELECT b."id" FROM "BankSyncBinding" b JOIN "BankSyncConnection" c ON c."id"=b."connectionId" WHERE c."userId"=$1 AND NOT b."paused" LIMIT 1`,
@@ -63,10 +72,10 @@ export async function startSync(userId: string, force = false) {
 		);
 		if (!binding) return { runId: null };
 		const runId = crypto.randomUUID();
-		await executeRaw(`INSERT INTO "BankSyncRun" ("id", "userId", "status") VALUES ($1,$2,'QUEUED')`, [
-			runId,
-			userId,
-		]);
+		await executeRaw(
+			`INSERT INTO "BankSyncRun" ("id", "userId", "status", "full") VALUES ($1,$2,'QUEUED',$3)`,
+			[runId, userId, full],
+		);
 		await executeRaw('UPDATE "BankSyncConfig" SET "lastQueriedAt"=now() WHERE "userId"=$1', [userId]);
 		await new PostgresOutbox().append(
 			createEventEnvelope({
@@ -203,12 +212,17 @@ async function processBinding(input: {
 	binding: Binding;
 	account: RemoteAccount;
 	connectionId: string;
-	window: TransactionWindow | null;
+	full: boolean;
+	scopeWindow: TransactionWindow | null;
 	renew: () => Promise<void>;
 	errors: SyncError[];
 	yields: YieldRecalculations;
 }) {
 	const { userId, runId, token, provider, binding, account, renew } = input;
+	// Taken before the first request: anything the provider changes later is read by the next run.
+	const readStartedAt = new Date();
+	const errorsBefore = input.errors.length;
+	const window = incrementalWindow(binding.syncedThrough, input.full, input.scopeWindow);
 	const [local] = await queryRaw<{ currency: string | null; countryCode: string | null }>(
 		`SELECT c."currency",a."countryCode" FROM "FinancialAccount" a LEFT JOIN "CreditCard" c ON c."financialAccountId"=a."id" WHERE a."userId"=$1 AND (a."id"=$2 OR c."id"=$3)`,
 		[userId, binding.financialAccountId, binding.creditCardId],
@@ -264,7 +278,7 @@ async function processBinding(input: {
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	for await (const page of provider.transactions(
 		{ id: binding.remoteAccountId, kind: binding.creditCardId ? "CREDIT" : account.kind },
-		input.window,
+		window,
 	)) {
 		await renew();
 		for (const transaction of page)
@@ -337,6 +351,12 @@ async function processBinding(input: {
 			});
 		}
 	}
+	// A read narrowed by a webhook window, or one with failures, proves nothing about the whole history.
+	if (input.scopeWindow || input.errors.length > errorsBefore) return;
+	await executeRaw(
+		`UPDATE "BankSyncBinding" SET "syncedThrough"=$2 WHERE "id"=$1 AND "financialAccountId" IS NOT DISTINCT FROM $3 AND "creditCardId" IS NOT DISTINCT FROM $4`,
+		[binding.id, readStartedAt, binding.financialAccountId, binding.creditCardId],
+	);
 }
 
 async function processConnection(
@@ -345,6 +365,7 @@ async function processConnection(
 	token: string,
 	connection: { id: string; provider: string; externalId: string; remoteAccounts: RemoteAccount[] },
 	scope: RunScope | null,
+	full: boolean,
 	errors: SyncError[],
 	yields: YieldRecalculations,
 ) {
@@ -386,12 +407,13 @@ async function processConnection(
 			binding,
 			connectionId: connection.id,
 			errors,
+			full,
 			provider,
 			renew,
 			runId,
+			scopeWindow: scope?.window ?? null,
 			token,
 			userId,
-			window: scope?.window ?? null,
 			yields,
 		});
 	}
@@ -400,9 +422,9 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 	const { runId, userId } = event.payload as { runId: string; userId: string };
 	const token = crypto.randomUUID();
 	// One active run per user: a signal run waits (via broker retry) instead of racing a running one.
-	const [claimed] = await queryRaw<{ id: string; scope: RunScope | null }>(
+	const [claimed] = await queryRaw<{ id: string; scope: RunScope | null; full: boolean }>(
 		`UPDATE "BankSyncRun" r SET "status"='RUNNING', "workerToken"=$3, "lockedUntil"=${lease} WHERE r."id"=$1 AND r."userId"=$2 AND (r."status"='QUEUED' OR (r."status"='RUNNING' AND (r."lockedUntil" IS NULL OR r."lockedUntil"<now())))
-   AND NOT EXISTS (SELECT 1 FROM "BankSyncRun" o WHERE o."userId"=$2 AND o."id"<>$1 AND o."status"='RUNNING' AND o."lockedUntil">now()) RETURNING r."id", r."scope"`,
+   AND NOT EXISTS (SELECT 1 FROM "BankSyncRun" o WHERE o."userId"=$2 AND o."id"<>$1 AND o."status"='RUNNING' AND o."lockedUntil">now()) RETURNING r."id", r."scope", r."full"`,
 		[runId, userId, token],
 	);
 	if (!claimed) {
@@ -415,6 +437,7 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 		return;
 	}
 	const scope = claimed.scope;
+	const full = claimed.full;
 	const errors: SyncError[] = [];
 	const yields = new YieldRecalculations();
 	const yieldCause = `bank-sync:${runId}`;
@@ -432,7 +455,7 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 		);
 		for (const connection of connections) {
 			try {
-				await processConnection(userId, runId, token, connection, scope, errors, yields);
+				await processConnection(userId, runId, token, connection, scope, full, errors, yields);
 			} catch (error) {
 				errors.push({
 					connectionId: connection.id,

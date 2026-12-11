@@ -19,6 +19,7 @@ const binding: Binding = {
 	id: "binding",
 	paused: false,
 	remoteAccountId: "remote",
+	syncedThrough: null,
 };
 interface PolpRequest {
 	method: string;
@@ -482,6 +483,50 @@ describe("bank sync local integration", () => {
 			globalThis.fetch = previousFetch;
 		}
 	}, 120000);
+	test("manual searches read only what changed since the last complete read, unless asked for everything", async () => {
+		await sql.executeRaw(`UPDATE "BankSyncBinding" SET "syncedThrough"=NULL`);
+		const previousFetch = globalThis.fetch;
+		const windows: Array<string | null> = [];
+		let failing = false;
+		globalThis.fetch = polpMock(request => {
+			const accountId = request.path.match(/^\/accounts\/([^/]+)\/transactions$/)?.[1];
+			if (!accountId) return null;
+			if (accountId === "remote")
+				windows.push(new URLSearchParams(request.search).get("fromUpdatedAt"));
+			if (failing) return new Response(null, { status: 429 });
+			return Response.json({ data: [], meta: {} });
+		});
+		try {
+			const { handleBankSyncSync } = await import("../application/sync");
+			const run = async (full: boolean) => {
+				const started = await startSync("owner", true, full);
+				await handleBankSyncSync(syncEvent(started.runId!));
+				return started.runId!;
+			};
+			await run(false);
+			expect(windows).toEqual([null]);
+			const [checkpoint] = await sql.queryRaw<{ syncedThrough: Date | null }>(
+				`SELECT "syncedThrough" FROM "BankSyncBinding" WHERE "id"='binding'`,
+			);
+			expect(checkpoint.syncedThrough).not.toBeNull();
+			await run(false);
+			expect(windows[1]).toBe(new Date(checkpoint.syncedThrough!.getTime() - 86_400_000).toISOString());
+			await run(true);
+			expect(windows[2]).toBeNull();
+			// A failed read keeps the previous checkpoint, so the next search covers the same changes again.
+			const [before] = await sql.queryRaw<{ syncedThrough: Date }>(
+				`SELECT "syncedThrough" FROM "BankSyncBinding" WHERE "id"='binding'`,
+			);
+			failing = true;
+			await run(false);
+			const [after] = await sql.queryRaw<{ syncedThrough: Date }>(
+				`SELECT "syncedThrough" FROM "BankSyncBinding" WHERE "id"='binding'`,
+			);
+			expect(after.syncedThrough.getTime()).toBe(before.syncedThrough.getTime());
+		} finally {
+			globalThis.fetch = previousFetch;
+		}
+	}, 120000);
 	test("bank bill payments require a card and known payments retain their link on correction", async () => {
 		const input = remote("bill-payment", {
 			category: "PAYMENT",
@@ -840,7 +885,7 @@ describe("bank sync local integration", () => {
 	test("webhook hints resolve the owner locally, drop unknown ids and queue one scoped run per window", async () => {
 		// Webhooks are routed by the remote accounts the connection exposes.
 		await sql.executeRaw(
-			`UPDATE "BankSyncConnection" SET "remoteAccounts"='[{"id":"remote"}]' WHERE "id"='connection'`,
+			`UPDATE "BankSyncConnection" SET "remoteAccounts"='[{"id":"remote","kind":"BANK"}]' WHERE "id"='connection'`,
 		);
 		const { acceptWebhook } = await import("../application/signals");
 		const { handleBankSyncSignal } = await import("../application/signals");

@@ -16,6 +16,7 @@ export interface Binding extends Record<string, unknown> {
 	financialAccountId: string | null;
 	creditCardId: string | null;
 	paused: boolean;
+	syncedThrough: Date | null;
 }
 export interface Candidate {
 	id: string;

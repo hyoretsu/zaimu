@@ -247,6 +247,7 @@ namespace public {
     financialAccountId Varchar(36)?
     creditCardId Varchar(36)?
     paused Boolean @default(false)
+    syncedThrough TimestampJsDate(3)?
     connection BankSyncConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncBinding_connectionId_fkey", index: false)
     @@index([connectionId, remoteAccountId], map: "BankSyncBinding_connection_account_key", unique: true)
     @@map("BankSyncBinding")
@@ -291,6 +292,7 @@ namespace public {
     lockedUntil TimestampJsDate(3)?
     workerToken Varchar(36)?
     scope Json?
+    full Boolean @default(false)
     user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade, map: "BankSyncRun_userId_fkey", index: false)
     @@index([userId, startedAt], map: "BankSyncRun_user_started_idx")
     @@map("BankSyncRun")

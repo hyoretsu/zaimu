@@ -81,11 +81,15 @@ export const BankSyncController = new Elysia({ prefix: "/bank-sync" })
 		},
 		{ detail: { operationId: "deleteBankSync" }, response: SuccessReturn },
 	)
-	.post("/sync", async ({ request, body }) => startSync(await requireUserId(request), body.force), {
-		body: t.Object({ force: t.Optional(t.Boolean()) }),
-		detail: { operationId: "postBankSyncSync" },
-		response: SyncStartReturn,
-	})
+	.post(
+		"/sync",
+		async ({ request, body }) => startSync(await requireUserId(request), body.force, body.full),
+		{
+			body: t.Object({ force: t.Optional(t.Boolean()), full: t.Optional(t.Boolean()) }),
+			detail: { operationId: "postBankSyncSync" },
+			response: SyncStartReturn,
+		},
+	)
 	.get("/sync", async ({ request, query }) => syncStatus(await requireUserId(request), query.runId), {
 		detail: { operationId: "getBankSyncSync" },
 		query: t.Object({ runId: t.Optional(t.String({ maxLength: 36 })) }),

@@ -461,7 +461,7 @@ export async function moveFinancialHistory(input: {
 	);
 	// Stop credential-backed writes before the ownership barrier is released.
 	await queryRaw(
-		`UPDATE "BankSyncBinding" SET "paused"=true,"financialAccountId"=NULL,"creditCardId"=NULL WHERE "financialAccountId"=ANY($1) OR "creditCardId"=ANY($2)`,
+		`UPDATE "BankSyncBinding" SET "paused"=true,"financialAccountId"=NULL,"creditCardId"=NULL,"syncedThrough"=NULL WHERE "financialAccountId"=ANY($1) OR "creditCardId"=ANY($2)`,
 		[accountIds, cardIds],
 	);
 	await queryRaw(

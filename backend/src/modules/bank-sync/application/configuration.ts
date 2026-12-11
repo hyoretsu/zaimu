@@ -305,7 +305,7 @@ export async function saveBinding(
 		await ensureAccountCoverage(currency, destination.countryCode);
 		await executeRaw(
 			`INSERT INTO "BankSyncBinding" ("id", "connectionId", "remoteAccountId", "financialAccountId", "creditCardId", "paused") VALUES ($1,$2,$3,$4,$5,$6)
-   ON CONFLICT ("connectionId", "remoteAccountId") DO UPDATE SET "financialAccountId"=EXCLUDED."financialAccountId", "creditCardId"=EXCLUDED."creditCardId", "paused"=EXCLUDED."paused"`,
+   ON CONFLICT ("connectionId", "remoteAccountId") DO UPDATE SET "financialAccountId"=EXCLUDED."financialAccountId", "creditCardId"=EXCLUDED."creditCardId", "paused"=EXCLUDED."paused", "syncedThrough"=NULL`,
 			[
 				crypto.randomUUID(),
 				connectionId,
