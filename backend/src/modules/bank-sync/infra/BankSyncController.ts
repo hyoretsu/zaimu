@@ -5,6 +5,7 @@ import {
 	disconnect,
 	getConfiguration,
 	listInstitutions,
+	reauthorizeConnection,
 	refreshConnection,
 	saveBinding,
 	supportedCountries,
@@ -16,6 +17,7 @@ import {
 	CreateConnectionDTO,
 	CreateConnectionReturn,
 	InstitutionsReturn,
+	ReauthorizeConnectionDTO,
 	SuccessReturn,
 	SupportedCountriesReturn,
 	SyncStartReturn,
@@ -51,6 +53,16 @@ export const BankSyncController = new Elysia({ prefix: "/bank-sync" })
 		{
 			detail: { operationId: "postBankSyncConnectionsByIdRefresh" },
 			response: ConfigurationReturn,
+		},
+	)
+	.post(
+		"/connections/:id/reauthorize",
+		async ({ request, params, body }) =>
+			reauthorizeConnection(await requireUserId(request), params.id, body),
+		{
+			body: ReauthorizeConnectionDTO,
+			detail: { operationId: "postBankSyncConnectionsByIdReauthorize" },
+			response: CreateConnectionReturn,
 		},
 	)
 	.put(

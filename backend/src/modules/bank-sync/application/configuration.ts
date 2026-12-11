@@ -177,22 +177,12 @@ async function persistConnection(
 const ownedElsewhere = () =>
 	new HttpException("Este consentimento já está vinculado a outro usuário deste servidor", 409);
 
-export async function createConnection(userId: string, input: ConnectInput & { provider: string }) {
-	const country = await userCountry(userId);
-	const provider = providerForCountry(input.provider, country);
-	assertTaxIds(input, provider.credentials[country as string]!);
-	const institution = (await provider.institutions()).find(i => i.id === input.institutionId);
-	if (!institution) throw new HttpException("Instituição não encontrada", 422);
-	if (input.businessTaxId && institution.type === "PERSONAL")
-		throw new HttpException("Esta instituição não aceita conta empresarial", 422);
-	let externalId: string;
-	let status: string;
-	let authorizeUrl: string | null = null;
-	let availableAt: string | null = null;
+/** Creates a consent at the provider; an existing one (conflict) is adopted instead of failing. */
+async function startConsent(provider: BankSyncProvider, input: ConnectInput) {
 	try {
 		// CPF/CNPJ travel only in this request; they are neither stored nor logged.
-		const result = await provider.connect(input);
-		({ externalId, status, authorizeUrl, availableAt } = result);
+		const { authorizeUrl, availableAt, externalId, status } = await provider.connect(input);
+		return { authorizeUrl, availableAt, externalId, status };
 	} catch (error) {
 		if (!(error instanceof ConnectionConflict)) throw error;
 		if (error.reason === "IN_PROGRESS")
@@ -201,10 +191,24 @@ export async function createConnection(userId: string, input: ConnectInput & { p
 				409,
 			);
 		if (!error.externalId) throw new HttpException("Conflito ao criar a conexão no provedor", 409);
-		externalId = error.externalId;
-		availableAt = error.availableAt;
-		status = error.reason === "ALREADY_AUTHORISED" ? "AUTHORISED" : "AWAITING_AUTHORIZATION";
+		return {
+			authorizeUrl: null as string | null,
+			availableAt: error.availableAt,
+			externalId: error.externalId,
+			status: error.reason === "ALREADY_AUTHORISED" ? "AUTHORISED" : "AWAITING_AUTHORIZATION",
+		};
 	}
+}
+
+export async function createConnection(userId: string, input: ConnectInput & { provider: string }) {
+	const country = await userCountry(userId);
+	const provider = providerForCountry(input.provider, country);
+	assertTaxIds(input, provider.credentials[country as string]!);
+	const institution = (await provider.institutions()).find(i => i.id === input.institutionId);
+	if (!institution) throw new HttpException("Instituição não encontrada", 422);
+	if (input.businessTaxId && institution.type === "PERSONAL")
+		throw new HttpException("Esta instituição não aceita conta empresarial", 422);
+	const { authorizeUrl, availableAt, externalId, status } = await startConsent(provider, input);
 	const remote =
 		status === "AUTHORISED"
 			? await provider.connection(externalId)
@@ -229,6 +233,69 @@ export async function createConnection(userId: string, input: ConnectInput & { p
 	);
 	if (!connectionId) throw ownedElsewhere();
 	return { authorizeUrl, availableAt, connection: await connectionById(userId, connectionId) };
+}
+/** Creates a new consent for a connection whose authorization expired, keeping its id, bindings and history. */
+export async function reauthorizeConnection(
+	userId: string,
+	connectionId: string,
+	input: Pick<ConnectInput, "taxId" | "businessTaxId">,
+) {
+	const [connection] = await queryRaw<{
+		provider: string;
+		externalId: string;
+		institutionId: string | null;
+		status: string;
+	}>(
+		'SELECT "provider", "externalId", "institutionId", "status" FROM "BankSyncConnection" WHERE "id"=$1 AND "userId"=$2',
+		[connectionId, userId],
+	);
+	if (!connection) throw new HttpException("Conexão não encontrada", 404);
+	if (connection.status === "AUTHORISED") throw new HttpException("Esta conexão já está autorizada", 409);
+	if (!connection.institutionId) throw new HttpException("Instituição da conexão desconhecida", 422);
+	const country = await userCountry(userId);
+	const provider = providerForCountry(connection.provider, country);
+	assertTaxIds(input, provider.credentials[country as string]!);
+	const institution = (await provider.institutions()).find(i => i.id === connection.institutionId);
+	if (!institution) throw new HttpException("Instituição não encontrada", 422);
+	if (input.businessTaxId && institution.type === "PERSONAL")
+		throw new HttpException("Esta instituição não aceita conta empresarial", 422);
+	const consent = await startConsent(provider, { ...input, institutionId: institution.id });
+	const remote =
+		consent.status === "AUTHORISED"
+			? await provider.connection(consent.externalId)
+			: {
+					accounts: null,
+					bankName: institution.name,
+					externalId: consent.externalId,
+					institutionId: institution.id,
+					status: consent.status,
+					updatedAt: null,
+				};
+	await withRawTransaction(async () => {
+		await lockConfiguration(userId);
+		const [taken] = await queryRaw<{ id: string }>(
+			'SELECT "id" FROM "BankSyncConnection" WHERE "provider"=$1 AND "externalId"=$2 AND "id"<>$3',
+			[provider.id, consent.externalId, connectionId],
+		);
+		if (taken) throw ownedElsewhere();
+		await executeRaw(
+			`UPDATE "BankSyncConnection" SET "externalId"=$3, "status"=$4, "bankUpdatedAt"=COALESCE($5, "bankUpdatedAt"), "remoteAccounts"=CASE WHEN $6 THEN $7::jsonb ELSE "remoteAccounts"::jsonb END WHERE "id"=$1 AND "userId"=$2`,
+			[
+				connectionId,
+				userId,
+				consent.externalId,
+				remote.status,
+				remote.updatedAt,
+				remote.status === "AUTHORISED",
+				JSON.stringify(remote.accounts ?? []),
+			],
+		);
+	});
+	return {
+		authorizeUrl: consent.authorizeUrl,
+		availableAt: consent.availableAt,
+		connection: await connectionById(userId, connectionId),
+	};
 }
 /** Pulls the consent and its accounts and stores them. Non-authorised consents keep the known accounts. */
 export async function applyRemoteConnection(userId: string, connectionId: string, remote: RemoteConnection) {

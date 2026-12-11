@@ -15,6 +15,11 @@ export const CreateConnectionDTO = t.Object({
 	taxId: t.String({ pattern: "^\\d{1,32}$" }),
 });
 export type CreateConnectionDTO = typeof CreateConnectionDTO.static;
+export const ReauthorizeConnectionDTO = t.Object({
+	businessTaxId: t.Optional(t.Nullable(t.String({ pattern: "^\\d{1,32}$" }))),
+	taxId: t.String({ pattern: "^\\d{1,32}$" }),
+});
+export type ReauthorizeConnectionDTO = typeof ReauthorizeConnectionDTO.static;
 export const ConnectionReturn = t.Object({
 	bankName: t.String(),
 	bankUpdatedAt: nullableString,
