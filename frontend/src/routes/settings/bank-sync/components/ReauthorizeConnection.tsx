@@ -4,6 +4,7 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { FormField } from "@/components/ui/FormField";
+import { useBankSyncInstitutions } from "@/hooks/use-bank-sync";
 import { bankSyncApi, type BankSyncProvider } from "@/lib/api";
 import { applyMask, digits } from "./tax-id";
 import type { BankSyncConnectionSummary, PendingAuthorization } from "./types";
@@ -22,7 +23,12 @@ export function ReauthorizeConnection({
 	const businessField = provider?.credentials?.business ?? null;
 	const [open, setOpen] = useState(false);
 	const [taxId, setTaxId] = useState("");
-	const [business, setBusiness] = useState(false);
+	const institutions = useBankSyncInstitutions(provider?.id ?? null);
+	const businessOnly =
+		Boolean(businessField) &&
+		institutions.data?.find(item => item.id === connection.institutionId)?.type === "BUSINESS";
+	const [businessChoice, setBusiness] = useState(false);
+	const business = businessChoice || businessOnly;
 	const [businessTaxId, setBusinessTaxId] = useState("");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -87,6 +93,7 @@ export function ReauthorizeConnection({
 				<CheckboxField
 					checkboxProps={{
 						checked: business,
+						disabled: businessOnly,
 						onCheckedChange: checked => setBusiness(checked === true),
 					}}
 				>

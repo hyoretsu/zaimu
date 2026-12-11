@@ -31,7 +31,8 @@ export function ConnectBankForm({
 	const [error, setError] = useState<string | null>(null);
 	const allowsBusiness =
 		Boolean(businessField) && (institution?.type === "BUSINESS" || institution?.type === "BOTH");
-	const useBusiness = allowsBusiness && business;
+	const businessOnly = Boolean(businessField) && institution?.type === "BUSINESS";
+	const useBusiness = allowsBusiness && (business || businessOnly);
 	const valid =
 		Boolean(institution && personal) &&
 		taxId.length === personal?.digits &&
@@ -105,7 +106,8 @@ export function ConnectBankForm({
 			{allowsBusiness && (
 				<CheckboxField
 					checkboxProps={{
-						checked: business,
+						checked: business || businessOnly,
+						disabled: businessOnly,
 						onCheckedChange: checked => setBusiness(checked === true),
 					}}
 				>
