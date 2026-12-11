@@ -79,6 +79,8 @@ export const CreditCardOverviewReturn = t.Object(
 		paymentAccountId: t.Nullable(t.String()),
 		paymentSuggestionsEnabled: t.Boolean(),
 		pendingRefundReviewCount: t.Integer({ minimum: 0 }),
+		restrictedStoreId: t.Optional(t.Nullable(t.String())),
+		restrictedStoreName: t.Optional(t.Nullable(t.String())),
 		securityDeposit: t.Nullable(t.Number()),
 		statementDay: t.Number(),
 		workingDueDate: t.Boolean(),

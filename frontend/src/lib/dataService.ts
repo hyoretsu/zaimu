@@ -386,6 +386,7 @@ export type FinancialAccountDraft = Omit<
 		| "creditLimit"
 		| "calendarHistory"
 		| "dueDay"
+		| "restrictedStoreId"
 		| "securityDeposit"
 		| "statementDay"
 		| "workingDueDate"
@@ -1799,6 +1800,7 @@ export const dataService = {
 				},
 				paymentAccountId: details.paymentAccountId ?? null,
 				paymentSuggestionsEnabled: details.paymentSuggestionsEnabled ?? true,
+				restrictedStoreId: details.restrictedStoreId ?? null,
 				securityDeposit: details.securityDeposit ?? null,
 				statementDay: details.statementDay,
 				workingDueDate: localAccountCardRules(account).workingDueDate,

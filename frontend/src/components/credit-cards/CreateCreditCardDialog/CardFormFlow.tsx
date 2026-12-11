@@ -4,6 +4,7 @@ import { countryCurrency } from "@zaimu/finance/currency-preference";
 import { useState } from "react";
 import { LuLightbulb, LuWallet } from "react-icons/lu";
 import { canCreateFor, isReadOnly, rowsOwnedBy } from "@/components/sharing";
+import { StorePicker } from "@/components/stores";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { AmountBox } from "@/components/transactions/NewTransactionDialog/AmountBox";
 import { cardProductLabel } from "@/components/transactions/NewTransactionDialog/card-face";
@@ -86,6 +87,8 @@ export function CardFormFlow({
 	const [selectedOwner, setSelectedOwner] = useState("");
 	const [payer, setPayer] = useState(PRIMARY_PAYER);
 	const [suggest, setSuggest] = useState(true);
+	// Store-exclusive card (e.g. iFood "Peça Agora, Pague Depois"): empty for an ordinary card.
+	const [restrictedStoreName, setRestrictedStoreName] = useState("");
 	const [tried, setTried] = useState(false);
 
 	const institutions = (catalog.data ?? []).filter(item =>
@@ -200,16 +203,26 @@ export function CardFormFlow({
 		onSuccess: account => onSaved(`${bank} · Limite ${formatAmount(limit, currency)}`, account.id),
 	});
 
-	const submit = () => {
+	const submit = async () => {
 		if (create.isPending) return;
 		if (!canSave || !institution) {
 			setTried(true);
 			flow.go(!institution || !(total > 0) ? 1 : 2);
 			return;
 		}
+		let restrictedStoreId: string | undefined;
+		if (restrictedStoreName.trim()) {
+			try {
+				restrictedStoreId = (await dataService.stores.create(restrictedStoreName)).id;
+			} catch (error) {
+				toast.error(error instanceof Error ? error.message : "Não foi possível cadastrar a loja.");
+				return;
+			}
+		}
 		create.mutate({
 			countryCode,
 			creditCard: {
+				...(restrictedStoreId ? { restrictedStoreId } : {}),
 				cardNetwork: network,
 				creditLimit: total,
 				dueDay,
@@ -358,6 +371,17 @@ export function CardFormFlow({
 						label="Sugerir pagamento de faturas fechadas"
 						onCheckedChange={setSuggest}
 					/>
+					<div className="space-y-1">
+						<StorePicker
+							appearance="flow"
+							onValueChange={setRestrictedStoreName}
+							value={restrictedStoreName}
+						/>
+						<p className="text-muted-foreground text-xs">
+							Opcional. Para cartões que só valem em uma loja, como o Peça Agora, Pague Depois.
+							Compras lançadas nele usam essa loja.
+						</p>
+					</div>
 				</>
 			)}
 		</FlowLayout>
