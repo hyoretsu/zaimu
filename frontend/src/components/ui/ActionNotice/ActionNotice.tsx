@@ -3,10 +3,14 @@ import { ActionGroup } from "@/components/ui/ActionGroup";
 import { useActionNoticeLayout } from "./layout-context";
 import type { ActionNoticeProps, ActionNoticeTone } from "./types";
 
-/** Zaimu color of each tone: solid on the icon, blurred into the aurora at the right of the card. */
-const toneColors: Record<ActionNoticeTone, string> = {
-	primary: "oklch(0.76 0.15 285)",
-	warning: "#fbbf24",
+/**
+ * Zaimu color of each tone: `--tone` is solid on the icon and blurred into the aurora at the right of the card.
+ * `brand` pairs the violet with the yellow of the cat.
+ */
+const toneStyles: Record<ActionNoticeTone, Record<`--${string}`, string>> = {
+	brand: { "--tone": "oklch(0.62 0.21 285)", "--tone-below": "rgba(255,216,102,.85)" },
+	primary: { "--tone": "oklch(0.76 0.15 285)" },
+	warning: { "--tone": "#fbbf24" },
 };
 
 /** Glass card for something waiting on the user: colored icon, title, summary, actions and a tone aurora. */
@@ -18,7 +22,7 @@ export function ActionNotice({
 	title,
 	tone = "primary",
 }: ActionNoticeProps) {
-	const color = toneColors[tone];
+	const toneStyle = toneStyles[tone];
 	const layout = useActionNoticeLayout();
 	if (layout === "card")
 		return (
@@ -26,7 +30,7 @@ export function ActionNotice({
 				className="relative isolate flex shrink-0 basis-[272px] snap-start flex-col gap-3 overflow-hidden rounded-[20px] border border-white/10 p-3.5 text-[#f4f4f8] backdrop-blur-[40px] backdrop-saturate-150 sm:gap-3.5 sm:p-4"
 				style={
 					{
-						"--tone": color,
+						...toneStyle,
 						background: "linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))",
 						boxShadow: "inset 0 1px 0 rgba(255,255,255,.1),0 18px 40px -28px rgba(0,0,0,.9)",
 					} as CSSProperties
@@ -59,7 +63,7 @@ export function ActionNotice({
 			className="relative isolate overflow-hidden rounded-[20px] border border-white/12 px-4 py-3.5 text-[#f4f4f8] backdrop-blur-2xl backdrop-saturate-150 sm:px-5"
 			style={
 				{
-					"--tone": color,
+					...toneStyle,
 					background: "linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))",
 					boxShadow: "inset 0 1px 0 rgba(255,255,255,.1),0 18px 40px -28px rgba(0,0,0,.9)",
 				} as CSSProperties

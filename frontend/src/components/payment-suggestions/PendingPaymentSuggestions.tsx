@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuWalletCards } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
-import { ActionNotice } from "@/components/ui/ActionNotice";
+import { ActionNotice, UnavailableNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import {
 	Dialog,
@@ -19,6 +19,7 @@ import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { isQueryUnavailable } from "@/lib/query-unavailable";
 import { type PaymentSuggestionDraft, PaymentSuggestionForm } from "./PaymentSuggestionForm";
 
 const dateFormat = new Intl.DateTimeFormat("pt-BR");
@@ -51,9 +52,16 @@ export function PendingPaymentSuggestions() {
 		(a, b) => a.dueDate.localeCompare(b.dueDate) || a.cardName.localeCompare(b.cardName, "pt-BR"),
 	);
 	if (!identity) return null;
+	if (isQueryUnavailable(suggestions) && !selected)
+		return (
+			<UnavailableNotice
+				description="Não foi possível verificar suas faturas pendentes agora."
+				onRetry={() => suggestions.refetch()}
+				pending={suggestions.isFetching}
+				title="Sugestões de pagamento indisponíveis"
+			/>
+		);
 	if (suggestions.isPending && !selected) return null;
-	if (suggestions.isError && !selected)
-		return <p className="text-muted-foreground text-sm">Sugestões de pagamento indisponíveis.</p>;
 	if (!suggestions.data?.length && !selected) return null;
 	return (
 		<>
@@ -63,7 +71,11 @@ export function PendingPaymentSuggestions() {
 						<LuWalletCards /> Revisar pagamentos
 					</Button>
 				}
-				description="Faturas fechadas aguardam revisão. Nenhum pagamento automático."
+				description={
+					suggestions.isError
+						? "Não foi possível atualizar agora. Estas são as últimas faturas carregadas."
+						: "Faturas fechadas aguardam revisão. Nenhum pagamento automático."
+				}
 				icon={<LuWalletCards />}
 				title={`${suggestions.data?.length ?? 0} ${(suggestions.data?.length ?? 0) === 1 ? "fatura pendente" : "faturas pendentes"}`}
 			/>

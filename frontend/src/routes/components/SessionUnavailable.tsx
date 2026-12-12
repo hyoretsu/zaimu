@@ -1,26 +1,11 @@
-import { useState } from "react";
 import { LuRefreshCw } from "react-icons/lu";
 import { glassPrimaryButton } from "@/components/ui/GlassDialog";
 import { SleepingCat } from "@/components/ui/ZaimuLoader";
+import { useRetryAttempt } from "@/hooks/use-retry-attempt";
 import { cn } from "@/lib/utils";
 
-/** Keeps the attempt visible when the request fails at once, e.g. with the server down. */
-const MINIMUM_ATTEMPT_MS = 900;
-
 export function SessionUnavailable({ onRetry, pending }: { onRetry: () => Promise<void>; pending: boolean }) {
-	const [retrying, setRetrying] = useState(false);
-	const busy = pending || retrying;
-	const retry = async () => {
-		setRetrying(true);
-		try {
-			await Promise.all([
-				onRetry(),
-				new Promise(resolve => window.setTimeout(resolve, MINIMUM_ATTEMPT_MS)),
-			]);
-		} finally {
-			setRetrying(false);
-		}
-	};
+	const { busy, retry } = useRetryAttempt(onRetry, pending);
 	return (
 		<main className="flex min-h-dvh w-full flex-col items-center justify-center gap-9 overflow-hidden bg-[#08080b] p-6 text-center font-sans text-[#f4f4f8]">
 			<SleepingCat awake={busy} />

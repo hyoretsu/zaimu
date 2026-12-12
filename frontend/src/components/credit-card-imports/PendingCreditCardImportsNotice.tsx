@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuFileClock, LuFileSearch } from "react-icons/lu";
-import { ActionNotice } from "@/components/ui/ActionNotice";
+import { ActionNotice, UnavailableNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { isQueryUnavailable } from "@/lib/query-unavailable";
 import { groupImportsByCard, PendingCreditCardImportsDialog } from "./PendingCreditCardImportsDialog";
 
 export function PendingCreditCardImportsNotice({ onReview }: { onReview: (importId: string) => void }) {
@@ -15,16 +16,16 @@ export function PendingCreditCardImportsNotice({ onReview }: { onReview: (import
 		queryFn: dataService.creditCardImports.getPending,
 		queryKey: queryKeys.creditCardImports.pending(identity!),
 	});
-	if (imports.isPending) return null;
-	if (imports.isError && !imports.data)
+	if (isQueryUnavailable(imports))
 		return (
-			<section className="border-destructive/30 flex items-center justify-between gap-3 rounded-2xl border p-4">
-				<p className="text-sm">Não foi possível verificar faturas pendentes.</p>
-				<Button className="cursor-pointer" onClick={() => imports.refetch()} variant="outline">
-					Tentar novamente
-				</Button>
-			</section>
+			<UnavailableNotice
+				description="Não foi possível verificar faturas pendentes."
+				onRetry={() => imports.refetch()}
+				pending={imports.isFetching}
+				title="Faturas indisponíveis"
+			/>
 		);
+	if (imports.isPending) return null;
 	if (!imports.data?.length) return null;
 	const purchases = imports.data.reduce((total, item) => total + item.pendingItemCount, 0);
 	return (

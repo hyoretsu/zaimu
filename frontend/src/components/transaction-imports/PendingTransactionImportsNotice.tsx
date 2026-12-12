@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuClock3, LuFileSearch } from "react-icons/lu";
-import { ActionNotice } from "@/components/ui/ActionNotice";
+import { ActionNotice, UnavailableNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { isQueryUnavailable } from "@/lib/query-unavailable";
 import { useAuthStore } from "@/stores";
 import { PendingTransactionImportsDialog } from "./PendingTransactionImportsDialog";
 
@@ -17,16 +18,16 @@ export function PendingTransactionImportsNotice({ onReview }: { onReview: (impor
 		queryFn: dataService.transactionImports.getPending,
 		queryKey: queryKeys.transactionImports.pending(identity!),
 	});
-	if (imports.isPending) return null;
-	if (imports.isError && !imports.data)
+	if (isQueryUnavailable(imports))
 		return (
-			<section className="border-destructive/30 flex items-center justify-between gap-3 rounded-2xl border p-4">
-				<p className="text-sm">Não foi possível verificar extratos pendentes.</p>
-				<Button className="cursor-pointer" onClick={() => imports.refetch()} variant="outline">
-					Tentar novamente
-				</Button>
-			</section>
+			<UnavailableNotice
+				description="Não foi possível verificar extratos pendentes."
+				onRetry={() => imports.refetch()}
+				pending={imports.isFetching}
+				title="Extratos indisponíveis"
+			/>
 		);
+	if (imports.isPending) return null;
 	const pendingImports = imports.data;
 	if (!pendingImports?.length) return null;
 	const itemCount = pendingImports.reduce(

@@ -381,7 +381,8 @@
 
 /*
  * Aurora behind a glass card: a blurred blob in `--tone` at the right edge and a Zaimu violet one
- * below it, so the color reads as smoke. The element should cover its card, which clips it.
+ * below it (`--tone-below` overrides it), so the color reads as smoke. The element should cover its
+ * card, which clips it.
  */
 @utility aurora {
 	background:
@@ -390,7 +391,7 @@
 			color-mix(in oklch, var(--tone, oklch(0.76 0.15 285)) 60%, transparent),
 			transparent 72%
 		),
-		radial-gradient(34% 85% at 70% 115%, oklch(0.55 0.21 285 / 0.5), transparent 72%);
+		radial-gradient(34% 85% at 70% 115%, var(--tone-below, oklch(0.55 0.21 285 / 0.5)), transparent 72%);
 	filter: blur(24px);
 }
 

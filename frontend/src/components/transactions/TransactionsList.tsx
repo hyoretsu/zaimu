@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { HiArrowsRightLeft } from "react-icons/hi2";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadFailure } from "@/components/ui/LoadFailure";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SectionLoader } from "@/components/ui/ZaimuLoader";
@@ -196,7 +197,14 @@ export function TransactionsList({
 
 	return (
 		<>
-			<QueryRefreshStatus error={refreshError} onRetry={() => onRetry?.()} pending={refreshPending} />
+			{/* With nothing to show, the failure card below reports the error and owns the retry. */}
+			{isError ? null : (
+				<QueryRefreshStatus
+					error={refreshError}
+					onRetry={() => onRetry?.()}
+					pending={refreshPending}
+				/>
+			)}
 			{isPending || (displayDates.length === 0 && hasMore && !isError) ? (
 				<div className="flex flex-col gap-3.5 sm:gap-4">
 					{[1, 2, 3].map(item => (
@@ -231,9 +239,9 @@ export function TransactionsList({
 					))}
 				</div>
 			) : isError ? (
-				<EmptyState
+				<LoadFailure
 					description="Não foi possível carregar suas movimentações."
-					icon={<HiArrowsRightLeft />}
+					onRetry={onRetry}
 					title="Falha ao carregar transações"
 				/>
 			) : displayDates.length === 0 ? (

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type ActionNoticeTone = "primary" | "warning";
+export type ActionNoticeTone = "brand" | "primary" | "warning";
 
 export interface ActionNoticeProps {
 	action?: ReactNode;

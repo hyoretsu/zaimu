@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuFileSearch, LuUsersRound } from "react-icons/lu";
-import { ActionNotice } from "@/components/ui/ActionNotice";
+import { ActionNotice, UnavailableNotice } from "@/components/ui/ActionNotice";
 import { Button } from "@/components/ui/Button";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { isQueryUnavailable } from "@/lib/query-unavailable";
 import { DebtInvitationDialog, type InvitationRecovery } from "./DebtInvitationDialog";
 import { DebtInvitationPickerDialog } from "./DebtInvitationPickerDialog";
 
@@ -23,16 +24,16 @@ export function PendingDebtInvitations() {
 		queryFn: () => dataService.debts.getInvitations(),
 		queryKey: queryKeys.debts.invitations(identity!),
 	});
-	if (invitations.isPending) return null;
-	if (invitations.isError && !invitations.data)
+	if (isQueryUnavailable(invitations))
 		return (
-			<section className="flex items-center justify-between gap-3 rounded-2xl border border-destructive/30 p-4">
-				<p className="text-sm">Não foi possível verificar convites de dívida.</p>
-				<Button className="cursor-pointer" onClick={() => invitations.refetch()} variant="outline">
-					Tentar novamente
-				</Button>
-			</section>
+			<UnavailableNotice
+				description="Não foi possível verificar convites de dívida."
+				onRetry={() => invitations.refetch()}
+				pending={invitations.isFetching}
+				title="Convites de dívida indisponíveis"
+			/>
 		);
+	if (invitations.isPending) return null;
 	const received = (invitations.data ?? []).filter(
 		invitation => invitation.direction === "RECEIVED" && invitation.status === "PENDING",
 	);
