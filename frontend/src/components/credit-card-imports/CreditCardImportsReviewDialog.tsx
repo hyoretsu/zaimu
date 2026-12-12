@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ImportDialog, ImportDialogContent } from "@/components/imports";
 import { DialogBody, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
+import { isBankSyncCreditCardImport } from "@/lib/credit-card-import-label";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { CreditCardImportReviewDialog } from "./CreditCardImportReviewDialog";
@@ -11,10 +12,13 @@ import { CreditCardImportReviewDialog } from "./CreditCardImportReviewDialog";
  * statements), they all open in one modal as collapsible sections; the requested one starts expanded.
  */
 export function CreditCardImportsReviewDialog({
+	bankSyncOnly = false,
 	importId,
 	onOpenChange,
 	open,
 }: {
+	/** Lists only bank sync imports as sections, leaving uploaded statement files out. */
+	bankSyncOnly?: boolean;
 	importId: null | string;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
@@ -36,7 +40,14 @@ export function CreditCardImportsReviewDialog({
 	const [cardId, setCardId] = useState<null | string>(null);
 	if (!open && cardId !== null) setCardId(null);
 	else if (found && found !== cardId) setCardId(found);
-	const siblings = (cardId && pending.data ? pending.data.filter(item => item.creditCardId === cardId) : [])
+	const siblings = (
+		cardId && pending.data
+			? pending.data.filter(
+					item =>
+						item.creditCardId === cardId && (!bankSyncOnly || isBankSyncCreditCardImport(item)),
+				)
+			: []
+	)
 		// Fewest pending items first, then the most recent statement.
 		.sort((a, b) => a.pendingItemCount - b.pendingItemCount || b.dueDate.localeCompare(a.dueDate));
 	// Keep the single-review dialog until the siblings are known; a lone import never needs sections.

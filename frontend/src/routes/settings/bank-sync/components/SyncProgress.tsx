@@ -118,6 +118,7 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 				open={review?.kind === "TRANSACTION"}
 			/>
 			<CreditCardImportsReviewDialog
+				bankSyncOnly
 				importId={review?.kind === "PURCHASE" ? review.id : null}
 				onOpenChange={open => {
 					if (!open) {
