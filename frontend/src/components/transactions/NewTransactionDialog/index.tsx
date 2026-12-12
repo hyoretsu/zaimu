@@ -3,18 +3,34 @@ import { LuArrowLeftRight } from "react-icons/lu";
 import { DialogBody } from "@/components/ui/Dialog";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import type { FinancialAccount } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth";
 import { FlowDialogShell, flowHeaderButton } from "./FlowDialogShell";
+import { KindSwitch } from "./KindSwitch";
+import { LoanPurchaseFlow } from "./LoanPurchaseFlow";
 import { PurchaseFlow } from "./PurchaseFlow";
 import { SavedPane } from "./SavedPane";
-import { type TransactionKind, transactionKindInfo } from "./transaction-kinds";
-import { TransactionFlow } from "./TransactionFlow";
+import {
+	MOVEMENT_KINDS,
+	type MovementKind,
+	PICKER_KINDS,
+	type PickerKind,
+	transactionKindInfo,
+} from "./transaction-kinds";
+import { type CashKind, TransactionFlow } from "./TransactionFlow";
 import { TransactionTypePicker } from "./TransactionTypePicker";
 
 export type { TransactionKind } from "./transaction-kinds";
 
+type PurchaseMethod = "CARD" | "LOAN";
+
+const PURCHASE_METHODS: { id: PurchaseMethod; label: string }[] = [
+	{ id: "CARD", label: "Cartão" },
+	{ id: "LOAN", label: "Crédito da loja" },
+];
+
 /**
- * Single entry point to register money movements: the user picks the kind (expense, card purchase, income,
- * transfer or yield) and fills a required step plus optional details and extras.
+ * Single entry point to register money movements: the user picks movement (expense, income or transfer),
+ * purchase (card or store credit) or yield, and fills a required step plus optional details and extras.
  */
 export function NewTransactionDialog({
 	account,
@@ -26,16 +42,30 @@ export function NewTransactionDialog({
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 }) {
-	const [kind, setKind] = useState<TransactionKind | null>(null);
+	const [kind, setKind] = useState<PickerKind | null>(null);
+	const [movement, setMovement] = useState<MovementKind>("EXPENSE");
+	const [method, setMethod] = useState<PurchaseMethod>("CARD");
 	const [session, setSession] = useState(0);
 	const [saved, setSaved] = useState<{ summary: string; title: string } | null>(null);
 	const restart = () => {
 		setKind(null);
+		setMovement("EXPENSE");
+		setMethod("CARD");
 		setSaved(null);
 		setSession(current => current + 1);
 	};
 	useDialogCloseReset(open, restart);
-	const info = kind ? transactionKindInfo(kind) : null;
+	const title =
+		kind === "MOVEMENT"
+			? transactionKindInfo(movement).title
+			: kind === "PURCHASE"
+				? method === "LOAN"
+					? "Nova compra no crédito da loja"
+					: "Nova compra"
+				: PICKER_KINDS.find(item => item.id === kind)?.title;
+	const flowKind: CashKind = kind === "MOVEMENT" ? movement : "YIELD";
+	// Store credit needs the account to sync loans; guests keep the card flow only.
+	const isGuest = useAuthStore(state => state.isGuestMode);
 	const close = () => onOpenChange(false);
 	const onSaved = (title: string, summary: string) => setSaved({ summary, title });
 
@@ -58,13 +88,15 @@ export function NewTransactionDialog({
 					? "Tudo certo."
 					: !kind
 						? "Escolha o tipo para começar."
-						: kind === "CARD"
-							? "A previsão da fatura é atualizada na hora."
+						: kind === "PURCHASE"
+							? method === "CARD"
+								? "A previsão da fatura é atualizada na hora."
+								: "O total das parcelas vira um empréstimo da loja."
 							: "Informe os dados da movimentação."
 			}
 			onOpenChange={onOpenChange}
 			open={open}
-			title={saved ? saved.title : (info?.title ?? "Nova transação")}
+			title={saved ? saved.title : (title ?? "Nova transação")}
 		>
 			{saved ? (
 				<SavedPane onClose={close} onNew={restart} summary={saved.summary} title={saved.title} />
@@ -74,16 +106,40 @@ export function NewTransactionDialog({
 						<TransactionTypePicker onPick={setKind} />
 					</div>
 				</DialogBody>
-			) : kind === "CARD" ? (
-				<PurchaseFlow key={session} onDiscard={close} onSaved={onSaved} />
+			) : kind === "PURCHASE" ? (
+				<>
+					{isGuest ? null : (
+						<KindSwitch
+							label="Forma de pagamento"
+							onValueChange={setMethod}
+							options={PURCHASE_METHODS}
+							value={method}
+						/>
+					)}
+					{method === "LOAN" && !isGuest ? (
+						<LoanPurchaseFlow key={`${session}-loan`} onDiscard={close} onSaved={onSaved} />
+					) : (
+						<PurchaseFlow key={`${session}-card`} onDiscard={close} onSaved={onSaved} />
+					)}
+				</>
 			) : (
-				<TransactionFlow
-					account={account}
-					key={`${session}-${kind}`}
-					kind={kind}
-					onDiscard={close}
-					onSaved={onSaved}
-				/>
+				<>
+					{kind === "MOVEMENT" ? (
+						<KindSwitch
+							label="Tipo de movimentação"
+							onValueChange={setMovement}
+							options={MOVEMENT_KINDS}
+							value={movement}
+						/>
+					) : null}
+					<TransactionFlow
+						account={account}
+						key={`${session}-${flowKind}`}
+						kind={flowKind}
+						onDiscard={close}
+						onSaved={onSaved}
+					/>
+				</>
 			)}
 		</FlowDialogShell>
 	);

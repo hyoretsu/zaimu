@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { TransactionKind } from "./transaction-kinds";
+import type { PickerKind } from "./transaction-kinds";
 
 const BILL = (
 	<>
@@ -16,8 +16,15 @@ const COIN_STACKS = [
 	{ cx: 221, rows: 9, top: 44 },
 ];
 
-const ART: Record<TransactionKind, ReactNode> = {
-	CARD: (
+const ART: Record<PickerKind, ReactNode> = {
+	MOVEMENT: (
+		<g stroke="currentColor" strokeWidth="1.4" transform="translate(-118 -4)">
+			<g transform="translate(150 40) rotate(-18)">{BILL}</g>
+			<g transform="translate(190 14) rotate(-32)">{BILL}</g>
+			<path d="M258 44l18-18M264 26h12v12" />
+		</g>
+	),
+	PURCHASE: (
 		<g stroke="currentColor" strokeWidth="1.4" transform="translate(-118 -4)">
 			<g transform="translate(150 22) rotate(-12)">
 				<rect height="58" rx="8" width="92" x="0" y="0" />
@@ -26,34 +33,6 @@ const ART: Record<TransactionKind, ReactNode> = {
 				<path d="M56 44h24" />
 			</g>
 			<path d="M262 18c6 4 6 12 0 16M270 12c10 8 10 20 0 28" />
-		</g>
-	),
-	EXPENSE: (
-		<g stroke="currentColor" strokeWidth="1.4" transform="translate(-118 -4)">
-			<g transform="translate(150 40) rotate(-18)">{BILL}</g>
-			<g transform="translate(190 14) rotate(-32)">{BILL}</g>
-			<path d="M258 44l18-18M264 26h12v12" />
-		</g>
-	),
-	INCOME: (
-		<g stroke="currentColor" strokeWidth="1.4" transform="translate(-118 -4)">
-			<g transform="translate(176 6) rotate(14)">{BILL}</g>
-			<g transform="translate(150 34) rotate(-6)">{BILL}</g>
-			<path d="M120 20v26M110 36l10 10 10-10" />
-		</g>
-	),
-	TRANSFER: (
-		<g stroke="currentColor" strokeWidth="1.4" transform="translate(-118 -4)">
-			<g transform="translate(140 18)">
-				<rect height="36" rx="6" width="54" x="0" y="0" />
-				<path d="M0 11h54" />
-			</g>
-			<g transform="translate(220 46)">
-				<rect height="36" rx="6" width="54" x="0" y="0" />
-				<path d="M0 11h54" />
-			</g>
-			<path d="M200 22c14 0 24 6 28 18M222 34l6 6 4-8" />
-			<path d="M214 78c-14 0-24-6-28-18M192 66l-6-6-4 8" />
 		</g>
 	),
 	YIELD: (
@@ -78,7 +57,7 @@ const ART: Record<TransactionKind, ReactNode> = {
 };
 
 /** Line illustration of a transaction kind, drawn over the picker tile. */
-export function TypeTileArt({ kind, style }: { kind: TransactionKind; style: CSSProperties }) {
+export function TypeTileArt({ kind, style }: { kind: PickerKind; style: CSSProperties }) {
 	return (
 		<svg
 			aria-hidden="true"

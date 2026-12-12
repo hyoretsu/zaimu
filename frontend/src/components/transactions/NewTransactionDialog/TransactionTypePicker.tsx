@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { TRANSACTION_KINDS, type TransactionKind } from "./transaction-kinds";
+import { PICKER_KINDS, type PickerKind } from "./transaction-kinds";
 import { TypeTileArt, TypeTileCat } from "./TypeTileArt";
 
-/** Grid of transaction kinds; keys 1-5 pick a kind while no field has focus. */
+/** Grid of transaction kinds; keys 1-3 pick a kind while no field has focus. */
 export function TransactionTypePicker({
-	kinds = TRANSACTION_KINDS.map(kind => kind.id),
+	kinds = PICKER_KINDS.map(kind => kind.id),
 	onPick,
 }: {
-	kinds?: TransactionKind[];
-	onPick: (kind: TransactionKind) => void;
+	kinds?: PickerKind[];
+	onPick: (kind: PickerKind) => void;
 }) {
-	const [hovered, setHovered] = useState<TransactionKind | null>(null);
-	const items = TRANSACTION_KINDS.filter(kind => kinds.includes(kind.id));
+	const [hovered, setHovered] = useState<PickerKind | null>(null);
+	const items = PICKER_KINDS.filter(kind => kinds.includes(kind.id));
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
@@ -31,10 +31,9 @@ export function TransactionTypePicker({
 		<div className="grid grid-cols-2 gap-2.5 sm:grid-cols-6">
 			{items.map((kind, index) => {
 				const hover = hovered === kind.id;
-				const big = index < 2;
 				return (
 					<button
-						className={`relative flex cursor-pointer flex-col justify-start gap-3 overflow-hidden rounded-[20px] p-3.5 text-left ${big ? "min-h-[168px] sm:col-span-3 sm:min-h-[196px]" : "min-h-[168px] sm:col-span-2 sm:min-h-[206px]"} ${index === items.length - 1 && items.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}
+						className={`relative flex min-h-[168px] cursor-pointer flex-col justify-start gap-3 overflow-hidden rounded-[20px] p-3.5 text-left sm:col-span-2 sm:min-h-[206px] ${index === items.length - 1 && items.length % 2 === 1 ? "max-sm:col-span-2" : ""}`}
 						key={kind.id}
 						onBlur={() => setHovered(current => (current === kind.id ? null : current))}
 						onClick={() => onPick(kind.id)}
@@ -64,13 +63,13 @@ export function TransactionTypePicker({
 							style={{
 								pointerEvents: "none",
 								position: "absolute",
-								right: big ? "-34%" : "-52%",
+								right: "-52%",
 								stroke: hover ? "rgba(255,255,255,.3)" : "rgba(255,255,255,.18)",
 								strokeWidth: 1.5,
-								top: big ? "6%" : "10%",
+								top: "10%",
 								transform: `rotate(-14deg)${hover ? " translateX(-8px)" : ""}`,
 								transition: "stroke .3s, transform .6s cubic-bezier(.34,1.4,.64,1)",
-								width: big ? "82%" : "118%",
+								width: "118%",
 							}}
 						/>
 						<TypeTileArt
@@ -84,7 +83,7 @@ export function TransactionTypePicker({
 								top: 2,
 								transform: hover ? "translateX(-10px)" : "none",
 								transition: "opacity .3s, transform .6s cubic-bezier(.34,1.4,.64,1)",
-								width: big ? "128%" : "168%",
+								width: "168%",
 							}}
 						/>
 						<span

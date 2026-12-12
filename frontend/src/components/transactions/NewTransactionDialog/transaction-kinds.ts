@@ -76,6 +76,52 @@ export const TRANSACTION_KINDS: TransactionKindInfo[] = [
 	},
 ];
 
+/** Entries of the first picker: movements merge expense, income and transfer, purchases cover card and store credit. */
+export type PickerKind = "MOVEMENT" | "PURCHASE" | "YIELD";
+
+export interface PickerKindInfo {
+	color: string;
+	description: string;
+	id: PickerKind;
+	label: string;
+	sample: string;
+	title: string;
+}
+
+export const PICKER_KINDS: PickerKindInfo[] = [
+	{
+		color: "#ff6b81",
+		description: "Saída, entrada ou transferência entre contas",
+		id: "MOVEMENT",
+		label: "Movimentação",
+		sample: "- R$ 89,90 · Pix",
+		title: "Nova movimentação",
+	},
+	{
+		color: "#a78bfa",
+		description: "No cartão ou em crédito de uma loja",
+		id: "PURCHASE",
+		label: "Compra",
+		sample: "3x de R$ 120,00",
+		title: "Nova compra",
+	},
+	{
+		color: "#fbbf24",
+		description: "Juros de conta ou investimento",
+		id: "YIELD",
+		label: "Rendimento",
+		sample: "+ R$ 32,18",
+		title: "Novo rendimento",
+	},
+];
+
+export type MovementKind = "EXPENSE" | "INCOME" | "TRANSFER";
+export const MOVEMENT_KINDS: { id: MovementKind; label: string }[] = [
+	{ id: "EXPENSE", label: "Saída" },
+	{ id: "INCOME", label: "Entrada" },
+	{ id: "TRANSFER", label: "Transferência" },
+];
+
 export const transactionKindInfo = (kind: TransactionKind) =>
 	TRANSACTION_KINDS.find(item => item.id === kind) ?? TRANSACTION_KINDS[0]!;
 
