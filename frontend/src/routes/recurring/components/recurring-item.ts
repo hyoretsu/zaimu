@@ -23,6 +23,7 @@ export function recurrenceToListItem(
 			: recurrence.movement === "TRANSFER"
 				? "TRANSFER"
 				: "EXPENSE";
+	const monthlyOccurrences = recurrenceDates(recurrence, forecastStart, monthEnd).length;
 	const destination = accounts.find(account => account.id === recurrence.destinationFinancialAccountId);
 	return {
 		...(recurrence.access && { access: recurrence.access }),
@@ -41,7 +42,8 @@ export function recurrenceToListItem(
 		financialAccountId: account?.id,
 		id: recurrence.id,
 		interval: recurrence.interval,
-		monthlyAmount: recurrenceDates(recurrence, forecastStart, monthEnd).length * recurrence.amount,
+		monthlyAmount: monthlyOccurrences * recurrence.amount,
+		monthlyOccurrences,
 		movement: recurrence.movement,
 		recurrence,
 		startDate: recurrence.startDate,

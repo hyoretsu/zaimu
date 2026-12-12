@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { LuCalendarClock } from "react-icons/lu";
-import { Button } from "@/components/ui/Button";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	Dialog,
-	DialogBody,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogFooter,
+	GlassDialogHeader,
+	glassPrimaryButton,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { TimeField } from "@/components/ui/TimeField";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
+import { RecurringItemPreview } from "./RecurringItemPreview";
 import type { RecurringListItemData } from "./types";
+
+const timeSuggestions = ["08:00", "12:00", "18:00"];
 
 export function AdvanceRecurringDialog({
 	initialTime,
@@ -29,49 +32,77 @@ export function AdvanceRecurringDialog({
 	const [time, setTime] = useState(initialTime ?? "");
 	return (
 		<Dialog onOpenChange={onOpenChange} open>
-			<DialogContent showCloseButton={!pending}>
+			<GlassDialogContent width={480}>
 				<form
-					className="flex min-h-0 min-w-0 flex-1 flex-col gap-5"
+					className="flex min-h-0 min-w-0 flex-1 flex-col"
 					onSubmit={event => {
 						event.preventDefault();
 						if (!pending) onAdvance(time || undefined);
 					}}
 				>
-					<DialogHeader>
-						<DialogTitle>Adiantar para hoje</DialogTitle>
-						<DialogDescription>
-							A próxima ocorrência de {item.title} será lançada hoje. A agenda permanece igual, sem repetir o
-							lançamento na data original.
-						</DialogDescription>
-					</DialogHeader>
-					<DialogBody>
-						<TimeField
-							description="Deixe vazio para lançar sem horário."
-							disabled={pending}
-							id="advance-recurrence-time"
-							label="Horário"
-							name="time"
-							onValueChange={setTime}
-							placeholder="14:30"
-							value={time}
-						/>
-						{pending && (
-							<p className="text-muted-foreground text-sm" role="status">
-								Adiantando ocorrência...
-							</p>
-						)}
+					<GlassDialogHeader
+						closeDisabled={pending}
+						description={`A próxima ocorrência de ${item.title} será lançada hoje. A agenda permanece igual, sem repetir o lançamento na data original.`}
+						icon={<LuCalendarClock className="size-[18px]" />}
+						title="Adiantar para hoje"
+					/>
+					<DialogBody className="m-0 min-h-0 flex-1">
+						<div className={glassDialogBody}>
+							<RecurringItemPreview item={item} />
+							<TimeField
+								description="Deixe vazio para lançar sem horário."
+								disabled={pending}
+								id="advance-recurrence-time"
+								label="Horário"
+								name="time"
+								onValueChange={setTime}
+								placeholder="14:30"
+								value={time}
+							/>
+							<fieldset
+								aria-label="Sugestões de horário"
+								className="m-0 -mt-1 flex flex-wrap gap-1.5 border-0 p-0"
+							>
+								{timeSuggestions.map(suggestion => (
+									<button
+										aria-pressed={time === suggestion}
+										className="inline-flex h-7 cursor-pointer items-center rounded-full border border-white/10 bg-white/4 px-[11px] text-[11.5px] font-semibold text-[#e4e4ee] tabular-nums transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-[oklch(0.7_0.18_285/.55)] aria-pressed:bg-[oklch(0.55_0.2_285/.22)] aria-pressed:text-white"
+										disabled={pending}
+										key={suggestion}
+										onClick={() => setTime(suggestion)}
+										type="button"
+									>
+										{suggestion}
+									</button>
+								))}
+							</fieldset>
+						</div>
 					</DialogBody>
-					<DialogFooter>
-						<Button disabled={pending} onClick={() => onOpenChange(false)} type="button" variant="outline">
+					<GlassDialogFooter>
+						<button
+							className={glassSecondaryButton}
+							disabled={pending}
+							onClick={() => onOpenChange(false)}
+							type="button"
+						>
 							Cancelar
-						</Button>
-						<Button disabled={pending} type="submit">
-							<LuCalendarClock />
-							Adiantar para hoje
-						</Button>
-					</DialogFooter>
+						</button>
+						<button className={glassPrimaryButton} disabled={pending} type="submit">
+							{pending ? (
+								<CatSpinner size={22} />
+							) : (
+								<LuCalendarClock aria-hidden="true" className="size-4" />
+							)}
+							{pending ? "Adiantando ocorrência..." : "Adiantar para hoje"}
+						</button>
+					</GlassDialogFooter>
+					{pending ? (
+						<p className="sr-only" role="status">
+							Adiantando ocorrência...
+						</p>
+					) : null}
 				</form>
-			</DialogContent>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

@@ -27,6 +27,8 @@ export interface RecurringListItemData {
 	frequency?: string;
 	id: string;
 	monthlyAmount: number;
+	/** Occurrences between today and the end of the month, behind `monthlyAmount`. */
+	monthlyOccurrences?: number;
 	endDate?: string | null;
 	paymentMethod?: "DEBIT" | "CREDIT" | "PIX" | "CASH" | "TRANSFER" | "BOLETO";
 	storeName?: string | null;

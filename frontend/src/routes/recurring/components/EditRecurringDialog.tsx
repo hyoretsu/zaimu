@@ -1,8 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { ActionGroup } from "@/components/ui/ActionGroup";
-import { Button } from "@/components/ui/Button";
-import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/Dialog";
+import { LuPencil, LuRefreshCw } from "react-icons/lu";
+import { Dialog, DialogBody } from "@/components/ui/Dialog";
+import {
+	glassDialogBody,
+	GlassDialogContent,
+	GlassDialogHeader,
+	glassSecondaryButton,
+} from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { CreateRecurringDialog } from "./CreateRecurringDialog";
@@ -27,30 +33,42 @@ export function EditRecurringDialog({
 	if (loading || detail.isError)
 		return (
 			<Dialog onOpenChange={onOpenChange} open>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Editar recorrência</DialogTitle>
-					</DialogHeader>
-					<DialogBody>
-						{loading ? (
-							<div className="space-y-4" role="status">
-								<Skeleton className="h-12 w-full" />
-								<Skeleton className="h-24 w-full" />
-								<Skeleton className="h-36 w-full" />
-								<Skeleton className="h-10 w-full" />
-							</div>
-						) : (
-							<div className="space-y-4">
-								<p>Não foi possível carregar recorrência.</p>
-								<ActionGroup>
-									<Button onClick={() => detail.refetch()} variant="outline">
+				<GlassDialogContent width={680}>
+					<GlassDialogHeader
+						icon={<LuPencil className="size-[18px]" />}
+						title="Editar recorrência"
+					/>
+					<DialogBody className="m-0 min-h-0 flex-1">
+						<div className={glassDialogBody}>
+							{loading ? (
+								<div aria-busy="true" className="flex flex-col gap-3.5" role="status">
+									<div className="flex items-center gap-3 text-[13.5px] font-semibold text-[#a3a3b4]">
+										<CatSpinner size={36} />
+										Carregando recorrência…
+									</div>
+									<Skeleton className="h-11 w-full rounded-[12px]" />
+									<Skeleton className="h-[42px] w-full rounded-[13px]" />
+									<Skeleton className="h-28 w-full rounded-2xl" />
+									<Skeleton className="h-11 w-full rounded-[12px]" />
+								</div>
+							) : (
+								<div className="flex flex-col items-start gap-3">
+									<p className="m-0 text-sm text-[#fecdd3]" role="alert">
+										Não foi possível carregar recorrência.
+									</p>
+									<button
+										className={glassSecondaryButton}
+										onClick={() => detail.refetch()}
+										type="button"
+									>
+										<LuRefreshCw aria-hidden="true" className="size-4" />
 										Tentar novamente
-									</Button>
-								</ActionGroup>
-							</div>
-						)}
+									</button>
+								</div>
+							)}
+						</div>
 					</DialogBody>
-				</DialogContent>
+				</GlassDialogContent>
 			</Dialog>
 		);
 	return (

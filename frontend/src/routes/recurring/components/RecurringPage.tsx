@@ -1,20 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { endOfMonth, format } from "date-fns";
 import { useState } from "react";
-import { HiArrowDown, HiArrowPath, HiArrowUp, HiPlus } from "react-icons/hi2";
+import { LuPlus, LuRefreshCw, LuRepeat2, LuSearchX, LuX } from "react-icons/lu";
 import { z } from "zod";
-import { ViewScopeSelect } from "@/components/sharing";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
-import { Skeleton } from "@/components/ui/Skeleton";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { AccountsStateCard } from "@/routes/accounts/components/AccountsStateCard";
+import { useDashboardMobile } from "@/routes/components/dashboard-motion";
 import {
 	AdvanceRecurringDialog,
 	CreateRecurringDialog,
@@ -24,21 +20,17 @@ import {
 	HiddenRecurrencesToggle,
 	isRecurrenceEnded,
 	recurrenceToListItem,
-	type RecurringDirection,
 	RecurringListItem,
 	type RecurringListItemData,
 	RecurringSummary,
 } from "@/routes/recurring/components";
 import { showToast } from "@/stores";
-
-type DirectionFilter = "all" | RecurringDirection;
-
-const filterOptions = [
-	{ icon: null, id: "all", label: "Todas" },
-	{ icon: HiArrowDown, id: "INCOME", label: "Entradas" },
-	{ icon: HiArrowUp, id: "EXPENSE", label: "Saídas" },
-	{ icon: HiArrowPath, id: "TRANSFER", label: "Transferências" },
-] as const;
+import { filterRecurringItems, groupRecurringItems, nextOccurrence } from "./recurring-groups";
+import { recurringPrimaryButton, recurringSecondaryButton } from "./recurring-styles";
+import { RecurringGroupSection } from "./RecurringGroupSection";
+import { RecurringHeader } from "./RecurringHeader";
+import { RecurringLoading } from "./RecurringLoading";
+import { type DirectionFilter, RecurringToolbar } from "./RecurringToolbar";
 
 export function RecurringPage() {
 	const queryClient = useQueryClient();
@@ -48,6 +40,8 @@ export function RecurringPage() {
 		"all",
 		z.enum(["all", "INCOME", "EXPENSE", "TRANSFER"]),
 	);
+	const [search, setSearch] = useUrlViewState("search", "", z.string());
+	const mobile = useDashboardMobile();
 	const [expandedInactiveSections, setExpandedInactiveSections] = useState<Set<string>>(() => new Set());
 	const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
 	const markPending = (id: string, pending: boolean) =>
@@ -138,6 +132,7 @@ export function RecurringPage() {
 	const periodLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(
 		new Date(),
 	);
+	const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date());
 	const items = (recurringQuery.data ?? [])
 		.map(recurrence =>
 			recurrenceToListItem(recurrence, accountsQuery.data ?? [], forecastStart, monthEnd),
@@ -146,24 +141,46 @@ export function RecurringPage() {
 			(left, right) =>
 				Number(right.active) - Number(left.active) || left.title.localeCompare(right.title, "pt-BR"),
 		);
-	const filteredItems = items.filter(item => filter === "all" || item.direction === filter);
+	const searchedItems = filterRecurringItems(items, search);
+	const counts: Record<DirectionFilter, number> = {
+		all: searchedItems.length,
+		EXPENSE: searchedItems.filter(item => item.direction === "EXPENSE").length,
+		INCOME: searchedItems.filter(item => item.direction === "INCOME").length,
+		TRANSFER: searchedItems.filter(item => item.direction === "TRANSFER").length,
+	};
+	const filteredItems = searchedItems.filter(item => filter === "all" || item.direction === filter);
 	const activeItems = filteredItems.filter(item => item.active && !isRecurrenceEnded(item.endDate));
 	const inactiveItems = filteredItems.filter(item => !item.active || isRecurrenceEnded(item.endDate));
+	const activeGroups = groupRecurringItems(activeItems, forecastStart, monthEnd);
 	const monetaryItems = items.filter(item => item.active && !isRecurrenceEnded(item.endDate));
-	const renderItem = (item: RecurringListItemData) => (
-		<RecurringListItem
-			deleting={!!pendingModalActions[`${identity}:recurrence:${item.id}`]}
-			item={item}
-			key={`${item.source}:${item.id}`}
-			onAdvance={() => setAdvancingItem(item)}
-			onDelete={() => setDeletingItem(item)}
-			onEdit={() => setEditingItem(item)}
-			onToggle={() => {
-				if (!isRecurrenceEnded(item.endDate)) toggle.mutate(item);
-			}}
-			toggling={pendingIds.has(item.id) || !!pendingModalActions[`${identity}:recurrence:${item.id}`]}
-		/>
-	);
+	const hasFilters = filter !== "all" || search.trim() !== "";
+	const createPending = !!pendingModalActions[`${identity}:recurrence:new`];
+	const clearFilters = () => {
+		setFilter("all");
+		setSearch("");
+	};
+	const renderItem = (item: RecurringListItemData, index: number) => {
+		const modalPending = !!pendingModalActions[`${identity}:recurrence:${item.id}`];
+		const togglePending = pendingIds.has(item.id);
+		return (
+			<RecurringListItem
+				busyLabel={togglePending ? (item.active ? "Pausando…" : "Retomando…") : undefined}
+				deleting={modalPending}
+				first={index === 0}
+				item={item}
+				key={`${item.source}:${item.id}`}
+				nextDate={nextOccurrence(item, forecastStart)}
+				onAdvance={() => setAdvancingItem(item)}
+				onDelete={() => setDeletingItem(item)}
+				onEdit={() => setEditingItem(item)}
+				onToggle={() => {
+					if (!isRecurrenceEnded(item.endDate)) toggle.mutate(item);
+				}}
+				today={forecastStart}
+				toggling={togglePending || modalPending}
+			/>
+		);
+	};
 	const toggleInactiveSection = (section: "inactive") => {
 		setExpandedInactiveSections(current => {
 			const next = new Set(current);
@@ -174,123 +191,119 @@ export function RecurringPage() {
 	};
 
 	return (
-		<PageContainer className="space-y-6">
-			<PageHeader
-				actions={[
-					{
-						disabled: !!pendingModalActions[`${identity}:recurrence:new`],
-						icon: HiPlus,
-						label: "Adicionar",
-						onClick: () => setIsCreateOpen(true),
-						variant: "default",
-					},
-				]}
-				backTo="/more"
-				controls={<ViewScopeSelect />}
-				description="Agende entradas, saídas, compras e transferências em um único fluxo."
-				title="Recorrências"
+		<PageContainer className="flex max-w-[1120px] flex-col gap-5 lg:gap-6">
+			<RecurringHeader
+				createDisabled={createPending}
+				mobile={mobile}
+				onCreate={() => setIsCreateOpen(true)}
+				onRetry={() => void Promise.all([accountsQuery.refetch(), recurringQuery.refetch()])}
+				refreshError={!isError && (accountsQuery.isError || recurringQuery.isError)}
+				refreshing={!isPending && (accountsQuery.isFetching || recurringQuery.isFetching)}
 			/>
 
-			{isPending ? (
-				<div className="grid gap-3 sm:grid-cols-2">
-					<Skeleton className="h-[74px] rounded-2xl" />
-					<Skeleton className="h-[74px] rounded-2xl" />
-				</div>
-			) : (
-				<div className="space-y-3">
-					<RecurringSummary
-						currencyCode="BRL"
-						expenses={0}
-						incomes={0}
-						period={periodLabel}
-						values={monetaryItems.map(item => ({
-							amount: item.monthlyAmount,
-							currency: item.recurrence?.currency ?? "BRL",
-							direction: item.direction,
-						}))}
-					/>
-				</div>
+			{isError ? null : (
+				<RecurringSummary
+					currencyCode="BRL"
+					expenses={0}
+					incomes={0}
+					pending={isPending}
+					period={periodLabel}
+					values={monetaryItems.map(item => ({
+						amount: item.monthlyAmount,
+						count: item.monthlyOccurrences,
+						currency: item.recurrence?.currency ?? "BRL",
+						direction: item.direction,
+					}))}
+				/>
 			)}
 
-			<div className="bg-card grid gap-2 rounded-2xl border p-2 min-[440px]:grid-cols-4">
-				{filterOptions.map(option => (
-					<Button
-						className="w-full cursor-pointer"
-						key={option.id}
-						onClick={() => setFilter(option.id)}
-						variant={filter === option.id ? "default" : "outline"}
-					>
-						{option.icon && <option.icon />}
-						{option.label}
-					</Button>
-				))}
-			</div>
-
-			<QueryRefreshStatus
-				error={!isError && (accountsQuery.isError || recurringQuery.isError)}
-				onRetry={() => Promise.all([accountsQuery.refetch(), recurringQuery.refetch()])}
-				pending={!isPending && (accountsQuery.isFetching || recurringQuery.isFetching)}
+			<RecurringToolbar
+				counts={counts}
+				filter={filter}
+				onFilterChange={setFilter}
+				onSearchChange={setSearch}
+				search={search}
 			/>
+
 			{isPending ? (
-				<div className="space-y-5">
-					{[1, 2].map(section => (
-						<div className="space-y-2" key={section}>
-							<Skeleton className="h-4 w-28" />
-							<Skeleton className="h-36 rounded-2xl" />
-						</div>
-					))}
-				</div>
+				<RecurringLoading />
 			) : isError ? (
-				<EmptyState
+				<AccountsStateCard
+					action={
+						<button
+							className={recurringSecondaryButton}
+							onClick={() =>
+								void Promise.all([accountsQuery.refetch(), recurringQuery.refetch()])
+							}
+							type="button"
+						>
+							<LuRefreshCw aria-hidden="true" />
+							Tentar novamente
+						</button>
+					}
 					description="Não foi possível carregar recorrências."
-					icon={<HiArrowPath />}
+					icon={<LuRefreshCw />}
 					title="Falha ao carregar recorrências"
 				/>
 			) : filteredItems.length === 0 ? (
-				<EmptyState
+				<AccountsStateCard
 					action={
-						<Button
-							className="cursor-pointer"
-							disabled={!!pendingModalActions[`${identity}:recurrence:new`]}
-							onClick={() => setIsCreateOpen(true)}
-						>
-							<HiPlus /> Adicionar recorrência
-						</Button>
+						<>
+							{hasFilters && items.length > 0 ? (
+								<button
+									className={recurringSecondaryButton}
+									onClick={clearFilters}
+									type="button"
+								>
+									<LuX aria-hidden="true" />
+									Limpar filtros
+								</button>
+							) : null}
+							<button
+								className={recurringPrimaryButton}
+								disabled={createPending}
+								onClick={() => setIsCreateOpen(true)}
+								type="button"
+							>
+								<LuPlus aria-hidden="true" strokeWidth={2.4} />
+								Adicionar recorrência
+							</button>
+						</>
 					}
 					description={
 						items.length === 0
 							? "Cadastre uma entrada ou saída recorrente para começar."
 							: "Nenhuma recorrência corresponde ao filtro selecionado."
 					}
-					icon={<HiArrowPath />}
+					icon={items.length === 0 ? <LuRepeat2 /> : <LuSearchX />}
 					title="Nenhuma recorrência"
 				/>
 			) : (
-				<div className="space-y-5">
+				<div className="flex flex-col gap-5">
 					{inactiveItems.length > 0 && (
-						<section className="space-y-2">
-							<HiddenRecurrencesToggle
-								expanded={expandedInactiveSections.has("inactive")}
-								hiddenCount={inactiveItems.length}
-								label="Inativas"
-								onClick={() => toggleInactiveSection("inactive")}
-							/>
-							{expandedInactiveSections.has("inactive") && (
-								<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
-									{inactiveItems.map(renderItem)}
-								</div>
-							)}
-						</section>
+						<HiddenRecurrencesToggle
+							expanded={expandedInactiveSections.has("inactive")}
+							hiddenCount={inactiveItems.length}
+							label="Inativas"
+							onClick={() => toggleInactiveSection("inactive")}
+						>
+							{inactiveItems.map(renderItem)}
+						</HiddenRecurrencesToggle>
 					)}
 					{activeItems.length > 0 && (
-						<section className="space-y-2">
-							<h2 className="text-muted-foreground text-sm font-medium">
+						<div className="flex flex-col gap-5">
+							<p className="m-0 text-[13px] font-semibold text-[#a3a3b4]">
 								Ativas · {formatRecurrenceCount(activeItems.length)}
-							</h2>
-							<div className="bg-card divide-y overflow-hidden rounded-2xl border shadow-sm">
-								{activeItems.map(renderItem)}
-							</div>
-						</section>
+							</p>
+							{activeGroups.map(group => (
+								<RecurringGroupSection
+									group={group}
+									key={group.id}
+									month={monthLabel}
+									renderItem={renderItem}
+								/>
+							))}
+						</div>
 					)}
 				</div>
 			)}

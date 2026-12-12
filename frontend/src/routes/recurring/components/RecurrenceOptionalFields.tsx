@@ -27,6 +27,7 @@ export function RecurrenceOptionalFields({
 			<div className="grid gap-4 sm:grid-cols-2">
 				<div className="grid gap-2">
 					<StorePicker
+						appearance="flow"
 						disabled={disabled}
 						onValueChange={value => set("storeName", value)}
 						value={draft.storeName}
@@ -34,6 +35,7 @@ export function RecurrenceOptionalFields({
 				</div>
 				<div className="grid gap-2">
 					<TagPicker
+						appearance="flow"
 						disabled={disabled}
 						onValueChange={value => set("tags", value)}
 						value={draft.tags}
