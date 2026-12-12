@@ -7,6 +7,7 @@ import {
 	validateRecurrenceAssociation,
 } from "@zaimu/finance/recurrence";
 import { payLinkedLoans } from "~/modules/loans/application/loan-recurrence";
+import { deleteTransactionsById } from "~/modules/transactions/application/delete-linked-transactions";
 import { HttpException } from "~/shared/errors";
 import { queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import type { AssociateRecurrenceBody, DisassociateRecurrenceBody } from "../infra/elysia/RecurrenceDTO";
@@ -32,17 +33,41 @@ export async function associateRecurrence(userId: string, id: string, body: Asso
 		let input = body;
 		// A payment referenced to a coarser period settles every still-open occurrence scheduled inside it.
 		let coveredDates: string[] = [];
+		const absorbedDates: string[] = [];
 		if (body.coverUnit) {
 			if (!isCoarserRecurrenceUnit(body.coverUnit, recurrence.unit))
 				throw new HttpException(
 					"O período de referência deve ser maior que a periodicidade da recorrência.",
 					400,
 				);
+			// Finer occurrences scheduled inside the period (already generated or paid) are absorbed by this record.
+			const absorbed: string[] = [];
 			const settled = new Set<string>();
 			for (const date of coveredRecurrenceDates(recurrence, body.coverUnit, body.date)) {
-				if (await getRecurrencePeriodOccurrence(recurrence, date))
+				const existing = await getRecurrencePeriodOccurrence(recurrence, date);
+				if (!existing) continue;
+				if (!existing.deletedAt && existing.transactionId && existing.transactionId !== body.recordId)
+					absorbed.push(existing.transactionId);
+				else if (
+					existing.deletedAt ||
+					existing.purchaseId ||
+					existing.transactionId === body.recordId
+				)
 					settled.add(recurrencePeriodStart(recurrence.unit, date));
+				else absorbedDates.push(existing.date);
 			}
+			if (absorbed.length) {
+				await query(
+					'DELETE FROM "RecurrenceOccurrence" WHERE "recurrenceId"=$1 AND "transactionId"=ANY($2::text[])',
+					[id, absorbed],
+				);
+				await deleteTransactionsById(absorbed, userId);
+			}
+			if (absorbedDates.length)
+				await query(
+					'DELETE FROM "RecurrenceOccurrence" WHERE "recurrenceId"=$1 AND "date"=ANY($2::date[])',
+					[id, absorbedDates],
+				);
 			coveredDates = coveredRecurrenceDates(recurrence, body.coverUnit, body.date, settled);
 			input = { ...body, date: coveredDates[0] ?? body.date };
 		}

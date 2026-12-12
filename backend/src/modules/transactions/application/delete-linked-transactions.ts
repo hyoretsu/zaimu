@@ -5,6 +5,13 @@ import { replaceEntityTags, tagEntityType } from "~/modules/tags/application/tag
 import { db, executeStatement, queryRows, withTransaction } from "~/shared/infra/sql";
 
 type TransactionLink = "recurrenceId";
+interface TransactionRow {
+	id: string;
+	date: Date | string;
+	paymentCreditCardId: string | null;
+	originFinancialAccountId: string | null;
+	destinationFinancialAccountId: string | null;
+}
 
 export async function deleteLinkedTransactions(
 	link: TransactionLink,
@@ -28,7 +35,38 @@ export async function deleteLinkedTransactions(
 			)
 			.build(),
 	);
+	return deleteTransactionRows(transactions, userId, "recurrence-deleted");
+}
 
+/** Deletes the given transactions with every side effect (debt links, tags, statements, yields). */
+export async function deleteTransactionsById(
+	ids: readonly string[],
+	userId: string,
+	reason = "recurrence-absorbed",
+) {
+	if (!ids.length) return 0;
+	const transactions = await queryRows(
+		db.sql.public.Transaction.select(
+			"id",
+			"amount",
+			"date",
+			"paymentCreditCardId",
+			"originFinancialAccountId",
+			"destinationFinancialAccountId",
+		)
+			.where((fields, functions) =>
+				functions.and(functions.in(fields.id, [...ids]), functions.eq(fields.userId, userId)),
+			)
+			.build(),
+	);
+	return deleteTransactionRows(transactions, userId, reason);
+}
+
+async function deleteTransactionRows(
+	transactions: readonly TransactionRow[],
+	userId: string,
+	reason: string,
+) {
 	if (transactions.length === 0) return 0;
 
 	const transactionIds = transactions.map(transaction => transaction.id);
@@ -61,6 +99,6 @@ export async function deleteLinkedTransactions(
 		}
 	// Sequential on purpose: bounds the queue fan-out.
 	for (const [accountId, date] of earliestByAccount)
-		await enqueueAccountYieldRecalculation(accountId, date, "recurrence-deleted");
+		await enqueueAccountYieldRecalculation(accountId, date, reason);
 	return transactionIds.length;
 }

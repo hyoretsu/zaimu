@@ -85,4 +85,35 @@ describe("recurrence payments covering a period", () => {
 			}),
 		).rejects.toThrow("maior");
 	});
+
+	test("a monthly reference absorbs biweekly occurrences already generated for the period", async () => {
+		await queryRaw(
+			`INSERT INTO "Recurrence" ("id","userId","name","amount","movement","unit","interval","dayOfWeek","startDate","materializedThrough") VALUES ('cov-biweekly',$1,'Psicóloga',290,'EXPENSE','WEEK',2,1,'2026-10-05','2026-11-30')`,
+			[owner],
+		);
+		await queryRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","description","type","recurrenceId","recurrenceOccurrenceDate") VALUES ('gen-1',$1,290,'2026-10-05','Psicóloga','EXPENSE','cov-biweekly','2026-10-05'),('gen-2',$1,290,'2026-10-19','Psicóloga','EXPENSE','cov-biweekly','2026-10-19'),('bi-paid',$1,580,'2026-11-01','Psicóloga','EXPENSE',NULL,NULL)`,
+			[owner],
+		);
+		await queryRaw(
+			`INSERT INTO "RecurrenceOccurrence" ("recurrenceId","date","transactionId") VALUES ('cov-biweekly','2026-10-05','gen-1'),('cov-biweekly','2026-10-19','gen-2')`,
+		);
+		await associateRecurrence(owner, "cov-biweekly", {
+			coverUnit: "MONTH",
+			date: "2026-10-01",
+			kind: "TRANSACTION",
+			recordId: "bi-paid",
+		});
+		const rows = await queryRaw<{ date: string; transactionId: string | null }>(
+			`SELECT "date"::text AS "date","transactionId" FROM "RecurrenceOccurrence" WHERE "recurrenceId"='cov-biweekly' ORDER BY "date"`,
+		);
+		expect(rows.map(row => [row.date, row.transactionId])).toEqual([
+			["2026-10-05", "bi-paid"],
+			["2026-10-19", "bi-paid"],
+		]);
+		const left = await queryRaw<{ id: string }>(
+			`SELECT "id" FROM "Transaction" WHERE "id" IN ('gen-1','gen-2')`,
+		);
+		expect(left).toEqual([]);
+	});
 });
