@@ -176,3 +176,11 @@ test("transaction day follows the banking timezone when the timestamp carries an
 	).toStartWith("2026-12-10");
 	expect(mapAccountTransaction(account({ transaction_date: "2026-12-10" }), "a")?.date).toBe("2026-12-10");
 });
+
+test("bill carries the bank's total amount when informed", () => {
+	const raw = { bill_closing_date: "2026-01-20", due_date: "2026-01-28", id: "bill-1" };
+	expect(mapBill({ ...raw, bill_total_amount: { amount: "1234.56", currency: "BRL" } })?.totalAmount).toBe(
+		1234.56,
+	);
+	expect(mapBill(raw)?.totalAmount).toBeUndefined();
+});

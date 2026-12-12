@@ -13,6 +13,7 @@ import { normalizeTransaction } from "../domain/normalize";
 import type { BankSyncProvider } from "../domain/provider";
 import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
 import { bankSyncAvailable, findProvider } from "../infra/providers";
+import { applyBillTotals } from "./bill-totals";
 import type { Binding } from "./candidates";
 import { loadCardCalendar, withCardCalendar } from "./card-calendar";
 import { fillCardIdentity } from "./card-identity";
@@ -346,6 +347,14 @@ async function processBinding(input: {
 				);
 			});
 		}
+	}
+	// The bank's bill total replaces the sum of its purchases; skipped when the read was incomplete.
+	if (binding.creditCardId && input.errors.length === errorsBefore) {
+		await renew();
+		const cardId = binding.creditCardId;
+		await withWorkerCacheWrite(await withShareRecipients([userId]), namespaces, () =>
+			applyBillTotals(userId, cardId, bills),
+		);
 	}
 	// After the history: the checkpoint is the provider's current balance, so partial history still ends right.
 	if (!binding.creditCardId && binding.financialAccountId && local) {

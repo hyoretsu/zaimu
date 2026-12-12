@@ -128,7 +128,13 @@ export function mapBill(raw: Raw): RemoteBill | null {
 	const id = text(raw.id ?? raw.bill_id);
 	const dueDate = text(raw.due_date);
 	if (!id || !dueDate) return null;
-	return { closingDate: text(raw.bill_closing_date) ?? undefined, dueDate, id };
+	const total = money(raw.bill_total_amount ?? raw.total_amount)?.amount;
+	return {
+		closingDate: text(raw.bill_closing_date) ?? undefined,
+		dueDate,
+		id,
+		totalAmount: total !== undefined && total >= 0 ? total : undefined,
+	};
 }
 
 /** Polp's enrichment: the standardised counterparty (alias preferred over legal name) and a category reference. */

@@ -40,6 +40,8 @@ export interface RemoteBill {
 	id: string;
 	dueDate: string;
 	closingDate?: string;
+	/** Total the bank charges on the bill, in the card's currency. */
+	totalAmount?: number;
 }
 // Signed amount: positive credits an account / charges a card, negative debits an account / refunds a card.
 export interface RemoteTransaction {

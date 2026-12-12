@@ -83,3 +83,7 @@ Teste de integração em `backend/src/modules/bank-sync/tests/` usa banco descar
 ## Correção de conciliações já gravadas
 
 `bun run --cwd backend bank-sync:repair [--user-id ID] [--apply]` (`backend/src/scripts/repair-bank-sync-reconciliation.ts`): sem `--apply` apenas relata. Com `--apply`, desvincula de um lançamento de conta os registros extras da mesma conta do banco que ele absorveu (mantém o de mesmo horário e as edições do lançamento), reprocessa esses registros para que cada um gere seu lançamento e reavalia as pendências da sincronização não editadas. Usa os registros já guardados (`BankSyncRecord.snapshot`); não chama a Polp.
+
+## Total da fatura
+
+Ao fim da leitura de um cartão sem erros, o total que o banco informa em cada fatura (`bill_total_amount`, com `total_amount` como alternativa) é gravado como o valor da fatura (`manualTotalAmount`), no lugar da soma das compras sincronizadas. O nome do campo segue o padrão do Open Finance e ainda não foi confirmado contra a resposta real da Polp; sem o campo a fatura continua calculada.
