@@ -818,6 +818,7 @@ export function CreditCardStatementDetails({
 											amount: data.amount ?? Math.abs(purchase.totalAmount),
 											canceledInstallmentNumbers: data.canceledInstallmentNumbers,
 											date: data.date ?? purchase.purchaseDate.slice(0, 10),
+											debtSplitRule: data.debtSplitRule,
 										})
 									: dataService.creditCards.refundPurchase(card.id, purchaseId, data),
 						);

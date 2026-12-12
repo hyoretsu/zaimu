@@ -294,6 +294,7 @@ export function TransactionsPage() {
 							data.date ??
 							transaction.refund?.date.slice(0, 10) ??
 							transaction.date.slice(0, 10),
+						debtSplitRule: data.debtSplitRule,
 					})
 				: dataService.creditCards.refundPurchase(transaction.creditCardId, purchaseId, data);
 		},

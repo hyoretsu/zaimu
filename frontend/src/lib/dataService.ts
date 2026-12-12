@@ -2209,6 +2209,8 @@ export const dataService = {
 				date?: string;
 				policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 				canceledInstallmentNumbers?: number[];
+				/** Who the refunded amount belongs to; absent splits it across the purchase participants. */
+				debtSplitRule?: DebtSplitInput | null;
 				/** Anticipate the open installments into the refund's invoice before crediting it. */
 				anticipate?: boolean;
 			},
@@ -2220,6 +2222,7 @@ export const dataService = {
 						amount: data.amount,
 						anticipate: data.anticipate,
 						canceledInstallmentNumbers: data.canceledInstallmentNumbers,
+						debtSplitRule: data.debtSplitRule,
 						policy: data.policy,
 						purchaseDate: date,
 					},
@@ -2233,6 +2236,7 @@ export const dataService = {
 							amount: data.amount,
 							canceledInstallmentNumbers: data.canceledInstallmentNumbers,
 							creditDate: date,
+							debtSplitRule: data.debtSplitRule,
 							policy: data.policy,
 						});
 			});
@@ -2530,13 +2534,19 @@ export const dataService = {
 			cardId: string,
 			purchaseId: string,
 			refundId: string,
-			data: { amount: number; date: string; canceledInstallmentNumbers?: number[] },
+			data: {
+				amount: number;
+				date: string;
+				canceledInstallmentNumbers?: number[];
+				debtSplitRule?: DebtSplitInput | null;
+			},
 		): Promise<CreditPurchase> {
 			if (!isGuestMode())
 				return patchCreditCardsByIdPurchasesByPurchaseIdRefundsByRefundId({
 					body: {
 						amount: data.amount,
 						canceledInstallmentNumbers: data.canceledInstallmentNumbers,
+						debtSplitRule: data.debtSplitRule,
 						purchaseDate: data.date,
 					},
 					path: { id: cardId, purchaseId, refundId },
@@ -2546,6 +2556,7 @@ export const dataService = {
 					amount: data.amount,
 					canceledInstallmentNumbers: data.canceledInstallmentNumbers,
 					creditDate: data.date,
+					debtSplitRule: data.debtSplitRule,
 				}),
 			);
 			return toPurchasePresentation(
@@ -3211,20 +3222,38 @@ export const dataService = {
 						.toSorted(
 							(a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
 						)) {
+						const own = refund.debtSplitRule
+							? calculateDebtSplit(
+									refund.amountCents / currencyScale(book.card.currency),
+									refund.debtSplitRule,
+									book.card.currency ?? "BRL",
+								)
+							: null;
+						// Own split: only the people it names, matched to the purchase participants by id.
 						push(
 							refund.id,
 							refund.creditDate,
 							`Reembolso - ${purchase.description}`,
-							refundDebtAmounts(
-								purchase.totalAmountCents,
-								amounts,
-								refunded,
-								refund.amountCents,
-							),
+							own
+								? split.participants.map(participant =>
+										moneyCents(
+											own.participants.find(
+												item => item.debtPersonId === participant.debtPersonId,
+											)?.amount ?? 0,
+											1,
+											book.card.currency,
+										),
+									)
+								: refundDebtAmounts(
+										purchase.totalAmountCents,
+										amounts,
+										refunded,
+										refund.amountCents,
+									),
 							-1,
 							refund.time ?? null,
 						);
-						refunded += refund.amountCents;
+						if (!own) refunded += refund.amountCents;
 					}
 				}
 			}

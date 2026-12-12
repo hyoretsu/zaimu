@@ -9,7 +9,9 @@ import {
 import { currencyScale } from "@zaimu/finance/money";
 import { type SyntheticEvent, useState } from "react";
 import { LuCheck, LuTrash2, LuUndo2 } from "react-icons/lu";
+import { DebtSplitEditor } from "@/components/debts";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
@@ -26,9 +28,10 @@ import {
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
-import type { CreditPurchase } from "@/lib/api";
+import type { CreditPurchase, DebtSplitInput } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
 import { formatLocalDate, getLocalDateKey } from "@/lib/date";
+import { calculateDebtSplit, createEqualDebtSplit, debtSplitError } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { RefundInstallmentOptions } from "./RefundInstallmentOptions";
@@ -62,13 +65,19 @@ export function RefundCreditPurchaseDialog({
 		policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 		canceledInstallmentNumbers?: number[];
 		anticipate?: boolean;
+		debtSplitRule?: DebtSplitInput | null;
 	}) => Promise<unknown>;
 	open: boolean;
 	pending: boolean;
 	purchase: CreditPurchase;
 	refund?: NonNullable<CreditPurchase["refund"]>;
 	refundId?: string;
-	initialValues?: { amount?: number; date?: string; canceledInstallmentNumbers?: number[] };
+	initialValues?: {
+		amount?: number;
+		date?: string;
+		canceledInstallmentNumbers?: number[];
+		debtSplitRule?: DebtSplitInput | null;
+	};
 }) {
 	const currencyCode = purchase.bookingCurrency ?? "BRL";
 	const currency = createCurrencyFormatter(currencyCode);
@@ -86,6 +95,8 @@ export function RefundCreditPurchaseDialog({
 	const [mode, setMode] = useState<RefundMode | null>(
 		initialValues ? (initialValues.canceledInstallmentNumbers?.length ? "cancellation" : "credit") : null,
 	);
+	/** `undefined` follows the stored rule; `null` is the proportional split. */
+	const [debtRule, setDebtRule] = useState<DebtSplitInput | null | undefined>(initialValues?.debtSplitRule);
 	const cardId = purchase.creditCardId;
 	const identity = useCacheIdentity();
 	const bookQuery = useQuery({
@@ -107,6 +118,8 @@ export function RefundCreditPurchaseDialog({
 				(currentRefund?.amountCents ?? 0)) /
 			currencyScale(currencyCode)
 		: (purchase.refundableAmount ?? Math.abs(purchase.totalAmount));
+	const purchaseRule = bookPurchase?.debtSplitRule ?? null;
+	const storedDebtRule = debtRule === undefined ? (currentRefund?.debtSplitRule ?? null) : debtRule;
 	const displayedAmount =
 		amount ??
 		(currentRefund
@@ -117,6 +130,18 @@ export function RefundCreditPurchaseDialog({
 	const amountValue = displayedAmount ? Number(displayedAmount) : undefined;
 	const effectiveAmount =
 		amountValue ?? (currentRefund ? currentRefund.amountCents / currencyScale(currencyCode) : remaining);
+	// One person receiving everything keeps following the refund amount when it changes.
+	const effectiveDebtRule: DebtSplitInput | null =
+		storedDebtRule?.mode === "FIXED" &&
+		storedDebtRule.participants.length === 1 &&
+		!storedDebtRule.ownerIncluded &&
+		!storedDebtRule.remainderDebtPersonId &&
+		Number.isFinite(effectiveAmount)
+			? {
+					...storedDebtRule,
+					participants: [{ ...storedDebtRule.participants[0]!, fixedAmount: effectiveAmount }],
+				}
+			: storedDebtRule;
 	const scale = currencyScale(currencyCode);
 	const originalDate =
 		bookPurchase?.purchaseDate ??
@@ -203,14 +228,49 @@ export function RefundCreditPurchaseDialog({
 		.filter(item => canceledInstallmentNumbers.includes(item.number))
 		.reduce((sum, item) => sum + item.amountCents, 0);
 	const creditCents = Math.round(effectiveAmount * scale) - canceledCents;
+	const debtRuleError =
+		effectiveDebtRule && Number.isFinite(effectiveAmount) && effectiveAmount > 0
+			? (debtSplitError(effectiveAmount, effectiveDebtRule, currencyCode) ??
+				(calculateDebtSplit(effectiveAmount, effectiveDebtRule, currencyCode)?.participants.some(
+					participant =>
+						!purchaseRule?.participants.some(p => p.debtPersonId === participant.debtPersonId),
+				)
+					? "Escolha apenas pessoas que dividiram a compra."
+					: null))
+			: null;
+	const toggleDebtRule = (checked: boolean) => {
+		if (!checked) return setDebtRule(null);
+		// Default: the whole refund belongs to the first person of the purchase split.
+		const first = purchaseRule?.participants[0]?.debtPersonId;
+		setDebtRule(
+			createEqualDebtSplit(
+				"FIXED",
+				first ? [{ debtPersonId: first }] : [],
+				false,
+				effectiveAmount,
+				undefined,
+				currencyCode,
+			),
+		);
+	};
 
 	const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
 		event.preventDefault();
 		try {
 			await onSubmit(
 				effectiveMode === "anticipation"
-					? { amount: effectiveAmount, anticipate: true, date: chosenDate }
-					: { amount: effectiveAmount, canceledInstallmentNumbers, date: chosenDate },
+					? {
+							amount: effectiveAmount,
+							anticipate: true,
+							date: chosenDate,
+							debtSplitRule: effectiveDebtRule,
+						}
+					: {
+							amount: effectiveAmount,
+							canceledInstallmentNumbers,
+							date: chosenDate,
+							debtSplitRule: effectiveDebtRule,
+						},
 			);
 			onOpenChange(false);
 		} catch {
@@ -320,6 +380,38 @@ export function RefundCreditPurchaseDialog({
 											As parcelas selecionadas excedem o valor do reembolso.
 										</p>
 									) : null}
+									{purchaseRule ? (
+										<div className="space-y-3">
+											<CheckboxField
+												checkboxProps={{
+													checked: Boolean(effectiveDebtRule),
+													id: "credit-purchase-refund-debt",
+													onCheckedChange: checked =>
+														toggleDebtRule(checked === true),
+												}}
+											>
+												<span>Reembolso de pessoas específicas</span>
+											</CheckboxField>
+											{effectiveDebtRule ? (
+												<DebtSplitEditor
+													amount={effectiveAmount}
+													currencyCode={currencyCode}
+													onChange={setDebtRule}
+													value={effectiveDebtRule}
+												/>
+											) : (
+												<p className="text-muted-foreground text-xs">
+													Sem seleção, o reembolso abate as dívidas
+													proporcionalmente à parte de cada pessoa.
+												</p>
+											)}
+											{debtRuleError ? (
+												<p className="text-destructive text-sm" role="alert">
+													{debtRuleError}
+												</p>
+											) : null}
+										</div>
+									) : null}
 									<div className="min-w-0 space-y-2">
 										<DateField
 											autoComplete="off"
@@ -373,6 +465,7 @@ export function RefundCreditPurchaseDialog({
 								!Number.isFinite(effectiveAmount) ||
 								effectiveAmount <= 0 ||
 								creditCents < 0 ||
+								Boolean(debtRuleError) ||
 								(effectiveMode === "cancellation" && cancellable.length === 0)
 							}
 							type="submit"
