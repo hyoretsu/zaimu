@@ -1195,6 +1195,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 					await transaction.executeStatement(
 						transaction.db.sql.public.Transaction.update({
 							...transferAccounts,
+							description: null,
 							paymentCreditCardId: null,
 							storeName: null,
 							type: "TRANSFER",
@@ -1233,6 +1234,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 				await transaction.executeStatement(
 					transaction.db.sql.public.TransactionImportItem.update({
 						...transferAccounts,
+						description: null,
 						isHidden: false,
 						paymentCreditCardId: null,
 						storeName: null,
