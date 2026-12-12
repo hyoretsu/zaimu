@@ -1,8 +1,12 @@
-import { CollapsibleListingSection } from "@/components/ui/CollapsibleListingSection";
+import { useId, useState } from "react";
+import { LuChevronDown, LuChevronUp, LuEyeOff } from "react-icons/lu";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { compareFinancialAccountsByTitle } from "@/lib/financial-account";
+import { cn } from "@/lib/utils";
+import { accountsGlassCard } from "./accounts-styles";
 import { FinancialAccountCard } from "./FinancialAccountCard";
 
+/** Collapsible glass section listing the hidden accounts, each with its institution's name. */
 export function HiddenFinancialAccounts({
 	accounts,
 	institutions,
@@ -18,14 +22,36 @@ export function HiddenFinancialAccounts({
 	onUpdate: Parameters<typeof FinancialAccountCard>[0]["onUpdate"];
 	rewardAccounts: FinancialAccount[];
 }) {
+	const [expanded, setExpanded] = useState(false);
+	const contentId = useId();
 	if (!accounts.length) return null;
+	const Chevron = expanded ? LuChevronUp : LuChevronDown;
 	return (
-		<CollapsibleListingSection
-			containedScroll={false}
-			summary={`${accounts.length} ${accounts.length === 1 ? "conta" : "contas"}`}
-			title="Contas escondidas"
-		>
-			<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+		<section className={cn(accountsGlassCard, "rounded-[22px]")}>
+			<button
+				aria-controls={contentId}
+				aria-expanded={expanded}
+				className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-[18px] py-4 text-left text-[#f4f4f8]"
+				onClick={() => setExpanded(value => !value)}
+				type="button"
+			>
+				<span className="flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-white/10 bg-white/4 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]">
+					<LuEyeOff aria-hidden="true" className="size-4" />
+				</span>
+				<span className="min-w-0 flex-1">
+					<span className="block text-[15px] font-bold">Contas escondidas</span>
+					<span aria-live="polite" className="block text-[12.5px] text-[#8b8b9e]">
+						{accounts.length} {accounts.length === 1 ? "conta" : "contas"}
+					</span>
+				</span>
+				<span className="sr-only">{expanded ? "Minimizar" : "Expandir"}</span>
+				<Chevron aria-hidden="true" className="size-[17px] text-[#a3a3b4]" />
+			</button>
+			<div
+				className="grid [animation:zgRise_.25s_ease_both] gap-3 px-4 pb-4 md:grid-cols-2 xl:grid-cols-3"
+				hidden={!expanded}
+				id={contentId}
+			>
 				{accounts.toSorted(compareFinancialAccountsByTitle).map(account => (
 					<FinancialAccountCard
 						account={account}
@@ -42,6 +68,6 @@ export function HiddenFinancialAccounts({
 					/>
 				))}
 			</div>
-		</CollapsibleListingSection>
+		</section>
 	);
 }

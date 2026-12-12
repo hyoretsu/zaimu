@@ -1,20 +1,14 @@
 import { useState } from "react";
 import {
-	LuBanknote,
-	LuBitcoin,
-	LuCreditCard,
 	LuEllipsis,
 	LuEye,
 	LuEyeOff,
 	LuFileUp,
 	LuLandmark,
-	LuPiggyBank,
 	LuReceiptText,
 	LuScale,
 	LuSend,
-	LuSparkles,
 	LuTrash2,
-	LuWallet,
 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
@@ -25,9 +19,9 @@ import {
 	supportsTransactionImport,
 	TransactionImportReviewDialog,
 } from "@/components/transaction-imports";
-import { AppBadge } from "@/components/ui/AppBadge";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
+import { AuroraTile } from "@/components/ui/GlassDialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
@@ -39,28 +33,28 @@ import {
 	getFinancialAccountTitle,
 	getFinancialAccountTypeLabel,
 } from "@/lib/financial-account";
+import { cn } from "@/lib/utils";
+import { accountTypeIcons } from "./account-type-icons";
 import { AccountAssetBreakdown } from "./AccountAssetBreakdown";
+import {
+	accountsChip,
+	accountsGlassCard,
+	accountsIconButton,
+	accountsMenuDangerItem,
+	accountsMenuItem,
+	accountsMenuPanel,
+	accountsSecondaryButton,
+} from "./accounts-styles";
 import { BalanceAdjustmentsDialog } from "./BalanceAdjustmentsDialog";
 import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { CreditCardAccountSummary } from "./CreditCardAccountSummary";
 import { FinancialAccountStatementDialog } from "./FinancialAccountStatementDialog";
 import { RecalculateAccountYieldButton } from "./RecalculateAccountYieldButton";
 
-const accountType = {
-	CASH: { icon: LuBanknote },
-	CHECKING: { icon: LuLandmark },
-	CREDIT_CARD: { icon: LuCreditCard },
-	CRYPTO: { icon: LuBitcoin },
-	INVESTMENT: { icon: LuWallet },
-	REWARDS: { icon: LuSparkles },
-	SAVINGS: { icon: LuPiggyBank },
-} as const;
-
 const points = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 4 });
 
 export function FinancialAccountCard({
 	account,
-	compact = false,
 	hideOwnerStripe = false,
 	institutionName,
 	institutions,
@@ -70,7 +64,6 @@ export function FinancialAccountCard({
 	rewardAccounts,
 }: {
 	account: FinancialAccount;
-	compact?: boolean;
 	hideOwnerStripe?: boolean;
 	institutionName?: string;
 	institutions: FinancialInstitution[];
@@ -92,8 +85,7 @@ export function FinancialAccountCard({
 	const [reviewingImportId, setReviewingImportId] = useState<string | null>(null);
 	const readOnly = account.access === "VIEW";
 	const shared = account.access !== undefined && account.access !== "OWNER" && Boolean(account.ownerId);
-	const config = accountType[account.type];
-	const Icon = config.icon;
+	const Icon = accountTypeIcons[account.type];
 	const displayName = getFinancialAccountDisplayName(account);
 	const typeLabel = getFinancialAccountTypeLabel(account.type);
 	const listName = getFinancialAccountTitle(account);
@@ -111,53 +103,53 @@ export function FinancialAccountCard({
 	const institutionLogoUrl =
 		account.institution?.logoUrl ??
 		institutions.find(institution => institution.id === account.institutionId)?.logoUrl;
+	const menuItem = accountsMenuItem;
 	return (
 		<article
-			className={`group bg-card shadow-card ${shared && !hideOwnerStripe ? "hover:border-y-primary/30 hover:border-r-primary/30" : "hover:border-primary/30"} rounded-2xl border ${compact ? "p-3 sm:p-5" : "p-5"} min-w-0 transition hover:-translate-y-0.5 ${shared && !hideOwnerStripe ? `border-l-4 ${accentOf(account.ownerId!).stripe}` : ""} ${compact ? "row-span-3 grid grid-rows-subgrid gap-y-0 sm:row-auto sm:flex sm:grid-rows-none sm:flex-col" : "row-span-3 grid grid-rows-subgrid gap-y-0"}`}
+			className={cn(
+				accountsGlassCard,
+				"group relative row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0 rounded-[20px] p-[18px] transition hover:border-white/16",
+				shared && !hideOwnerStripe && `border-l-[3px] ${accentOf(account.ownerId!).stripe}`,
+			)}
 		>
-			<div className="flex min-h-16 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-				<div className="flex min-w-0 flex-1 items-start gap-3">
-					<span
-						className={`bg-primary/10 text-primary size-11 shrink-0 items-center justify-center rounded-2xl ${compact ? "hidden sm:flex" : "flex"}`}
-					>
-						<Icon className="size-5" />
-					</span>
-					<div className="min-w-0">
-						<h2 className="text-base leading-snug font-bold break-words">{listName}</h2>
-						{institutionName && (
-							<p className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-sm">
-								<InstitutionLogo
-									className="size-3.5 shrink-0"
-									fallback={LuLandmark}
-									logoUrl={institutionLogoUrl}
+			<div className="flex min-w-0 items-start gap-3">
+				<AuroraTile size={40}>
+					<Icon className="size-[18px]" />
+				</AuroraTile>
+				<div className="flex min-w-0 flex-1 flex-col gap-1.5">
+					<h3 className="m-0 text-[15px] leading-[1.3] font-bold [overflow-wrap:anywhere] text-[#f4f4f8]">
+						{listName}
+					</h3>
+					{institutionName && (
+						<p className="-mt-0.5 mb-0 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#8b8b9e]">
+							<InstitutionLogo
+								className="size-3 shrink-0"
+								fallback={LuLandmark}
+								logoUrl={institutionLogoUrl}
+							/>
+							<span className="truncate">{institutionName}</span>
+						</p>
+					)}
+					{(accountHasCustomTitle || shared) && (
+						<div className="flex flex-wrap items-center gap-[5px]">
+							{accountHasCustomTitle && <span className={accountsChip}>{typeLabel}</span>}
+							{shared && (
+								<OwnerBadge
+									access={account.access ?? "OWNER"}
+									className="h-6 rounded-full text-[11.5px]"
+									ownerId={account.ownerId ?? ""}
 								/>
-								<span className="truncate">{institutionName}</span>
-							</p>
-						)}
-						{(accountHasCustomTitle || shared) && (
-							<div className="mt-1 flex flex-wrap items-center gap-1.5">
-								{accountHasCustomTitle && (
-									<AppBadge variant="secondary">{typeLabel}</AppBadge>
-								)}
-								{shared && (
-									<OwnerBadge
-										access={account.access ?? "OWNER"}
-										ownerId={account.ownerId ?? ""}
-									/>
-								)}
-							</div>
-						)}
-					</div>
+							)}
+						</div>
+					)}
 				</div>
-				<div
-					className={`flex shrink-0 items-center gap-2 sm:self-start ${compact ? "mt-auto self-start" : "self-end"}`}
-				>
+				<div className="relative flex shrink-0 gap-1.5">
 					{readOnly ? (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<span
 									aria-label="Somente leitura"
-									className="text-muted-foreground inline-flex size-8 items-center justify-center"
+									className="inline-flex size-8 items-center justify-center text-[#a3a3b4]"
 									role="img"
 								>
 									<LuEye aria-hidden className="size-4" />
@@ -175,6 +167,10 @@ export function FinancialAccountCard({
 							onUpdate={onUpdate}
 							pending={false}
 							rewardAccounts={rewardAccounts}
+							triggerClassName={cn(
+								accountsIconButton,
+								"size-8 rounded-[10px] [&_svg]:size-3.5",
+							)}
 						/>
 					)}
 					{!readOnly && (
@@ -182,16 +178,20 @@ export function FinancialAccountCard({
 							<PopoverTrigger asChild>
 								<Button
 									aria-label={`Mais ações de ${displayName}`}
-									className="cursor-pointer"
+									className={cn(accountsIconButton, "size-8 rounded-[10px]")}
 									size="icon-sm"
 									variant="outline"
 								>
 									<LuEllipsis />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent align="end" className="flex w-56 flex-col gap-2 p-2">
+							<PopoverContent
+								align="end"
+								className={cn(accountsMenuPanel, "w-56")}
+								sideOffset={6}
+							>
 								<Button
-									className="w-full cursor-pointer justify-start"
+									className={menuItem}
 									onClick={() => {
 										setMenuOpen(false);
 										setTransferOpen(true);
@@ -203,7 +203,7 @@ export function FinancialAccountCard({
 								</Button>
 								{canAdjustBalance && (
 									<Button
-										className="w-full cursor-pointer justify-start"
+										className={menuItem}
 										onClick={() => {
 											setMenuOpen(false);
 											setAdjustingBalance(true);
@@ -216,7 +216,7 @@ export function FinancialAccountCard({
 								)}
 								{canImport && (
 									<Button
-										className="w-full cursor-pointer justify-start disabled:cursor-not-allowed"
+										className={menuItem}
 										disabled={!importSupported}
 										onClick={() => {
 											setMenuOpen(false);
@@ -229,19 +229,14 @@ export function FinancialAccountCard({
 									</Button>
 								)}
 								{account.type !== "CREDIT_CARD" && account.type !== "CRYPTO" && (
-									<RecalculateAccountYieldButton account={account} />
+									<RecalculateAccountYieldButton account={account} className={menuItem} />
 								)}
-								<Button
-									className="w-full cursor-pointer justify-start"
-									onClick={onHide}
-									size="sm"
-									variant="outline"
-								>
+								<Button className={menuItem} onClick={onHide} size="sm" variant="outline">
 									{account.isHidden ? <LuEye /> : <LuEyeOff />}
 									{account.isHidden ? "Mostrar conta" : "Esconder conta"}
 								</Button>
 								<ConfirmActionButton
-									className="w-full cursor-pointer justify-start"
+									className={accountsMenuDangerItem}
 									confirmation={`Excluir ${displayName} permanentemente?`}
 									onConfirm={onDelete}
 									size="sm"
@@ -254,17 +249,17 @@ export function FinancialAccountCard({
 					)}
 				</div>
 			</div>
-			<div className="border-border/70 mt-6 border-t pt-4">
+			<div className="mt-3.5 flex flex-col gap-1 border-t border-white/7 pt-3">
 				{account.type === "CREDIT_CARD" ? (
 					<CreditCardAccountSummary accountId={account.id} />
 				) : account.type === "REWARDS" && account.rewardsAccount?.kind === "POINTS" ? (
 					<>
-						<p className="text-muted-foreground text-xs">Pontos acumulados</p>
-						<p className="mt-1 text-2xl font-bold">
+						<p className="m-0 text-xs text-[#8b8b9e]">Pontos acumulados</p>
+						<p className="m-0 text-[23px] font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere] tabular-nums">
 							{points.format(account.pointsBalance ?? 0)} pontos
 						</p>
 						{account.rewardsAccount.conversionPoints ? (
-							<p className="text-muted-foreground mt-1 text-sm">
+							<p className="m-0 text-[13px] text-[#a3a3b4]">
 								Equivalente a{" "}
 								<PreferredMoneyAmount
 									values={[
@@ -282,12 +277,10 @@ export function FinancialAccountCard({
 					</>
 				) : (
 					<>
-						<p className="text-muted-foreground text-xs">
+						<p className="m-0 text-xs text-[#8b8b9e]">
 							{account.type === "REWARDS" ? "Cashback disponível" : "Saldo disponível"}
 						</p>
-						<p
-							className={`mt-1 font-bold ${compact ? "text-lg break-words sm:text-2xl" : "text-2xl"}`}
-						>
+						<p className="m-0 text-[23px] font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere] tabular-nums">
 							<PreferredMoneyAmount
 								currency={primaryCurrency(account) ?? undefined}
 								highlightNegative
@@ -299,17 +292,19 @@ export function FinancialAccountCard({
 						</p>
 						<AccountAssetBreakdown assets={account.assets} currency={primaryCurrency(account)} />
 						{account.netBalance != null && (
-							<p className="text-muted-foreground mt-1 text-sm">
+							<p className="m-0 mt-0.5 text-[13px] text-[#a3a3b4]">
 								Saldo líquido:{" "}
-								<PreferredMoneyAmount
-									currency={primaryCurrency(account) ?? undefined}
-									values={[
-										{
-											amount: account.netBalance,
-											currency: primaryCurrency(account) ?? "BRL",
-										},
-									]}
-								/>
+								<span className="font-semibold text-[#e4e4ee]">
+									<PreferredMoneyAmount
+										currency={primaryCurrency(account) ?? undefined}
+										values={[
+											{
+												amount: account.netBalance,
+												currency: primaryCurrency(account) ?? "BRL",
+											},
+										]}
+									/>
+								</span>
 							</p>
 						)}
 					</>
@@ -318,14 +313,13 @@ export function FinancialAccountCard({
 			<div>
 				{account.type !== "CREDIT_CARD" &&
 				(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK") ? (
-					<Button
-						className="mt-4 w-full cursor-pointer"
+					<button
+						className={cn(accountsSecondaryButton, "mt-3.5 h-[38px] w-full text-[13.5px]")}
 						onClick={() => setStatementOpen(true)}
-						size="sm"
-						variant="outline"
+						type="button"
 					>
-						<LuReceiptText /> Extrato
-					</Button>
+						<LuReceiptText aria-hidden="true" /> Extrato
+					</button>
 				) : null}
 				{canImport ? (
 					<>

@@ -48,6 +48,7 @@ import {
 	parseInstitutionChoice,
 } from "@/lib/financial-institution";
 import { useCacheIdentity } from "@/lib/query-cache";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { AccountYieldFields } from "./AccountYieldFields";
@@ -80,6 +81,7 @@ export function CreateFinancialAccountDialog({
 	pending,
 	showTrigger = true,
 	iconOnly = false,
+	triggerClassName,
 }: {
 	account?: FinancialAccount;
 	contextual?: boolean;
@@ -102,6 +104,8 @@ export function CreateFinancialAccountDialog({
 	pending: boolean;
 	showTrigger?: boolean;
 	iconOnly?: boolean;
+	/** Restyles the trigger button, e.g. to match a glass surface. */
+	triggerClassName?: string;
 }) {
 	const identity = useCacheIdentity();
 	const hasAccess = useAuthStore(state => state.isAuthenticated || state.isGuestMode);
@@ -446,7 +450,10 @@ export function CreateFinancialAccountDialog({
 						<DialogTrigger asChild>
 							<Button
 								aria-label={account ? `Editar ${account.name ?? "conta"}` : "Adicionar conta"}
-								className={contextual ? "cursor-pointer" : "h-11 cursor-pointer"}
+								className={cn(
+									contextual ? "cursor-pointer" : "h-11 cursor-pointer",
+									triggerClassName,
+								)}
 								size={iconOnly ? "icon-sm" : contextual ? "sm" : "default"}
 								variant={contextual ? "outline" : "default"}
 							>

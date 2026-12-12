@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { recalculateAccountYield } from "@/lib/account-yield-recalculation";
 import type { FinancialAccount } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { expectManualYieldRecalculation } from "@/lib/yield-recalculation-toast";
 import { showToast, useAuthStore } from "@/stores";
 
@@ -23,12 +24,18 @@ export function useRecalculateAccountYield(account: FinancialAccount) {
 	});
 }
 
-export function RecalculateAccountYieldButton({ account }: { account: FinancialAccount }) {
+export function RecalculateAccountYieldButton({
+	account,
+	className,
+}: {
+	account: FinancialAccount;
+	className?: string;
+}) {
 	const mutation = useRecalculateAccountYield(account);
 
 	return (
 		<Button
-			className="w-full cursor-pointer justify-start"
+			className={cn("w-full cursor-pointer justify-start", className)}
 			disabled={mutation.isPending}
 			onClick={() => mutation.mutate()}
 			size="sm"

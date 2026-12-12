@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { LuUserRoundCog } from "react-icons/lu";
+import { LuBuilding2 } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import {
 	Dialog,
@@ -16,11 +16,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import type { FinancialInstitution } from "@/lib/api";
 import { getFinancialInstitutionsByIdProfileHistory, getFinancialInstitutionsByIdProfiles } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
 import { InstitutionMergeProposal } from "./InstitutionMergeProposal";
 import { InstitutionProfilePeriods } from "./InstitutionProfilePeriods";
 
-export function InstitutionProfileDialog({ institution }: { institution: FinancialInstitution }) {
+export function InstitutionProfileDialog({
+	institution,
+	showLabel = false,
+	triggerClassName,
+}: {
+	institution: FinancialInstitution;
+	/** Renders "Perfil" next to the icon instead of an icon-only button. */
+	showLabel?: boolean;
+	triggerClassName?: string;
+}) {
 	const [open, setOpen] = useState(false);
 	const [mergeTarget, setMergeTarget] = useState<string>();
 	const userId = useAuthStore(state => state.user?.id);
@@ -56,11 +66,12 @@ export function InstitutionProfileDialog({ institution }: { institution: Financi
 					<DialogTrigger asChild>
 						<Button
 							aria-label={`Perfil de ${institution.name}`}
-							className="cursor-pointer"
-							size="icon-sm"
+							className={cn("cursor-pointer", triggerClassName)}
+							size={showLabel ? "sm" : "icon-sm"}
 							variant="outline"
 						>
-							<LuUserRoundCog />
+							<LuBuilding2 />
+							{showLabel ? "Perfil" : null}
 						</Button>
 					</DialogTrigger>
 				</TooltipTrigger>
