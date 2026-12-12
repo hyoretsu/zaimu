@@ -54,5 +54,9 @@
 	"patchedDependencies": {
 		"better-auth@1.7.1": "patches/better-auth@1.7.1.patch",
 		"@better-auth/core@1.7.1": "patches/@better-auth%2Fcore@1.7.1.patch"
-	}
+	},
+	"trustedDependencies": [
+		"esbuild",
+		"protobufjs"
+	]
 }
