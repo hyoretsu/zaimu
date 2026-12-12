@@ -3,7 +3,6 @@ name: zaimu
 services:
   dev:
     image: oven/bun:latest
-    user: "${UID:-1000}:${GID:-1000}"
     working_dir: /app
     init: true
     environment:
@@ -11,7 +10,7 @@ services:
       HOME: /tmp
     volumes:
       - .:/app
-      - ${BUN_INSTALL_CACHE_DIR:-${HOME}/.bun/install/cache}:/bun-cache
+      - ${BUN_INSTALL_CACHE_DIR:?set BUN_INSTALL_CACHE_DIR}:/bun-cache
     entrypoint: ["sh", "-ec"]
     command:
       - |
