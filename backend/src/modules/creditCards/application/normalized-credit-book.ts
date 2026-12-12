@@ -105,7 +105,11 @@ export async function loadCreditBook(
 	const purchaseIds = purchases.map(p => String(p.id));
 	const [splits, tags] = metadata
 		? await Promise.all([
-				getDebtSplitInputs("creditPurchaseId", purchaseIds, debtUserId),
+				getDebtSplitInputs(
+					"creditPurchaseId",
+					[...purchaseIds, ...refunds.map(r => String(r.id))],
+					debtUserId,
+				),
 				getTagsByEntity(tagEntityType.creditPurchase, purchaseIds),
 			])
 		: [new Map<string, NonNullable<BookPurchase["debtSplitRule"]>>(), new Map<string, string[]>()];
@@ -185,6 +189,7 @@ export async function loadCreditBook(
 			createdAt: timestamp(row.createdAt),
 			creditDate: date(row.creditDate),
 			creditStatementId: String(row.statementId),
+			debtSplitRule: splits.get(String(row.id)) ?? null,
 			deletedAt: row.deletedAt ? timestamp(row.deletedAt) : null,
 			externalId: row.externalId as string | null,
 			id: String(row.id),
@@ -697,6 +702,19 @@ export async function saveCreditBook(
 			["id", "purchaseId", "refundId", "requiresRefundReview"],
 			[r.id, r.purchaseId, r.id, false],
 		);
+		const oldRule = previousRefunds.get(r.id)?.debtSplitRule ?? null;
+		const nextRule = r.debtSplitRule ?? null;
+		if (
+			JSON.stringify(oldRule) !== JSON.stringify(nextRule) ||
+			(nextRule && previousRefunds.get(r.id)?.amountCents !== r.amountCents)
+		)
+			await replaceDebtSplit({
+				amount: r.amountCents / currencyScale(book.card.currency),
+				currency: book.card.currency ?? "BRL",
+				split: nextRule,
+				target: { creditPurchaseId: r.id },
+				userId: book.debtUserId ?? book.card.userId,
+			});
 	}
 	for (const ch of delta.charges) {
 		await upsertMoney(

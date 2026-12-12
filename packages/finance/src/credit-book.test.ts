@@ -790,6 +790,27 @@ describe("normalized credit book", () => {
 		expect(refundDebtAmounts(3, [1, 1], 2, 2)).toEqual([1, 1]);
 		expect(refundDebtAmounts(3, [1, 1], 4, 1)).toEqual([0, 0]);
 	});
+	test("a refund keeps its own debt rule until it is explicitly cleared", () => {
+		const book = emptyBook();
+		const purchase = newBookPurchase(book, {
+			description: "Compra rachada",
+			installments: 1,
+			purchaseDate: "2026-01-10",
+			totalAmount: 100,
+		});
+		const rule = {
+			mode: "FIXED" as const,
+			ownerIncluded: false,
+			participants: [{ debtPersonId: "person", fixedAmount: 30 }],
+		};
+		const refund = addBookRefund(book, purchase.id, { amount: 30, debtSplitRule: rule });
+		expect(refund.debtSplitRule).toEqual(rule);
+		updateBookRefund(book, purchase.id, refund.id, { amount: 20 });
+		expect(book.refunds[0]!.debtSplitRule).toEqual(rule);
+		updateBookRefund(book, purchase.id, refund.id, { debtSplitRule: null });
+		expect(book.refunds[0]!.debtSplitRule).toBeNull();
+		expect(addBookRefund(book, purchase.id, { amount: 10 }).debtSplitRule).toBeNull();
+	});
 });
 
 test("JPY book distributes indivisible units and retains purchase-date original currency", () => {

@@ -89,6 +89,8 @@ export interface BookPurchase extends CreditPurchase {
 }
 
 export interface BookRefund extends CreditRefund {
+	/** Who the refunded amount belongs to; absent splits it across the purchase participants. */
+	debtSplitRule?: PurchaseDebtRule | null;
 	externalId?: string | null;
 	time?: string | null;
 	deletedAt: string | null;
@@ -176,7 +178,7 @@ export interface PlanBook {
  */
 export interface CreditBookView extends PlanBook {
 	installments: (PlanBookInstallment & Pick<CreditInstallment, "amountCents" | "id">)[];
-	purchases: (PlanBookPurchase & Pick<BookPurchase, "description">)[];
+	purchases: (PlanBookPurchase & Pick<BookPurchase, "debtSplitRule" | "description">)[];
 	refunds: Omit<BookRefund, "createdAt" | "externalId" | "time" | "updatedAt">[];
 }
 
@@ -763,6 +765,7 @@ export function addBookRefund(
 		policy?: RefundPolicy;
 		id?: string;
 		canceledInstallmentNumbers?: number[];
+		debtSplitRule?: PurchaseDebtRule | null;
 	},
 	now = new Date().toISOString(),
 ) {
@@ -790,6 +793,7 @@ export function addBookRefund(
 			policy: input.canceledInstallmentNumbers?.length ? "CANCEL_FUTURE_INSTALLMENTS" : policy,
 		}),
 		createdAt: now,
+		debtSplitRule: input.debtSplitRule ?? null,
 		deletedAt: null,
 		updatedAt: now,
 	};
@@ -803,7 +807,13 @@ export function updateBookRefund(
 	book: CreditBook,
 	purchaseId: string,
 	refundId: string,
-	changes: { amount?: number; creditDate?: string; canceledInstallmentNumbers?: number[] },
+	changes: {
+		amount?: number;
+		creditDate?: string;
+		canceledInstallmentNumbers?: number[];
+		/** `undefined` keeps the current rule; `null` goes back to the proportional split. */
+		debtSplitRule?: PurchaseDebtRule | null;
+	},
 	now = new Date().toISOString(),
 ) {
 	const purchase = bookPurchase(book, purchaseId);
@@ -825,6 +835,7 @@ export function updateBookRefund(
 			? "CANCEL_FUTURE_INSTALLMENTS"
 			: "KEEP_INSTALLMENTS";
 	Object.assign(existing, edited, { updatedAt: now });
+	if (changes.debtSplitRule !== undefined) existing.debtSplitRule = changes.debtSplitRule;
 	replayCreditBook(book);
 	return existing;
 }

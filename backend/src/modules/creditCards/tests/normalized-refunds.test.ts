@@ -281,6 +281,88 @@ describe("normalized refund transactions", () => {
 			);
 		}
 	});
+	test("a refund split credits only the people it names; refunds without one stay proportional", async () => {
+		const { mutateCreditBook, newBookPurchase } = await import("../application/normalized-credit-book");
+		await client.query(
+			`INSERT INTO "DebtPerson" ("id","userId","name","normalizedName") VALUES ('refund-split-a',$1,'Ana','ana'),('refund-split-b',$1,'Bia','bia')`,
+			[context.userId],
+		);
+		const purchaseId = await mutateCreditBook(
+			context.userId,
+			context.cardId,
+			book =>
+				newBookPurchase(book, {
+					debtSplitRule: {
+						mode: "FIXED",
+						ownerIncluded: true,
+						participants: [
+							{ debtPersonId: "refund-split-a", fixedAmount: 50 },
+							{ debtPersonId: "refund-split-b", fixedAmount: 30 },
+						],
+					},
+					description: "Rachada em três",
+					installments: 1,
+					purchaseDate: "2024-08-10",
+					totalAmount: 100,
+				}).id,
+		);
+		const target = { ...context, purchaseId };
+		const effects = async (refundId: string) =>
+			Object.fromEntries(
+				(
+					await client.query(
+						`SELECT e."debtPersonId",e."effect" FROM "DebtPurchaseLink" l JOIN "DebtEvent" e ON e."id"=l."eventId" WHERE l."creditPurchaseId"=$1 ORDER BY e."debtPersonId"`,
+						[refundId],
+					)
+				).rows.map(row => [row.debtPersonId, Number(row.effect)]),
+			);
+		const whole = await refunds.createNormalizedRefund(target, {
+			amount: 30,
+			creditDate: "2024-08-20",
+			debtSplitRule: {
+				mode: "FIXED",
+				ownerIncluded: false,
+				participants: [{ debtPersonId: "refund-split-b", fixedAmount: 30 }],
+			},
+		});
+		expect(await effects(whole.id)).toEqual({ "refund-split-b": -30 });
+		const mixed = await refunds.createNormalizedRefund(target, {
+			amount: 20,
+			creditDate: "2024-08-21",
+			debtSplitRule: {
+				mode: "FIXED",
+				ownerIncluded: true,
+				participants: [
+					{ debtPersonId: "refund-split-a", fixedAmount: 5 },
+					{ debtPersonId: "refund-split-b", fixedAmount: 5 },
+				],
+			},
+		});
+		expect(await effects(mixed.id)).toEqual({ "refund-split-a": -5, "refund-split-b": -5 });
+		const proportional = await refunds.createNormalizedRefund(target, {
+			amount: 10,
+			creditDate: "2024-08-22",
+		});
+		expect(await effects(proportional.id)).toEqual({ "refund-split-a": -5, "refund-split-b": -3 });
+		await refunds.editNormalizedRefund(target, whole.id, {
+			debtSplitRule: {
+				mode: "FIXED",
+				ownerIncluded: false,
+				participants: [{ debtPersonId: "refund-split-a", fixedAmount: 30 }],
+			},
+		});
+		expect(await effects(whole.id)).toEqual({ "refund-split-a": -30, "refund-split-b": 0 });
+		await expect(
+			refunds.editNormalizedRefund(target, whole.id, {
+				debtSplitRule: {
+					mode: "FIXED",
+					ownerIncluded: false,
+					participants: [{ debtPersonId: "refund-split-a", fixedAmount: 31 }],
+				},
+			}),
+		).rejects.toThrow();
+	});
+
 	test("authenticated HTTP contracts, import review, owner isolation and atomic reconstruction", async () => {
 		const { default: Elysia } = await import("elysia");
 		const { CreditCardsController } = await import("../infra/elysia/CreditCardsController");

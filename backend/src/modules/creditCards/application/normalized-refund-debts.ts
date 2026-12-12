@@ -12,6 +12,7 @@ import type { RawQuery } from "./normalized-statement-replay";
 /** Refund amount, including canceled installments, reverses the original participant shares. */
 export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, purchase: BookPurchase) {
 	const debtUserId = book.debtUserId ?? book.card.userId;
+	const scale = currencyScale(book.card.currency);
 	let participants: { debtPersonId: string; amount: number }[] = purchase.debtSplitRule
 		? calculateDebtSplit(
 				purchase.totalAmountCents / currencyScale(book.card.currency),
@@ -32,22 +33,29 @@ export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, pu
 	for (const refund of book.refunds
 		.filter(row => row.purchaseId === purchase.id)
 		.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))) {
-		const amounts = refund.deletedAt
-			? participants.map(() => 0)
-			: refundDebtAmounts(
-					purchase.totalAmountCents,
-					participants.map(p => moneyCents(p.amount, 1, book.card.currency)),
-					refunded,
-					refund.amountCents,
-				);
-		if (!refund.deletedAt) refunded += refund.amountCents;
+		// A refund with its own split belongs only to the people it names; the others reverse the
+		// purchase shares proportionally. Only the latter consume the cumulative proportional budget.
+		const rule = refund.deletedAt ? null : refund.debtSplitRule;
+		const cents = new Map<string, number>();
+		if (rule) {
+			for (const person of calculateDebtSplit(refund.amountCents / scale, rule, book.card.currency)
+				.participants)
+				cents.set(person.debtPersonId, moneyCents(person.amount, 1, book.card.currency));
+		} else if (!refund.deletedAt) {
+			refundDebtAmounts(
+				purchase.totalAmountCents,
+				participants.map(p => moneyCents(p.amount, 1, book.card.currency)),
+				refunded,
+				refund.amountCents,
+			).forEach((amount, index) => cents.set(participants[index]!.debtPersonId, amount));
+			refunded += refund.amountCents;
+		}
 		const links = await query<{ eventId: string; debtPersonId: string; amount: number }>(
 			`SELECT l."eventId", e."debtPersonId", e."amount" FROM "DebtPurchaseLink" l JOIN "DebtEvent" e ON e."id" = l."eventId" WHERE l."creditPurchaseId" = $1 AND l."userId" = $2 AND l."isCreator"`,
 			[refund.id, debtUserId],
 		);
 		for (const link of links) {
-			const index = participants.findIndex(p => p.debtPersonId === link.debtPersonId);
-			const amount = index < 0 ? 0 : amounts[index]! / currencyScale(book.card.currency);
+			const amount = (cents.get(link.debtPersonId) ?? 0) / scale;
 			await query(
 				`UPDATE "DebtEvent" SET "amount" = $1, "effect" = $2, "date" = $3, "description" = $4, "updatedAt" = CURRENT_TIMESTAMP, "currency" = $6 WHERE "id" = $5`,
 				[
@@ -60,15 +68,15 @@ export async function syncRefundDebtEvents(query: RawQuery, book: CreditBook, pu
 				],
 			);
 		}
-		for (const [index, participant] of participants.entries()) {
-			const amount = amounts[index]! / currencyScale(book.card.currency);
-			if (!amount || links.some(link => link.debtPersonId === participant.debtPersonId)) continue;
+		for (const [debtPersonId, personCents] of cents) {
+			const amount = personCents / scale;
+			if (!amount || links.some(link => link.debtPersonId === debtPersonId)) continue;
 			const event = await createDebtEvent({
 				amount,
 				createdByUserId: debtUserId,
 				currency: book.card.currency ?? "BRL",
 				date: refund.creditDate,
-				debtPersonId: participant.debtPersonId,
+				debtPersonId,
 				description: `Reembolso - ${purchase.description}`,
 				effect: -amount,
 				kind: "PURCHASE",

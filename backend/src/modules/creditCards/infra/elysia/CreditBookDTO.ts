@@ -60,6 +60,7 @@ export const BookRefundDTO = t.Object({
 	createdAt: t.String(),
 	creditDate: DateKey,
 	creditStatementId: Id,
+	debtSplitRule: t.Optional(t.Nullable(DebtSplitInputDTO)),
 	deletedAt: t.Nullable(t.String()),
 	externalId: t.Optional(t.Nullable(t.String())),
 	id: Id,
@@ -153,6 +154,7 @@ export const CreditBookViewDTO = t.Object({
 		t.Object({
 			bookingCurrency: BookPurchaseDTO.properties.bookingCurrency,
 			creditCardId: Id,
+			debtSplitRule: BookPurchaseDTO.properties.debtSplitRule,
 			description: t.String({ maxLength: 500 }),
 			id: Id,
 			installmentAmountsCents: BookPurchaseDTO.properties.installmentAmountsCents,

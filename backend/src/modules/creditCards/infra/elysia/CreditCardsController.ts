@@ -667,6 +667,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				purchases: book.purchases.map(purchase => ({
 					bookingCurrency: purchase.bookingCurrency,
 					creditCardId: purchase.creditCardId,
+					debtSplitRule: purchase.debtSplitRule,
 					description: purchase.description,
 					id: purchase.id,
 					installmentAmountsCents: [...purchase.installmentAmountsCents],
@@ -680,6 +681,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					cancellationEligible: refund.cancellationEligible,
 					creditDate: refund.creditDate,
 					creditStatementId: refund.creditStatementId,
+					debtSplitRule: refund.debtSplitRule,
 					deletedAt: refund.deletedAt,
 					id: refund.id,
 					policy: refund.policy,
@@ -915,6 +917,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					anticipate: body.anticipate,
 					canceledInstallmentNumbers: body.canceledInstallmentNumbers,
 					creditDate: body.purchaseDate,
+					debtSplitRule: body.debtSplitRule,
 					policy: body.policy,
 				},
 			);
@@ -929,6 +932,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				canceledInstallmentNumbers: t.Optional(
 					t.Array(t.Integer({ maximum: 48, minimum: 1 }), { maxItems: 48, uniqueItems: true }),
 				),
+				debtSplitRule: t.Optional(t.Nullable(DebtSplitInputDTO)),
 				policy: t.Optional(RefundPolicyDTO),
 				purchaseDate: t.Optional(t.String({ format: "date" })),
 			}),
@@ -946,6 +950,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					amount: body.amount,
 					canceledInstallmentNumbers: body.canceledInstallmentNumbers,
 					creditDate: body.purchaseDate,
+					debtSplitRule: body.debtSplitRule,
 				},
 			);
 			return (
@@ -962,6 +967,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				canceledInstallmentNumbers: t.Optional(
 					t.Array(t.Integer({ maximum: 48, minimum: 1 }), { maxItems: 48, uniqueItems: true }),
 				),
+				debtSplitRule: t.Optional(t.Nullable(DebtSplitInputDTO)),
 				purchaseDate: t.Optional(t.String({ format: "date" })),
 			}),
 			detail: { operationId: "patchCreditCardsByIdPurchasesByPurchaseIdRefundsByRefundId" },
