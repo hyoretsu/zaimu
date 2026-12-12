@@ -1,51 +1,13 @@
-import { recurrenceDates, type RecurrenceUnit } from "@zaimu/finance/recurrence";
+import type { RecurrenceUnit } from "@zaimu/finance/recurrence";
 import { LuRepeat2 } from "react-icons/lu";
 import { DateField } from "@/components/ui/DateField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
-import { formatLocalDate, getLocalDateKey } from "@/lib/date";
 import { weekdayOptions } from "./constants";
-import { getRecurrenceScheduleSummary } from "./recurrence-schedule";
+import { recurrenceDraftPreview } from "./recurrence-schedule";
 import { RecurrenceNumberField } from "./RecurrenceNumberField";
 import { RecurrenceSegmented } from "./RecurrenceSegmented";
-import { scheduleLabel, type UnifiedRecurringDraft, unitLabels } from "./unified-types";
+import { type UnifiedRecurringDraft, unitLabels } from "./unified-types";
 
-/** Cadence line and the next three dates of the schedule being edited; empty while it is incomplete. */
-export function recurrenceDraftPreview(draft: UnifiedRecurringDraft, today = getLocalDateKey()) {
-	const interval = Number(draft.interval);
-	const dayOfMonth = Number(draft.dayOfMonth);
-	const monthly = draft.unit === "MONTH" || draft.unit === "YEAR";
-	const dayOfWeek = draft.unit === "WEEK" && draft.dayOfWeek !== "default" ? Number(draft.dayOfWeek) : null;
-	if (!draft.startDate || !Number.isInteger(interval) || interval < 1) return undefined;
-	if (monthly && (!Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31)) return undefined;
-	const summary = getRecurrenceScheduleSummary(
-		draft.unit,
-		draft.startDate,
-		monthly ? dayOfMonth : null,
-		dayOfWeek,
-	);
-	let dates: string[] = [];
-	try {
-		dates = recurrenceDates(
-			{
-				dayOfMonth: monthly ? dayOfMonth : null,
-				dayOfWeek,
-				endDate: draft.endDate || null,
-				interval,
-				startDate: draft.startDate,
-				unit: draft.unit,
-			},
-			Math.max(draft.startDate, today),
-			"9999-12-31",
-			3,
-		);
-	} catch {
-		return undefined;
-	}
-	return {
-		cadence: [scheduleLabel(draft.unit, interval), summary].filter(Boolean).join(" · "),
-		dates: dates.map(date => formatLocalDate(date)),
-	};
-}
 export function RecurrenceScheduleFields({
 	draft,
 	set,
