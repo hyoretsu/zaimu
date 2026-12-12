@@ -460,6 +460,20 @@
 		transform: translateY(-3px);
 	}
 }
+/* "z" drifting up from the sleeping cat. */
+@keyframes zlSnooze {
+	0% {
+		opacity: 0;
+		transform: translate(0, 8px) scale(0.7);
+	}
+	35% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(16px, -30px) scale(1.15);
+	}
+}
 @keyframes zlSpin {
 	to {
 		transform: rotate(360deg);

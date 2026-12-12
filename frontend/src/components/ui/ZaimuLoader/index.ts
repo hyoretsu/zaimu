@@ -5,4 +5,5 @@ export { HopLoader } from "./HopLoader";
 export { LoadingDots } from "./LoadingDots";
 export { OrbitLoader } from "./OrbitLoader";
 export { SectionLoader } from "./SectionLoader";
+export { SleepingCat } from "./SleepingCat";
 export { ZaimuCat } from "./ZaimuCat";

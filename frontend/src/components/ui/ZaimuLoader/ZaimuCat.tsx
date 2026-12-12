@@ -8,22 +8,29 @@ const part = (animation: string, origin = "center"): CSSProperties => ({
 });
 
 /**
- * The Zaimu cat. `blink` sets the eye blink cycle, `ears` wiggles the ears in step with a hop, and `ghost` draws the
+ * The Zaimu cat. `asleep` turns the eyes into closed, downward arcs, `blink` sets the eye blink cycle, `ears` wiggles the ears in step with a hop, and `ghost` draws the
  * dim outline the fill loader pours the colored cat into.
  */
 export function ZaimuCat({
+	asleep = false,
 	blink,
 	ears,
 	ghost = false,
 	width,
 }: {
+	asleep?: boolean;
 	blink?: string;
 	ears?: string;
 	ghost?: boolean;
 	width: number;
 }) {
 	const features = ghost ? "rgba(142,146,229,.35)" : "#4e53b7";
-	const eye = blink ? part(`zlBlink ${blink} 0s infinite`) : undefined;
+	const closedEye: CSSProperties = {
+		transform: "translateY(25%) scaleY(-.85)",
+		transformBox: "fill-box",
+		transformOrigin: "center",
+	};
+	const eye = asleep ? closedEye : blink ? part(`zlBlink ${blink} 0s infinite`) : undefined;
 	const height = +(width * CAT_RATIO).toFixed(1);
 	return (
 		<svg
