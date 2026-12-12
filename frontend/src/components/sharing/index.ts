@@ -6,6 +6,7 @@ export {
 	type CreateForDetail,
 } from "./can-create-for";
 export { CreateForField } from "./CreateForField";
+export { ForeignOwner } from "./ForeignOwner";
 export { rowsOwnedBy } from "./owned-rows";
 export { OwnerBadge } from "./OwnerBadge";
 export { OwnerTotalLine } from "./OwnerTotalLine";

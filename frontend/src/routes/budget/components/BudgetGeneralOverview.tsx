@@ -1,14 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { LuCircleAlert } from "react-icons/lu";
 import { guestRate } from "@/lib/currency-conversion";
 import { dataService } from "@/lib/dataService";
 import { getLocalDateKey } from "@/lib/date";
 import { monthlyBudgetService } from "@/lib/monthly-budget-service";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { cn } from "@/lib/utils";
+import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
-import { budgetMoney } from "./budget-display";
 import { generalBudgetAvailability } from "./budget-general";
+import { budgetErrorBox, budgetHint, budgetSecondaryButton } from "./budget-styles";
+import { BudgetStats, BudgetStatsSkeleton } from "./BudgetStats";
 
+/** Recurring income minus the general plan, without monthly adjustments. */
 export function BudgetGeneralOverview() {
 	const identity = useCacheIdentity();
 	const currency = useCurrencyStore(state => state.currency);
@@ -26,40 +30,44 @@ export function BudgetGeneralOverview() {
 		queryKey: [...queryKeys.dashboard.all(identity!), "budget-general", currency, today],
 	});
 	return (
-		<section aria-label="Disponibilidade do plano geral" className="space-y-4 border-b pb-5">
-			<h2 className="font-semibold">Disponibilidade do plano geral</h2>
+		<section aria-label="Disponibilidade do plano geral" className="flex flex-col gap-3">
+			<h2 className="m-0 text-[15px] font-bold text-[#e4e4ee] lg:text-base">
+				Disponibilidade do plano geral
+			</h2>
 			{!ready || overview.isPending ? (
-				<div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-					{[1, 2, 3].map(key => (
-						<Skeleton className="h-12" key={key} />
-					))}
-				</div>
+				<BudgetStatsSkeleton label="Calculando disponibilidade do plano geral" layout="page" />
 			) : overview.isError ? (
-				<p className="text-muted-foreground text-sm">
-					Não foi possível calcular disponibilidade do plano geral.
-				</p>
+				<div className={budgetErrorBox} role="alert">
+					<LuCircleAlert aria-hidden="true" />
+					<span className="min-w-0 flex-1 basis-48">
+						Não foi possível calcular disponibilidade do plano geral.
+					</span>
+					<button
+						className={cn(budgetSecondaryButton, "ml-auto h-[34px] text-[13px]")}
+						onClick={() => {
+							void overview.refetch();
+							showToast("Atualização solicitada.", "info");
+						}}
+						type="button"
+					>
+						Tentar novamente
+					</button>
+				</div>
 			) : (
-				<dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-					{[
-						["Renda fixa recorrente", overview.data.income],
-						["Despesas planejadas", overview.data.expenses],
-						["Disponível para planejar", overview.data.net],
-					].map(([label, amount]) => (
-						<div
-							className={label === "Disponível para planejar" ? "col-span-2 sm:col-span-1" : undefined}
-							key={label}
-						>
-							<dt className="text-muted-foreground text-xs">{label}</dt>
-							<dd className="mt-1 font-semibold text-lg tabular-nums">
-								{budgetMoney(Number(amount), currency)}
-							</dd>
-						</div>
-					))}
-				</dl>
+				<BudgetStats
+					currency={currency}
+					expenses={overview.data.expenses}
+					expensesLabel="Despesas planejadas"
+					income={overview.data.income}
+					incomeLabel="Renda fixa recorrente"
+					layout="page"
+					net={overview.data.net}
+				/>
 			)}
-			<p className="text-muted-foreground text-xs">
+			<p className={budgetHint}>
 				Base mensal das entradas recorrentes ativas, como salários, menos despesas do plano geral.
-				Recebimentos extras e ajustes aparecem em Ajustes por mês. Rendimentos não entram no orçamento.
+				Recebimentos extras e ajustes aparecem em Ajustes por mês. Rendimentos não entram no
+				orçamento.
 			</p>
 		</section>
 	);

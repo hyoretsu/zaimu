@@ -12,8 +12,7 @@ import {
 	LuSettings2,
 	LuTrash2,
 } from "react-icons/lu";
-import { isForeign, isReadOnly, useOwnerAccent } from "@/components/sharing";
-import { useOwnerName } from "@/components/sharing/use-owner-name";
+import { ForeignOwner, isForeign, isReadOnly } from "@/components/sharing";
 import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { AuroraTile } from "@/components/ui/GlassDialog";
@@ -31,7 +30,6 @@ import {
 	recurringChip,
 	recurringDangerChip,
 	recurringIconButton,
-	recurringSharedChip,
 } from "./recurring-styles";
 import type { RecurringListItemData } from "./types";
 import { movementLabels, scheduleLabel } from "./unified-types";
@@ -64,24 +62,6 @@ function RowIconButton({
 			</TooltipTrigger>
 			<TooltipContent>{label}</TooltipContent>
 		</Tooltip>
-	);
-}
-
-/** Owner chip and colored edge of a recurrence shared by someone else. */
-function ForeignOwner({ access, ownerId }: { access: "EDIT" | "OWNER" | "VIEW"; ownerId: string }) {
-	const name = useOwnerName(ownerId);
-	const accent = useOwnerAccent();
-	return (
-		<>
-			<span
-				aria-hidden="true"
-				className={cn("absolute inset-y-0 left-0 border-l-4", accent(ownerId).stripe)}
-			/>
-			<span className={recurringSharedChip}>
-				<span className="truncate">{name}</span>
-				<span>· {access === "EDIT" ? "pode editar" : "somente leitura"}</span>
-			</span>
-		</>
 	);
 }
 

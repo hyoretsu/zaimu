@@ -2,15 +2,9 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { isMonthlyAdjustment } from "@zaimu/finance/monthly-budget";
 import { format } from "date-fns";
 import { useState } from "react";
-import { LuCalendarDays, LuPlus, LuWallet } from "react-icons/lu";
-import { ViewScopeSelect } from "@/components/sharing";
-import { ActionGroup } from "@/components/ui/ActionGroup";
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { LuCalendarDays, LuPlus, LuRefreshCw, LuWallet } from "react-icons/lu";
 import { PageContainer } from "@/components/ui/PageContainer";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { RefreshStatus } from "@/components/ui/RefreshStatus";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
 import {
 	type MonthlyBudget,
@@ -19,15 +13,22 @@ import {
 } from "@/lib/monthly-budget-service";
 import { mutationCacheMeta } from "@/lib/mutation-cache";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { cn } from "@/lib/utils";
 import { viewMonth } from "@/lib/view-state";
+import { AccountsStateCard } from "@/routes/accounts/components/AccountsStateCard";
+import { useDashboardMobile } from "@/routes/components/dashboard-motion";
 import { showToast } from "@/stores";
+import { budgetChip, budgetPrimaryButton, budgetSecondaryButton } from "./budget-styles";
 import { BudgetAdjustmentsDialog } from "./BudgetAdjustmentsDialog";
 import { BudgetDialog } from "./BudgetDialog";
 import { BudgetGeneralOverview } from "./BudgetGeneralOverview";
+import { BudgetHeader } from "./BudgetHeader";
 import { BudgetList } from "./BudgetList";
+import { BudgetListSkeleton } from "./BudgetListSkeleton";
 
 export function BudgetPage() {
 	const identity = useCacheIdentity();
+	const mobile = useDashboardMobile();
 	const [month, setMonth] = useUrlViewState("month", () => format(new Date(), "yyyy-MM"), viewMonth);
 	const [editing, setEditing] = useState<MonthlyBudget | "new" | null>(null);
 	const [adjustmentsOpen, setAdjustmentsOpen] = useState(false);
@@ -64,8 +65,14 @@ export function BudgetPage() {
 	});
 	const defaults = (budgets.data ?? []).filter(item => !isMonthlyAdjustment(item));
 	const error = budgets.isError && !budgets.data;
-	const busyIds = new Set(pendingIds);
-	if (save.isPending && editing && editing !== "new") busyIds.add(editing.id);
+	const busyLabels = new Map(
+		[...pendingIds].map(id => [id, adjustmentsOpen ? "Restaurando…" : "Excluindo…"]),
+	);
+	if (save.isPending && editing && editing !== "new") busyLabels.set(editing.id, "Salvando…");
+	const retry = () => {
+		void budgets.refetch();
+		showToast("Atualização solicitada.", "info");
+	};
 	const editor = editing ? (
 		<BudgetDialog
 			budgets={budgets.data ?? []}
@@ -78,91 +85,84 @@ export function BudgetPage() {
 		/>
 	) : null;
 	return (
-		<PageContainer className="space-y-6">
-			<PageHeader
-				actions={[
-					{
-						icon: LuPlus,
-						label: "Adicionar",
-						onClick: () => {
-							setEditing("new");
-						},
-						variant: "default",
-					},
-				]}
-				backTo="/more"
-				controls={<ViewScopeSelect />}
-				description="Seu plano geral de despesas, mês a mês."
-				title="Orçamento mensal"
-			/>
+		<PageContainer className="flex max-w-[1120px] flex-col gap-4 lg:gap-6">
+			<BudgetHeader mobile={mobile} onCreate={() => setEditing("new")} />
 			<BudgetGeneralOverview />
-			<section aria-label="Plano geral" className="space-y-3">
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<h2 className="font-semibold">Plano geral</h2>
-					<ActionGroup>
-						<Button
-							disabled={budgets.isPending || error}
-							onClick={() => setAdjustmentsOpen(true)}
-							size="sm"
-							variant="outline"
-						>
-							<LuCalendarDays />
-							Ajustes por mês
-						</Button>
-					</ActionGroup>
-				</div>
-				{(budgets.isFetching && !budgets.isPending) || (budgets.isError && !error) ? (
-					<QueryRefreshStatus
-						error={budgets.isError}
-						onRetry={() => budgets.refetch()}
-						pending={budgets.isFetching}
-					/>
-				) : null}
-				{budgets.isPending ? (
-					<div className="space-y-2">
-						{[1, 2, 3].map(key => (
-							<Skeleton className="h-16 rounded-xl" key={key} />
-						))}
+			<section aria-label="Plano geral" className="flex flex-col gap-3">
+				<div className="flex flex-wrap items-center justify-between gap-2.5">
+					<div className="flex items-center gap-2">
+						<h2 className="m-0 text-[17px] font-bold tracking-[-0.01em] text-[#f4f4f8] lg:text-[19px]">
+							Plano geral
+						</h2>
+						{defaults.length ? (
+							<span className={cn(budgetChip, "font-medium")}>
+								{defaults.length} {defaults.length === 1 ? "item" : "itens"}
+							</span>
+						) : null}
 					</div>
+					<button
+						className={cn(budgetSecondaryButton, "ml-auto h-[38px] text-[13.5px]")}
+						disabled={budgets.isPending || error}
+						onClick={() => setAdjustmentsOpen(true)}
+						type="button"
+					>
+						<LuCalendarDays aria-hidden="true" />
+						Ajustes por mês
+					</button>
+				</div>
+				<RefreshStatus
+					error={budgets.isError && !error}
+					onRetry={retry}
+					pending={budgets.isFetching && !budgets.isPending}
+				/>
+				{budgets.isPending ? (
+					<BudgetListSkeleton />
 				) : error ? (
-					<EmptyState
+					<AccountsStateCard
 						action={
-							<Button
-								onClick={() => {
-									void budgets.refetch();
-									showToast("Atualização solicitada.", "info");
-								}}
-								variant="outline"
-							>
+							<button className={budgetSecondaryButton} onClick={retry} type="button">
+								<LuRefreshCw aria-hidden="true" />
 								Tentar novamente
-							</Button>
+							</button>
 						}
 						description="Tente novamente para consultar seu planejamento."
 						icon={<LuWallet />}
 						title="Falha ao carregar plano geral"
 					/>
 				) : !defaults.length ? (
-					<p className="text-muted-foreground py-5 text-sm">
-						Nenhum item no plano geral. Use Adicionar para planejar suas despesas.
-					</p>
+					<AccountsStateCard
+						action={
+							<button
+								className={budgetPrimaryButton}
+								onClick={() => setEditing("new")}
+								type="button"
+							>
+								<LuPlus aria-hidden="true" strokeWidth={2.4} />
+								Adicionar
+							</button>
+						}
+						description="Use Adicionar para planejar suas despesas."
+						icon={<LuWallet />}
+						title="Nenhum item no plano geral"
+					/>
 				) : (
 					<BudgetList
 						budgets={defaults}
+						busyLabels={busyLabels}
 						onDelete={id => remove.mutate(id)}
 						onEdit={setEditing}
-						pendingIds={busyIds}
 					/>
 				)}
 			</section>
 			{adjustmentsOpen && (
 				<BudgetAdjustmentsDialog
 					budgets={budgets.data ?? []}
+					busyLabels={busyLabels}
 					month={month}
 					onClose={() => setAdjustmentsOpen(false)}
 					onMonthChange={setMonth}
 					onRemove={id => remove.mutate(id)}
 					onSave={(value, id) => save.mutateAsync({ id, value })}
-					pendingIds={busyIds}
 					saving={save.isPending}
 				/>
 			)}

@@ -17,6 +17,7 @@ import { AiEntryField } from "@/components/ai/AiEntryField";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
 import { CreateForField, rowsOwnedBy } from "@/components/sharing";
 import { CheckboxField } from "@/components/ui/CheckboxField";
+import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import {
@@ -57,7 +58,6 @@ import { RecurrenceAccountFields } from "./RecurrenceAccountFields";
 import { RecurrenceNumberField } from "./RecurrenceNumberField";
 import { RecurrenceOptionalFields } from "./RecurrenceOptionalFields";
 import { RecurrenceScheduleFields } from "./RecurrenceScheduleFields";
-import { RecurrenceSegmented } from "./RecurrenceSegmented";
 import type { RecurringListItemData } from "./types";
 import { movementLabels, type UnifiedRecurringDraft } from "./unified-types";
 
@@ -511,7 +511,7 @@ export function CreateRecurringDialog({
 											value={draft.amount}
 										/>
 									</FormFieldRow>
-									<RecurrenceSegmented
+									<ChoiceGroup
 										className="max-sm:grid max-sm:grid-cols-2"
 										disabled={completedWrite}
 										label="Movimentação"

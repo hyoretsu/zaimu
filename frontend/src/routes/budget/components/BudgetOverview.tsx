@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { monthEnd } from "@zaimu/finance/monthly-budget";
-import { Button } from "@/components/ui/Button";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { LuCircleAlert } from "react-icons/lu";
+import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { cn } from "@/lib/utils";
 import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
-import { budgetMoney } from "./budget-display";
+import { budgetErrorBox, budgetHint, budgetSecondaryButton } from "./budget-styles";
 import { BudgetMonthPicker } from "./BudgetMonthPicker";
+import { BudgetStats, BudgetStatsSkeleton } from "./BudgetStats";
 
+/** Forecast of the chosen month, with its adjustments and known commitments. */
 export function BudgetOverview({
 	month,
 	onMonthChange,
@@ -33,66 +36,51 @@ export function BudgetOverview({
 	});
 	const period = forecast.data?.[0];
 	return (
-		<section aria-label="Disponibilidade do mês" className="space-y-4 border-b pb-5">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h2 className="font-semibold">Disponibilidade do mês</h2>
+		<section
+			aria-label="Disponibilidade do mês"
+			className="flex flex-col gap-3 border-b border-white/7 pb-4"
+		>
+			<div className="flex flex-wrap items-center justify-between gap-2.5">
+				<h3 className="m-0 text-[15px] font-bold">Disponibilidade do mês</h3>
 				<BudgetMonthPicker month={month} onChange={onMonthChange} />
 			</div>
 			{!currencyReady || forecast.isPending ? (
-				<div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-					{[1, 2, 3].map(key => (
-						<div className="space-y-2" key={key}>
-							<Skeleton className="h-4 w-28" />
-							<Skeleton className="h-7 w-32" />
-						</div>
-					))}
-				</div>
+				<BudgetStatsSkeleton label="Calculando disponibilidade do mês" layout="dialog" />
 			) : forecast.isError || !period ? (
-				<div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-					<p className="text-muted-foreground">
+				<div className={budgetErrorBox} role="alert">
+					<LuCircleAlert aria-hidden="true" />
+					<span className="min-w-0 flex-1 basis-48">
 						Não foi possível calcular disponibilidade deste mês.
-					</p>
-					<Button
+					</span>
+					<button
+						className={cn(budgetSecondaryButton, "ml-auto h-[34px] text-[13px]")}
 						onClick={() => {
 							void forecast.refetch();
 							showToast("Atualização solicitada.", "info");
 						}}
-						size="sm"
-						variant="outline"
+						type="button"
 					>
 						Tentar novamente
-					</Button>
+					</button>
 				</div>
 			) : (
 				<>
-					<dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-						<div>
-							<dt className="text-muted-foreground text-xs">Entradas previstas</dt>
-							<dd className="mt-1 text-lg font-semibold tabular-nums">
-								{budgetMoney(period.income, currency)}
-							</dd>
-						</div>
-						<div>
-							<dt className="text-muted-foreground text-xs">Despesas previstas</dt>
-							<dd className="mt-1 text-lg font-semibold tabular-nums">
-								{budgetMoney(period.expenses, currency)}
-							</dd>
-						</div>
-						<div className="col-span-2 sm:col-span-1">
-							<dt className="text-muted-foreground text-xs">Disponível para planejar</dt>
-							<dd
-								className={`mt-1 text-xl font-bold tabular-nums ${period.net < 0 ? "text-destructive" : "text-primary"}`}
-							>
-								{budgetMoney(period.net, currency)}
-							</dd>
-						</div>
-					</dl>
-					<p className="text-muted-foreground text-xs">
+					<BudgetStats
+						currency={currency}
+						expenses={period.expenses}
+						expensesLabel="Despesas previstas"
+						income={period.income}
+						incomeLabel="Entradas previstas"
+						layout="dialog"
+						net={period.net}
+					/>
+					<p className={budgetHint}>
 						Entradas realizadas e agendadas no mês, sem rendimentos. Despesas incluem plano,
 						ajustes e gastos conhecidos, sem duplicação. Saldo anterior não entra neste limite.
 					</p>
 					{forecast.isFetching && (
-						<p className="text-muted-foreground text-xs" role="status">
+						<p className="m-0 flex items-center gap-2 text-[12.5px] text-[#a3a3b4]" role="status">
+							<CatSpinner size={20} />
 							Atualizando previsão...
 						</p>
 					)}

@@ -1,9 +1,10 @@
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import type { IconType } from "react-icons";
-import { RequiredMark } from "@/components/ui/RequiredMark";
 import { cn } from "@/lib/utils";
+import { RequiredMark } from "./RequiredMark";
 
-export interface RecurrenceSegmentedOption<T extends string> {
+export interface ChoiceGroupOption<T extends string> {
+	disabled?: boolean;
 	icon?: IconType;
 	label: string;
 	value: T;
@@ -11,9 +12,10 @@ export interface RecurrenceSegmentedOption<T extends string> {
 
 /**
  * Glass choice control backed by native radios. `segmented` joins the options in one scrollable track; `chips`
- * wraps them as separate pills (weekdays).
+ * wraps them as separate pills (weekdays, tags).
  */
-export function RecurrenceSegmented<T extends string>({
+export function ChoiceGroup<T extends string>({
+	before,
 	className,
 	disabled = false,
 	label,
@@ -23,13 +25,15 @@ export function RecurrenceSegmented<T extends string>({
 	required = false,
 	value,
 }: {
+	/** Content between the label and the options (e.g. a search field). */
+	before?: ReactNode;
 	/** Extra classes for the options track (e.g. a grid on phones). */
 	className?: string;
 	disabled?: boolean;
 	label: string;
 	layout?: "chips" | "segmented";
 	onValueChange: (value: T) => void;
-	options: RecurrenceSegmentedOption<T>[];
+	options: ChoiceGroupOption<T>[];
 	required?: boolean;
 	value: T;
 }) {
@@ -40,6 +44,7 @@ export function RecurrenceSegmented<T extends string>({
 			<legend className="mb-[7px]" data-slot="field-label">
 				{label} {required ? <RequiredMark /> : null}
 			</legend>
+			{before}
 			<div
 				className={cn(
 					"flex min-w-0",
@@ -59,6 +64,7 @@ export function RecurrenceSegmented<T extends string>({
 							<input
 								checked={checked}
 								className="peer sr-only"
+								disabled={option.disabled}
 								name={name}
 								onChange={() => onValueChange(option.value)}
 								required={required}

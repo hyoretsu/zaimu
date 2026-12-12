@@ -1,11 +1,11 @@
 import type { RecurrenceUnit } from "@zaimu/finance/recurrence";
 import { LuRepeat2 } from "react-icons/lu";
+import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { DateField } from "@/components/ui/DateField";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 import { weekdayOptions } from "./constants";
 import { recurrenceDraftPreview } from "./recurrence-schedule";
 import { RecurrenceNumberField } from "./RecurrenceNumberField";
-import { RecurrenceSegmented } from "./RecurrenceSegmented";
 import { type UnifiedRecurringDraft, unitLabels } from "./unified-types";
 
 export function RecurrenceScheduleFields({
@@ -28,7 +28,7 @@ export function RecurrenceScheduleFields({
 					placeholder="3"
 					value={draft.interval}
 				/>
-				<RecurrenceSegmented
+				<ChoiceGroup
 					disabled={disabled}
 					label="Unidade"
 					onValueChange={value => set("unit", value)}
@@ -74,7 +74,7 @@ export function RecurrenceScheduleFields({
 				/>
 			)}
 			{draft.unit === "WEEK" && (
-				<RecurrenceSegmented
+				<ChoiceGroup
 					disabled={disabled}
 					label="Dia da semana"
 					layout="chips"

@@ -1,43 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { LuArrowLeft, LuCircleAlert, LuPlus } from "react-icons/lu";
+import { LuArrowLeft, LuPlus } from "react-icons/lu";
 import { ViewScopeSelect } from "@/components/sharing";
 import { PageActions } from "@/components/ui/PageActions";
-import { CatSpinner } from "@/components/ui/ZaimuLoader";
+import { RefreshStatus } from "@/components/ui/RefreshStatus";
 import { recurringPrimaryButton } from "./recurring-styles";
-
-/** Inline refresh feedback: a spinner while refetching and a retry link when a refetch failed. */
-function RefreshStatus({
-	error,
-	onRetry,
-	pending,
-}: {
-	error: boolean;
-	onRetry: () => void;
-	pending: boolean;
-}) {
-	if (pending)
-		return (
-			<div className="flex items-center gap-2 text-[12.5px] text-[#a3a3b4]" role="status">
-				<CatSpinner size={22} />
-				Atualizando…
-			</div>
-		);
-	if (error)
-		return (
-			<div className="flex items-center gap-2 text-[12.5px] text-[#fecdd3]" role="alert">
-				<LuCircleAlert aria-hidden="true" className="size-3.5" />
-				Não foi possível atualizar.
-				<button
-					className="cursor-pointer border-0 bg-transparent p-0 font-bold text-[oklch(0.8_0.13_285)]"
-					onClick={onRetry}
-					type="button"
-				>
-					Tentar novamente
-				</button>
-			</div>
-		);
-	return null;
-}
 
 /** Back link, title, refresh status, scope and the create action; phones keep the action in the floating menu. */
 export function RecurringHeader({

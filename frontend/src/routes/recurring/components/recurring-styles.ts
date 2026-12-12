@@ -8,7 +8,6 @@ export {
 	accountsIconButton as recurringIconButton,
 	accountsPrimaryButton as recurringPrimaryButton,
 	accountsSecondaryButton as recurringSecondaryButton,
-	accountsSharedChip as recurringSharedChip,
 } from "@/routes/accounts/components/accounts-styles";
 
 /** Icon and accent of each direction: green incomes, violet transfers and red expenses. */

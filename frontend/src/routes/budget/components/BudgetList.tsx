@@ -1,19 +1,21 @@
 import type { MonthlyBudget } from "@/lib/monthly-budget-service";
+import { budgetLabel } from "./budget-display";
 import { BudgetItem } from "./BudgetItem";
-import { budgetSourceLabel } from "./budget-display";
 
+/** The general plan, or the plans included in `parent`, each followed by the ones inside it. */
 export function BudgetList({
 	budgets,
-	parent,
-	pendingIds,
-	onEdit,
+	busyLabels,
 	onDelete,
+	onEdit,
+	parent,
 }: {
 	budgets: MonthlyBudget[];
-	parent?: MonthlyBudget;
-	pendingIds: Set<string>;
-	onEdit: (item: MonthlyBudget) => void;
+	/** What each busy plan is doing, by id. */
+	busyLabels: ReadonlyMap<string, string>;
 	onDelete: (id: string) => void;
+	onEdit: (item: MonthlyBudget) => void;
+	parent?: MonthlyBudget;
 }) {
 	const items = budgets.filter(item =>
 		parent
@@ -21,32 +23,40 @@ export function BudgetList({
 			: !item.parentBudgetId || !budgets.some(candidate => candidate.id === item.parentBudgetId),
 	);
 	if (!items.length) return null;
-	return (
-		<ul
-			aria-label={parent ? `Incluídos em ${parent.name || budgetSourceLabel(parent)}` : "Plano geral"}
-			className={
-				parent
-					? "mr-2 mb-3 ml-3 min-w-0 divide-y rounded-r-lg border-primary/25 border-l-2 bg-muted/40 sm:mr-3 sm:ml-6"
-					: "min-w-0 space-y-3 [&>li]:rounded-xl [&>li]:border"
-			}
+	const label = parent ? `Incluídos em ${budgetLabel(parent)}` : "Plano geral";
+	const rows = items.map((item, index) => (
+		<BudgetItem
+			busyLabel={busyLabels.get(item.id)}
+			index={index}
+			item={item}
+			key={item.id}
+			nested={Boolean(parent)}
+			onDelete={() => onDelete(item.id)}
+			onEdit={() => onEdit(item)}
 		>
-			{items.map(item => (
-				<BudgetItem
-					item={item}
-					key={item.id}
-					onDelete={() => onDelete(item.id)}
-					onEdit={() => onEdit(item)}
-					pending={pendingIds.has(item.id)}
-				>
-					<BudgetList
-						budgets={budgets}
-						onDelete={onDelete}
-						onEdit={onEdit}
-						parent={item}
-						pendingIds={pendingIds}
-					/>
-				</BudgetItem>
-			))}
-		</ul>
+			<BudgetList
+				budgets={budgets}
+				busyLabels={busyLabels}
+				onDelete={onDelete}
+				onEdit={onEdit}
+				parent={item}
+			/>
+		</BudgetItem>
+	));
+	if (!parent)
+		return (
+			<ul aria-label={label} className="m-0 flex min-w-0 list-none flex-col gap-3 p-0">
+				{rows}
+			</ul>
+		);
+	return (
+		<div className="mx-2.5 mb-2.5 min-w-0 rounded-r-2xl border-l-2 border-[oklch(0.7_0.18_285/.4)] bg-white/[.025] sm:mr-4 sm:mb-3.5 sm:ml-[30px]">
+			<p className="m-0 px-3 pt-2.5 pb-0.5 text-[11px] font-bold tracking-[.08em] [overflow-wrap:anywhere] text-[#8b8b9e] uppercase sm:px-4">
+				{label}
+			</p>
+			<ul aria-label={label} className="m-0 list-none p-0">
+				{rows}
+			</ul>
+		</div>
 	);
 }
