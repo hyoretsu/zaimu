@@ -50,7 +50,11 @@ export function AccountsSummary({
 				icon={<LuLandmark aria-hidden="true" />}
 				label="Contas cadastradas"
 			>
-				<p className={headline}>{pending ? "—" : ownAccounts.length}</p>
+				{pending ? (
+					<MoneyValue className="h-7 w-14 bg-white/15 sm:h-9 sm:w-16" loading />
+				) : (
+					<p className={headline}>{ownAccounts.length}</p>
+				)}
 				{sharedSummaries.map(({ items, ownerId }) => (
 					<AccountsOwnerTotal color="oklch(0.76 0.17 285)" key={ownerId} ownerId={ownerId}>
 						{items.length}
