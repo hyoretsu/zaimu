@@ -285,6 +285,7 @@ export const TransactionsController = new Elysia({
 						transaction.db.sql.public.Transaction.update({
 							counterpartFinancialAccountId: incomingAccountId,
 							counterpartTransactionId: incoming.id,
+							description: null,
 							destinationFinancialAccountId: null,
 							linkedByUserId: actor,
 							paymentCreditCardId: null,
@@ -299,6 +300,7 @@ export const TransactionsController = new Elysia({
 						transaction.db.sql.public.Transaction.update({
 							counterpartFinancialAccountId: outgoingAccountId,
 							counterpartTransactionId: outgoing.id,
+							description: null,
 							linkedByUserId: actor,
 							originFinancialAccountId: null,
 							paymentCreditCardId: null,
@@ -329,6 +331,7 @@ export const TransactionsController = new Elysia({
 					);
 					await transaction.executeStatement(
 						transaction.db.sql.public.Transaction.update({
+							description: null,
 							destinationFinancialAccountId: incomingAccountId,
 							originFinancialAccountId: outgoingAccountId,
 							paymentCreditCardId: null,
