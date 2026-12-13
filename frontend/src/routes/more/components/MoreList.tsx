@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { LuChevronRight } from "react-icons/lu";
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import type { MoreMenuGroup } from "./more-menu";
+import { MoreMenuLink } from "./MoreMenuLink";
 
 /** Phone menu: each group is a titled glass card with one row per item. */
 export function MoreList({ groups }: { groups: MoreMenuGroup[] }) {
@@ -12,11 +12,11 @@ export function MoreList({ groups }: { groups: MoreMenuGroup[] }) {
 			</h2>
 			<div className="divide-y divide-white/6 overflow-hidden rounded-[22px] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))] shadow-[inset_0_1px_0_rgba(255,255,255,.07)]">
 				{group.items.map((item, index) => (
-					<Link
+					<MoreMenuLink
 						className="flex min-h-[72px] [animation:zgRise_.35s_ease_backwards] items-center gap-3.5 px-3.5 py-3 text-[#f4f4f8] no-underline transition-colors hover:bg-white/3 focus-visible:-outline-offset-2 active:bg-white/5"
-						key={item.to}
+						item={item}
+						key={item.label}
 						style={{ animationDelay: `${(group.firstIndex + index) * 0.05}s` }}
-						to={item.to}
 					>
 						<AuroraTile className="rounded-[14px]!" size={44}>
 							<item.icon className="size-[19px]" />
@@ -28,7 +28,7 @@ export function MoreList({ groups }: { groups: MoreMenuGroup[] }) {
 							</span>
 						</span>
 						<LuChevronRight aria-hidden="true" className="size-[18px] shrink-0 text-[#75758a]" />
-					</Link>
+					</MoreMenuLink>
 				))}
 			</div>
 		</section>

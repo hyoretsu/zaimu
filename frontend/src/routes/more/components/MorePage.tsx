@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { useBankSyncCountryAvailable } from "@/hooks/use-bank-sync";
 import { getAdminAccess } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
 import { getMoreMenu } from "./more-menu";
@@ -16,6 +17,8 @@ export function MorePage() {
 		retry: false,
 	});
 	const isAdmin = access.data?.role === "ADMIN";
+	const bankSyncAvailable = useBankSyncCountryAvailable().available;
+	const options = { bankSyncAvailable, isAdmin };
 	return (
 		<PageContainer className="flex max-w-5xl flex-col gap-[22px] lg:gap-7">
 			<header
@@ -28,10 +31,10 @@ export function MorePage() {
 				<p className="m-0 text-sm text-[#8b8b9e] lg:text-[15px]">Explore todos os recursos</p>
 			</header>
 			<div className="flex flex-col gap-[22px] lg:hidden">
-				<MoreList groups={getMoreMenu("mobile", isAdmin)} />
+				<MoreList groups={getMoreMenu("mobile", options)} />
 			</div>
 			<div className="hidden flex-col gap-7 lg:flex">
-				<MoreCards groups={getMoreMenu("desktop", isAdmin)} />
+				<MoreCards groups={getMoreMenu("desktop", options)} />
 			</div>
 		</PageContainer>
 	);

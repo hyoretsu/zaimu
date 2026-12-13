@@ -1,7 +1,7 @@
-import { Link } from "@tanstack/react-router";
 import { LuChevronRight } from "react-icons/lu";
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import type { MoreMenuGroup } from "./more-menu";
+import { MoreMenuLink } from "./MoreMenuLink";
 
 /** Desktop menu: each group is a titled grid of glass cards. */
 export function MoreCards({ groups }: { groups: MoreMenuGroup[] }) {
@@ -15,11 +15,11 @@ export function MoreCards({ groups }: { groups: MoreMenuGroup[] }) {
 			</div>
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
 				{group.items.map((item, index) => (
-					<Link
+					<MoreMenuLink
 						className="flex [animation:zgRise_.35s_ease_backwards] items-center gap-4 rounded-[22px] border border-white/8 bg-[linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))] p-[18px] text-[#f4f4f8] no-underline shadow-[inset_0_1px_0_rgba(255,255,255,.07)] transition-[translate,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-white/16 hover:bg-white/3"
-						key={item.to}
+						item={item}
+						key={item.label}
 						style={{ animationDelay: `${(group.firstIndex + index) * 0.05}s` }}
-						to={item.to}
 					>
 						<AuroraTile className="rounded-[15px]!" size={48}>
 							<item.icon className="size-[21px]" />
@@ -36,7 +36,7 @@ export function MoreCards({ groups }: { groups: MoreMenuGroup[] }) {
 						>
 							<LuChevronRight className="size-4" />
 						</span>
-					</Link>
+					</MoreMenuLink>
 				))}
 			</div>
 		</section>
