@@ -48,7 +48,7 @@ export const loanContractsApi = {
 			`/loans/planner/context?currency=${encodeURIComponent(currency)}`,
 		).then(unpackLoanPlannerSnapshot),
 	create: (input: {
-		institutionId: string;
+		institutionId?: string;
 		terms: LoanContractTerms;
 		description?: string;
 		disbursementTransactionId?: string;

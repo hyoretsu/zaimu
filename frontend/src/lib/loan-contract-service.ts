@@ -139,7 +139,8 @@ export const loanContractService = {
 		return loanContractsApi.associateTransaction(id, { expectedRevision: book.revision, transactionId });
 	},
 	async create(input: {
-		institutionId: string;
+		/** Absent for a store's own credit line, whose creditor is the store. */
+		institutionId?: string;
 		terms: LoanContractTerms;
 		description?: string;
 		disbursementTransactionId?: string;
@@ -151,8 +152,10 @@ export const loanContractService = {
 		tags?: string[];
 		time?: string | null;
 	}) {
-		if (!input.institutionId) throw new Error("Selecione instituição");
+		if (!input.institutionId && !input.storeName?.trim())
+			throw new Error("Selecione instituição financeira");
 		if (!useAuthStore.getState().isGuestMode) return loanContractsApi.create(withoutGuestOwner(input));
+		if (!input.institutionId) throw new Error("Selecione instituição");
 		const identity = owner();
 		const reference = input.terms.rate.indicator
 			? loanReference(await loanIndicatorContext())

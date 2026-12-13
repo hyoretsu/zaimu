@@ -125,6 +125,21 @@ describe("loans with purchase attributes", () => {
 		).rejects.toThrow("Informe conta e taxa");
 	});
 
+	test("a store credit line has no institution: the store is the creditor", async () => {
+		const book = await withRawTransaction(() =>
+			insertLoanBook("owner", null, terms, undefined, undefined, { storeName: "Shopee" }),
+		);
+		expect(book.institutionId).toBeNull();
+		const [row] = await queryRaw<{ institutionId: string | null; lender: string }>(
+			`SELECT "institutionId","lender" FROM "Loan" WHERE "id"=$1`,
+			[book.loanId],
+		);
+		expect(row).toEqual({ institutionId: null, lender: "Shopee" });
+		await expect(withRawTransaction(() => insertLoanBook("owner", null, terms))).rejects.toThrow(
+			"Informe a instituição ou a loja",
+		);
+	});
+
 	test("loans without purchase attributes are unchanged", async () => {
 		const book = await withRawTransaction(() => insertLoanBook("owner", "shop", terms));
 		const [loan] = await queryRaw<{ cashbackAmount: string | null; storeName: string | null }>(

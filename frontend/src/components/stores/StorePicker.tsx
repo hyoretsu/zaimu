@@ -29,13 +29,18 @@ import { showToast } from "@/stores";
 export function StorePicker({
 	appearance = "default",
 	disabled,
+	error,
 	onValueChange,
+	required = false,
 	value,
 }: {
 	/** `flow` matches the dark step dialogs (new purchase and new transaction). */
 	appearance?: "default" | "flow";
 	disabled?: boolean;
+	/** Validation message of a required store, flow appearance only. */
+	error?: string | null;
 	onValueChange: (storeName: string) => void;
+	required?: boolean;
 	value: string;
 }) {
 	const flow = appearance === "flow";
@@ -160,7 +165,13 @@ export function StorePicker({
 
 	return (
 		<div className="grid min-w-0 content-start gap-2">
-			{flow ? <FieldLabel>Loja</FieldLabel> : <p className="text-sm leading-none font-medium">Loja</p>}
+			{flow ? (
+				<FieldLabel error={error} required={required}>
+					Loja
+				</FieldLabel>
+			) : (
+				<p className="text-sm leading-none font-medium">Loja</p>
+			)}
 			<Popover onOpenChange={setOpen} open={open}>
 				<PopoverTrigger asChild>
 					{flow ? (

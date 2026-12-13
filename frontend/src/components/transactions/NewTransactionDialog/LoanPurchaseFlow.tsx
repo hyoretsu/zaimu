@@ -45,17 +45,11 @@ export function LoanPurchaseFlow({
 	const flow = useFlowSteps();
 	const ownerLabel = useOwnerLabel();
 	const defaultCurrency = useCurrencyStore(state => state.currency);
-	const institutionsQuery = useQuery({
-		enabled: identity !== null,
-		queryFn: () => dataService.financialInstitutions.getAll(),
-		queryKey: ["identity", identity, "loan-institutions"],
-	});
 	const accountsQuery = useQuery({
 		enabled: identity !== null,
 		queryFn: () => dataService.accounts.getAll(),
 		queryKey: queryKeys.accounts.list(identity!),
 	});
-	const [institutionId, setInstitutionId] = useState("");
 	const [amount, setAmount] = useState("");
 	const [currency, setCurrency] = useState<string | null>(null);
 	const [installments, setInstallments] = useState(1);
@@ -69,8 +63,6 @@ export function LoanPurchaseFlow({
 	const [cashbackRate, setCashbackRate] = useState("");
 	const [tried, setTried] = useState(false);
 
-	const institutions = institutionsQuery.data ?? [];
-	const institution = institutions.find(row => row.id === institutionId);
 	const currencyCode = currency ?? defaultCurrency;
 	const total = Number(amount || 0);
 	// Unless the person picks one, the first installment is due a month after the purchase.
@@ -82,20 +74,20 @@ export function LoanPurchaseFlow({
 	const cashbackPending = Boolean(cashbackAccountId) !== rate > 0;
 
 	const requirements: [string, boolean][] = [
-		["instituição", Boolean(institution)],
+		["loja", storeName.trim() !== ""],
 		["valor", total > 0],
 		...(cashbackPending ? ([["cashback", false]] as [string, boolean][]) : []),
 	];
 	const missing = requirements.filter(([, ok]) => !ok).map(([name]) => name);
 	const canSave = missing.length === 0;
-	const baseReady = Boolean(institution) && total > 0;
+	const baseReady = storeName.trim() !== "" && total > 0;
 	const summary = baseReady
-		? `${institution?.name} · ${formatAmount(amount, currencyCode)} em ${installments}x`
+		? `${storeName.trim()} · ${formatAmount(amount, currencyCode)} em ${installments}x`
 		: "Obrigatórios ainda não preenchidos";
 	const steps = [
 		{ done: baseReady, label: "Compra", required: true },
 		{
-			done: Boolean(description.trim() || storeName || tags.length || cashbackAccountId),
+			done: Boolean(description.trim() || tags.length || cashbackAccountId),
 			label: "Detalhes",
 			required: false,
 		},
@@ -122,8 +114,7 @@ export function LoanPurchaseFlow({
 			await loanContractService.create({
 				...(cashbackAccountId && rate > 0 ? { cashbackAccountId, cashbackRate: rate } : {}),
 				...(description.trim() ? { description: description.trim() } : {}),
-				institutionId,
-				...(storeName.trim() ? { storeName: storeName.trim() } : {}),
+				storeName: storeName.trim(),
 				...(tags.length ? { tags } : {}),
 				terms,
 				...(time ? { time } : {}),
@@ -148,7 +139,7 @@ export function LoanPurchaseFlow({
 		if (save.isPending) return;
 		if (!canSave) {
 			setTried(true);
-			flow.go(!baseReady ? 1 : 2);
+			flow.go(baseReady ? 2 : 1);
 			return;
 		}
 		save.mutate();
@@ -163,27 +154,12 @@ export function LoanPurchaseFlow({
 
 	const stepOne = (
 		<>
-			<OptionPicker
-				error={required(Boolean(institution), "Escolha a instituição")}
-				id="loan-purchase-institution"
-				label="Instituição"
-				loadError={institutionsQuery.isError}
-				loading={institutionsQuery.isPending}
-				onRetry={() => void institutionsQuery.refetch()}
-				onValueChange={setInstitutionId}
-				options={institutions.map(row => ({
-					avatar: {
-						initial: row.name.slice(0, 1).toUpperCase(),
-						logoUrl: row.logoUrl ?? undefined,
-					},
-					keywords: row.aliases ?? [],
-					label: row.name,
-					value: row.id,
-				}))}
-				placeholder="Ex: Shopee"
+			<StorePicker
+				appearance="flow"
+				error={required(storeName.trim() !== "", "Informe a loja")}
+				onValueChange={setStoreName}
 				required
-				searchable
-				value={institutionId}
+				value={storeName}
 			/>
 			<AmountBox
 				assetCode={currencyCode}
@@ -239,17 +215,14 @@ export function LoanPurchaseFlow({
 				type="text"
 				value={description}
 			/>
-			<div className="grid min-w-0 gap-2.5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-				<StorePicker appearance="flow" onValueChange={setStoreName} value={storeName} />
-				<TimeField
-					id="loan-purchase-time"
-					label="Horário"
-					name="loan-purchase-time"
-					onValueChange={setTime}
-					placeholder="14:30"
-					value={time}
-				/>
-			</div>
+			<TimeField
+				id="loan-purchase-time"
+				label="Horário"
+				name="loan-purchase-time"
+				onValueChange={setTime}
+				placeholder="14:30"
+				value={time}
+			/>
 			<TagPicker
 				aiContext={{ currency: currencyCode, description, merchant: storeName }}
 				appearance="flow"

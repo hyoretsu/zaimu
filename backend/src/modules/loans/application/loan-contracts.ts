@@ -216,13 +216,16 @@ export async function saveLoanBook(userId: string, book: LoanContractBook): Prom
 }
 export async function insertLoanBook(
 	userId: string,
-	institutionId: string,
+	institutionId: string | null,
 	terms: LoanContractTerms,
 	description?: string,
 	reference?: LoanReference,
 	purchase?: LoanPurchaseInput & { tags?: readonly string[] },
 ): Promise<LoanContractBook> {
-	const institution = await visibleInstitution(userId, institutionId);
+	// A store's own credit line has no financial institution: the store is the creditor.
+	const institution = institutionId ? await visibleInstitution(userId, institutionId) : null;
+	const lender = institution?.name ?? purchase?.storeName?.trim();
+	if (!lender) throw new HttpException("Informe a instituição ou a loja do empréstimo", 400);
 	await assertSupportedCurrency(terms.currency);
 	const id = crypto.randomUUID();
 	const book = createLoanContract(id, institutionId, terms, reference);
@@ -244,7 +247,7 @@ export async function insertLoanBook(
 				installmentAmount: String(initial.principal + initial.interest + initial.charges),
 				institutionId,
 				interestRate: String((terms.rate.fixedRate ?? 0) / 100),
-				lender: institution.name,
+				lender,
 				principalAmount: String(terms.principalAmount),
 				startDate: terms.startDate,
 				storeName: purchase?.storeName?.trim() || null,
