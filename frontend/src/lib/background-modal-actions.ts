@@ -4,7 +4,7 @@ import { getCurrentCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
 import { beginModalActionGroup, completeModalActionGroup } from "./modal-action-completion";
-import { captureCacheMutation, invalidateMutationCache } from "./mutation-cache";
+import { captureCacheMutation, invalidateMutationCache, markMutationCacheStale } from "./mutation-cache";
 import type { CacheOperation } from "./query-cache";
 
 export interface ModalRecovery<T = unknown> {
@@ -101,6 +101,11 @@ useAuthStore.subscribe((state, previous) => {
 });
 
 export interface BackgroundModalAction<T> {
+	/**
+	 * How the `cache` operations are refreshed after success: refetched (default), or only marked stale when the
+	 * caller already applied the result to the cache itself.
+	 */
+	cacheRefresh?: "refetch" | "stale";
 	completionGroup?: string;
 	onFailureRefresh?: () => Promise<unknown>;
 	cache?: { client: QueryClient; operations: readonly CacheOperation[] };
@@ -111,6 +116,11 @@ export interface BackgroundModalAction<T> {
 	loadingMessage: string;
 	progress?: "toast" | "record";
 	onSuccess?: (result: T) => Promise<unknown> | unknown;
+	/**
+	 * Runs as soon as this action succeeds, before its completion group settles (`onSuccess` waits for the group),
+	 * so its result can be applied to the cache right away.
+	 */
+	onResolved?: (result: T) => void;
 	recovery: ModalRecovery;
 	recoveryId?: string;
 	run: () => Promise<T>;
@@ -119,6 +129,7 @@ export interface BackgroundModalAction<T> {
 
 export function runBackgroundModalAction<T>({
 	cache,
+	cacheRefresh = "refetch",
 	completionGroup,
 	onFailureRefresh,
 	close,
@@ -126,6 +137,7 @@ export function runBackgroundModalAction<T>({
 	conflictKeys = [],
 	failureMessage,
 	loadingMessage,
+	onResolved,
 	onSuccess,
 	progress = "toast",
 	recovery,
@@ -157,14 +169,20 @@ export function runBackgroundModalAction<T>({
 	const path = window.location.pathname + window.location.search;
 	close();
 	const toastId = progress === "toast" ? toast.loading(loadingMessage) : undefined;
+	const refreshCache = async () => {
+		if (!cache) return;
+		if (cacheRefresh === "stale")
+			await markMutationCacheStale(cache.client, cacheStart, { cacheOperations: cache.operations });
+		else
+			await invalidateMutationCache(cache.client, cacheStart, {
+				awaitRefetch: true,
+				cacheOperations: cache.operations,
+			});
+	};
 	const retryRefresh = async (result: T) => {
 		if (!isCurrent()) return;
 		try {
-			if (cache)
-				await invalidateMutationCache(cache.client, cacheStart, {
-					awaitRefetch: true,
-					cacheOperations: cache.operations,
-				});
+			await refreshCache();
 			if (isCurrent()) await onSuccess?.(result);
 			toast.success("Lista atualizada.");
 		} catch {
@@ -178,6 +196,7 @@ export function runBackgroundModalAction<T>({
 		.then(async result => {
 			endGroupAction();
 			if (!isCurrent()) return;
+			onResolved?.(result);
 			useModalRecoveryStore.setState(state => ({
 				entries: Object.fromEntries(
 					Object.entries(state.entries).filter(
@@ -195,11 +214,7 @@ export function runBackgroundModalAction<T>({
 					current: isCurrent,
 					message: successMessage,
 					refresh: async () => {
-						if (cache)
-							await invalidateMutationCache(cache.client, cacheStart, {
-								awaitRefetch: true,
-								cacheOperations: cache.operations,
-							});
+						await refreshCache();
 						if (isCurrent()) await onSuccess?.(result);
 					},
 					success: true,
@@ -208,11 +223,7 @@ export function runBackgroundModalAction<T>({
 			}
 			toast.success(successMessage, { id: toastId, position: "bottom-right" });
 			try {
-				if (cache)
-					await invalidateMutationCache(cache.client, cacheStart, {
-						awaitRefetch: true,
-						cacheOperations: cache.operations,
-					});
+				await refreshCache();
 				if (isCurrent()) await onSuccess?.(result);
 			} catch {
 				toast.error("Dados salvos. Não foi possível atualizar a lista.", {

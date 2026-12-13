@@ -286,3 +286,52 @@ test("grouped approvals wait for slower in-flight actions before refreshing once
 		refresh.mockRestore();
 	}
 });
+
+test("grouped approvals apply each result at once and only mark the cache stale when the group ends", async () => {
+	const { QueryClient } = await import("@tanstack/react-query");
+	const { queryKeys } = await import("./query-cache");
+	const client = new QueryClient();
+	const key = queryKeys.accounts.list("guest:test-modal");
+	client.setQueryData(key, []);
+	const resolved: string[] = [];
+	let finishSlow!: () => void;
+	let refreshes = 0;
+	const action = (id: string, run: () => Promise<string>) =>
+		runBackgroundModalAction({
+			...base,
+			cache: { client, operations: ["account"] },
+			cacheRefresh: "stale",
+			completionGroup: "import:resolved",
+			conflictKey: `record:${id}`,
+			onResolved: result => resolved.push(result),
+			onSuccess: () => {
+				refreshes++;
+			},
+			run,
+		});
+	action("fast", async () => "fast");
+	action(
+		"slow",
+		() =>
+			new Promise<string>(resolve => {
+				finishSlow = () => resolve("slow");
+			}),
+	);
+	await new Promise(resolve => setTimeout(resolve, 20));
+	expect(resolved).toEqual(["fast"]);
+	expect(refreshes).toBe(0);
+	expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+	expect(useModalRecoveryStore.getState().pending["guest:test-modal:record:fast"]).toBeTrue();
+	let fetches = 0;
+	client.getQueryCache().subscribe(event => {
+		if (event.type === "updated" && event.action.type === "fetch") fetches++;
+	});
+	finishSlow();
+	await new Promise(resolve => setTimeout(resolve, 20));
+	expect(resolved).toEqual(["fast", "slow"]);
+	expect(refreshes).toBe(1);
+	expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+	expect(fetches).toBe(0);
+	expect(Object.keys(useModalRecoveryStore.getState().pending)).toHaveLength(0);
+	client.clear();
+});
