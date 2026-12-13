@@ -18,7 +18,7 @@ import { runBackgroundModalAction } from "@/lib/background-modal-actions";
 import { ignoredThroughStatement } from "@/lib/card-adjustment";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { dataService } from "@/lib/dataService";
-import { getLocalDateKey, getLocalMonthKey } from "@/lib/date";
+import { getLocalDateKey } from "@/lib/date";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { statementLabel } from "@/lib/statement-label";
 
@@ -67,16 +67,7 @@ export function CardAdjustmentForm({
 		.toSorted(
 			(a, b) => a.dueDate.localeCompare(b.dueDate) || a.statementDate.localeCompare(b.statementDate),
 		);
-	const currentMonth = getLocalMonthKey(new Date());
-	const initialStatement =
-		availableStatements.find(statement => getLocalMonthKey(statement.dueDate) === currentMonth) ??
-		availableStatements.findLast(statement => getLocalMonthKey(statement.dueDate) < currentMonth) ??
-		availableStatements[0];
-	const initialIndex = initialStatement ? availableStatements.indexOf(initialStatement) : 0;
-	const orderedStatements = [
-		...availableStatements.slice(initialIndex),
-		...availableStatements.slice(0, initialIndex),
-	];
+	const orderedStatements = availableStatements.toReversed();
 	const save = () => {
 		const draft = { card, cardId, statementDate: chosenDate };
 		runBackgroundModalAction({
