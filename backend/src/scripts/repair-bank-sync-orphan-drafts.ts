@@ -6,7 +6,8 @@ Uso: bun run bank-sync:repair-orphans [--user-id ID] [--apply]
 
 Um rascunho órfão é um item de importação pendente (BANK_SYNC) que nenhum registro da sincronização acompanha
 e cuja referência externa já pertence a outro registro (outro rascunho ou lançamento). Rascunhos editados
-pelo usuário (atualizados depois de criados) são mantidos. Lotes que ficarem vazios são apagados.
+pelo usuário são mantidos (cartão: campos editados; conta: atualizado depois de criado). A conciliação
+automática com uma compra não conta como edição. Lotes que ficarem vazios são apagados.
 
 Sem --apply: simulação, nenhuma gravação.`;
 
@@ -27,7 +28,7 @@ async function orphans(kind: "card" | "transaction") {
 			? (["CreditCardImportItem", "CreditCardImport", "creditCardImportId"] as const)
 			: (["TransactionImportItem", "TransactionImport", "transactionImportId"] as const);
 	return queryRaw<{ batchId: string; edited: boolean; id: string }>(
-		`SELECT i."id", i."${link}" AS "batchId", i."updatedAt" > i."createdAt" + interval '1 second' AS "edited"
+		`SELECT i."id", i."${link}" AS "batchId", ${kind === "card" ? `COALESCE(jsonb_array_length(to_jsonb(i."editedFields")), 0) > 0` : `i."updatedAt" > i."createdAt" + interval '1 second'`} AS "edited"
 		 FROM "${item}" i JOIN "${batch}" b ON b."id"=i."${link}"
 		 WHERE b."provider"='BANK_SYNC' AND b."status"='PENDING' ${userId ? `AND b."userId"=$1` : ""}
 		   AND NOT EXISTS (SELECT 1 FROM "BankSyncRecord" r WHERE r."reviewItemId"=i."id")
