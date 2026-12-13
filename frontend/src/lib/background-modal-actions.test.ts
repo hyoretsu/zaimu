@@ -217,7 +217,8 @@ test("background cache policy waits for persistence and ignores an identity chan
 		expect(client.getQueryState(key)?.isInvalidated).toBe(false);
 		if (changeIdentity) useAuthStore.setState({ guestId: "other" });
 		finish();
-		await settle();
+		// Invalidations coalesce for 50 ms before refetching.
+		await new Promise(resolve => setTimeout(resolve, 80));
 		expect(client.getQueryState(key)?.isInvalidated).toBe(!changeIdentity);
 		expect(completions).toBe(changeIdentity ? 0 : 1);
 		client.clear();
