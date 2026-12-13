@@ -37,6 +37,7 @@ import { LoanPlannerResults } from "./LoanPlannerResults";
 export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot }) {
 	const identity = useCacheIdentity();
 	const client = useQueryClient();
+	const scenariosKey = [...queryKeys.loans.all(identity!), "scenarios"];
 	const worker = useLoanPlanner();
 	const [input, setInput] = useState<PlannerInput>(() => ({
 		...structuredClone(snapshot.input),
@@ -68,7 +69,7 @@ export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot
 	const saved = useQuery({
 		enabled: !!identity,
 		queryFn: () => loanPlannerService.scenarios(),
-		queryKey: [...queryKeys.loans.all(identity!), "scenarios"],
+		queryKey: scenariosKey,
 	});
 	const names = Object.fromEntries((accounts.data ?? []).map(row => [row.id, row.name ?? "Conta"]));
 	const loanNames = Object.fromEntries((loans.data ?? []).map(row => [row.id, row.lender]));
@@ -155,7 +156,7 @@ export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot
 				selectedLoanIds: input.eligibleLoanIds,
 				version: 1,
 			};
-			await loanPlannerService.save({
+			const row = {
 				id: crypto.randomUUID(),
 				name: result.name.slice(0, 150),
 				parameters,
@@ -166,8 +167,17 @@ export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot
 					terminalWealth: result.terminalWealth,
 					through: result.through,
 				},
-			});
-			await saved.refetch();
+			};
+			await loanPlannerService.save(row);
+			// The list is newest first; the server keeps what was sent (name trimmed) and stamps updatedAt.
+			client.setQueryData<SavedLoanScenario[]>(
+				scenariosKey,
+				rows =>
+					rows && [
+						{ ...row, name: row.name.trim(), updatedAt: new Date().toISOString() },
+						...rows.filter(old => old.id !== row.id),
+					],
+			);
 			showToast("Cenário salvo", "positive");
 		} catch {
 			showToast("Falha ao salvar cenário", "negative");
@@ -448,9 +458,9 @@ export function LoanPlannerContent({ snapshot }: { snapshot: LoanPlannerSnapshot
 								onConfirm={async () => {
 									try {
 										await loanPlannerService.remove(row.id);
-										await client.invalidateQueries({
-											queryKey: [...queryKeys.loans.all(identity!), "scenarios"],
-										});
+										client.setQueryData<SavedLoanScenario[]>(scenariosKey, rows =>
+											rows?.filter(old => old.id !== row.id),
+										);
 										showToast("Cenário excluído", "positive");
 									} catch {
 										showToast("Falha ao excluir cenário", "negative");
