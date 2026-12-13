@@ -301,7 +301,7 @@ describe("bank sync local integration", () => {
 			),
 		).toBe("pending");
 	});
-	test("pending transactions wait for confirmation and discarded records never reappear", async () => {
+	test("pending transactions wait for confirmation and discarded records are collected again", async () => {
 		expect(await processRemote(remote("waiting", { date: "2026-03-02", pending: true }))).toBe("pending");
 		expect(await processRemote(remote("waiting", { date: "2026-03-02", pending: false }))).toBe(
 			"imported",
@@ -313,10 +313,13 @@ describe("bank sync local integration", () => {
 		);
 		await settleExternalReview(review.reviewItemId);
 		expect(
+			await sql.queryRaw('SELECT 1 FROM "BankSyncRecord" WHERE "identity"=$1', ["polp:ambiguous"]),
+		).toHaveLength(0);
+		expect(
 			await processRemote(
 				remote("ambiguous", { amount: -45, date: "2026-02-01", description: "PDF market" }),
 			),
-		).toBe("unchanged");
+		).toBe("pending");
 	});
 	test("batch discard settles only selected external reviews", async () => {
 		const { discardExternalReviews } = await import("../application/review-tracking");
@@ -342,13 +345,13 @@ describe("bank sync local integration", () => {
 			`SELECT "identity", "state", "reviewItemId", "appliedSnapshot" FROM "BankSyncRecord" WHERE "identity"=ANY($1::text[]) ORDER BY "identity"`,
 			[["polp:batch-a", "polp:batch-b"]],
 		);
-		expect(states[0]).toMatchObject({ appliedSnapshot: null, reviewItemId: null, state: "DISCARDED" });
-		expect(states[1]!.reviewItemId).toBe(rows[1]!.reviewItemId);
+		expect(states).toHaveLength(1);
+		expect(states[0]).toMatchObject({ identity: "polp:batch-b", reviewItemId: rows[1]!.reviewItemId });
 		expect(
 			await processRemote(
 				remote("batch-a", { amount: -45, date: "2026-02-01", description: "PDF market" }),
 			),
-		).toBe("unchanged");
+		).toBe("pending");
 	});
 	test("persistent user lock coalesces starts and respects interval", async () => {
 		const starts = await Promise.all([startSync("owner", true), startSync("owner", true)]);

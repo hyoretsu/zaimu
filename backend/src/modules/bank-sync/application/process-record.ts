@@ -25,6 +25,7 @@ import { type LocalKind, localSnapshot, sameSnapshot } from "./local-snapshot";
 import { nativeReviewMoney } from "./native-review-money";
 import type { RecordContext } from "./record-context";
 import { refreshUntouchedReview, reviewSnapshot } from "./review-snapshot";
+import { forgetExternalRecords } from "./review-tracking";
 import type { YieldRecalculations } from "./yield-recalculations";
 
 interface ExternalRecord extends Record<string, unknown> {
@@ -650,8 +651,11 @@ export async function processRecord(
 		context?.claimed.add(record.localId);
 		const current = await localSnapshot(record.localKind, record.localId, userId);
 		if (!current) {
-			await executeRaw(`UPDATE "BankSyncRecord" SET "state"='DISCARDED' WHERE "id"=$1`, [record.id]);
-			return "unchanged";
+			// The local entry is gone: forget the record and collect it again as if it were new.
+			await forgetExternalRecords([
+				{ id: record.id, remoteAccountId: binding.remoteAccountId, userId },
+			]);
+			return processRecord(userId, binding, remote, yields, context);
 		}
 		const entity = current.entity as Record<string, unknown>;
 		const accountCompatible = binding.creditCardId

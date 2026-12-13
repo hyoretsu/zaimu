@@ -41,17 +41,34 @@ export async function settleExternalReviews(
 					);
 		}
 		const snapshot = localKind && localId ? await localSnapshot(localKind, localId, record.userId) : null;
+		if (!snapshot) {
+			await forgetExternalRecords([record]);
+			continue;
+		}
 		await executeRaw(
-			`UPDATE "BankSyncRecord" SET "state"=$2, "localKind"=$3, "localId"=$4, "appliedSnapshot"=$5::jsonb, "reviewItemId"=NULL, "importId"=NULL, "updatedAt"=now() WHERE "id"=$1`,
-			[
-				record.id,
-				snapshot ? "APPLIED" : "DISCARDED",
-				localKind ?? null,
-				localId ?? null,
-				snapshot ? JSON.stringify(snapshot) : null,
-			],
+			`UPDATE "BankSyncRecord" SET "state"='APPLIED', "localKind"=$2, "localId"=$3, "appliedSnapshot"=$4::jsonb, "reviewItemId"=NULL, "importId"=NULL, "updatedAt"=now() WHERE "id"=$1`,
+			[record.id, localKind ?? null, localId ?? null, JSON.stringify(snapshot)],
 		);
 	}
+}
+
+/**
+ * Discarding or deleting a bank record erases every trace of it, as if it had never been collected, and
+ * rewinds the checkpoint of its remote accounts so the next read lists it again (a bank record outside
+ * the incremental window would otherwise never come back).
+ */
+export async function forgetExternalRecords(
+	records: readonly { id: string; userId: string; remoteAccountId: string }[],
+) {
+	if (!records.length) return;
+	const ids = records.map(record => record.id);
+	await executeRaw(`DELETE FROM "BankSyncIdentity" WHERE "recordId"=ANY($1::text[])`, [ids]);
+	await executeRaw(`DELETE FROM "BankSyncRecord" WHERE "id"=ANY($1::text[])`, [ids]);
+	for (const [userId, accounts] of Map.groupBy(records, record => record.userId))
+		await executeRaw(
+			`UPDATE "BankSyncBinding" b SET "syncedThrough"=NULL FROM "BankSyncConnection" c WHERE c."id"=b."connectionId" AND c."userId"=$1 AND b."remoteAccountId"=ANY($2::text[])`,
+			[userId, [...new Set(accounts.map(account => account.remoteAccountId))]],
+		);
 }
 
 export async function refreshAppliedSnapshots(userId: string, localId: string) {
@@ -71,11 +88,13 @@ export async function refreshAppliedSnapshotsForIds(userId: string, localIds: re
 		]);
 }
 
-/** Discarding a batch requires no per-record local snapshot or alias writes. */
+/** Discarding a batch forgets its records: the bank sync collects them again on the next read. */
 export async function discardExternalReviews(itemIds: readonly string[]) {
 	if (!itemIds.length) return;
-	await executeRaw(
-		`UPDATE "BankSyncRecord" SET "state"='DISCARDED', "localKind"=NULL, "localId"=NULL, "appliedSnapshot"=NULL, "reviewItemId"=NULL, "importId"=NULL, "updatedAt"=now() WHERE "reviewItemId"=ANY($1::text[])`,
-		[[...new Set(itemIds)]],
+	await forgetExternalRecords(
+		await queryRaw<{ id: string; userId: string; remoteAccountId: string }>(
+			'SELECT "id", "userId", "remoteAccountId" FROM "BankSyncRecord" WHERE "reviewItemId"=ANY($1::text[]) ORDER BY "id" FOR UPDATE',
+			[[...new Set(itemIds)]],
+		),
 	);
 }
