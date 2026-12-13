@@ -23,7 +23,7 @@ export interface Candidate {
 	source: "LOCAL" | "REVIEW";
 	importId: string | null;
 	exact: boolean;
-	/** Safe to link without review: exact, or the single same-day, same-value entry of this account. */
+	/** Safe to link without review: exact, or the single same-day, same-value entry of this account or card. */
 	auto: boolean;
 	/** Created by a recurrence and not yet confirmed by the bank: the bank values replace the generated ones. */
 	recurrence: boolean;
@@ -60,7 +60,8 @@ export async function findCandidates(
 					card && remote.operation === "CHARGE"
 						? `SELECT ch.*, ch."chargeDate" AS "date", ch."amount" AS "installmentAmount", ch."amount" AS "totalAmount", 1 AS "installments", 1 AS "currentInstallment", true AS "hasImportedAmount", 'LOCAL' AS "source", NULL::text AS "importId" FROM "CreditStatementCharge" ch JOIN "CreditCardStatement" s ON s."id"=ch."statementId" JOIN "CreditCard" c ON c."id"=s."creditCardId" JOIN "FinancialAccount" a ON a."id"=c."financialAccountId" WHERE a."userId"=$1 AND c."id"=$2`
 						: card
-							? `SELECT p.*, 'LOCAL' AS "source", NULL::text AS "importId", e."amount" AS "installmentAmount", e."hasImportedAmount", e."number" AS "currentInstallment", p."totalAmount" AS "totalAmount", (SELECT count(*)::integer FROM "CreditInstallmentPlan" x WHERE x."purchaseId"=p."id") AS "installments", p."purchaseDate" AS "date"
+							? `SELECT p.*, 'LOCAL' AS "source", NULL::text AS "importId", e."amount" AS "installmentAmount", e."hasImportedAmount", e."number" AS "currentInstallment", p."totalAmount" AS "totalAmount", (SELECT count(*)::integer FROM "CreditInstallmentPlan" x WHERE x."purchaseId"=p."id") AS "installments", p."purchaseDate" AS "date",
+   (SELECT count(*)::integer FROM "BankSyncRecord" k WHERE k."localId"=p."id" AND k."state"='APPLIED' AND k."id"<>$4 AND (k."snapshot"->>'installmentNumber')::integer=$3) AS "boundRecords"
    FROM "CreditPurchaseRecord" p LEFT JOIN "CreditInstallmentPlan" e ON e."purchaseId"=p."id" AND e."number"=$3
    WHERE p."userId"=$1 AND p."creditCardId"=$2
 `
@@ -73,7 +74,7 @@ export async function findCandidates(
 					card
 						? remote.operation === "CHARGE"
 							? [userId, binding.creditCardId]
-							: [userId, binding.creditCardId, remote.installmentNumber]
+							: [userId, binding.creditCardId, remote.installmentNumber, options.recordId ?? ""]
 						: [
 								userId,
 								binding.financialAccountId,
@@ -161,10 +162,18 @@ export async function findCandidates(
 			raw.fromRecurrence === true &&
 			raw.bankSynced !== true &&
 			recurrenceOccurrenceMatch(remote, { amount, date, description: candidate.description });
+		// A card purchase of the same day, plan and value that no other bank record holds is the same purchase,
+		// whatever the bank calls it; the caller only links it when it is the single candidate.
+		const sameCardPurchase =
+			card &&
+			suggested &&
+			raw.source === "LOCAL" &&
+			remote.operation !== "CHARGE" &&
+			Number(raw.boundRecords) === 0;
 		if (exact || suggested || recurrence)
 			candidates.push({
 				amount,
-				auto: exact || sameShape || recurrence,
+				auto: exact || sameShape || recurrence || sameCardPurchase,
 				exact,
 				id: String(raw.id),
 				importId: raw.importId ? String(raw.importId) : null,

@@ -492,8 +492,8 @@ async function dissolveResolvableReview(
 	nativeCurrency: string,
 	context?: RecordContext,
 ) {
+	if (binding.creditCardId) return dissolveResolvableCardReview(userId, binding, recordId, remote, context);
 	if (
-		binding.creditCardId ||
 		remote.pending ||
 		remote.currency !== nativeCurrency ||
 		remote.incomplete.length ||
@@ -540,6 +540,51 @@ async function dissolveResolvableReview(
 	await executeRaw(
 		`DELETE FROM "TransactionImport" b WHERE b."id"=$1 AND NOT EXISTS (SELECT 1 FROM "TransactionImportItem" i WHERE i."transactionImportId"=b."id")`,
 		[draft.transactionImportId],
+	);
+	return true;
+}
+
+/**
+ * A card draft nobody edited is dropped when the bank's purchase matches exactly one purchase already on the card
+ * (same day, plan and value, held by no other record): the record then links to it on this pass instead of waiting
+ * for a review whose only choice is that purchase.
+ */
+async function dissolveResolvableCardReview(
+	userId: string,
+	binding: Binding,
+	recordId: string,
+	remote: NormalizedRecord,
+	context?: RecordContext,
+) {
+	if (remote.pending || remote.operation !== "PURCHASE") return false;
+	const [draft] = await queryRaw<{ batchId: string; id: string }>(
+		`SELECT i."id", i."creditCardImportId" AS "batchId" FROM "BankSyncRecord" r JOIN "CreditCardImportItem" i ON i."id"=r."reviewItemId" JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE r."id"=$1 AND b."provider"='BANK_SYNC' AND b."status"='PENDING' AND COALESCE(jsonb_array_length(to_jsonb(i."editedFields")), 0)=0 AND NOT i."isStatementCharge" AND NOT EXISTS (SELECT 1 FROM "DebtSplit" d WHERE d."creditCardImportItemId"=i."id") AND NOT EXISTS (SELECT 1 FROM "TagAssignment" t WHERE t."entityType"='CREDIT_CARD_IMPORT_ITEM' AND t."entityId"=i."id" AND t."tag" <> ALL($2::text[]))`,
+		[recordId, remote.tags],
+	);
+	if (!draft) return false;
+	const candidates = (await findCandidates(userId, binding, remote, { context, recordId })).filter(
+		candidate => candidate.id !== draft.id,
+	);
+	const [candidate] = candidates;
+	if (
+		candidates.length !== 1 ||
+		!candidate.auto ||
+		candidate.source !== "LOCAL" ||
+		(remote.incomplete.length && !bindsExistingCardEntry(binding, remote, candidates))
+	)
+		return false;
+	await executeRaw(
+		`UPDATE "BankSyncRecord" SET "state"='NEW', "reviewItemId"=NULL, "importId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "id"=$1`,
+		[recordId],
+	);
+	await executeRaw(
+		`DELETE FROM "TagAssignment" WHERE "entityType"='CREDIT_CARD_IMPORT_ITEM' AND "entityId"=$1`,
+		[draft.id],
+	);
+	await executeRaw(`DELETE FROM "CreditCardImportItem" WHERE "id"=$1`, [draft.id]);
+	await executeRaw(
+		`DELETE FROM "CreditCardImport" b WHERE b."id"=$1 AND NOT EXISTS (SELECT 1 FROM "CreditCardImportItem" i WHERE i."creditCardImportId"=b."id")`,
+		[draft.batchId],
 	);
 	return true;
 }

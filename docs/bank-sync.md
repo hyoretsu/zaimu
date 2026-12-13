@@ -84,6 +84,10 @@ Teste de integração em `backend/src/modules/bank-sync/tests/` usa banco descar
 
 `bun run --cwd backend bank-sync:repair [--user-id ID] [--apply]` (`backend/src/scripts/repair-bank-sync-reconciliation.ts`): sem `--apply` apenas relata. Com `--apply`, desvincula de um lançamento de conta os registros extras da mesma conta do banco que ele absorveu (mantém o de mesmo horário e as edições do lançamento), reprocessa esses registros para que cada um gere seu lançamento e reavalia as pendências da sincronização não editadas. Usa os registros já guardados (`BankSyncRecord.snapshot`); não chama a Polp.
 
+## Compras de cartão já lançadas
+
+Uma compra do banco que bate com **uma única** compra do cartão (mesmo dia, mesmo parcelamento, valor dentro da tolerância de R$ 0,50 por parcela e nenhum outro registro do banco ocupando aquela parcela) é vinculada a ela na própria sincronização, mesmo que o banco dê outro nome à compra. Com duas ou mais candidatas, ou com a candidata já ocupada por outro registro, segue para revisão. Um rascunho de cartão sem edições do usuário (sem campos editados, rateio ou tags próprias) que passa a ter exatamente uma candidata é descartado e vinculado na leitura seguinte, sem esperar a revisão.
+
 ## Total da fatura
 
 Ao fim da leitura de um cartão sem erros, o total que o banco informa em cada fatura (`bill_total_amount`, com `total_amount` como alternativa) é gravado como o valor da fatura (`manualTotalAmount`), no lugar da soma das compras sincronizadas. O nome do campo segue o padrão do Open Finance e ainda não foi confirmado contra a resposta real da Polp; sem o campo a fatura continua calculada.

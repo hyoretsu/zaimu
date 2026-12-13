@@ -728,6 +728,54 @@ describe("bank sync local integration", () => {
 			),
 		).toHaveLength(1);
 	});
+	test("a card purchase matching one unclaimed purchase links to it, whatever the bank calls it", async () => {
+		const target = {
+			...binding,
+			creditCardId: "card",
+			financialAccountId: null,
+			remoteAccountId: "remote-card",
+		};
+		const bank = (id: string, description: string) =>
+			normalizeTransaction(
+				{
+					accountId: "remote-card",
+					amount: 33,
+					billId: "auto-bill",
+					date: "2026-10-05",
+					description,
+					id,
+					installmentNumber: 1,
+					provider: "POLP",
+					purchaseDate: "2026-10-05",
+					totalAmount: 33,
+					totalInstallments: 1,
+				},
+				true,
+				[{ closingDate: "2026-11-01", dueDate: "2026-11-10", id: "auto-bill" }],
+			);
+		expect(await processRemote(bank("auto-first", "Loja Antiga"), target)).toBe("imported");
+		// The purchase stays on the card, but no bank record holds it any more.
+		await sql.executeRaw(
+			`UPDATE "BankSyncRecord" SET "state"='DISCARDED' WHERE "identity"='polp:auto-first'`,
+		);
+		expect(await processRemote(bank("auto-second", "Outro Nome"), target)).toBe("linked");
+		expect(
+			await sql.queryRaw(`SELECT * FROM "CreditCardImportItem" WHERE "description"='Outro Nome'`),
+		).toHaveLength(0);
+		// That purchase is now held by a record, so an identical one is a different purchase and needs review.
+		expect(await processRemote(bank("auto-third", "Terceiro Nome"), target)).toBe("pending");
+		expect(
+			await sql.queryRaw(`SELECT * FROM "CreditCardImportItem" WHERE "description"='Terceiro Nome'`),
+		).toHaveLength(1);
+		// Once the purchase is free again the untouched draft settles itself and links on the next read.
+		await sql.executeRaw(
+			`UPDATE "BankSyncRecord" SET "state"='DISCARDED' WHERE "identity"='polp:auto-second'`,
+		);
+		expect(await processRemote(bank("auto-third", "Terceiro Nome"), target)).toBe("linked");
+		expect(
+			await sql.queryRaw(`SELECT * FROM "CreditCardImportItem" WHERE "description"='Terceiro Nome'`),
+		).toHaveLength(0);
+	});
 	test("inconsistent totals stay in review without creating a purchase", async () => {
 		const input = normalizeTransaction(
 			{
