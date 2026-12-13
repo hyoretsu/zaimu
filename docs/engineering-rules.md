@@ -218,6 +218,12 @@ from the cached review and lowers the pending counts at once (closing the review
 group end only marks the transaction domains stale (`cacheRefresh: "stale"`). Item edits and reconciliations
 return only the rows they can change (the item plus the rows sharing its old/new date or external id, whose
 duplicates and transfer suggestions may move), which replace the cached rows instead of refetching the review.
+Card import review actions (approve, discard, edit, reconcile) return what they left of the import
+(`removedItemIds`, `pendingItemCount`, `finished`; edits also the changed rows). The dialog applies each response
+to the loaded review pages and the pending list as it settles (`applyCreditCardImportReviewChange`), closes when
+finished, and once the group ends only marks the `statement` domains stale (`cacheRefresh: "stale"`). One correlation id
+per reviewed import keeps its approvals in one batch and makes the server's echo refetch nothing here; a failed
+action re-reads the import.
 Credit card invoice PDFs are parsed on the device, never uploaded: the frontend reads the text
 with `pdf-parse` (PDF.js worker bundled from this origin, so it also works offline), runs the
 shared layouts from `@zaimu/finance/statement-parsing` and sends only the extracted purchases

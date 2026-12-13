@@ -1,6 +1,7 @@
-import type { QueryClient } from "@tanstack/react-query";
-import type { CreditCardImportSummary } from "./api";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { CreditCardImport, CreditCardImportItem, CreditCardImportSummary } from "./api";
 import { type CacheIdentity, queryKeys } from "./query-cache";
+import { expectLocalEcho } from "./realtime";
 import { refreshQueries } from "./refresh-queries";
 
 /**
@@ -32,3 +33,85 @@ export const refreshPendingCreditCardImports = (client: QueryClient, identity: C
 		queryKey: queryKeys.creditCardImports.pending(identity),
 		refetchType: "active",
 	});
+
+/** A review action's response: what it left of the import, applied to the cache instead of re-reading it. */
+export interface CreditCardImportReviewChange {
+	finished: boolean;
+	pendingItemCount: number;
+	removedItemIds?: readonly string[];
+	/** Rows the action changed, as the import page shows them. */
+	items?: readonly CreditCardImportItem[];
+	dueDate?: string;
+	statementDate?: string;
+}
+
+/**
+ * Applies a review action's response to the open review (every loaded page) and to the pending list. A row on a
+ * page not loaded yet is left to that page's read. Grouped approvals and discards may resolve out of order
+ * (a batch runs them concurrently), and they only ever lower the count, so a response that removes rows never
+ * raises it back; the next read of the import corrects anything else.
+ */
+export function applyCreditCardImportReviewChange(
+	client: QueryClient,
+	identity: CacheIdentity,
+	importId: string,
+	change: CreditCardImportReviewChange,
+) {
+	if (change.finished) return finishCreditCardImportReview(client, identity, importId);
+	const removed = new Set(change.removedItemIds);
+	const changed = new Map(change.items?.map(item => [item.id, item]));
+	const nextCount = (current: number) =>
+		removed.size ? Math.min(current, change.pendingItemCount) : change.pendingItemCount;
+	const dates = {
+		...(change.dueDate && { dueDate: change.dueDate }),
+		...(change.statementDate && { statementDate: change.statementDate }),
+	};
+	client.setQueryData<InfiniteData<CreditCardImport>>(
+		queryKeys.creditCardImports.detail(identity, importId),
+		current =>
+			current && {
+				...current,
+				pages: current.pages.map(page => ({
+					...page,
+					...dates,
+					items: page.items.flatMap(item =>
+						removed.has(item.id) ? [] : [changed.get(item.id) ?? item],
+					),
+					pendingItemCount: nextCount(page.pendingItemCount),
+				})),
+			},
+	);
+	const summary = client
+		.getQueryData<CreditCardImportSummary[]>(queryKeys.creditCardImports.pending(identity))
+		?.find(item => item.id === importId);
+	if (summary)
+		upsertPendingCreditCardImport(client, identity, {
+			...summary,
+			...dates,
+			pendingItemCount: nextCount(summary.pendingItemCount),
+		});
+}
+
+/** A fully reviewed import leaves the pending list and its review is dropped; nothing is re-read. */
+export function finishCreditCardImportReview(client: QueryClient, identity: CacheIdentity, importId: string) {
+	client.removeQueries({ exact: true, queryKey: queryKeys.creditCardImports.detail(identity, importId) });
+	client.setQueryData<CreditCardImportSummary[]>(queryKeys.creditCardImports.pending(identity), current =>
+		current?.filter(item => item.id !== importId),
+	);
+}
+
+const reviewCorrelationIds = new Map<string, string>();
+
+/**
+ * One correlation id per reviewed import in this page load: its actions still share a batch (the id is part of
+ * the batch context), and the server's echo of any of them is recognized as already applied here.
+ */
+export function creditCardImportReviewCorrelationId(importId: string) {
+	let id = reviewCorrelationIds.get(importId);
+	if (!id) {
+		id = crypto.randomUUID();
+		reviewCorrelationIds.set(importId, id);
+	}
+	expectLocalEcho(id);
+	return id;
+}

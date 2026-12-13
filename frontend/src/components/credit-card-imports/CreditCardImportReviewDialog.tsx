@@ -27,8 +27,15 @@ import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recover
 import type { CreditCardImport, CreditCardImportItem, CreditCardImportSummary } from "@/lib/api";
 import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
+import {
+	applyCreditCardImportReviewChange,
+	type CreditCardImportReviewChange,
+	creditCardImportReviewCorrelationId,
+	finishCreditCardImportReview,
+} from "@/lib/credit-card-import-cache";
 import { creditCardImportLabel } from "@/lib/credit-card-import-label";
 import { dataService } from "@/lib/dataService";
+import { captureCacheMutation, markMutationCacheStale } from "@/lib/mutation-cache";
 import { closeImportReview, invalidateQueryKeys, queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
 import { CreditCardImportItemRow } from "./CreditCardImportItemRow";
@@ -144,6 +151,15 @@ export function CreditCardImportReviewDialog({
 			queryKeys.creditCardImports.pending(identity!),
 			queryKeys.creditCards.list(identity!),
 		]);
+	/** Puts an action's response in the cache as soon as it settles; a finished review closes right away. */
+	const applyReviewChange = <T extends CreditCardImportReviewChange>(targetImportId: string, change: T) => {
+		if (change.finished && reviewedImportId.current === targetImportId) onOpenChange(false);
+		applyCreditCardImportReviewChange(queryClient, identity!, targetImportId, change);
+		return change;
+	};
+	// The review's own rows were already patched; related views only go stale and refetch when next used.
+	const reviewCache = { client: queryClient, operations: ["statement"] } as const;
+	/** After a failed action the import's state is uncertain: read it again. */
 	const refreshReview = async (targetImportId: string) => {
 		const updatedImport = await dataService.creditCardImports.get(targetImportId);
 		if (updatedImport.pendingItemCount === 0) {
@@ -158,16 +174,14 @@ export function CreditCardImportReviewDialog({
 	const approveItem = (item: CreditCardImportItem, recurrence?: { recurrenceId: string; date: string }) => {
 		const targetImportId = importId!;
 		runBackgroundModalAction({
-			cache: { client: queryClient, operations: ["statement"] },
+			cache: reviewCache,
+			cacheRefresh: "stale",
 			close: () => {},
 			completionGroup: `credit-card-import:${targetImportId}`,
 			conflictKey: `credit-card-import:${targetImportId}:${item.id}`,
 			failureMessage: "Não foi possível aprovar item.",
 			loadingMessage: "Aprovando item...",
 			onFailureRefresh: () => refreshReview(targetImportId),
-			onSuccess: async () => {
-				await refreshReview(targetImportId);
-			},
 			progress: "record",
 			recovery: {
 				entityId: item.id,
@@ -175,11 +189,11 @@ export function CreditCardImportReviewDialog({
 				payload: { importId: targetImportId },
 			},
 			run: () =>
-				dataService.creditCardImports.approveItem(
-					targetImportId,
-					item.id,
-					recurrence && { recurrence },
-				),
+				dataService.creditCardImports
+					.approveItem(targetImportId, item.id, recurrence && { recurrence }, {
+						correlationId: creditCardImportReviewCorrelationId(targetImportId),
+					})
+					.then(result => applyReviewChange(targetImportId, result)),
 			successMessage:
 				item.installmentAmount < 0
 					? "Reembolso aprovado e faturas recalculadas."
@@ -193,34 +207,43 @@ export function CreditCardImportReviewDialog({
 	);
 
 	const approve = useMutation({
-		meta: { cacheOperations: ["statement"] },
 		// The target import travels with the variables: the dialog may close (and clear its state) before the request settles.
 		mutationFn: async (variables: { importId: string; includeUnmatched: boolean; itemIds: string[] }) => {
 			const targetImportId = variables.importId;
+			const options = { correlationId: creditCardImportReviewCorrelationId(targetImportId) };
 			let created = 0;
 			// Items with a chosen recurrence go one by one so the recurrence data is applied to them.
 			for (const itemId of variables.itemIds) {
 				const recurrence = recurrences[itemId];
 				if (!recurrence) continue;
-				created += (
-					await dataService.creditCardImports.approveItem(targetImportId, itemId, {
-						recurrence: { date: recurrence.date, recurrenceId: recurrence.recurrenceId },
-					})
-				).created;
+				const approved = applyReviewChange(
+					targetImportId,
+					await dataService.creditCardImports.approveItem(
+						targetImportId,
+						itemId,
+						{ recurrence: { date: recurrence.date, recurrenceId: recurrence.recurrenceId } },
+						options,
+					),
+				);
+				created += approved.created;
+				if (approved.finished) return { created, finished: true };
 			}
-			if (created && !(await dataService.creditCardImports.get(targetImportId)).pendingItemCount)
-				return { created };
-			const rest = await dataService.creditCardImports.approve(
+			const rest = applyReviewChange(
 				targetImportId,
-				variables.includeUnmatched,
+				await dataService.creditCardImports.approve(
+					targetImportId,
+					variables.includeUnmatched,
+					options,
+				),
 			);
-			return { ...rest, created: rest.created + created };
+			return { created: rest.created + created, finished: rest.finished };
 		},
 		onError: error => showToast(error.message, "negative"),
-		onSuccess: async (result, variables) => {
-			const reviewFinished = await refreshReview(variables.importId);
+		onMutate: () => ({ cacheStart: captureCacheMutation() }),
+		onSuccess: async (result, _variables, context) => {
+			await markMutationCacheStale(queryClient, context.cacheStart, { cacheOperations: ["statement"] });
 			showToast(
-				reviewFinished
+				result.finished
 					? "Revisão finalizada."
 					: `${result.created} ${result.created === 1 ? "compra aprovada" : "compras aprovadas"}. Concilie as pendências restantes.`,
 				"positive",
@@ -238,7 +261,7 @@ export function CreditCardImportReviewDialog({
 			conflictKey: `credit-card-import:${targetImportId}:batch`,
 			failureMessage: "Não foi possível excluir o lote.",
 			loadingMessage: "Excluindo lote...",
-			onSuccess: () => closeImportReview(queryClient, identity!, "credit-card", targetImportId),
+			onSuccess: () => finishCreditCardImportReview(queryClient, identity!, targetImportId),
 			progress: "toast",
 			recovery: {
 				entityId: targetImportId,
@@ -254,23 +277,26 @@ export function CreditCardImportReviewDialog({
 		const targetImportId = importId;
 		const item = discardingItem;
 		runBackgroundModalAction({
-			cache: { client: queryClient, operations: ["statement"] },
+			cache: reviewCache,
+			cacheRefresh: "stale",
 			close: () => setDiscardingItem(null),
 			completionGroup: `credit-card-import:${targetImportId}`,
 			conflictKey: `credit-card-import:${targetImportId}:${item.id}`,
 			failureMessage: "Não foi possível descartar o item.",
 			loadingMessage: "Descartando item...",
 			onFailureRefresh: () => refreshReview(targetImportId),
-			onSuccess: async () => {
-				await refreshReview(targetImportId);
-			},
 			progress: "record",
 			recovery: {
 				entityId: item.id,
 				kind: "credit-card-import-action",
 				payload: { importId: targetImportId },
 			},
-			run: () => dataService.creditCardImports.discardItem(targetImportId, item.id),
+			run: () =>
+				dataService.creditCardImports
+					.discardItem(targetImportId, item.id, {
+						correlationId: creditCardImportReviewCorrelationId(targetImportId),
+					})
+					.then(result => applyReviewChange(targetImportId, result)),
 			successMessage: "Item descartado.",
 		});
 	};
@@ -658,6 +684,8 @@ export function CreditCardImportReviewDialog({
 					const item = editingItem;
 					const targetImportId = importId;
 					runBackgroundModalAction({
+						cache: reviewCache,
+						cacheRefresh: "stale",
 						close: () => {
 							setEditingItem(null);
 							setRecoveredEdit(undefined);
@@ -668,14 +696,18 @@ export function CreditCardImportReviewDialog({
 							: [],
 						failureMessage: "Não foi possível salvar o item.",
 						loadingMessage: "Salvando item importado...",
-						onSuccess: () => invalidate(targetImportId),
 						progress: "record",
 						recovery: {
 							entityId: item.id,
 							kind: "credit-card-import-edit",
 							payload: { data, importId: targetImportId, item },
 						},
-						run: () => dataService.creditCardImports.updateItem(targetImportId, item.id, data),
+						run: () =>
+							dataService.creditCardImports
+								.updateItem(targetImportId, item.id, data, {
+									correlationId: creditCardImportReviewCorrelationId(targetImportId),
+								})
+								.then(change => applyReviewChange(targetImportId, change)),
 						successMessage: data.taxPurchaseItemId
 							? "Imposto associado à compra."
 							: "Item importado atualizado.",
@@ -756,6 +788,8 @@ export function CreditCardImportReviewDialog({
 					if (!reconcilingImport) return;
 					const { id: targetImportId, item } = reconcilingImport;
 					runBackgroundModalAction({
+						cache: reviewCache,
+						cacheRefresh: "stale",
 						close: () => {
 							setReconcilingImport(null);
 							setRecoveredReconciliation(undefined);
@@ -763,7 +797,6 @@ export function CreditCardImportReviewDialog({
 						conflictKey: `credit-card-import:${targetImportId}:${item.id}`,
 						failureMessage: "Não foi possível conciliar a compra.",
 						loadingMessage: "Conciliando compra...",
-						onSuccess: () => invalidate(targetImportId),
 						progress: "record",
 						recovery: {
 							entityId: item.id,
@@ -771,10 +804,14 @@ export function CreditCardImportReviewDialog({
 							payload: { duplicateId: candidate.id, importId: targetImportId, item, sources },
 						},
 						run: () =>
-							dataService.creditCardImports.reconcileItem(targetImportId, item.id, {
-								creditPurchaseId: candidate.id,
-								sources,
-							}),
+							dataService.creditCardImports
+								.reconcileItem(
+									targetImportId,
+									item.id,
+									{ creditPurchaseId: candidate.id, sources },
+									{ correlationId: creditCardImportReviewCorrelationId(targetImportId) },
+								)
+								.then(change => applyReviewChange(targetImportId, change)),
 						successMessage: "Conciliação atualizada.",
 					});
 				}}
