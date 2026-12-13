@@ -88,7 +88,7 @@ test("statement day approval sends import ID and date in their correct URL segme
 	const { dataService } = await import("./dataService");
 	const originalAuth = useAuthStore.getState();
 	useAuthStore.setState({ isGuestMode: false });
-	const result = { created: 3, finished: true };
+	const result = { approvedItemIds: ["a", "b", "c"], created: 3, finished: true };
 	const fetchMock = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(result));
 	try {
 		const importId = "eae76ce7-e0ce-6529-a8a1-982c64ea1b3c";

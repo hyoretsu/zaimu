@@ -218,8 +218,10 @@ import type {
 	TagPage,
 	Transaction,
 	TransactionImport,
+	TransactionImportApproval,
 	TransactionImportCreateResult,
 	TransactionImportItem,
+	TransactionImportItems,
 	TransactionImportSummary,
 } from "./api";
 import { ConnectivityError } from "./api/client-api";
@@ -4155,7 +4157,7 @@ export const dataService = {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar extratos.");
 			return postTransactionImportsByIdApprove({ path: { id } }).then(result => result.data);
 		},
-		async approveDay(importId: string, date: string): Promise<{ created: number; finished: boolean }> {
+		async approveDay(importId: string, date: string): Promise<TransactionImportApproval> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar extratos.");
 			return postTransactionImportsByIdDaysByDateApprove({ path: { date, id: importId } }).then(
 				result => result.data,
@@ -4165,7 +4167,7 @@ export const dataService = {
 			importId: string,
 			itemId: string,
 			data?: { recurrence: { recurrenceId: string; date: string } },
-		): Promise<{ created: number; finished: boolean }> {
+		): Promise<TransactionImportApproval> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar extratos.");
 			return postTransactionImportsByIdItemsByItemIdApprove({
 				body: data ?? {},
@@ -4238,7 +4240,7 @@ export const dataService = {
 				duplicateSource: "IMPORT_ITEM" | "TRANSACTION";
 				sources: Record<string, "duplicate" | "imported">;
 			},
-		): Promise<TransactionImport> {
+		): Promise<TransactionImportItems> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar extratos.");
 			return postTransactionImportsByIdItemsByItemIdReconcile({
 				body: data,
@@ -4277,7 +4279,7 @@ export const dataService = {
 					"debtSplit"
 				> & { debtSplit?: DebtSplitInput | null }
 			>,
-		): Promise<TransactionImport> {
+		): Promise<TransactionImportItems> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar extratos.");
 			if (data.type === "REFUND")
 				throw new Error("Reembolsos não são aceitos nesta edição de importação");

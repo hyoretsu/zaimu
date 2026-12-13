@@ -459,7 +459,7 @@ export const transportResponses = {
 	}),
 	"patch /financial-accounts/{}": contracts.FinancialAccountReturn,
 	"patch /loans/{}": contracts.LoanReturn,
-	"patch /transaction-imports/{}/items/{}": contracts.TransactionImportReturn,
+	"patch /transaction-imports/{}/items/{}": contracts.TransactionImportItemsReturn,
 	"patch /transactions/{}": contracts.TransactionReturn,
 	"post /balance-adjustments": t.Object({
 		assetCode: t.String(),
@@ -542,15 +542,9 @@ export const transportResponses = {
 		created: t.Number(),
 		finished: t.Boolean(),
 	}),
-	"post /transaction-imports/{}/days/{}/approve": t.Object({
-		created: t.Number(),
-		finished: t.Boolean(),
-	}),
-	"post /transaction-imports/{}/items/{}/approve": t.Object({
-		created: t.Number(),
-		finished: t.Boolean(),
-	}),
-	"post /transaction-imports/{}/items/{}/reconcile": contracts.TransactionImportReturn,
+	"post /transaction-imports/{}/days/{}/approve": contracts.TransactionImportApprovalReturn,
+	"post /transaction-imports/{}/items/{}/approve": contracts.TransactionImportApprovalReturn,
+	"post /transaction-imports/{}/items/{}/reconcile": contracts.TransactionImportItemsReturn,
 	"post /transaction-imports/{}/items/{}/transfer-suggestions/{}/accept": t.Object({
 		removedImportId: t.Union([t.Null(), t.String()]),
 		success: t.Literal(true),

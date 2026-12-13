@@ -1580,6 +1580,19 @@ export const TransactionImportReturn = t.Object({
 });
 export type TransactionImportReturn = typeof TransactionImportReturn.static;
 
+/** Review rows an item edit or reconciliation changed: the item and the rows that share its date or external id. */
+export const TransactionImportItemsReturn = t.Object({
+	items: t.Array(TransactionImportItemReturn),
+});
+export type TransactionImportItemsReturn = typeof TransactionImportItemsReturn.static;
+
+export const TransactionImportApprovalReturn = t.Object({
+	approvedItemIds: t.Array(t.String()),
+	created: t.Number(),
+	finished: t.Boolean(),
+});
+export type TransactionImportApprovalReturn = typeof TransactionImportApprovalReturn.static;
+
 export const TransactionImportCreateResultReturn = t.Object({
 	ignoredCount: t.Number(),
 	transactionImport: t.Union([t.Null(), TransactionImportReturn]),

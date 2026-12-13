@@ -443,7 +443,32 @@ async function getImportReturn(
 		[itemImportIds, cursor?.date ?? null, cursor?.createdAt ?? null, cursor?.id ?? null, limit + 1],
 	);
 	const pageRows = itemPage.slice(0, limit);
-	const itemIds = pageRows.map(item => item.id);
+	return {
+		...transactionImport,
+		hasMore: itemPage.length > limit,
+		items: await getImportItemReturns(
+			userId,
+			transactionImport.financialAccountId,
+			pageRows.map(item => item.id),
+		),
+		nextCursor: (() => {
+			const last = pageRows.at(-1);
+			return itemPage.length > limit && last
+				? Buffer.from(
+						JSON.stringify({
+							createdAt: last.createdAt.toISOString(),
+							date: last.date.toISOString(),
+							id: last.id,
+						}),
+					).toString("base64url")
+				: null;
+		})(),
+		pendingItemCount: itemPage[0]?.totalCount ?? 0,
+	};
+}
+
+/** The review rows of `itemIds`, in that order, as the detail endpoint returns them. */
+async function getImportItemReturns(userId: string, financialAccountId: string, itemIds: string[]) {
 	const items = itemIds.length
 		? await queryRows(
 				db.sql.public.TransactionImportItem.select(
@@ -489,7 +514,7 @@ async function getImportReturn(
 			items.map(item => item.id),
 		),
 		getPotentialDuplicates(
-			transactionImport.financialAccountId,
+			financialAccountId,
 			items.map(item => ({ ...item, date: new Date(item.date), type: item.type as ImportItemType })),
 		),
 		getTransferSuggestionPairs(
@@ -532,71 +557,84 @@ async function getImportReturn(
 	const creditCardStatementsById = new Map(
 		creditCardStatements.map(statement => [statement.id, statement]),
 	);
+	return items.map(item => {
+		const { externalId: _, transferCounterpartExternalId: __, ...visibleItem } = item;
+		const tags = tagsByItem.get(item.id) ?? [];
+		const duplicateCandidates = duplicates.get(item.id)?.candidates ?? [];
+		const creditCardStatement = item.paymentCreditCardId
+			? creditCardStatementsById.get(item.paymentCreditCardId)
+			: undefined;
+		return omitNullKeys(
+			{
+				...visibleItem,
+				creditCardName: creditCardStatement?.creditCardName ?? null,
+				creditCardStatementDate: creditCardStatement?.statementDate ?? null,
+				debtSplit: debtSplitsByItem.get(item.id) ?? null,
+				destinationAmount:
+					item.destinationAmount === null || item.destinationAmount === undefined
+						? null
+						: Number(item.destinationAmount),
+				duplicateReason: duplicates.get(item.id)?.reason ?? null,
+				duplicates: duplicateCandidates.map(duplicateReturn),
+				fees: item.fees as FinancialFee[],
+				requiresPaymentCard: requiredPaymentItems.has(item.id),
+				tags,
+				transferSuggestions: (duplicateCandidates.length
+					? []
+					: (transferSuggestions.get(item.id) ?? [])
+				).map(pair => {
+					const counterpart = pair.outgoing.id === item.id ? pair.incoming : pair.outgoing;
+					return {
+						amount: Number(counterpart.amount),
+						createdAt: counterpart.createdAt ?? item.createdAt,
+						date: counterpart.date,
+						debtSplit: counterpart.debtSplit,
+						description: counterpart.description,
+						destinationFinancialAccountId: counterpart.destinationFinancialAccountId,
+						financialAccountId: counterpart.financialAccountId,
+						id: counterpart.id,
+						isHidden: counterpart.isHidden ?? false,
+						originFinancialAccountId: counterpart.originFinancialAccountId,
+						source: counterpart.source,
+						storeName: counterpart.storeName,
+						tags: counterpart.tags ?? [],
+						time: counterpart.time,
+						type: counterpart.type,
+					};
+				}),
+			},
+			optionalItemKeys,
+		);
+	});
+}
+
+/**
+ * Rows of the review `reviewedId` an item change can alter: the item itself and the rows whose possible
+ * duplicates or suggested transfers may involve it, which always share its old or new date or its external id.
+ */
+async function getChangedReviewItems(
+	userId: string,
+	reviewedId: string,
+	financialAccountId: string,
+	item: { dates: (Date | string)[]; externalId: string | null; id: string },
+) {
+	const accountId = accountIdFromImportId(reviewedId);
+	const importIds = accountId
+		? (await getPendingImports(userId, accountId)).map(pending => pending.id)
+		: [reviewedId];
+	const rows = await queryRaw<{ id: string }>(
+		`SELECT "id" FROM "TransactionImportItem"
+		 WHERE "transactionImportId" = ANY($1::text[])
+		   AND ("id" = $2 OR "date" = ANY($3::date[]) OR ($4::varchar IS NOT NULL AND "externalId" = $4))
+		 ORDER BY "date" DESC, "createdAt" DESC, "id" DESC`,
+		[importIds, item.id, [...new Set(item.dates.map(toDateKey))], item.externalId],
+	);
 	return {
-		...transactionImport,
-		hasMore: itemPage.length > limit,
-		items: items.map(item => {
-			const { externalId: _, transferCounterpartExternalId: __, ...visibleItem } = item;
-			const tags = tagsByItem.get(item.id) ?? [];
-			const duplicateCandidates = duplicates.get(item.id)?.candidates ?? [];
-			const creditCardStatement = item.paymentCreditCardId
-				? creditCardStatementsById.get(item.paymentCreditCardId)
-				: undefined;
-			return omitNullKeys(
-				{
-					...visibleItem,
-					creditCardName: creditCardStatement?.creditCardName ?? null,
-					creditCardStatementDate: creditCardStatement?.statementDate ?? null,
-					debtSplit: debtSplitsByItem.get(item.id) ?? null,
-					destinationAmount:
-						item.destinationAmount === null || item.destinationAmount === undefined
-							? null
-							: Number(item.destinationAmount),
-					duplicateReason: duplicates.get(item.id)?.reason ?? null,
-					duplicates: duplicateCandidates.map(duplicateReturn),
-					fees: item.fees as FinancialFee[],
-					requiresPaymentCard: requiredPaymentItems.has(item.id),
-					tags,
-					transferSuggestions: (duplicateCandidates.length
-						? []
-						: (transferSuggestions.get(item.id) ?? [])
-					).map(pair => {
-						const counterpart = pair.outgoing.id === item.id ? pair.incoming : pair.outgoing;
-						return {
-							amount: Number(counterpart.amount),
-							createdAt: counterpart.createdAt ?? item.createdAt,
-							date: counterpart.date,
-							debtSplit: counterpart.debtSplit,
-							description: counterpart.description,
-							destinationFinancialAccountId: counterpart.destinationFinancialAccountId,
-							financialAccountId: counterpart.financialAccountId,
-							id: counterpart.id,
-							isHidden: counterpart.isHidden ?? false,
-							originFinancialAccountId: counterpart.originFinancialAccountId,
-							source: counterpart.source,
-							storeName: counterpart.storeName,
-							tags: counterpart.tags ?? [],
-							time: counterpart.time,
-							type: counterpart.type,
-						};
-					}),
-				},
-				optionalItemKeys,
-			);
-		}),
-		nextCursor: (() => {
-			const last = pageRows.at(-1);
-			return itemPage.length > limit && last
-				? Buffer.from(
-						JSON.stringify({
-							createdAt: last.createdAt.toISOString(),
-							date: last.date.toISOString(),
-							id: last.id,
-						}),
-					).toString("base64url")
-				: null;
-		})(),
-		pendingItemCount: itemPage[0]?.totalCount ?? 0,
+		items: await getImportItemReturns(
+			userId,
+			financialAccountId,
+			rows.map(row => row.id),
+		),
 	};
 }
 
@@ -771,7 +809,7 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 		item => !duplicates.get(item.id) && !reconciliationTargetIds.has(item.id),
 	);
 	if (!approvableItems.length) {
-		if (skipEmpty) return { created: 0, finished: false };
+		if (skipEmpty) return { approvedItemIds: [], created: 0, finished: false };
 		throw new HttpException("Não há transações sem pendências para aprovar neste dia", 400);
 	}
 	const tagsByItemInput = new Map<string, string[]>();
@@ -853,7 +891,11 @@ async function approveImportDay(userId: string, importId: string, date: string, 
 		new Date(Math.min(...approvableItems.map(item => item.date.valueOf()))),
 		`import:${importId}:${crypto.randomUUID()}`,
 	);
-	return { created: approvableItems.length, finished: importedTransactions.finished };
+	return {
+		approvedItemIds: approvableItems.map(item => item.id),
+		created: approvableItems.length,
+		finished: importedTransactions.finished,
+	};
 }
 
 async function discardImport(userId: string, importId: string) {
@@ -1142,7 +1184,12 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 					target: { transactionImportItemId: current.id },
 					userId,
 				});
-			return getImportReturn(userId, reviewedAsAccount.get(request) ?? transactionImport.id);
+			return getChangedReviewItems(
+				userId,
+				reviewedAsAccount.get(request) ?? transactionImport.id,
+				transactionImport.financialAccountId,
+				{ dates: [current.date, next.date], externalId: current.externalId, id: current.id },
+			);
 		},
 		{
 			body: TransactionImportItemUpdateDTO,
@@ -1440,7 +1487,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 						recordId: localId,
 					});
 				}
-				return { created: 1, finished: result.finished };
+				return { approvedItemIds: [item.id], created: 1, finished: result.finished };
 			});
 		},
 		{
@@ -1463,6 +1510,7 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 			if (isAccountReview && results.every(result => result.created === 0))
 				throw new HttpException("Não há transações sem pendências para aprovar neste dia", 400);
 			return {
+				approvedItemIds: results.flatMap(result => result.approvedItemIds),
 				created: results.reduce((sum, result) => sum + result.created, 0),
 				finished: results.every(result => result.finished),
 			};
@@ -1590,7 +1638,12 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 				target: { transactionImportItemId: item.id },
 				userId,
 			});
-			return getImportReturn(userId, reviewedAsAccount.get(request) ?? transactionImport.id);
+			return getChangedReviewItems(
+				userId,
+				reviewedAsAccount.get(request) ?? transactionImport.id,
+				transactionImport.financialAccountId,
+				{ dates: [item.date, values.date], externalId: item.externalId, id: item.id },
+			);
 		},
 		{
 			body: TransactionImportItemReconcileDTO,

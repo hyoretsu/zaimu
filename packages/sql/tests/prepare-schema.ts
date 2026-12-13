@@ -24,6 +24,7 @@ export async function prepareSchema(
 		file.endsWith("import-purchase-taxes.integration.test.ts") ||
 		file.endsWith("discard-import-item.integration.test.ts") ||
 		file.endsWith("parsed-batch-import.integration.test.ts") ||
+		file.endsWith("review-item-responses.integration.test.ts") ||
 		file.endsWith("src/tests/query-metrics.test.ts") ||
 		file.endsWith("RabbitMqBroker.integration.test.ts") ||
 		file.endsWith("bank-sync.integration.test.ts") ||
