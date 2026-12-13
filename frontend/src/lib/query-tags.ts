@@ -2,12 +2,15 @@ import type { QueryClient } from "@tanstack/react-query";
 import { getBalanceAdjustmentsQueryKey } from "./api/generated/api/hooks/accounts/useGetBalanceAdjustments";
 import { getFinancialAccountsQueryKey } from "./api/generated/api/hooks/accounts/useGetFinancialAccounts";
 import { getFinancialAccountYieldsQueryKey } from "./api/generated/api/hooks/accounts/useGetFinancialAccountYields";
+import { getAccountTransfersQueryKey } from "./api/generated/api/hooks/accountTransfers/useGetAccountTransfers";
 import { getAdminUsersQueryKey } from "./api/generated/api/hooks/admin/useGetAdminUsers";
 import { getBankSyncQueryKey } from "./api/generated/api/hooks/bankSync/useGetBankSync";
 import { getCreditCardImportsQueryKey } from "./api/generated/api/hooks/creditCardImports/useGetCreditCardImports";
 import { getCreditCardsQueryKey } from "./api/generated/api/hooks/creditCards/useGetCreditCards";
 import { getCreditCardsByIdStatementsQueryKey } from "./api/generated/api/hooks/creditCards/useGetCreditCardsByIdStatements";
 import { getDashboardQueryKey } from "./api/generated/api/hooks/dashboard/useGetDashboard";
+import { getSharesQueryKey } from "./api/generated/api/hooks/dataSharing/useGetShares";
+import { getSharesNicknamesQueryKey } from "./api/generated/api/hooks/dataSharing/useGetSharesNicknames";
 import { getDebtsQueryKey } from "./api/generated/api/hooks/debts/useGetDebts";
 import { getFinancialAccountYieldHolidaysQueryKey } from "./api/generated/api/hooks/financialAccountYieldHolidays/useGetFinancialAccountYieldHolidays";
 import { getFinancialHistoryAdminCoverageQueryKey } from "./api/generated/api/hooks/financialHistory/useGetFinancialHistoryAdminCoverage";
@@ -43,6 +46,8 @@ export const cacheDomainTags = {
 	transactions: [getTransactionsQueryKey({})[0]],
 } as const satisfies Record<CacheDomain, readonly string[]>;
 export const auxiliaryQueryTags = {
+	"account-nicknames": getSharesNicknamesQueryKey()[0],
+	"account-transfers": getAccountTransfersQueryKey()[0],
 	"admin-history-completion": getFinancialHistoryAdminCoverageQueryKey({})[0],
 	"admin-history-coverage": getFinancialHistoryAdminCoverageQueryKey({})[0],
 	"admin-institution-card-profiles": getFinancialInstitutionsQueryKey()[0],
@@ -50,6 +55,7 @@ export const auxiliaryQueryTags = {
 	"admin-network-catalog": getCryptoNetworksQueryKey()[0],
 	"admin-users": getAdminUsersQueryKey({ query: { email: "" } })[0],
 	"bank-sync": getBankSyncQueryKey()[0],
+	"data-shares": getSharesQueryKey()[0],
 	"institution-notifications": getFinancialInstitutionsQueryKey()[0],
 	"institution-policies": getFinancialInstitutionsQueryKey()[0],
 	"institution-profile-history": getFinancialInstitutionsQueryKey()[0],

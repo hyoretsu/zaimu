@@ -89,7 +89,8 @@ export function connectRealtimeInvalidation(
 			return;
 		}
 		if (isLocalEcho(correlationId)) return;
-		for (const operation of realtimeCacheOperations(aggregateType)) pending.add(operation);
+		for (const operation of realtimeCacheOperations(aggregateType, { eventType, payload }))
+			pending.add(operation);
 		if (pending.size > 0) timer ??= setTimeout(flush, flushDelayMs);
 	});
 	return () => {

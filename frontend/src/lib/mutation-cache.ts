@@ -11,8 +11,11 @@ import { type ApiTag, type auxiliaryQueryTags, cacheDomainTags } from "./query-t
 import { refreshQueries } from "./refresh-queries";
 
 const auxiliaryOperations = {
+	accountNickname: ["account-nicknames"],
+	accountTransfer: ["account-transfers", "institution-notifications"],
 	adminUser: ["admin-users"],
 	bankSync: ["bank-sync"],
+	dataShare: ["data-shares", "institution-notifications"],
 	history: ["admin-history-coverage", "admin-history-completion"],
 	institution: [
 		"suggestion-institutions",
@@ -28,6 +31,7 @@ const auxiliaryOperations = {
 		"institution-notifications",
 	],
 	network: ["suggestion-networks", "admin-network-catalog", "network-review", "institution-notifications"],
+	notification: ["institution-notifications"],
 	tax: ["tax-definitions"],
 } as const satisfies Record<string, readonly (keyof typeof auxiliaryQueryTags)[]>;
 type MutationOperation = CacheOperation | keyof typeof auxiliaryOperations;
