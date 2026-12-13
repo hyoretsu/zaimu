@@ -13,8 +13,8 @@ export function OriginalMoneyDetails({
 	if (currency === bookingCurrency) return null;
 	const format = (value: number | string, asset = currency) => formatAsset(value, asset);
 	return (
-		<div className="text-muted-foreground text-xs">
-			<p>Valor original: {format(originalAmount)}</p>
-		</div>
+		<p className="text-muted-foreground text-right text-xs whitespace-nowrap tabular-nums">
+			{format(originalAmount)}
+		</p>
 	);
 }

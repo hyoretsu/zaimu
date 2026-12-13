@@ -15,7 +15,7 @@ test("currency conversion preserves original amount even at equal nominal values
 	const html = renderToStaticMarkup(
 		<OriginalMoneyDetails bookingCurrency="BRL" currency="USD" originalAmount={20} />,
 	);
-	expect(html).toContain("Valor original:");
+	expect(html).not.toContain("Valor original");
 	expect(html).toContain("US$");
 });
 

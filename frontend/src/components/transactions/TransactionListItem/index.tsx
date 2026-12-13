@@ -7,7 +7,7 @@ import {
 	LuPencil,
 	LuTrash2,
 } from "react-icons/lu";
-import { MoneyFees } from "@/components/currency";
+import { MoneyFees, OriginalMoneyDetails } from "@/components/currency";
 import { NetworkName } from "@/components/network-suggestions";
 import { isForeign, isReadOnly, OwnerBadge, useOwnerStripe } from "@/components/sharing";
 import { ListItemLayout } from "@/components/ui/ListItemLayout";
@@ -204,6 +204,11 @@ export function TransactionListItem({
 					<>
 						{amountText}
 						<div className="flex flex-col items-end text-[11px] text-[#8b8b9e] sm:text-xs [&_*]:text-[#8b8b9e]">
+							<OriginalMoneyDetails
+								bookingCurrency={currencyCode}
+								currency={transaction.currency}
+								originalAmount={transaction.originalAmount}
+							/>
 							<TransactionNetworks transaction={transaction} />
 							<MoneyFees
 								currency={transaction.currency ?? currencyCode}
@@ -289,6 +294,11 @@ export function TransactionListItem({
 								{formatCurrency(Number(transaction.amount))}
 							</p>
 						))}
+					<OriginalMoneyDetails
+						bookingCurrency={currencyCode}
+						currency={transaction.currency}
+						originalAmount={transaction.originalAmount}
+					/>
 					<TransactionNetworks transaction={transaction} />
 					<MoneyFees
 						currency={transaction.currency ?? currencyCode}

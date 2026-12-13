@@ -188,6 +188,11 @@ export function CreditPurchaseRow({
 					>
 						{currency.format(purchase.installmentAmount)}
 					</strong>
+					<OriginalMoneyDetails
+						bookingCurrency={currencyCode}
+						currency={purchase.currency}
+						originalAmount={purchase.originalAmount}
+					/>
 					<MoneyFees currency={currencyCode} fees={purchase.fees} />
 				</>
 			}
@@ -203,18 +208,11 @@ export function CreditPurchaseRow({
 				) : null
 			}
 			details={
-				<>
-					<OriginalMoneyDetails
-						bookingCurrency={currencyCode}
-						currency={purchase.currency}
-						originalAmount={purchase.originalAmount}
-					/>
-					{purchase.feeAmount && purchase.feeDescription ? (
-						<p className="text-muted-foreground mt-1 text-xs">
-							Inclui {purchase.feeDescription}: {currency.format(purchase.feeAmount)}
-						</p>
-					) : null}
-				</>
+				purchase.feeAmount && purchase.feeDescription ? (
+					<p className="text-muted-foreground mt-1 text-xs">
+						Inclui {purchase.feeDescription}: {currency.format(purchase.feeAmount)}
+					</p>
+				) : null
 			}
 			meta={
 				<>
