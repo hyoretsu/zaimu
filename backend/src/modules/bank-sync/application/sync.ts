@@ -20,6 +20,7 @@ import { fillCardIdentity } from "./card-identity";
 import { applyRemoteConnection, lockConfiguration, userCountry } from "./configuration";
 import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
+import { reallocateUnbilledDrafts } from "./review-snapshot";
 import { RunEvents } from "./run-events";
 import type { SyncError } from "./run-status";
 import { YieldRecalculations } from "./yield-recalculations";
@@ -329,6 +330,17 @@ async function processBinding(input: {
 			if (touches.has("reviews")) events.touch("reviews", affected);
 			await events.progress();
 		}
+	}
+	// Drafts the bank had no bill for yet follow the card's own calendar, even when this read did not return them.
+	if (binding.creditCardId && cardCalendar) {
+		const cardId = binding.creditCardId;
+		const affected = await withShareRecipients([userId]);
+		if (
+			await withWorkerCacheWrite(affected, namespaces, () =>
+				reallocateUnbilledDrafts(cardId, cardCalendar),
+			)
+		)
+			events.touch("reviews", affected);
 	}
 	// The bank's bill total replaces the sum of its purchases; skipped when the read was incomplete.
 	if (binding.creditCardId && input.errors.length === errorsBefore) {

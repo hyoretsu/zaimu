@@ -1,3 +1,5 @@
+import type { CardCalendar } from "@zaimu/finance/credit-card";
+import { purchaseStatementDates } from "@zaimu/finance/credit-purchase";
 import { findOrCreateBankSyncCardBatch } from "~/modules/transaction-imports/application/import-batches";
 import { executeRaw, queryRaw } from "~/shared/infra/sql";
 import type { NormalizedRecord } from "../domain/normalize";
@@ -114,4 +116,43 @@ async function moveToStatementBatch(itemId: string, statementDate: string, dueDa
 		`DELETE FROM "CreditCardImport" b WHERE b."id"=$1 AND NOT EXISTS (SELECT 1 FROM "CreditCardImportItem" i WHERE i."creditCardImportId"=b."id")`,
 		[row.batchId],
 	);
+}
+
+/**
+ * Drafts parked in a batch without a statement (the bank had no bill when they were read) move to the statement
+ * the card rules put their purchase in. Incremental reads never see them again, so this runs on every sync.
+ */
+export async function reallocateUnbilledDrafts(creditCardId: string, card: CardCalendar) {
+	const drafts = await queryRaw<{
+		appliedSnapshot: Record<string, unknown> | null;
+		id: string;
+		purchaseDate: string;
+	}>(
+		`SELECT i."id", to_char(i."purchaseDate",'YYYY-MM-DD') AS "purchaseDate", r."appliedSnapshot" FROM "CreditCardImportItem" i JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" LEFT JOIN "BankSyncRecord" r ON r."reviewItemId"=i."id" WHERE b."creditCardId"=$1 AND b."provider"='BANK_SYNC' AND b."status"='PENDING' AND b."fileName" LIKE '%sem calendário%' ORDER BY i."id"`,
+		[creditCardId],
+	);
+	let moved = 0;
+	for (const draft of drafts) {
+		let dates: { dueDate: string; statementDate: string };
+		try {
+			dates = purchaseStatementDates(card, draft.purchaseDate);
+		} catch {
+			continue;
+		}
+		const untouched =
+			draft.appliedSnapshot !== null &&
+			sameSnapshot(await reviewSnapshot(draft.id, true), draft.appliedSnapshot);
+		await moveToStatementBatch(draft.id, dates.statementDate, dates.dueDate);
+		await executeRaw(
+			`UPDATE "CreditCardImportItem" SET "metadataMissing"=COALESCE((SELECT jsonb_agg(e) FROM jsonb_array_elements("metadataMissing") e WHERE e<>'"calendar"'::jsonb),'[]'::jsonb) WHERE "id"=$1`,
+			[draft.id],
+		);
+		if (untouched)
+			await executeRaw(
+				`UPDATE "BankSyncRecord" SET "appliedSnapshot"=$2::jsonb WHERE "reviewItemId"=$1`,
+				[draft.id, JSON.stringify(await reviewSnapshot(draft.id, true))],
+			);
+		moved++;
+	}
+	return moved;
 }
