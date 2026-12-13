@@ -14,7 +14,6 @@ import {
 	handleReferenceRateFetchCommand,
 } from "./modules/reference-rates/application/reference-rate-jobs";
 import { handleImportFile, recoverImportFiles } from "./modules/transaction-imports/application/jobs";
-import type { EventEnvelope } from "./shared/application/events";
 import { publishScheduleMaterialization } from "./shared/application/schedule-materialization-command";
 import { handleScopedScheduleMaterialization } from "./shared/application/scoped-schedule-materialization";
 import { RabbitMqBroker } from "./shared/infra/broker";
@@ -46,7 +45,7 @@ await broker.start();
 await broker.consume("cache-invalidation", event => cacheInvalidation.handle(event));
 await broker.consume("bank-sync-sync", handleBankSyncSync);
 await broker.consume("bank-sync-signal", handleBankSyncSignal);
-await broker.consume("import-file", event => handleImportFile(event as EventEnvelope<{ jobId: string }>));
+await broker.consume("import-file", () => handleImportFile());
 await broker.consume("currency-rate-history-fetch", handleCurrencyHistoryCommand);
 await broker.consume("schedule-materialization", handleScopedScheduleMaterialization);
 await broker.consume("reference-rate-fetch", event =>

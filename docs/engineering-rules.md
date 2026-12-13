@@ -249,7 +249,11 @@ never run the OCR.
 PDF statement and invoice imports use dedicated multipart `/transaction-imports/batch` and
 `/credit-card-imports/batch` endpoints, not the JSON action queue. Each selected file
 is durably queued with its own outcome; workers bound processing concurrency and
-serialize imports per destination. Upload acceptance is not completion: the frontend
+serialize imports per destination. Each `import-file` message wakes a drain that claims, in one
+transaction, the first unfinished file of every destination (any user or batch, up to
+`IMPORT_FILE_DRAIN_LIMIT`, default 8) and runs them with `IMPORT_FILE_CONCURRENCY` (default 4) in
+flight under a single cache fence; it repeats until nothing is claimable, so messages of files already
+drained are no-ops. Upload acceptance is not completion: the frontend
 polls owner-scoped job status and retries only failed files. There is no selection
 count limit; ordinary multipart byte limits still apply.
 

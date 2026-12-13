@@ -1,6 +1,6 @@
 import { requireEditableOwner } from "~/modules/auth/ownership";
 import { createUploadedCreditCardImport } from "~/modules/credit-card-imports/application/upload";
-import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
+import { createEventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
 import { withShareRecipients } from "~/shared/infra/cache/worker-cache-commands";
 import { withWorkerCacheFence } from "~/shared/infra/cache/worker-cache-write";
@@ -113,36 +113,36 @@ export async function getImportBatch(userId: string, batchId: string) {
 	};
 }
 
-export async function handleImportFile(event: EventEnvelope<{ jobId: string }>) {
-	const token = crypto.randomUUID();
-	const job = await withRawTransaction(async () => {
-		const [candidate] = await queryRaw<JobRow>(
-			`SELECT "id","kind","scopeId" FROM "ImportFileJob" WHERE "id"=$1`,
-			[event.payload.jobId],
+const claimableJob = `(j."status"='QUEUED' OR (j."status"='RUNNING' AND j."lockedUntil"<now())) AND NOT EXISTS (SELECT 1 FROM "ImportFileJob" p WHERE p."kind"=j."kind" AND p."scopeId"=j."scopeId" AND p."status" IN ('QUEUED','RUNNING') AND (p."createdAt",p."batchId",p."ordinal") < (j."createdAt",j."batchId",j."ordinal"))`;
+const positiveInteger = (value: string | undefined, fallback: number) => {
+	const parsed = Math.floor(Number(value));
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
+/**
+ * Claims, in one transaction, the first unfinished file of every destination (any user, any batch)
+ * that is not blocked by an earlier file. Files of the same destination stay serialized: their
+ * successors are claimed by the next round of the drain.
+ */
+export async function claimAvailableImportFiles(token: string, limit: number, seen: string[]) {
+	return withRawTransaction(async () => {
+		const candidates = await queryRaw<{ id: string; kind: Kind; scopeId: string }>(
+			`SELECT j."id",j."kind",j."scopeId" FROM "ImportFileJob" j WHERE j."id"<>ALL($2::text[]) AND ${claimableJob} ORDER BY j."createdAt",j."batchId",j."ordinal" LIMIT $1`,
+			[limit, seen],
 		);
-		if (!candidate) return;
-		await queryRaw("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-			`import-file:${candidate.kind}:${candidate.scopeId}`,
-		]);
-		// An earlier unfinished file blocks later files, even across batches/replicas.
-		const [claimed] = await queryRaw<JobRow>(
-			`UPDATE "ImportFileJob" j SET "status"='RUNNING',"workerToken"=$2,"lockedUntil"=now()+interval '2 minutes' WHERE j."id"=$1 AND (j."status"='QUEUED' OR (j."status"='RUNNING' AND j."lockedUntil"<now())) AND NOT EXISTS (SELECT 1 FROM "ImportFileJob" p WHERE p."kind"=j."kind" AND p."scopeId"=j."scopeId" AND p."status" IN ('QUEUED','RUNNING') AND (p."createdAt",p."batchId",p."ordinal") < (j."createdAt",j."batchId",j."ordinal")) RETURNING j.*`,
-			[candidate.id, token],
+		if (!candidates.length) return [];
+		// Same lock as enqueue; sorted so concurrent drains never wait on each other in a cycle.
+		for (const key of [...new Set(candidates.map(c => `import-file:${c.kind}:${c.scopeId}`))].sort())
+			await queryRaw("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [key]);
+		// Re-evaluated after the locks: another worker may have claimed or finished a file meanwhile.
+		return queryRaw<JobRow>(
+			`UPDATE "ImportFileJob" j SET "status"='RUNNING',"workerToken"=$2,"lockedUntil"=now()+interval '2 minutes' WHERE j."id"=ANY($1::text[]) AND ${claimableJob} RETURNING j.*`,
+			[candidates.map(c => c.id), token],
 		);
-		return claimed;
 	});
-	if (!job) return;
-	let renewal = Promise.resolve();
-	const timer = setInterval(() => {
-		renewal = renewal
-			.then(async () => {
-				await executeRaw(
-					`UPDATE "ImportFileJob" SET "lockedUntil"=now()+interval '2 minutes' WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now()`,
-					[job.id, token],
-				);
-			})
-			.catch(error => console.error("Import lease renewal failed", error));
-	}, 20_000);
+}
+
+async function runImportFile(job: JobRow, cardOwnerId: string, token: string) {
 	const guard = async () => {
 		const [live] = await queryRaw(
 			`SELECT "id" FROM "ImportFileJob" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
@@ -156,14 +156,86 @@ export async function handleImportFile(event: EventEnvelope<{ jobId: string }>) 
 			[job.id, token, result.importId, result.ignoredCount],
 		);
 	};
+	const file = new File([Buffer.from(job.fileBytes, "base64")], job.fileName, { type: job.fileType });
+	if (job.kind === "account")
+		await createUploadedTransactionImport(
+			job.userId,
+			{
+				file,
+				financialAccountId: job.scopeId,
+				provider: job.provider as Parameters<typeof createUploadedTransactionImport>[1]["provider"],
+			},
+			guard,
+			complete,
+		);
+	else
+		await createUploadedCreditCardImport(
+			cardOwnerId,
+			{
+				creditCardId: job.scopeId,
+				file,
+				password: job.password ?? undefined,
+				provider: job.provider as Parameters<typeof createUploadedCreditCardImport>[1]["provider"],
+				statementId: job.statementId ?? undefined,
+			},
+			guard,
+			complete,
+		);
+}
+
+const failImportFile = (job: JobRow, token: string) =>
+	// Do not persist parser messages: they may contain PDF text or passwords.
+	executeRaw(
+		`UPDATE "ImportFileJob" SET "status"='FAILED',"error"='Não foi possível processar o arquivo',"fileBytes"=NULL,"password"=NULL,"workerToken"=NULL,"lockedUntil"=NULL,"finishedAt"=now() WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now()`,
+		[job.id, token],
+	);
+
+const notifyBatchProgress = (job: JobRow) =>
+	// Clients waiting on the batch re-read it; a lost push falls back to their slow poll.
+	userEventBus
+		.publish([job.userId], {
+			aggregateId: job.batchId,
+			aggregateType: "importBatch",
+			eventType: "progress",
+		})
+		.catch(error => console.warn("Failed to publish import batch progress", error));
+
+/** Runs claimed files with at most `concurrency` in flight; each file keeps its own outcome. */
+async function processClaimedFiles(
+	jobs: JobRow[],
+	token: string,
+	concurrency: number,
+	resolveOwner: (job: JobRow) => Promise<string>,
+) {
+	const owners = new Map<string, string>();
+	await Promise.all(
+		jobs.map(async job => {
+			try {
+				owners.set(job.id, await resolveOwner(job));
+			} catch {
+				await failImportFile(job, token);
+				await notifyBatchProgress(job);
+			}
+		}),
+	);
+	const runnable = jobs.filter(job => owners.has(job.id));
+	if (!runnable.length) return;
+	// One lease renewal for every claimed file, including those still waiting for a free slot.
+	let renewal = Promise.resolve();
+	const timer = setInterval(() => {
+		renewal = renewal
+			.then(async () => {
+				await executeRaw(
+					`UPDATE "ImportFileJob" SET "lockedUntil"=now()+interval '2 minutes' WHERE "id"=ANY($1::text[]) AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now()`,
+					[runnable.map(job => job.id), token],
+				);
+			})
+			.catch(error => console.error("Import lease renewal failed", error));
+	}, 20_000);
 	try {
-		const cardOwnerId =
-			job.kind === "credit-card"
-				? await requireEditableOwner("CreditCard", job.scopeId, job.userId, "Cartão não encontrado")
-				: job.userId;
-		const file = new File([Buffer.from(job.fileBytes, "base64")], job.fileName, { type: job.fileType });
+		// One cache fence and invalidation for the whole round instead of one per file.
 		await withWorkerCacheFence(
-			await withShareRecipients([...new Set([job.userId, cardOwnerId])]),
+			await withShareRecipients([...new Set([...runnable.map(job => job.userId), ...owners.values()])]),
 			[
 				"imports:pending",
 				"imports:detail",
@@ -172,54 +244,48 @@ export async function handleImportFile(event: EventEnvelope<{ jobId: string }>) 
 				"credit-cards:statements",
 			],
 			async () => {
-				if (job.kind === "account")
-					await createUploadedTransactionImport(
-						job.userId,
-						{
-							file,
-							financialAccountId: job.scopeId,
-							provider: job.provider as Parameters<
-								typeof createUploadedTransactionImport
-							>[1]["provider"],
-						},
-						guard,
-						complete,
-					);
-				else
-					await createUploadedCreditCardImport(
-						cardOwnerId,
-						{
-							creditCardId: job.scopeId,
-							file,
-							password: job.password ?? undefined,
-							provider: job.provider as Parameters<
-								typeof createUploadedCreditCardImport
-							>[1]["provider"],
-							statementId: job.statementId ?? undefined,
-						},
-						guard,
-						complete,
-					);
+				let next = 0;
+				await Promise.all(
+					Array.from({ length: Math.min(concurrency, runnable.length) }, async () => {
+						while (next < runnable.length) {
+							const job = runnable[next++]!;
+							try {
+								await runImportFile(job, owners.get(job.id)!, token);
+							} catch {
+								await failImportFile(job, token);
+							}
+							await notifyBatchProgress(job);
+						}
+					}),
+				);
 			},
-		);
-	} catch {
-		// Do not persist parser messages: they may contain PDF text or passwords.
-		await executeRaw(
-			`UPDATE "ImportFileJob" SET "status"='FAILED',"error"='Não foi possível processar o arquivo',"fileBytes"=NULL,"password"=NULL,"workerToken"=NULL,"lockedUntil"=NULL,"finishedAt"=now() WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now()`,
-			[job.id, token],
 		);
 	} finally {
 		clearInterval(timer);
 		await renewal;
 	}
-	// Clients waiting on the batch re-read it; a lost push falls back to their slow poll.
-	await userEventBus
-		.publish([job.userId], {
-			aggregateId: job.batchId,
-			aggregateType: "importBatch",
-			eventType: "progress",
-		})
-		.catch(error => console.warn("Failed to publish import batch progress", error));
+}
+
+/**
+ * Drains every file available in the queue at once, across users, destinations and batches, instead of
+ * one file per broker message. Messages of files already drained find nothing claimable and return.
+ */
+export async function handleImportFile() {
+	const limit = positiveInteger(process.env.IMPORT_FILE_DRAIN_LIMIT, 8);
+	const concurrency = positiveInteger(process.env.IMPORT_FILE_CONCURRENCY, 4);
+	// A file whose lease was lost stays unfinished: it is left to recoverImportFiles, not retried in a loop.
+	const seen: string[] = [];
+	for (;;) {
+		const token = crypto.randomUUID();
+		const jobs = await claimAvailableImportFiles(token, limit, seen);
+		if (!jobs.length) break;
+		seen.push(...jobs.map(job => job.id));
+		await processClaimedFiles(jobs, token, concurrency, job =>
+			job.kind === "credit-card"
+				? requireEditableOwner("CreditCard", job.scopeId, job.userId, "Cartão não encontrado")
+				: Promise.resolve(job.userId),
+		);
+	}
 	await recoverImportFiles();
 }
 
