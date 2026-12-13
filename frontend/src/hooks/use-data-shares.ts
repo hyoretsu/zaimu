@@ -5,8 +5,11 @@ import {
 	type DataShareRuleInput,
 	dataShares,
 } from "@/lib/api/data-shares";
-import { pendingPollInterval } from "@/lib/poll-interval";
+import { activeCurrency } from "@/lib/currency-context";
+import { invalidateMutationCache } from "@/lib/mutation-cache";
+import { IDLE_POLL_MS } from "@/lib/poll-interval";
 import { useCacheIdentity } from "@/lib/query-cache";
+import { everyDomainOperations } from "@/lib/realtime-operations";
 import { useAuthStore } from "@/stores/auth";
 
 export const dataSharesKey = (identity: ReturnType<typeof useCacheIdentity>) =>
@@ -20,7 +23,8 @@ export function useDataShares() {
 		enabled: authenticated,
 		queryFn: ({ signal }) => dataShares.list(signal),
 		queryKey: dataSharesKey(identity),
-		refetchInterval: query => pendingPollInterval(query.state.data),
+		// Realtime `dataShare` pushes refresh the list; the poll is only a safety net.
+		refetchInterval: IDLE_POLL_MS,
 		retry: false,
 	});
 }
@@ -39,9 +43,35 @@ type Action =
 	| { kind: "removeRule"; id: string; ruleId: string }
 	| { kind: "replaceRules"; id: string; rules: DataShareRuleInput[] };
 
-/** One mutation for every share action; the lists and every shared view refetch afterwards. */
+const statusRank: Record<DataShare["status"], number> = { ACCEPTED: 1, DECLINED: 2, PENDING: 0, REVOKED: 2 };
+
+/**
+ * Applies a share the server returned to the cached list, keeping the server's order (pending, accepted,
+ * then ended; newest first). A declined invitation is deleted on the server, so it leaves the list.
+ */
+export function upsertDataShare(rows: readonly DataShare[], share: DataShare): DataShare[] {
+	const others = rows.filter(row => row.id !== share.id);
+	if (share.status === "DECLINED") return others;
+	return [...others, share].sort(
+		(a, b) =>
+			statusRank[a.status] - statusRank[b.status] ||
+			b.createdAt.localeCompare(a.createdAt) ||
+			a.id.localeCompare(b.id),
+	);
+}
+
+/**
+ * Whether the action changes which data the acting user can see. Only the recipient sees someone else's
+ * data, so only accepting or ending a share as the recipient does; owner actions (create, rules, revoke)
+ * and colours never change the owner's own views.
+ */
+export const shareActionChangesViews = (kind: Action["kind"], share: DataShare, userId: string | undefined) =>
+	share.recipientId === userId && (kind === "accept" || kind === "revoke");
+
+/** One mutation for every share action; the list takes the returned share and views refresh only when they change. */
 export function useDataShareAction() {
 	const identity = useCacheIdentity();
+	const userId = useAuthStore(state => state.user?.id);
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: (action: Action) => {
@@ -62,9 +92,17 @@ export function useDataShareAction() {
 					return dataShares.revoke(action.id);
 			}
 		},
-		onSuccess: () =>
-			queryClient.invalidateQueries({
-				predicate: query => query.queryKey[0] === "identity" && query.queryKey[1] === identity,
-			}),
+		onSuccess: async (share, action) => {
+			queryClient.setQueryData<DataShare[]>(
+				dataSharesKey(identity),
+				rows => rows && upsertDataShare(rows, share),
+			);
+			if (shareActionChangesViews(action.kind, share, userId))
+				await invalidateMutationCache(
+					queryClient,
+					{ currency: activeCurrency(), identity },
+					{ awaitRefetch: true, cacheOperations: everyDomainOperations },
+				);
+		},
 	});
 }
