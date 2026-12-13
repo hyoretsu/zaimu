@@ -327,6 +327,15 @@ without an account there, so those lists keep only a 5-minute safety-net poll (`
 response carries the entity (transfers, shares, nicknames, loan scenarios, read notifications) patch the cache
 with `setQueryData`; only accepted transfers and shares the recipient accepts or ends refresh financial data.
 
+Bank sync runs push `bankSyncRun` events themselves (`bank-sync/application/run-events.ts`), each after the write
+it reports committed and its cache entries were retired: throttled `progress` with the run's counters (unscoped runs
+only) and `finished` with the full `GET /bank-sync/sync` status for the owner plus `touched` (`ledger`, `card`,
+`reviews`), which debt counterparts and share recipients whose data changed also receive. The frontend writes the
+status with `setQueryData`, refetches only the touched domains and marks the rest of a run's domains stale; it polls
+a running run every 1.5 s only while the stream is down (20 s safety poll otherwise, re-read on reconnect). Consent
+webhooks push `bankSyncConnection` after the connection is stored, so pending authorizations of providers whose
+overview entry says `webhooks` also relax to the 20 s poll.
+
 Every write that changes what the dashboard shows must retire the `dashboard` namespace of every user who reads
 it, otherwise the cached entry outlives the data. Pick the mechanism by who is affected:
 
