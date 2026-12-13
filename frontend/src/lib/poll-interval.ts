@@ -1,7 +1,5 @@
-/** Poll quickly only while a counterparty can still answer; otherwise window focus and the stale time keep data fresh. */
-export const ACTIVE_POLL_MS = 30_000;
+/**
+ * Safety-net poll for lists that realtime pushes keep fresh (invitations, shares, notifications): it only
+ * catches pushes lost while the stream was down; window focus and the stale time cover the rest.
+ */
 export const IDLE_POLL_MS = 5 * 60_000;
-
-export function pendingPollInterval(rows: readonly { status: string }[] | undefined) {
-	return rows?.some(row => row.status === "PENDING") ? ACTIVE_POLL_MS : IDLE_POLL_MS;
-}

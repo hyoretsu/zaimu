@@ -1,4 +1,3 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LuEye, LuX } from "react-icons/lu";
 import { PushNotificationControl } from "@/components/notifications/PushNotificationControl";
 import { Button } from "@/components/ui/Button";
@@ -12,9 +11,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useAccountTransfers } from "@/hooks/use-account-transfers";
-import { ownershipTransfers } from "@/lib/api/account-transfers";
-import { useCacheIdentity } from "@/lib/query-cache";
+import { useAccountTransfers, useRespondAccountTransfer } from "@/hooks/use-account-transfers";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/stores/auth";
 import { transferStatusLabels } from "./transfer-status";
@@ -28,16 +25,7 @@ export function AccountTransferList({
 }) {
 	const transfers = useAccountTransfers();
 	const userId = useAuthStore(state => state.user?.id);
-	const identity = useCacheIdentity();
-	const queryClient = useQueryClient();
-	const cancel = useMutation({
-		mutationFn: (id: string) => ownershipTransfers.respond(id, "cancel"),
-		onError: error => toast.error(error.message),
-		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: ["identity", identity] });
-			toast.success("Convite cancelado.");
-		},
-	});
+	const cancel = useRespondAccountTransfer();
 	return (
 		<Dialog onOpenChange={open => !open && onClose()} open>
 			<DialogContent>
@@ -85,7 +73,15 @@ export function AccountTransferList({
 										aria-label="Cancelar convite"
 										className="cursor-pointer"
 										disabled={cancel.isPending}
-										onClick={() => cancel.mutate(transfer.id)}
+										onClick={() =>
+											cancel.mutate(
+												{ action: "cancel", id: transfer.id },
+												{
+													onError: error => toast.error(error.message),
+													onSuccess: () => toast.success("Convite cancelado."),
+												},
+											)
+										}
 										size="icon"
 										variant="outline"
 									>

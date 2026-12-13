@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { LuCheck, LuSend, LuX } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/Dialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
+import { accountTransferPreviewKey, useRespondAccountTransfer } from "@/hooks/use-account-transfers";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { toast } from "@/lib/toast";
@@ -23,23 +24,20 @@ import { transferStatusLabels } from "./transfer-status";
 export function AccountTransferPreview({ id, onClose }: { id: string; onClose: () => void }) {
 	const identity = useCacheIdentity();
 	const userId = useAuthStore(state => state.user?.id);
-	const queryClient = useQueryClient();
 	const query = useQuery({
 		queryFn: ({ signal }) => ownershipTransfers.preview(id, signal),
-		queryKey: ["identity", identity, "account-transfers", id],
+		queryKey: accountTransferPreviewKey(identity, id),
 		retry: false,
 	});
-	const mutation = useMutation({
-		mutationFn: (action: "accept" | "decline" | "cancel") =>
-			ownershipTransfers.respond(id, action, query.data?.version ?? undefined),
-		onError: () => void query.refetch(),
-		onSuccess: async () => {
-			// Ownership moves data across screens and the notification feed lives outside the identity key.
-			await queryClient.invalidateQueries();
-			toast.success("Convite atualizado.");
-			onClose();
-		},
-	});
+	const mutation = useRespondAccountTransfer();
+	const answer = (action: "accept" | "decline" | "cancel") =>
+		mutation
+			.mutateAsync({ action, id, version: query.data?.version ?? undefined })
+			.then(() => {
+				toast.success("Convite atualizado.");
+				onClose();
+			})
+			.catch(() => void query.refetch());
 	const pending = query.data?.transfer.status === "PENDING";
 	const recipient = query.data?.transfer.recipientId === userId;
 	return (
@@ -100,7 +98,7 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 							<>
 								<Button
 									disabled={mutation.isPending || query.isFetching}
-									onClick={() => mutation.mutate("decline")}
+									onClick={() => void answer("decline")}
 									variant="outline"
 								>
 									<LuX />
@@ -115,12 +113,7 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 										</>
 									}
 									disabled={mutation.isPending || query.isFetching}
-									onConfirm={() =>
-										mutation
-											.mutateAsync("accept")
-											.then(() => undefined)
-											.catch(() => undefined)
-									}
+									onConfirm={() => answer("accept")}
 								>
 									{mutation.isPending ? <CatSpinner size={20} /> : <LuSend />}
 									{mutation.isPending ? "Processando..." : "Aceitar transferência"}
@@ -129,7 +122,7 @@ export function AccountTransferPreview({ id, onClose }: { id: string; onClose: (
 						) : (
 							<Button
 								disabled={mutation.isPending}
-								onClick={() => mutation.mutate("cancel")}
+								onClick={() => void answer("cancel")}
 								variant="outline"
 							>
 								<LuX />

@@ -19,6 +19,7 @@ import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
+import { accountTransfersKey, applyAccountTransfer } from "@/hooks/use-account-transfers";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { useGetAccountTransfersRelatedAccounts } from "@/lib/api";
 import { ownershipTransfers } from "@/lib/api/account-transfers";
@@ -93,8 +94,13 @@ export function AccountTransferDialog({
 	];
 	const mutation = useMutation({
 		mutationFn: ownershipTransfers.create,
-		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: ["identity", identity, "account-transfers"] });
+		onSuccess: async transfer => {
+			applyAccountTransfer(queryClient, identity, transfer);
+			// Accounts now in a pending invitation: related-account lists reload when next opened.
+			await queryClient.invalidateQueries({
+				queryKey: [...accountTransfersKey(identity), "related"],
+				refetchType: "none",
+			});
 			toast.success("Convite enviado. Contas permanecem com você até o aceite.");
 			setOpen(false);
 			setSelection([]);
