@@ -111,6 +111,27 @@ async function bindLocal(
 		[recordId, kind, localId, JSON.stringify(applied)],
 	);
 }
+/** One bank record never holds two drafts: a draft left from an earlier pass is replaced by the new one. */
+async function dropStaleDrafts(userId: string, reference: string, card: boolean) {
+	const [item, batch, link, entity] = card
+		? ["CreditCardImportItem", "CreditCardImport", "creditCardImportId", "CREDIT_CARD_IMPORT_ITEM"]
+		: ["TransactionImportItem", "TransactionImport", "transactionImportId", "TRANSACTION_IMPORT_ITEM"];
+	const stale = await queryRaw<{ batchId: string; id: string }>(
+		`SELECT i."id", i."${link}" AS "batchId" FROM "${item}" i JOIN "${batch}" b ON b."id"=i."${link}" WHERE b."userId"=$1 AND b."provider"='BANK_SYNC' AND b."status"='PENDING' AND i."externalId"=$2`,
+		[userId, reference],
+	);
+	if (!stale.length) return;
+	const ids = stale.map(row => row.id);
+	await executeRaw(`DELETE FROM "TagAssignment" WHERE "entityType"=$1 AND "entityId"=ANY($2::text[])`, [
+		entity,
+		ids,
+	]);
+	await executeRaw(`DELETE FROM "${item}" WHERE "id"=ANY($1::text[])`, [ids]);
+	await executeRaw(
+		`DELETE FROM "${batch}" b WHERE b."id"=ANY($1::text[]) AND NOT EXISTS (SELECT 1 FROM "${item}" i WHERE i."${link}"=b."id")`,
+		[[...new Set(stale.map(row => row.batchId))]],
+	);
+}
 async function createReview(
 	userId: string,
 	binding: Binding,
@@ -125,6 +146,7 @@ async function createReview(
 	);
 	const itemId = crypto.randomUUID();
 	const reference = externalReference(userId, binding.remoteAccountId, remote.identity);
+	await dropStaleDrafts(userId, reference, Boolean(binding.creditCardId));
 	let importId: string;
 	if (binding.creditCardId) {
 		// Missing calendar is visibly marked; these placeholders cannot pass approval until resolved.
