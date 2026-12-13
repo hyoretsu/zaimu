@@ -590,6 +590,43 @@ async function dissolveResolvableCardReview(
 	return true;
 }
 
+/**
+ * A card draft the review already matched to one purchase of the card (the "Conciliada" badge) and the user did not edit
+ * is that purchase: the record binds to it on the spot and the draft goes away. The review copied the purchase's store,
+ * tags and split into the draft, so those say nothing about edits; the purchase keeps its own values.
+ */
+async function linkReconciledCardDraft(
+	userId: string,
+	binding: Binding,
+	record: ExternalRecord,
+	remote: NormalizedRecord,
+	context?: RecordContext,
+): Promise<ProcessOutcome | null> {
+	if (remote.pending || remote.operation !== "PURCHASE" || !record.reviewItemId) return null;
+	const [draft] = await queryRaw<{ batchId: string; purchaseId: string }>(
+		`SELECT i."creditCardImportId" AS "batchId", i."reconciledCreditPurchaseId" AS "purchaseId" FROM "CreditCardImportItem" i JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE i."id"=$1 AND b."provider"='BANK_SYNC' AND b."status"='PENDING' AND i."reconciledCreditPurchaseId" IS NOT NULL AND NOT i."isStatementCharge" AND COALESCE(jsonb_array_length(to_jsonb(i."editedFields")), 0)=0`,
+		[record.reviewItemId],
+	);
+	if (!draft) return null;
+	const candidate = (await findCandidates(userId, binding, remote, { context, recordId: record.id })).find(
+		found => found.id === draft.purchaseId && found.source === "LOCAL",
+	);
+	// Another bank record already holding this installment makes it a different purchase.
+	if (!candidate || Number(candidate.raw.boundRecords) > 0) return null;
+	await bindLocal(record.id, userId, binding, remote, "PURCHASE", candidate.id);
+	await executeRaw(
+		`DELETE FROM "TagAssignment" WHERE "entityType"='CREDIT_CARD_IMPORT_ITEM' AND "entityId"=$1`,
+		[record.reviewItemId],
+	);
+	await executeRaw(`DELETE FROM "CreditCardImportItem" WHERE "id"=$1`, [record.reviewItemId]);
+	await executeRaw(
+		`DELETE FROM "CreditCardImport" b WHERE b."id"=$1 AND NOT EXISTS (SELECT 1 FROM "CreditCardImportItem" i WHERE i."creditCardImportId"=b."id")`,
+		[draft.batchId],
+	);
+	context?.touch?.("reviews");
+	return "linked";
+}
+
 // Caller holds a user/config row lock and wraps each record plus counters in one transaction.
 export async function processRecord(
 	userId: string,
@@ -640,6 +677,10 @@ export async function processRecord(
 		if (!unchangedRemote) {
 			await refreshUntouchedReview(record, await nativeReviewMoney(remote, nativeCurrency));
 			context?.touch?.("reviews");
+		}
+		if (binding.creditCardId) {
+			const linked = await linkReconciledCardDraft(userId, binding, record, remote, context);
+			if (linked) return linked;
 		}
 		// A draft that is now unambiguous (a single matching entry, or a yield) settles itself on the next fetch.
 		if (!(await dissolveResolvableReview(userId, binding, record.id, remote, nativeCurrency, context)))

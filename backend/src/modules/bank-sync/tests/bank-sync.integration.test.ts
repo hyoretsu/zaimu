@@ -779,6 +779,57 @@ describe("bank sync local integration", () => {
 			await sql.queryRaw(`SELECT * FROM "CreditCardImportItem" WHERE "description"='Terceiro Nome'`),
 		).toHaveLength(0);
 	});
+	test("a card draft the review reconciled to one purchase links to it without being deleted by hand", async () => {
+		const target = {
+			...binding,
+			creditCardId: "card",
+			financialAccountId: null,
+			remoteAccountId: "remote-card",
+		};
+		const bank = (id: string, calendar: boolean, description = "Potteryprincess") =>
+			normalizeTransaction(
+				{
+					accountId: "remote-card",
+					amount: 17.69,
+					...(calendar ? { billId: "rec-bill" } : {}),
+					date: "2026-10-08",
+					description,
+					id,
+					installmentNumber: 1,
+					provider: "POLP",
+					purchaseDate: "2026-10-08",
+					totalAmount: 17.69,
+					totalInstallments: 1,
+				},
+				true,
+				calendar ? [{ closingDate: "2026-11-01", dueDate: "2026-11-10", id: "rec-bill" }] : [],
+			);
+		expect(await processRemote(bank("rec-seed", true, "Compra digitada"), target)).toBe("imported");
+		const [seed] = await sql.queryRaw<{ localId: string }>(
+			`SELECT "localId" FROM "BankSyncRecord" WHERE "identity"='polp:rec-seed'`,
+		);
+		// Held by another record, the purchase is not a safe match, so the bank's record waits in review.
+		expect(await processRemote(bank("rec-draft", false), target)).toBe("pending");
+		// The purchase was typed by hand (no bank-confirmed amount) and the other record let go of it.
+		await sql.executeRaw(
+			`UPDATE "BankSyncRecord" SET "state"='DISCARDED' WHERE "identity"='polp:rec-seed'; UPDATE "CreditInstallmentRecord" SET "hasImportedAmount"=false WHERE "purchaseId"='${seed.localId}'`,
+		);
+		const [draft] = await sql.queryRaw<{ id: string }>(
+			`SELECT "id" FROM "CreditCardImportItem" WHERE "description"='Potteryprincess'`,
+		);
+		// What opening the review does: match the draft to the purchase and copy the purchase's tags into it.
+		await sql.executeRaw(
+			`UPDATE "CreditCardImportItem" SET "reconciledCreditPurchaseId"='${seed.localId}', "storeName"='Loja do usuário' WHERE "id"='${draft.id}'; INSERT INTO "TagAssignment" ("id","userId","tag","entityType","entityId") VALUES ('rec-tag','owner','Etiqueta da compra','CREDIT_CARD_IMPORT_ITEM','${draft.id}')`,
+		);
+		expect(await processRemote(bank("rec-draft", false), target)).toBe("linked");
+		expect(
+			await sql.queryRaw(`SELECT * FROM "CreditCardImportItem" WHERE "description"='Potteryprincess'`),
+		).toHaveLength(0);
+		const [bound] = await sql.queryRaw<{ localId: string; state: string }>(
+			`SELECT "localId","state" FROM "BankSyncRecord" WHERE "identity"='polp:rec-draft'`,
+		);
+		expect(bound).toEqual({ localId: seed.localId, state: "APPLIED" });
+	});
 	test("inconsistent totals stay in review without creating a purchase", async () => {
 		const input = normalizeTransaction(
 			{

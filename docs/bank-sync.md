@@ -88,6 +88,8 @@ Teste de integração em `backend/src/modules/bank-sync/tests/` usa banco descar
 
 Uma compra do banco que bate com **uma única** compra do cartão (mesmo dia, mesmo parcelamento, valor dentro da tolerância de R$ 0,50 por parcela e nenhum outro registro do banco ocupando aquela parcela) é vinculada a ela na própria sincronização, mesmo que o banco dê outro nome à compra. Com duas ou mais candidatas, ou com a candidata já ocupada por outro registro, segue para revisão. Um rascunho de cartão sem edições do usuário (sem campos editados, rateio ou tags próprias) que passa a ter exatamente uma candidata é descartado e vinculado na leitura seguinte, sem esperar a revisão.
 
+Um rascunho de cartão que a revisão já conciliou com uma compra ("Conciliada") e que o usuário não editou (sem campos editados) é vinculado a essa compra na leitura seguinte e some da revisão, sem precisar ser excluído. A conciliação copia loja, tags e rateio da compra para o rascunho, então esses dados não contam como edição.
+
 ## Total da fatura
 
 Ao fim da leitura de um cartão sem erros, o total que o banco informa em cada fatura (`bill_total_amount`, com `total_amount` como alternativa) é gravado como o valor da fatura (`manualTotalAmount`), no lugar da soma das compras sincronizadas. O nome do campo segue o padrão do Open Finance e ainda não foi confirmado contra a resposta real da Polp; sem o campo a fatura continua calculada.
