@@ -28,14 +28,14 @@ export type RunView = ReturnType<typeof runView>;
 const runColumns = `"id", "status", "processed", "imported", "linked", "pending", "errors", "startedAt", "finishedAt"`;
 /** One run's counters, as `syncStatus` reports them. */
 export async function readRun(userId: string, runId: string) {
-	const [run] = await queryRaw<RunRow>(
+	const [run] = await queryRaw<RunRow & Record<string, unknown>>(
 		`SELECT ${runColumns} FROM "BankSyncRun" WHERE "userId"=$1 AND "id"=$2`,
 		[userId, runId],
 	);
 	return run ? runView(run) : null;
 }
 export async function syncStatus(userId: string, runId?: string) {
-	const [run] = await queryRaw<RunRow>(
+	const [run] = await queryRaw<RunRow & Record<string, unknown>>(
 		`SELECT ${runColumns} FROM "BankSyncRun" WHERE "userId"=$1 ${runId ? 'AND "id"=$2' : 'AND "scope" IS NULL'} ORDER BY "startedAt" DESC LIMIT 1`,
 		runId ? [userId, runId] : [userId],
 	);
