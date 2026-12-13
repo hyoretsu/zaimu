@@ -353,6 +353,32 @@ describe("bank sync local integration", () => {
 			),
 		).toBe("pending");
 	});
+	test("forgetting a record rewinds the checkpoint only back to its bank date", async () => {
+		const { discardExternalReviews } = await import("../application/review-tracking");
+		await processRemote(remote("rewind", { amount: -45, date: "2026-02-01", description: "PDF market" }));
+		const [row] = await sql.queryRaw<{ reviewItemId: string }>(
+			'SELECT "reviewItemId" FROM "BankSyncRecord" WHERE "identity"=$1',
+			["polp:rewind"],
+		);
+		const checkpoint = async () =>
+			(
+				await sql.queryRaw<{ syncedThrough: Date | null }>(
+					`SELECT "syncedThrough" FROM "BankSyncBinding" WHERE "id"='binding'`,
+				)
+			)[0]!.syncedThrough;
+		await sql.executeRaw(`UPDATE "BankSyncBinding" SET "syncedThrough"='2026-06-01T00:00:00Z'`);
+		await discardExternalReviews([row!.reviewItemId]);
+		expect((await checkpoint())!.toISOString().slice(0, 10)).toBe("2026-02-01");
+		await processRemote(remote("rewind", { amount: -45, date: "2026-02-01", description: "PDF market" }));
+		const [again] = await sql.queryRaw<{ reviewItemId: string }>(
+			'SELECT "reviewItemId" FROM "BankSyncRecord" WHERE "identity"=$1',
+			["polp:rewind"],
+		);
+		await sql.executeRaw(`UPDATE "BankSyncBinding" SET "syncedThrough"='2026-01-01T00:00:00Z'`);
+		await discardExternalReviews([again!.reviewItemId]);
+		expect((await checkpoint())!.toISOString().slice(0, 10)).toBe("2026-01-01");
+		await sql.executeRaw(`UPDATE "BankSyncBinding" SET "syncedThrough"=NULL`);
+	});
 	test("persistent user lock coalesces starts and respects interval", async () => {
 		const starts = await Promise.all([startSync("owner", true), startSync("owner", true)]);
 		expect(starts[0].runId).toBe(starts[1].runId);

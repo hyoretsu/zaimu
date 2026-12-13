@@ -54,21 +54,22 @@ export async function settleExternalReviews(
 
 /**
  * Discarding or deleting a bank record erases every trace of it, as if it had never been collected, and
- * rewinds the checkpoint of its remote accounts so the next read lists it again (a bank record outside
- * the incremental window would otherwise never come back).
+ * rewinds the checkpoint of its remote account only as far back as the record's bank date (never later than
+ * the provider's update of it), so the next read lists it again without re-reading the whole history.
  */
 export async function forgetExternalRecords(
 	records: readonly { id: string; userId: string; remoteAccountId: string }[],
 ) {
 	if (!records.length) return;
 	const ids = records.map(record => record.id);
+	await executeRaw(
+		`UPDATE "BankSyncBinding" b SET "syncedThrough"=m."earliest" FROM "BankSyncConnection" c,
+		 (SELECT r."userId", r."remoteAccountId", min((r."snapshot"->>'date')::date)::timestamp AS "earliest" FROM "BankSyncRecord" r WHERE r."id"=ANY($1::text[]) GROUP BY r."userId", r."remoteAccountId") m
+		 WHERE c."id"=b."connectionId" AND c."userId"=m."userId" AND b."remoteAccountId"=m."remoteAccountId" AND b."syncedThrough" > m."earliest"`,
+		[ids],
+	);
 	await executeRaw(`DELETE FROM "BankSyncIdentity" WHERE "recordId"=ANY($1::text[])`, [ids]);
 	await executeRaw(`DELETE FROM "BankSyncRecord" WHERE "id"=ANY($1::text[])`, [ids]);
-	for (const [userId, accounts] of Map.groupBy(records, record => record.userId))
-		await executeRaw(
-			`UPDATE "BankSyncBinding" b SET "syncedThrough"=NULL FROM "BankSyncConnection" c WHERE c."id"=b."connectionId" AND c."userId"=$1 AND b."remoteAccountId"=ANY($2::text[])`,
-			[userId, [...new Set(accounts.map(account => account.remoteAccountId))]],
-		);
 }
 
 export async function refreshAppliedSnapshots(userId: string, localId: string) {
