@@ -5,6 +5,7 @@ import type { BankSyncProvider } from "../domain/provider";
 import { FIXED_INCOME_ACCOUNT_PREFIX, type WebhookSignal } from "../domain/remote";
 import { findProvider } from "../infra/providers";
 import { applyRemoteConnection } from "./configuration";
+import { publishConnectionChange } from "./run-events";
 import { enqueueScopedRun } from "./sync";
 
 interface Owner {
@@ -60,6 +61,8 @@ export async function handleBankSyncSignal(event: EventEnvelope) {
 	if (!isTransactions(signal.kind) && signal.kind !== "bills") {
 		const remote = await provider.connection(owner.externalId);
 		await applyRemoteConnection(owner.userId, owner.connectionId, remote);
+		// Committed: an open bank sync screen refetches the connection (e.g. authorization finished at the bank).
+		await publishConnectionChange(owner.userId, owner.connectionId, remote.status);
 		if (signal.kind === "bank_fixed_incomes" || signal.kind === "credit_fixed_incomes") {
 			const positions = await queryRaw<{ remoteAccountId: string }>(
 				`SELECT b."remoteAccountId" FROM "BankSyncBinding" b WHERE b."connectionId"=$1 AND NOT b."paused" AND b."remoteAccountId" LIKE $2`,

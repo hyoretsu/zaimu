@@ -20,6 +20,8 @@ import { fillCardIdentity } from "./card-identity";
 import { applyRemoteConnection, lockConfiguration, userCountry } from "./configuration";
 import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
+import { RunEvents } from "./run-events";
+import type { SyncError } from "./run-status";
 import { YieldRecalculations } from "./yield-recalculations";
 
 /** Narrows a run to one remote account; its window is a hint, widened back to the binding's checkpoint. */
@@ -41,10 +43,6 @@ export const SYNC_NAMESPACES: CacheNamespace[] = [
 	"debts:events",
 	"debts:overview",
 ];
-interface SyncError {
-	connectionId: string;
-	message: string;
-}
 const lease = "now()+interval '2 minutes'";
 export async function startSync(userId: string, force = false, full = false) {
 	if (!bankSyncAvailable()) return { runId: null };
@@ -92,48 +90,7 @@ export async function startSync(userId: string, force = false, full = false) {
 		return { runId };
 	});
 }
-export async function syncStatus(userId: string, runId?: string) {
-	const [run] = await queryRaw<{
-		id: string;
-		status: string;
-		processed: number;
-		imported: number;
-		linked: number;
-		pending: number;
-		errors: Array<{ connectionId: string; message: string }> | string;
-		startedAt: Date;
-		finishedAt: Date | null;
-	}>(
-		`SELECT "id", "status", "processed", "imported", "linked", "pending", "errors", "startedAt", "finishedAt" FROM "BankSyncRun" WHERE "userId"=$1 ${runId ? 'AND "id"=$2' : 'AND "scope" IS NULL'} ORDER BY "startedAt" DESC LIMIT 1`,
-		runId ? [userId, runId] : [userId],
-	);
-	if (runId && !run) throw new HttpException("Busca não encontrada", 404);
-	const reviews = await queryRaw<{ count: number; importIds: string[]; kind: string; name: string }>(
-		`SELECT CASE WHEN c."id" IS NOT NULL THEN 'PURCHASE' ELSE 'TRANSACTION' END AS "kind", COALESCE(fa."name", fa."institutionAlias", fi."name", 'Conta') AS "name",
- array_agg(DISTINCT r."importId" ORDER BY r."importId") AS "importIds", count(*)::integer AS "count"
- FROM "BankSyncRecord" r LEFT JOIN "CreditCardImport" c ON c."id"=r."importId" LEFT JOIN "TransactionImport" t ON t."id"=r."importId"
- LEFT JOIN "CreditCard" cc ON cc."id"=c."creditCardId"
- JOIN "FinancialAccount" fa ON fa."id"=COALESCE(cc."financialAccountId", t."financialAccountId")
- LEFT JOIN "FinancialInstitution" fi ON fi."id"=fa."institutionId"
- WHERE r."userId"=$1 AND r."state"='REVIEW' AND (c."status"='PENDING' OR t."status"='PENDING')
- GROUP BY fa."id", fa."name", fa."institutionAlias", fi."name", (c."id" IS NOT NULL) ORDER BY 2`,
-		[userId],
-	);
-	return {
-		reviews,
-		run: run
-			? {
-					...run,
-					// Runs queued with the column default store the double-encoded JSON string "[]", and raw queries
-					// do not decode it: the response contract would reject every freshly queued run.
-					errors:
-						typeof run.errors === "string" ? (JSON.parse(run.errors) as SyncError[]) : run.errors,
-					finishedAt: run.finishedAt?.toISOString() ?? null,
-					startedAt: run.startedAt.toISOString(),
-				}
-			: null,
-	};
-}
+export { syncStatus } from "./run-status";
 /** Queues a run limited to one remote account, deduplicated against an identical queued run. */
 export async function enqueueScopedRun(userId: string, scope: RunScope) {
 	return withRawTransaction(async () => {
@@ -178,17 +135,23 @@ async function syncPosition(input: {
 	remoteAccountId: string;
 	currency: string;
 	namespaces: CacheNamespace[];
+	events: RunEvents;
 }) {
 	const { userId, accountId } = input;
 	const position = await input.provider.positionBalance({ id: input.remoteAccountId });
 	if (!position || position.currencyCode !== input.currency) return;
-	await withWorkerCacheWrite(await withShareRecipients([userId]), input.namespaces, async () => {
+	const affected = await withShareRecipients([userId]);
+	const changed = await withWorkerCacheWrite(affected, input.namespaces, async () => {
 		const [current] = await queryRaw<{ id: string }>(
 			`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
 			[input.runId, input.token],
 		);
 		if (!current) throw new Error("Busca perdeu bloqueio");
 		const params = [userId, accountId, position.currencyCode, position.amount, position.date];
+		const [previous] = await queryRaw<{ same: boolean }>(
+			`SELECT "balance"=$4::numeric AS "same" FROM "BalanceAdjustment" WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date`,
+			params,
+		);
 		const updated = await queryRaw<{ id: string }>(
 			`UPDATE "BalanceAdjustment" SET "balance"=$4::numeric, "updatedAt"=now() WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date RETURNING "id"`,
 			params,
@@ -203,7 +166,9 @@ async function syncPosition(input: {
 			new Date(`${position.date}T12:00:00Z`),
 			`bank-sync-position:${input.runId}`,
 		);
+		return !previous?.same;
 	});
+	if (changed) input.events.touch("ledger", affected);
 }
 
 async function processBinding(input: {
@@ -219,8 +184,9 @@ async function processBinding(input: {
 	renew: () => Promise<void>;
 	errors: SyncError[];
 	yields: YieldRecalculations;
+	events: RunEvents;
 }) {
-	const { userId, runId, token, provider, binding, account, renew } = input;
+	const { userId, runId, token, provider, binding, account, renew, events } = input;
 	// Taken before the first request: anything the provider changes later is read by the next run.
 	const readStartedAt = new Date();
 	const errorsBefore = input.errors.length;
@@ -239,12 +205,15 @@ async function processBinding(input: {
 	}
 	const namespaces: CacheNamespace[] = [...SYNC_NAMESPACES];
 	const creditCardId = binding.creditCardId;
-	if (local && creditCardId && (account.cardNetwork || account.lastFourDigits))
-		await withWorkerCacheWrite(
-			await withShareRecipients([userId]),
+	if (local && creditCardId && (account.cardNetwork || account.lastFourDigits)) {
+		const affected = await withShareRecipients([userId]);
+		const filled = await withWorkerCacheWrite(
+			affected,
 			["credit-cards:overview", "accounts:list", "accounts:detail"],
 			() => fillCardIdentity(creditCardId, account),
 		);
+		if (filled) events.touch("card", affected);
+	}
 	if (account.kind === "INVESTMENT") {
 		// An investment account has no transaction feed: its checkpoint is the aggregated position.
 		if (local && binding.financialAccountId) {
@@ -252,6 +221,7 @@ async function processBinding(input: {
 			await syncPosition({
 				accountId: binding.financialAccountId,
 				currency: (await assertFiatHolding(binding.financialAccountId, "BRL", userId)).assetCode,
+				events,
 				namespaces,
 				provider,
 				remoteAccountId: binding.remoteAccountId,
@@ -280,6 +250,7 @@ async function processBinding(input: {
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	const cardCalendar = binding.creditCardId ? await loadCardCalendar(binding.creditCardId) : null;
 	const card = { id: binding.remoteAccountId };
+	const entries = binding.creditCardId ? "card" : "ledger";
 	// Every card purchase belongs to a bill: read the bank's bills one by one, then only what no bill holds yet.
 	async function* feed() {
 		const kind = binding.creditCardId ? "CREDIT" : account.kind;
@@ -309,13 +280,18 @@ async function processBinding(input: {
 		);
 		const twinsOf = indexTwins(remotes);
 		for (const remote of remotes) {
-			const context: RecordContext = { claimed, twins: twinsOf(remote) };
+			const touches = new Set<"entries" | "reviews">();
+			const context: RecordContext = {
+				claimed,
+				touch: kind => touches.add(kind),
+				twins: twinsOf(remote),
+			};
 			const debtUsers = await queryRaw<{ userId: string }>(
 				`SELECT CASE WHEN "requesterId"=$1 THEN "recipientId" ELSE "requesterId" END AS "userId" FROM "DebtConnection" WHERE "status" IN ('PENDING','ACCEPTED') AND ("requesterId"=$1 OR "recipientId"=$1)`,
 				[userId],
 			);
 			const affected = await withShareRecipients([userId, ...debtUsers.map(u => u.userId)]);
-			await withWorkerCacheWrite(affected, namespaces, async () => {
+			const outcome = await withWorkerCacheWrite(affected, namespaces, async () => {
 				await queryRaw('SELECT "userId" FROM "BankSyncConfig" WHERE "userId"=$1 FOR UPDATE', [
 					userId,
 				]);
@@ -333,7 +309,7 @@ async function processBinding(input: {
 					currentBinding.financialAccountId !== binding.financialAccountId ||
 					currentBinding.creditCardId !== binding.creditCardId
 				)
-					return;
+					return null;
 				const result = await processRecord(userId, binding, remote, input.yields, context);
 				await executeRaw(
 					`UPDATE "BankSyncRun" SET "processed"="processed"+1, "imported"="imported"+$2, "linked"="linked"+$3, "pending"="pending"+$4, "lockedUntil"=${lease} WHERE "id"=$1 AND "workerToken"=$5`,
@@ -345,16 +321,22 @@ async function processBinding(input: {
 						token,
 					],
 				);
+				return result;
 			});
+			if (outcome === "imported" || outcome === "linked") touches.add("entries");
+			else if (outcome === "pending") touches.add("reviews");
+			if (touches.has("entries")) events.touch(entries, affected);
+			if (touches.has("reviews")) events.touch("reviews", affected);
+			await events.progress();
 		}
 	}
 	// The bank's bill total replaces the sum of its purchases; skipped when the read was incomplete.
 	if (binding.creditCardId && input.errors.length === errorsBefore) {
 		await renew();
 		const cardId = binding.creditCardId;
-		await withWorkerCacheWrite(await withShareRecipients([userId]), namespaces, () =>
-			applyBillTotals(userId, cardId, bills),
-		);
+		const affected = await withShareRecipients([userId]);
+		if (await withWorkerCacheWrite(affected, namespaces, () => applyBillTotals(userId, cardId, bills)))
+			events.touch("card", affected);
 	}
 	// After the history: the checkpoint is the provider's current balance, so partial history still ends right.
 	if (!binding.creditCardId && binding.financialAccountId && local) {
@@ -365,6 +347,7 @@ async function processBinding(input: {
 				currency: (
 					await assertFiatHolding(binding.financialAccountId, account.currencyCode ?? "BRL", userId)
 				).assetCode,
+				events,
 				namespaces,
 				provider,
 				remoteAccountId: binding.remoteAccountId,
@@ -396,6 +379,7 @@ async function processConnection(
 	full: boolean,
 	errors: SyncError[],
 	yields: YieldRecalculations,
+	events: RunEvents,
 ) {
 	const provider = findProvider(connection.provider);
 	if (!provider?.available())
@@ -435,6 +419,7 @@ async function processConnection(
 			binding,
 			connectionId: connection.id,
 			errors,
+			events,
 			full,
 			provider,
 			renew,
@@ -466,6 +451,8 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 	}
 	const scope = claimed.scope;
 	const full = claimed.full;
+	const events = new RunEvents(userId, runId, Boolean(scope));
+	await events.progress(true);
 	const errors: SyncError[] = [];
 	const yields = new YieldRecalculations();
 	const yieldCause = `bank-sync:${runId}`;
@@ -483,7 +470,17 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 		);
 		for (const connection of connections) {
 			try {
-				await processConnection(userId, runId, token, connection, scope, full, errors, yields);
+				await processConnection(
+					userId,
+					runId,
+					token,
+					connection,
+					scope,
+					full,
+					errors,
+					yields,
+					events,
+				);
 			} catch (error) {
 				errors.push({
 					connectionId: connection.id,
@@ -513,6 +510,7 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 			],
 		);
 	}
+	await events.finished();
 }
 
 // Re-enqueue leases abandoned by a terminated worker or lost broker delivery.

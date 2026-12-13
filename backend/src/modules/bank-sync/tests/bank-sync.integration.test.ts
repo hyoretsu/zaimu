@@ -533,6 +533,80 @@ describe("bank sync local integration", () => {
 			globalThis.fetch = previousFetch;
 		}
 	}, 120000);
+	test("runs push their progress, final status and what they changed to the owner after committing", async () => {
+		await sql.executeRaw(`UPDATE "BankSyncBinding" SET "syncedThrough"=NULL`);
+		const { userEventBus } = await import("~/shared/infra/realtime");
+		const { handleBankSyncSync } = await import("../application/sync");
+		const { handleBankSyncSignal } = await import("../application/signals");
+		const { findProvider } = await import("../infra/providers");
+		const messages: import("~/shared/infra/realtime").RealtimeMessage[] = [];
+		const unsubscribe = await userEventBus.subscribe("owner", message => messages.push(message));
+		const waitFor = async (predicate: (message: (typeof messages)[number]) => boolean) => {
+			for (let attempt = 0; attempt < 100; attempt++) {
+				const found = messages.find(predicate);
+				if (found) return found;
+				await Bun.sleep(50);
+			}
+			throw new Error("Realtime message not received");
+		};
+		const previousFetch = globalThis.fetch;
+		globalThis.fetch = polpMock(request => {
+			const accountId = request.path.match(/^\/accounts\/([^/]+)\/transactions$/)?.[1];
+			if (!accountId) return null;
+			return Response.json({
+				data: accountId === "remote" ? [accountTransaction("pushed", "7.00")] : [],
+				meta: {},
+			});
+		});
+		try {
+			const run = async () => {
+				const { runId } = await startSync("owner", true);
+				await handleBankSyncSync(syncEvent(runId!));
+				const finished = await waitFor(
+					message =>
+						message.aggregateType === "bankSyncRun" &&
+						message.aggregateId === runId &&
+						message.eventType === "finished",
+				);
+				return { finished, runId: runId! };
+			};
+			const first = await run();
+			const started = messages.find(
+				message => message.aggregateId === first.runId && message.eventType === "progress",
+			);
+			expect(started?.payload).toMatchObject({ run: { id: first.runId, status: "RUNNING" } });
+			const payload = first.finished.payload as {
+				scoped: boolean;
+				status: { run: { id: string; status: string; imported: number } };
+				touched: string[];
+			};
+			expect(payload.scoped).toBe(false);
+			expect(payload.status.run).toMatchObject({ id: first.runId, imported: 1, status: "COMPLETED" });
+			expect(payload.touched).toEqual(["ledger"]);
+			// Committed before the push: a client refetching on it reads the new entry.
+			expect(
+				await sql.queryRaw(`SELECT 1 FROM "Transaction" WHERE "description"='Worker pushed'`),
+			).toHaveLength(1);
+			// Nothing new: the finish push names nothing to refetch.
+			const second = await run();
+			expect((second.finished.payload as { touched: string[] }).touched).toEqual([]);
+			// A consent webhook pushes the refreshed connection so an open screen stops waiting on its poll.
+			const consent = findProvider("POLP")!.parseWebhook({
+				event: "consents",
+				resource: "consents",
+				resource_id: "item",
+			})!;
+			await handleBankSyncSignal(createSignalEvent(consent));
+			expect(await waitFor(message => message.aggregateType === "bankSyncConnection")).toMatchObject({
+				aggregateId: "connection",
+				eventType: "updated",
+				payload: { status: "AUTHORISED" },
+			});
+		} finally {
+			unsubscribe();
+			globalThis.fetch = previousFetch;
+		}
+	}, 120000);
 	test("bank bill payments require a card and known payments retain their link on correction", async () => {
 		const input = remote("bill-payment", {
 			category: "PAYMENT",

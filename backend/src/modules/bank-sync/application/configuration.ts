@@ -106,6 +106,7 @@ export async function getConfiguration(userId: string) {
 			credentials: (country && p.credentials[country]) || null,
 			id: p.id,
 			name: p.name,
+			webhooks: p.available() && p.webhookEnabled(),
 		})),
 	};
 }

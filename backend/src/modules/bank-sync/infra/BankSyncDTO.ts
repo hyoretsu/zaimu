@@ -65,6 +65,8 @@ export const ConfigurationReturn = t.Object({
 			),
 			id: t.String(),
 			name: t.String(),
+			/** The provider's webhooks reach this server: connection changes are pushed over the realtime stream. */
+			webhooks: t.Boolean(),
 		}),
 	),
 });

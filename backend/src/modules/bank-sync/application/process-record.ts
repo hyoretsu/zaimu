@@ -569,11 +569,14 @@ export async function processRecord(
 		: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId);
 	if (record.state === "REVIEW") {
 		// Only untouched drafts follow bank corrections; user edits remain intact.
-		if (!unchangedRemote)
+		if (!unchangedRemote) {
 			await refreshUntouchedReview(record, await nativeReviewMoney(remote, nativeCurrency));
+			context?.touch?.("reviews");
+		}
 		// A draft that is now unambiguous (a single matching entry, or a yield) settles itself on the next fetch.
 		if (!(await dissolveResolvableReview(userId, binding, record.id, remote, nativeCurrency, context)))
 			return "unchanged";
+		context?.touch?.("reviews");
 		record = { ...record, appliedSnapshot: null, importId: null, reviewItemId: null, state: "NEW" };
 	}
 	if (record.state === "APPLIED" && record.localId && record.localKind) {
@@ -593,6 +596,7 @@ export async function processRecord(
 		// Only the provider's enrichment changed (e.g. the record predates it): fill the blanks, never review.
 		if (accountCompatible && sameSnapshot(enrichmentless(record.snapshot), enrichmentless(remote))) {
 			await enrichApplied(userId, binding, remote, record.localKind, record.localId);
+			context?.touch?.("entries");
 			return "unchanged";
 		}
 		if (
