@@ -643,6 +643,17 @@ export const CreditCardImportReturn = t.Object({
 });
 export type CreditCardImportReturn = typeof CreditCardImportReturn.static;
 
+/** An edit's effect on the reviewed import: the changed rows, the rows it consumed and the remaining count. */
+export const CreditCardImportItemsChangeReturn = t.Object({
+	dueDate: t.String(),
+	finished: t.Boolean(),
+	items: t.Array(CreditCardImportItemReturn),
+	pendingItemCount: t.Number(),
+	removedItemIds: t.Array(t.String()),
+	statementDate: t.String(),
+});
+export type CreditCardImportItemsChangeReturn = typeof CreditCardImportItemsChangeReturn.static;
+
 export const CreditCardImportCreateResultReturn = t.Object({
 	creditCardImport: t.Union([t.Null(), CreditCardImportReturn]),
 	ignoredCount: t.Number(),

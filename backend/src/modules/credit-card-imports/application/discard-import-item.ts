@@ -1,5 +1,6 @@
 import { HttpException } from "~/shared/errors";
 import { db, executeStatement, queryRaw, withRawTransaction } from "~/shared/infra/sql";
+import { type ImportReviewProgress, importReviewProgress } from "./import-review-progress";
 import { cleanupItemTags, getImport, markStatementAsFullySynced } from "./import-service";
 
 /**
@@ -11,7 +12,7 @@ export async function discardImportItem(
 	userId: string,
 	importId: string,
 	itemId: string,
-): Promise<{ remaining: number; status: "APPROVED" | "PENDING" }> {
+): Promise<ImportReviewProgress> {
 	return withRawTransaction(async () => {
 		await queryRaw(`SELECT "id" FROM "CreditCardImport" WHERE "id"=$1 AND "userId"=$2 FOR UPDATE`, [
 			importId,
@@ -37,18 +38,14 @@ export async function discardImportItem(
 				.where((fields, functions) => functions.eq(fields.id, itemId))
 				.build(),
 		);
-		const [{ count } = { count: "0" }] = await queryRaw<{ count: string }>(
-			`SELECT COUNT(*) AS "count" FROM "CreditCardImportItem" WHERE "creditCardImportId"=$1`,
-			[importId],
-		);
-		const remaining = Number(count);
-		if (remaining > 0) return { remaining, status: "PENDING" as const };
+		const progress = await importReviewProgress(importId, [itemId]);
+		if (!progress.finished) return progress;
 		await executeStatement(
 			db.sql.public.CreditCardImport.update({ status: "APPROVED", updatedAt: new Date() })
 				.where((fields, functions) => functions.eq(fields.id, importId))
 				.build(),
 		);
 		await markStatementAsFullySynced(creditCardImport);
-		return { remaining, status: "APPROVED" as const };
+		return progress;
 	});
 }

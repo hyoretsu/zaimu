@@ -448,7 +448,7 @@ export const transportResponses = {
 		}),
 	),
 	"patch /balance-adjustments/{}": t.Object({ id: t.String() }),
-	"patch /credit-card-imports/{}/items/{}": contracts.CreditCardImportReturn,
+	"patch /credit-card-imports/{}/items/{}": contracts.CreditCardImportItemsChangeReturn,
 	"patch /credit-cards/{}/purchases/{}": contracts.CreditPurchaseReturn,
 	"patch /credit-cards/{}/purchases/{}/refunds/{}": contracts.CreditPurchaseReturn,
 	"patch /credit-cards/{}/statement-cutoff": t.Object({
@@ -478,17 +478,7 @@ export const transportResponses = {
 		runId: t.Union([t.Null(), t.String()]),
 	}),
 	"post /credit-card-imports": contracts.CreditCardImportCreateResultReturn,
-	"post /credit-card-imports/{}/approve": t.Object({
-		created: t.Number(),
-	}),
-	"post /credit-card-imports/{}/items/{}/approve": t.Object({
-		created: t.Number(),
-	}),
-	"post /credit-card-imports/{}/items/{}/approve-refund": t.Object({
-		created: t.Number(),
-		finished: t.Boolean(),
-	}),
-	"post /credit-card-imports/{}/items/{}/reconcile": contracts.CreditCardImportReturn,
+	"post /credit-card-imports/{}/items/{}/reconcile": contracts.CreditCardImportItemsChangeReturn,
 	"post /credit-card-imports/parsed": contracts.CreditCardImportCreateResultReturn,
 	"post /credit-cards/{}/payments": t.Object({
 		transaction: contracts.TransactionReturn,

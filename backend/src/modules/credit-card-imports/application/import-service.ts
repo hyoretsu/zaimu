@@ -62,6 +62,7 @@ import {
 	withPendingPurchase,
 } from "../domain/pending-purchase-reference";
 import { uniquePurchaseMatches } from "../domain/unique-purchase-matches";
+import { type ImportReviewProgress, importReviewProgress } from "./import-review-progress";
 import { materializeImportedPurchase, materializeImportedPurchases } from "./materialize-imported-purchase";
 import { reconcileExistingRefunds } from "./reconcile-existing-refunds";
 import { approveReviewedRefund } from "./refund-review";
@@ -444,6 +445,120 @@ function omitNullKeys<Row extends Record<string, unknown>>(row: Row, keys: reado
 	return result as Row;
 }
 
+/** Review rows of the given import items, in the order of `itemIds`; ids no longer in the import are skipped. */
+async function importItemsReturn(creditCardId: string, importId: string, itemIds: readonly string[]) {
+	const items = itemIds.length
+		? await queryRows(
+				db.sql.public.CreditCardImportItem.select(
+					"id",
+					"editedFields",
+					"metadataMissing",
+					"taxes",
+					"taxSourceExternalIds",
+					"currentInstallment",
+					"createdAt",
+					"currency",
+					"description",
+					"externalId",
+					"installmentAmount",
+					"isStatementCharge",
+					"installments",
+					"isSelected",
+					"originalAmount",
+					"purchaseDate",
+					"reconciledCreditPurchaseId",
+					"refundReview",
+					"storeName",
+					"time",
+					"totalAmount",
+					"updatedAt",
+				)
+					.where((fields, functions) =>
+						functions.and(
+							functions.in(fields.id, [...itemIds]),
+							functions.eq(fields.creditCardImportId, importId),
+						),
+					)
+					.build(),
+			)
+		: [];
+	const itemOrder = new Map(itemIds.map((id, index) => [id, index]));
+	items.sort((left, right) => (itemOrder.get(left.id) ?? 0) - (itemOrder.get(right.id) ?? 0));
+	const tags = await getTagsByEntity(
+		importItemTagEntityType,
+		items.map(item => item.id),
+	);
+	const duplicates = await getPotentialDuplicates(creditCardId, items, importId);
+
+	for (const item of items)
+		if (
+			importedAnticipation(item.description) &&
+			!item.reconciledCreditPurchaseId &&
+			!pendingPurchaseId(item.description) &&
+			!duplicates.has(item.id)
+		)
+			duplicates.set(item.id, []);
+	const duplicateCandidates = [...duplicates.values()].flat();
+	const duplicateIds = duplicateCandidates.map(candidate => candidate.id);
+	const duplicateTags = await getTagsByEntity(tagEntityType.creditPurchase, duplicateIds);
+	const [duplicateDebtSplits, itemDebtSplits] = await Promise.all([
+		getDebtSplitReturns(
+			"creditPurchaseId",
+			duplicateCandidates.map(candidate => ({
+				amount: Number(candidate.totalAmount),
+				id: candidate.id,
+			})),
+		),
+		getDebtSplitReturns(
+			"creditCardImportItemId",
+			items.map(item => ({ amount: Number(item.totalAmount), id: item.id })),
+		),
+	]);
+	return items.map(({ externalId: _externalId, taxSourceExternalIds: _taxSources, ...item }) =>
+		omitNullKeys(
+			{
+				...item,
+				currentInstallment: item.currentInstallment,
+				debtSplit: itemDebtSplits.get(item.id) ?? null,
+				description: withoutPendingPurchase(item.description),
+				// Only the fields the reconciliation dialog compares; candidates repeat on every item.
+				duplicates: (duplicates.get(item.id) ?? []).map(candidate =>
+					omitNullKeys(
+						{
+							currentInstallment: candidate.currentInstallment,
+							debtSplit: duplicateDebtSplits.get(candidate.id) ?? null,
+							description: candidate.description,
+							existingInstallments: candidate.existingInstallments,
+							id: candidate.id,
+							installmentAmount: Number(candidate.installmentAmount),
+							installments: candidate.installments,
+							purchaseDate: dateKey(candidate.purchaseDate),
+							storeName: candidate.storeName,
+							tags: duplicateTags.get(candidate.id) ?? [],
+							time: candidate.time,
+							totalAmount: Number(candidate.totalAmount),
+						},
+						["debtSplit", "storeName", "time"],
+					),
+				),
+				editedFields: item.editedFields as string[],
+				installmentAmount: Number(item.installmentAmount),
+				originalAmount: item.originalAmount == null ? null : Number(item.originalAmount),
+				purchaseDate: dateKey(item.purchaseDate),
+				reconciledCreditPurchaseId:
+					item.reconciledCreditPurchaseId ??
+					(pendingPurchaseId(item.description)
+						? `pending:${pendingPurchaseId(item.description)}`
+						: null),
+				tags: tags.get(item.id) ?? [],
+				taxes: readImportTaxes(item.taxes),
+				totalAmount: Number(item.totalAmount),
+			},
+			["debtSplit", "reconciledCreditPurchaseId", "refundReview", "storeName", "time"],
+		),
+	);
+}
+
 export async function getImportReturn(
 	userId: string,
 	importId: string,
@@ -473,68 +588,6 @@ export async function getImportReturn(
 	);
 	const pageRows = itemPage.slice(0, limit);
 	const itemIds = pageRows.map(item => item.id);
-	const items = itemIds.length
-		? await queryRows(
-				db.sql.public.CreditCardImportItem.select(
-					"id",
-					"editedFields",
-					"metadataMissing",
-					"taxes",
-					"taxSourceExternalIds",
-					"currentInstallment",
-					"createdAt",
-					"currency",
-					"description",
-					"externalId",
-					"installmentAmount",
-					"isStatementCharge",
-					"installments",
-					"isSelected",
-					"originalAmount",
-					"purchaseDate",
-					"reconciledCreditPurchaseId",
-					"refundReview",
-					"storeName",
-					"time",
-					"totalAmount",
-					"updatedAt",
-				)
-					.where((fields, functions) => functions.in(fields.id, itemIds))
-					.build(),
-			)
-		: [];
-	const itemOrder = new Map(itemIds.map((id, index) => [id, index]));
-	items.sort((left, right) => (itemOrder.get(left.id) ?? 0) - (itemOrder.get(right.id) ?? 0));
-	const tags = await getTagsByEntity(
-		importItemTagEntityType,
-		items.map(item => item.id),
-	);
-	const duplicates = await getPotentialDuplicates(creditCardImport.creditCardId, items, importId);
-
-	for (const item of items)
-		if (
-			importedAnticipation(item.description) &&
-			!item.reconciledCreditPurchaseId &&
-			!pendingPurchaseId(item.description) &&
-			!duplicates.has(item.id)
-		)
-			duplicates.set(item.id, []);
-	const duplicateCandidates = [...duplicates.values()].flat();
-	const duplicateIds = duplicateCandidates.map(candidate => candidate.id);
-	const duplicateTags = await getTagsByEntity(tagEntityType.creditPurchase, duplicateIds);
-	const [duplicateDebtSplits, itemDebtSplits] = await Promise.all([
-		getDebtSplitReturns(
-			"creditPurchaseId",
-			duplicateCandidates.map(candidate => ({
-				amount: Number(candidate.totalAmount),
-				id: candidate.id,
-			})),
-		),
-		getDebtSplitReturns(
-			"creditCardImportItemId",
-			items.map(item => ({ amount: Number(item.totalAmount), id: item.id })),
-		),
-	]);
 	const existingStatements = await queryRows(
 		db.sql.public.CreditCardStatement.select(
 			"id",
@@ -579,49 +632,7 @@ export async function getImportReturn(
 		...creditCardImport,
 		dueDate: dateKey(creditCardImport.dueDate),
 		hasMore: itemPage.length > limit,
-		items: items.map(({ externalId: _externalId, taxSourceExternalIds: _taxSources, ...item }) =>
-			omitNullKeys(
-				{
-					...item,
-					currentInstallment: item.currentInstallment,
-					debtSplit: itemDebtSplits.get(item.id) ?? null,
-					description: withoutPendingPurchase(item.description),
-					// Only the fields the reconciliation dialog compares; candidates repeat on every item.
-					duplicates: (duplicates.get(item.id) ?? []).map(candidate =>
-						omitNullKeys(
-							{
-								currentInstallment: candidate.currentInstallment,
-								debtSplit: duplicateDebtSplits.get(candidate.id) ?? null,
-								description: candidate.description,
-								existingInstallments: candidate.existingInstallments,
-								id: candidate.id,
-								installmentAmount: Number(candidate.installmentAmount),
-								installments: candidate.installments,
-								purchaseDate: dateKey(candidate.purchaseDate),
-								storeName: candidate.storeName,
-								tags: duplicateTags.get(candidate.id) ?? [],
-								time: candidate.time,
-								totalAmount: Number(candidate.totalAmount),
-							},
-							["debtSplit", "storeName", "time"],
-						),
-					),
-					editedFields: item.editedFields as string[],
-					installmentAmount: Number(item.installmentAmount),
-					originalAmount: item.originalAmount == null ? null : Number(item.originalAmount),
-					purchaseDate: dateKey(item.purchaseDate),
-					reconciledCreditPurchaseId:
-						item.reconciledCreditPurchaseId ??
-						(pendingPurchaseId(item.description)
-							? `pending:${pendingPurchaseId(item.description)}`
-							: null),
-					tags: tags.get(item.id) ?? [],
-					taxes: readImportTaxes(item.taxes),
-					totalAmount: Number(item.totalAmount),
-				},
-				["debtSplit", "reconciledCreditPurchaseId", "refundReview", "storeName", "time"],
-			),
-		),
+		items: await importItemsReturn(creditCardImport.creditCardId, importId, itemIds),
 		nextCursor: (() => {
 			const last = pageRows.at(-1);
 			return itemPage.length > limit && last
@@ -636,6 +647,31 @@ export async function getImportReturn(
 		})(),
 		pendingItemCount: itemPage[0]?.totalCount ?? 0,
 		previousBalanceCheck,
+		statementDate: dateKey(creditCardImport.statementDate),
+	};
+}
+
+/**
+ * What an edit left of the given items, without re-reading the whole import page: their review rows, the ids
+ * no longer in the import (a consumed tax item) and the import's remaining count and cycle dates. Runs the
+ * same normalization as reading the import, so an item the edit made uniquely reconcilable comes back linked.
+ */
+export async function getImportItemsChange(userId: string, importId: string, itemIds: readonly string[]) {
+	const creditCardImport = await getImport(userId, importId);
+	if (creditCardImport.status === "PENDING") {
+		await combinePendingAnticipationRefunds(userId, importId);
+		await reconcileUniquePurchases(userId, importId, creditCardImport.creditCardId);
+	}
+	const ids = [...new Set(itemIds)];
+	const items = await importItemsReturn(creditCardImport.creditCardId, importId, ids);
+	const progress = await importReviewProgress(
+		importId,
+		ids.filter(id => !items.some(item => item.id === id)),
+	);
+	return {
+		...progress,
+		dueDate: dateKey(creditCardImport.dueDate),
+		items,
 		statementDate: dateKey(creditCardImport.statementDate),
 	};
 }
@@ -672,7 +708,7 @@ export async function approveItems(
 	importId: string,
 	itemId?: string,
 	includeUnmatched = true,
-): Promise<{ created: number }> {
+): Promise<{ created: number } & ImportReviewProgress> {
 	return withRawTransaction(async () => {
 		await queryRaw(`SELECT "id" FROM "CreditCardImport" WHERE "id"=$1 AND "userId"=$2 FOR UPDATE`, [
 			importId,
@@ -685,7 +721,13 @@ export async function approveItems(
 			);
 			if (item && Number(item.installmentAmount) < 0)
 				return approveReviewedRefund(userId, importId, itemId);
-			return approveItemsImpl(userId, importId, itemId, includeUnmatched);
+			const { created, removedItemIds } = await approveItemsImpl(
+				userId,
+				importId,
+				itemId,
+				includeUnmatched,
+			);
+			return { created, ...(await importReviewProgress(importId, removedItemIds)) };
 		}
 		const result = await approveItemsImpl(userId, importId, undefined, includeUnmatched);
 		const refunds = await queryRaw<{ id: string }>(
@@ -697,6 +739,7 @@ export async function approveItems(
 			try {
 				const approved = await approveReviewedRefund(userId, importId, refund.id);
 				result.created += approved.created;
+				result.removedItemIds.push(...approved.removedItemIds);
 				await queryRaw("RELEASE SAVEPOINT approve_import_refund");
 			} catch (error) {
 				await queryRaw("ROLLBACK TO SAVEPOINT approve_import_refund");
@@ -704,7 +747,10 @@ export async function approveItems(
 				if (!(error instanceof HttpException) || error.statusCode >= 500) throw error;
 			}
 		}
-		return result;
+		return {
+			created: result.created,
+			...(await importReviewProgress(importId, result.removedItemIds)),
+		};
 	});
 }
 
@@ -1068,5 +1114,5 @@ async function approveItemsImpl(
 		await withTransaction(executor =>
 			recalculateStatementPayments(executor, [creditCardImport.creditCardId]),
 		);
-	return { created: selectedItems.length };
+	return { created: selectedItems.length, removedItemIds: selectedItems.map(item => item.id) };
 }

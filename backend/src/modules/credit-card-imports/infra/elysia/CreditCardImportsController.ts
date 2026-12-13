@@ -29,6 +29,7 @@ import {
 	cleanupItemTags,
 	combinePendingAnticipationRefunds,
 	getImport,
+	getImportItemsChange,
 	getImportReturn,
 	getPotentialDuplicates,
 	requireImportOwner,
@@ -61,6 +62,8 @@ import {
 	CreateParsedCreditCardImportsBody,
 	CreditCardImportItemReconcileDTO,
 	CreditCardImportItemUpdateDTO,
+	ImportApprovalReturn,
+	ImportReviewProgressReturn,
 	RefundImportReviewDTO,
 	SavedRefundImportReviewReturn,
 } from "./CreditCardImportsDTO";
@@ -241,7 +244,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 						...(body.statementDate && body.dueDate ? ["calendar"] : []),
 					],
 				});
-				return getImportReturn(userId, params.id);
+				return getImportItemsChange(userId, params.id, [params.itemId, body.taxPurchaseItemId]);
 			}
 			const current = await queryFirst(
 				db.sql.public.CreditCardImportItem.select(
@@ -431,7 +434,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					target: { creditCardImportItemId: current.id },
 					userId,
 				});
-			return getImportReturn(userId, params.id);
+			return getImportItemsChange(userId, params.id, [params.itemId]);
 		},
 		{
 			body: CreditCardImportItemUpdateDTO,
@@ -497,7 +500,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 						.where((f, fn) => fn.eq(f.id, item.id))
 						.build(),
 				);
-				return getImportReturn(userId, params.id);
+				return getImportItemsChange(userId, params.id, [params.itemId]);
 			}
 			const itemTags = await getTagsByEntity(importItemTagEntityType, [item.id]);
 			const duplicateTags = await getTagsByEntity(tagEntityType.creditPurchase, [duplicate.id]);
@@ -550,7 +553,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				target: { creditCardImportItemId: item.id },
 				userId,
 			});
-			return getImportReturn(userId, params.id);
+			return getImportItemsChange(userId, params.id, [params.itemId]);
 		},
 		{
 			body: CreditCardImportItemReconcileDTO,
@@ -569,6 +572,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 		{
 			body: ApproveImportItemBody,
 			detail: { operationId: "postCreditCardImportsByIdItemsByItemIdApprove" },
+			response: ImportApprovalReturn,
 		},
 	)
 	.delete(
@@ -582,10 +586,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 		{
 			detail: { operationId: "deleteCreditCardImportsByIdItemsByItemId" },
 			params: t.Object({ id: t.String(), itemId: t.String() }),
-			response: t.Object({
-				remaining: t.Integer(),
-				status: t.Union([t.Literal("APPROVED"), t.Literal("PENDING")]),
-			}),
+			response: ImportReviewProgressReturn,
 		},
 	)
 	.post(
@@ -600,6 +601,7 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 		{
 			body: t.Optional(t.Object({ includeUnmatched: t.Optional(t.Boolean()) })),
 			detail: { operationId: "postCreditCardImportsByIdApprove" },
+			response: ImportApprovalReturn,
 		},
 	)
 	.delete(
@@ -767,5 +769,5 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 				params.itemId,
 				body,
 			),
-		{ body: RefundImportReviewDTO, response: t.Object({ created: t.Number(), finished: t.Boolean() }) },
+		{ body: RefundImportReviewDTO, response: ImportApprovalReturn },
 	);

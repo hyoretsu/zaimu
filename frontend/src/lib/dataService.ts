@@ -190,6 +190,7 @@ import type {
 	CreditCardImport,
 	CreditCardImportCreateResult,
 	CreditCardImportItem,
+	CreditCardImportItemsChange,
 	CreditCardImportSummary,
 	CreditCardStatement,
 	CreditCardStatementDetail,
@@ -308,6 +309,18 @@ import { getTransactionSearchText, normalizeTransactionSearch } from "./transact
 import { sortTransactionsByMostRecent } from "./transaction-sort";
 import { prepareUploadFile } from "./upload-file";
 import { cachedYieldCalendar } from "./yield-calendar";
+
+/** What an approval or discard left of the reviewed import. */
+export type CreditCardImportReviewProgress = Awaited<
+	ReturnType<typeof deleteCreditCardImportsByIdItemsByItemId>
+>["data"];
+export type CreditCardImportApproval = Awaited<ReturnType<typeof postCreditCardImportsByIdApprove>>["data"];
+/** `correlationId` is sent as `x-correlation-id`, so the client can recognize the server's echo of the write. */
+export interface ImportReviewRequestOptions {
+	correlationId?: string;
+}
+const correlationHeaders = (options?: ImportReviewRequestOptions) =>
+	options?.correlationId ? { "x-correlation-id": options.correlationId } : undefined;
 
 export type FinancialAccountYieldPage = Omit<
 	Awaited<ReturnType<typeof getFinancialAccountYields>>["data"],
@@ -1376,20 +1389,29 @@ export const dataService = {
 	},
 
 	creditCardImports: {
-		async approve(id: string, includeUnmatched = true): Promise<{ created: number }> {
+		async approve(
+			id: string,
+			includeUnmatched = true,
+			options?: ImportReviewRequestOptions,
+		): Promise<CreditCardImportApproval> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
-			return postCreditCardImportsByIdApprove({ body: { includeUnmatched }, path: { id } }).then(
-				result => result.data,
-			);
+			return postCreditCardImportsByIdApprove({
+				body: { includeUnmatched },
+				headers: correlationHeaders(options),
+				path: { id },
+			}).then(result => result.data);
 		},
 		async approveItem(
 			importId: string,
 			itemId: string,
 			data?: { recurrence: { recurrenceId: string; date: string } },
-		): Promise<{ created: number }> {
+			options?: ImportReviewRequestOptions,
+		): Promise<CreditCardImportApproval> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
 			return postCreditCardImportsByIdItemsByItemIdApprove({
 				body: data ?? {},
+				// One id per review keeps its approvals in the same batch.
+				headers: correlationHeaders(options),
 				path: { id: importId, itemId },
 				...(data ? { authenticated: true, batch: false, responseType: "json" } : undefined),
 			}).then(result => result.data);
@@ -1411,7 +1433,7 @@ export const dataService = {
 				policy?: "KEEP_INSTALLMENTS" | "CANCEL_FUTURE_INSTALLMENTS";
 				refundDate?: string;
 			},
-		): Promise<{ created: number; finished: boolean }> {
+		): Promise<CreditCardImportApproval> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para revisar reembolsos.");
 			return postCreditCardImportsByIdItemsByItemIdApproveRefund({
 				body: data,
@@ -1460,11 +1482,16 @@ export const dataService = {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
 			await deleteCreditCardImportsById({ path: { id } }).then(result => result.data);
 		},
-		async discardItem(importId: string, itemId: string) {
+		async discardItem(
+			importId: string,
+			itemId: string,
+			options?: ImportReviewRequestOptions,
+		): Promise<CreditCardImportReviewProgress> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
-			return deleteCreditCardImportsByIdItemsByItemId({ path: { id: importId, itemId } }).then(
-				result => result.data,
-			);
+			return deleteCreditCardImportsByIdItemsByItemId({
+				headers: correlationHeaders(options),
+				path: { id: importId, itemId },
+			}).then(result => result.data);
 		},
 		async get(id: string, cursor?: string): Promise<CreditCardImport> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
@@ -1487,10 +1514,12 @@ export const dataService = {
 					>
 				>;
 			},
-		): Promise<CreditCardImport> {
+			options?: ImportReviewRequestOptions,
+		): Promise<CreditCardImportItemsChange> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
 			return postCreditCardImportsByIdItemsByItemIdReconcile({
 				body: data,
+				headers: correlationHeaders(options),
 				path: { id: importId, itemId },
 			}).then(result => result.data);
 		},
@@ -1549,10 +1578,12 @@ export const dataService = {
 				statementDate?: string;
 				dueDate?: string;
 			},
-		): Promise<CreditCardImport> {
+			options?: ImportReviewRequestOptions,
+		): Promise<CreditCardImportItemsChange> {
 			if (isGuestMode()) throw new Error("Conecte sua conta para importar faturas.");
 			return patchCreditCardImportsByIdItemsByItemId({
 				body: data,
+				headers: correlationHeaders(options),
 				path: { id: importId, itemId },
 			}).then(result => result.data);
 		},

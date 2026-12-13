@@ -48,8 +48,9 @@ afterAll(async () => {
 
 test("discarding one item keeps the batch pending and leaves the other items", async () => {
 	expect(await discard("discard-user", "discard-batch", "discard-orphan")).toEqual({
-		remaining: 2,
-		status: "PENDING",
+		finished: false,
+		pendingItemCount: 2,
+		removedItemIds: ["discard-orphan"],
 	});
 	expect(await status("discard-batch")).toBe("PENDING");
 });
@@ -67,8 +68,9 @@ test("other users cannot discard and unknown items are rejected", async () => {
 
 test("discarding the last item closes the batch", async () => {
 	expect(await discard("discard-user", "discard-batch-2", "discard-only")).toEqual({
-		remaining: 0,
-		status: "APPROVED",
+		finished: true,
+		pendingItemCount: 0,
+		removedItemIds: ["discard-only"],
 	});
 	expect(await status("discard-batch-2")).toBe("APPROVED");
 	await expect(discard("discard-user", "discard-batch-2", "discard-only")).rejects.toThrow();

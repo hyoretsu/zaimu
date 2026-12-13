@@ -59,6 +59,17 @@ export const RefundImportReviewDTO = t.Object({
 });
 export type RefundImportReviewDTO = typeof RefundImportReviewDTO.static;
 
+/** What a review action left of the import: the client patches its cache with it instead of re-reading. */
+export const ImportReviewProgressReturn = t.Object({
+	finished: t.Boolean(),
+	pendingItemCount: t.Integer(),
+	removedItemIds: t.Array(t.String()),
+});
+export const ImportApprovalReturn = t.Object({
+	...ImportReviewProgressReturn.properties,
+	created: t.Integer(),
+});
+
 export const SavedRefundImportReviewReturn = t.Object({ refundReview: RefundImportReviewDTO });
 
 const statementDate = t.String({ format: "date" });

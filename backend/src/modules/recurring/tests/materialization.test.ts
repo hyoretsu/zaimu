@@ -554,7 +554,7 @@ describe("atomic recurrence processing", () => {
 		).rejects.toThrow("compras comuns");
 		expect(
 			await approveWithRecurrence("owner", "association-import", "import-associated", input),
-		).toEqual({ created: 1 });
+		).toMatchObject({ created: 1, removedItemIds: ["import-associated"] });
 		const linked = (
 			await client.query(
 				'SELECT "id","recurrenceId" FROM "CreditPurchaseRecord" WHERE "externalId"=$1',

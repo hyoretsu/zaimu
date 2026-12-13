@@ -79,7 +79,27 @@ test("association persists tax and approval creates one purchase, no statement c
 	expect(Number(pending[0].installmentAmount)).toBe(54.62);
 	expect(pending[0].taxes).toEqual([{ amount: 1.85, name: "IOF INTERNACIONAL" }]);
 	expect(pending[0].taxSourceExternalIds).toEqual(["import-tax-iof"]);
-	await approve("import-tax-user", "import-tax-batch", "import-tax-purchase");
+	// The edit response carries the changed row as the import page shows it, plus the consumed tax item.
+	const { getImportItemsChange, getImportReturn } = await import("../application/import-service");
+	const change = await getImportItemsChange("import-tax-user", "import-tax-batch", [
+		"import-tax-source",
+		"import-tax-purchase",
+	]);
+	const page = await getImportReturn("import-tax-user", "import-tax-batch");
+	expect(change).toEqual({
+		dueDate: page.dueDate,
+		finished: false,
+		items: page.items,
+		pendingItemCount: 1,
+		removedItemIds: ["import-tax-source"],
+		statementDate: page.statementDate,
+	});
+	expect(await approve("import-tax-user", "import-tax-batch", "import-tax-purchase")).toEqual({
+		created: 1,
+		finished: true,
+		pendingItemCount: 0,
+		removedItemIds: ["import-tax-purchase"],
+	});
 	const purchases = (
 		await client.query(`SELECT * FROM "CreditPurchaseRecord" WHERE "creditCardId"='import-tax-card'`)
 	).rows;

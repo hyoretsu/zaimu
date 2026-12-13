@@ -21,6 +21,7 @@ import { db, executeStatement, queryRaw, queryRows, withRawTransaction } from "~
 import { approveImportedRefund } from "../domain/existing-imported-refund";
 import { getFinancingSource } from "../domain/financing-source-reference";
 import type { RefundImportReviewDTO } from "../infra/elysia/CreditCardImportsDTO";
+import type { ImportReviewProgress } from "./import-review-progress";
 import {
 	approveItems,
 	cleanupItemTags,
@@ -228,9 +229,10 @@ export async function approveReviewedRefund(
 	importId: string,
 	itemId: string,
 	supplied?: RefundImportReviewDTO,
-): Promise<{ created: number; finished: boolean }> {
+): Promise<{ created: number } & ImportReviewProgress> {
 	return withRawTransaction(async () => {
 		const { imported, item } = await lockRefund(userId, importId, itemId);
+		const removedItemIds = [item.id];
 		const data: StoredReview | null = supplied ?? item.refundReview;
 		if (!data) throw new HttpException("Salve a revisão do reembolso antes de aprovar", 409);
 		assertReview(data);
@@ -247,7 +249,7 @@ export async function approveReviewedRefund(
 				if (duplicates.has(source.id) || source.metadataMissing.length)
 					throw new HttpException("Concilie e complete a compra original antes de aprovar", 409);
 				externalId = source.externalId;
-				await approveItems(userId, importId, source.id);
+				removedItemIds.push(...(await approveItems(userId, importId, source.id)).removedItemIds);
 			}
 			const [root] = externalId
 				? await queryRaw<{ id: string }>(
@@ -282,6 +284,6 @@ export async function approveReviewedRefund(
 			);
 			await markStatementAsFullySynced(imported);
 		}
-		return { created: 1, finished: remaining === 0 };
+		return { created: 1, finished: remaining === 0, pendingItemCount: remaining, removedItemIds };
 	});
 }

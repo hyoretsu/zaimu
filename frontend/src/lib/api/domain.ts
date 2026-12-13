@@ -4,6 +4,7 @@ export type {
 	BankSyncSyncStatusReturn as BankSyncSyncStatus,
 	CreditCardImportCreateResultReturn as CreditCardImportCreateResult,
 	CreditCardImportItemReturn as CreditCardImportItem,
+	CreditCardImportItemsChangeReturn as CreditCardImportItemsChange,
 	CreditCardImportPurchaseDuplicateReturn as CreditCardImportPurchaseDuplicate,
 	CreditCardImportReturn as CreditCardImport,
 	CreditCardImportSummaryReturn as CreditCardImportSummary,

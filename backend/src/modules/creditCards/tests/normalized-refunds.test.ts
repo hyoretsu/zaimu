@@ -825,7 +825,7 @@ describe("normalized refund transactions", () => {
 				const { approveItems } = await import("../../credit-card-imports/application/import-service");
 				const { getQueryMetrics } = await import("sql");
 				await withBulkDiagnostics("approve1000", async () => {
-					expect(await approveItems(context.userId, importId)).toEqual({ created: 1000 });
+					expect(await approveItems(context.userId, importId)).toMatchObject({ created: 1000 });
 					const metrics = getQueryMetrics()!;
 					const spans = metrics.spans;
 					expect(metrics.queryCount).toBeLessThan(200);
@@ -1179,9 +1179,20 @@ describe("normalized refund transactions", () => {
 								)
 							)[0].status,
 						).toBe("PENDING");
-						if (mode === "pending") await approveItems(context.userId, f.importId, sourceId);
-						expect(await approveItems(context.userId, f.importId, f.itemId)).toMatchObject({
+						if (mode === "pending")
+							expect(await approveItems(context.userId, f.importId, sourceId)).toMatchObject({
+								removedItemIds: [sourceId],
+							});
+						const approval = await approveItems(context.userId, f.importId, f.itemId);
+						const [{ count }] = await queryRaw<{ count: number }>(
+							`SELECT count(*)::int AS "count" FROM "CreditCardImportItem" WHERE "creditCardImportId"=$1`,
+							[f.importId],
+						);
+						expect(approval).toEqual({
 							created: 1,
+							finished: count === 0,
+							pendingItemCount: count,
+							removedItemIds: [f.itemId],
 						});
 						expect(
 							await queryRaw(
