@@ -278,9 +278,9 @@ export function useBankSyncAutoSync() {
 			void client.invalidateQueries({ queryKey: bankSyncKeys.overview(identity) });
 			void refreshAfterBankSync(client, identity, null).catch(() => undefined);
 		}
-		if (!run.errors.length)
+		if (!run.errors.length && run.imported > 0)
 			showToast(
-				`Sincronização bancária: ${run.imported} registros importados, ${run.pending} pendências.`,
+				run.imported === 1 ? "1 registro importado." : `${run.imported} registros importados.`,
 				"positive",
 			);
 	}, [client, identity, status.data]);
