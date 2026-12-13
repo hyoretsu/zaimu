@@ -318,6 +318,15 @@ the request's `x-correlation-id`; a client that already applied that write's res
 with the id it sent, so its own echo refetches nothing (other tabs and devices still refetch). Derived worker
 events never carry it, since they may reuse a request's correlation id for changes the client did not apply.
 
+Invitations and the notification feed are push-driven too: `accountTransfer` and `dataShare` events refresh
+their lists and the feed (`accepted` transfers and `accepted`/`revoked`/`rules_changed` shares refresh every
+domain), and the mapping reads `eventType` and the hook payload's `pathname` to keep notification reads,
+nickname writes, debt invitations and institution/network reviews narrow. Every `AppNotification` insert sits
+next to an event reaching its user, except admin review requests and institution review results for authors
+without an account there, so those lists keep only a 5-minute safety-net poll (`IDLE_POLL_MS`). Writes whose
+response carries the entity (transfers, shares, nicknames, loan scenarios, read notifications) patch the cache
+with `setQueryData`; only accepted transfers and shares the recipient accepts or ends refresh financial data.
+
 Every write that changes what the dashboard shows must retire the `dashboard` namespace of every user who reads
 it, otherwise the cached entry outlives the data. Pick the mechanism by who is affected:
 
