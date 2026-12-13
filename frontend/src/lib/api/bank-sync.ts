@@ -13,6 +13,8 @@ import { postBankSyncSync } from "./generated/api/clients/postBankSyncSync";
 import { putBankSyncConnectionsByIdBindings } from "./generated/api/clients/putBankSyncConnectionsByIdBindings";
 
 export type BankSyncOverview = Awaited<ReturnType<typeof getBankSync>>["data"];
+export type BankSyncStatus = Awaited<ReturnType<typeof getBankSyncSync>>["data"];
+export type BankSyncRun = NonNullable<BankSyncStatus["run"]>;
 export type BankSyncProvider = BankSyncOverview["providers"][number];
 export type BankSyncCredentials = NonNullable<BankSyncProvider["credentials"]>;
 export type BankSyncCredentialField = BankSyncCredentials["personal"];

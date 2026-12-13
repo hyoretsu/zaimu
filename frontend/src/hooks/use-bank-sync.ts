@@ -1,13 +1,29 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { bankSyncApi } from "@/lib/api/bank-sync";
+import {
+	bankSyncApi,
+	type BankSyncOverview,
+	type BankSyncRun,
+	type BankSyncStatus,
+} from "@/lib/api/bank-sync";
 import { isPendingAuthorization } from "@/lib/bank-sync-status";
 import { readCountryPreference } from "@/lib/country-preference";
-import { useCacheIdentity } from "@/lib/query-cache";
+import { activeCurrency } from "@/lib/currency-context";
+import {
+	type CacheMutationMeta,
+	invalidateMutationCache,
+	markMutationCacheStale,
+} from "@/lib/mutation-cache";
+import { type CacheIdentity, getCurrentCacheIdentity, queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { type BankSyncRealtimeEvent, isRealtimeConnected, onBankSyncEvent } from "@/lib/realtime";
+import { refreshQueries } from "@/lib/refresh-queries";
 import { showToast, useAuthStore } from "@/stores";
 
 const PENDING_POLL_INTERVAL_MS = 3000;
 const PENDING_POLL_LIMIT_MS = 10 * 60 * 1000;
+const RUN_POLL_INTERVAL_MS = 1500;
+// Safety net only while the realtime stream is up: run progress and webhook connection changes are pushed.
+const PUSHED_POLL_INTERVAL_MS = 20_000;
 
 export const bankSyncKeys = {
 	countries: ["bank-sync", "countries"] as const,
@@ -34,9 +50,10 @@ export function useBankSyncOverview({ watchPending = false }: { watchPending?: b
 				return false;
 			}
 			pollingSince.current ??= Date.now();
-			return Date.now() - pollingSince.current < PENDING_POLL_LIMIT_MS
-				? PENDING_POLL_INTERVAL_MS
-				: false;
+			if (Date.now() - pollingSince.current >= PENDING_POLL_LIMIT_MS) return false;
+			return pendingAuthorizationPushed(query.state.data!, isRealtimeConnected())
+				? PUSHED_POLL_INTERVAL_MS
+				: PENDING_POLL_INTERVAL_MS;
 		},
 		retry: false,
 	});
@@ -83,16 +100,121 @@ export function useRemoteAccountTransactions(connectionId: string, accountId: st
 	});
 }
 
+/** Every pending connection's provider pushes its authorization result while the stream is up. */
+export function pendingAuthorizationPushed(overview: BankSyncOverview, connected: boolean) {
+	if (!connected) return false;
+	const pushing = new Set(overview.providers.filter(p => p.webhooks).map(p => p.id));
+	return overview.connections
+		.filter(connection => isPendingAuthorization(connection.status))
+		.every(connection => pushing.has(connection.provider));
+}
+
+const isActiveRun = (run?: { status: string } | null) => ["QUEUED", "RUNNING"].includes(run?.status ?? "");
+
+export const runPollInterval = (run: BankSyncRun | null | undefined, connected: boolean) =>
+	isActiveRun(run) ? (connected ? PUSHED_POLL_INTERVAL_MS : RUN_POLL_INTERVAL_MS) : false;
+
 export function useBankSyncStatus(enabled: boolean) {
 	const identity = useCacheIdentity();
 	return useQuery({
 		enabled: enabled && Boolean(identity),
 		queryFn: bankSyncApi.status,
 		queryKey: bankSyncKeys.status(identity),
-		refetchInterval: query =>
-			["QUEUED", "RUNNING"].includes(query.state.data?.run?.status ?? "") ? 1500 : false,
+		refetchInterval: query => runPollInterval(query.state.data?.run, isRealtimeConnected()),
 		retry: false,
 	});
+}
+
+type SyncTouch = "card" | "ledger" | "reviews";
+/** Everything a run may write (see backend `sync.ts`): what a finished run did not touch is only marked stale. */
+const syncOperations = ["transaction", "statement", "transactionImport"] as const satisfies NonNullable<
+	CacheMutationMeta["cacheOperations"]
+>;
+const touchedOperations: Record<SyncTouch, NonNullable<CacheMutationMeta["cacheOperations"]>> = {
+	card: ["statement"],
+	ledger: ["transaction"],
+	reviews: [],
+};
+
+/**
+ * Refreshes what a finished run changed. `touched` comes with the run's push; `null` means the finish was seen by
+ * polling, so everything a run may write is refetched. Domains outside the run's writes are never touched.
+ */
+export async function refreshAfterBankSync(
+	client: QueryClient,
+	identity: CacheIdentity,
+	touched: readonly SyncTouch[] | null,
+	getIdentity: () => CacheIdentity | null = getCurrentCacheIdentity,
+) {
+	const start = { currency: activeCurrency(), identity };
+	const refreshPending = () =>
+		Promise.all(
+			[
+				queryKeys.transactionImports.pending(identity),
+				queryKeys.creditCardImports.pending(identity),
+			].map(queryKey => refreshQueries(client, { queryKey, refetchType: "active" })),
+		);
+	if (touched === null) {
+		await Promise.all([
+			invalidateMutationCache(client, start, { cacheOperations: syncOperations }, getIdentity),
+			refreshPending(),
+		]);
+		return;
+	}
+	if (!touched.length) return;
+	await markMutationCacheStale(client, start, { cacheOperations: syncOperations }, getIdentity);
+	const cacheOperations = [...new Set(touched.flatMap(kind => touchedOperations[kind] ?? []))];
+	await Promise.all([
+		invalidateMutationCache(client, start, { cacheOperations }, getIdentity),
+		touched.includes("reviews") ? refreshPending() : undefined,
+	]);
+}
+
+interface RunFinishedPayload {
+	scoped?: boolean;
+	/** Only the run's owner gets it: the status `GET /bank-sync/sync` would return now. */
+	status?: BankSyncStatus;
+	touched?: SyncTouch[];
+}
+
+/**
+ * Applies one bank sync push to the cache. Returns the id of a finished run whose changes it refreshed, so the
+ * polling fallback does not refresh them again.
+ */
+export function applyBankSyncPush(
+	client: QueryClient,
+	identity: CacheIdentity,
+	event: BankSyncRealtimeEvent | undefined,
+	settledRuns: Set<string>,
+	getIdentity: () => CacheIdentity | null = getCurrentCacheIdentity,
+) {
+	const statusKey = bankSyncKeys.status(identity);
+	const overviewKey = bankSyncKeys.overview(identity);
+	if (!event) {
+		// Pushes sent while the stream was down are lost: re-read what may be waiting on them.
+		void client.invalidateQueries({ queryKey: statusKey });
+		void client.invalidateQueries({ queryKey: overviewKey });
+		return;
+	}
+	if (event.aggregateType === "bankSyncConnection") {
+		void client.invalidateQueries({ queryKey: overviewKey });
+		return;
+	}
+	if (event.aggregateType !== "bankSyncRun" || !event.aggregateId) return;
+	if (event.eventType === "progress") {
+		const run = (event.payload as { run?: BankSyncRun } | undefined)?.run;
+		if (run) client.setQueryData<BankSyncStatus>(statusKey, old => (old ? { ...old, run } : old));
+		return;
+	}
+	if (event.eventType !== "finished") return;
+	const payload = (event.payload ?? {}) as RunFinishedPayload;
+	const fresh = !settledRuns.has(event.aggregateId);
+	settledRuns.add(event.aggregateId);
+	if (payload.status) client.setQueryData<BankSyncStatus>(statusKey, payload.status);
+	if (!fresh) return;
+	// Unscoped runs refresh each connection's status and account list first.
+	if (payload.status && !payload.scoped) void client.invalidateQueries({ queryKey: overviewKey });
+	void refreshAfterBankSync(client, identity, payload.touched ?? null, getIdentity).catch(() => undefined);
 }
 
 export function useBankSyncAutoSync() {
@@ -104,6 +226,13 @@ export function useBankSyncAutoSync() {
 	const status = useBankSyncStatus(enabled);
 	const client = useQueryClient();
 	const observedRun = useRef<string | null>(null);
+	// Finished runs whose changes were already refreshed, by their push or by the polling fallback.
+	const settledRuns = useRef(new Set<string>());
+
+	useEffect(() => {
+		if (!identity) return;
+		return onBankSyncEvent(event => applyBankSyncPush(client, identity, event, settledRuns.current));
+	}, [client, identity]);
 
 	useEffect(() => {
 		if (!enabled || !identity) return;
@@ -143,11 +272,12 @@ export function useBankSyncAutoSync() {
 		}
 		if (observedRun.current !== run.id) return;
 		observedRun.current = null;
-		void client.invalidateQueries({
-			predicate: query => !query.queryKey.includes("bank-sync"),
-			queryKey: ["identity", identity],
-		});
-		void client.invalidateQueries({ queryKey: bankSyncKeys.overview(identity) });
+		// Seen by polling before (or without) its push: refetch what any run may have written.
+		if (!settledRuns.current.has(run.id)) {
+			settledRuns.current.add(run.id);
+			void client.invalidateQueries({ queryKey: bankSyncKeys.overview(identity) });
+			void refreshAfterBankSync(client, identity, null).catch(() => undefined);
+		}
 		if (!run.errors.length)
 			showToast(
 				`Sincronização bancária: ${run.imported} registros importados, ${run.pending} pendências.`,

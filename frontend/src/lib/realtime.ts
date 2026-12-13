@@ -24,6 +24,28 @@ export function onImportBatchProgress(batchId: string, listener: BatchListener) 
 	};
 }
 
+let streamConnected = false;
+/** Whether pushes currently arrive: pollers may relax to a slow safety interval only while this holds. */
+export const isRealtimeConnected = () => streamConnected;
+
+export interface BankSyncRealtimeEvent {
+	aggregateId?: string;
+	aggregateType: string;
+	eventType?: string;
+	payload?: unknown;
+}
+/** Called with each bank sync push, or without one after a stream (re)connect, when pushes may have been lost. */
+type BankSyncListener = (event?: BankSyncRealtimeEvent) => void;
+const bankSyncListeners = new Set<BankSyncListener>();
+
+/** Bank sync runs and connections (`bankSyncRun`, `bankSyncConnection`) pushed by the worker. */
+export function onBankSyncEvent(listener: BankSyncListener) {
+	bankSyncListeners.add(listener);
+	return () => {
+		bankSyncListeners.delete(listener);
+	};
+}
+
 // How long a request's echo may take to come back through the outbox, worker and stream.
 const localEchoTtlMs = 120_000;
 const localEchoes = new Map<string, number>();
@@ -64,7 +86,12 @@ export function connectRealtimeInvalidation(
 	};
 	// Progress pushed while the stream was down is lost, so waiters re-read on every (re)connect.
 	source.addEventListener("ready", () => {
+		streamConnected = true;
 		for (const listener of allBatchListeners()) listener();
+		for (const listener of bankSyncListeners) listener();
+	});
+	source.addEventListener("error", () => {
+		streamConnected = false;
 	});
 	source.addEventListener("domain", event => {
 		const { aggregateId, aggregateType, correlationId, eventType, payload } = JSON.parse(
@@ -88,6 +115,11 @@ export function connectRealtimeInvalidation(
 			for (const listener of batchListeners.get(aggregateId ?? "") ?? []) listener(payload);
 			return;
 		}
+		if (aggregateType === "bankSyncRun" || aggregateType === "bankSyncConnection") {
+			for (const listener of bankSyncListeners)
+				listener({ aggregateId, aggregateType, eventType, payload });
+			return;
+		}
 		if (isLocalEcho(correlationId)) return;
 		for (const operation of realtimeCacheOperations(aggregateType, { eventType, payload }))
 			pending.add(operation);
@@ -96,6 +128,7 @@ export function connectRealtimeInvalidation(
 	return () => {
 		clearTimeout(timer);
 		yieldToast.dispose();
+		streamConnected = false;
 		source.close();
 	};
 }
