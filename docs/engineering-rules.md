@@ -213,6 +213,11 @@ external/noncanonical paths and client-supplied operation credentials.
 Import row approvals use `completionGroup` in the shared background action runner.
 Keep row locks until grouped refresh finishes, aggregate final feedback, and retain
 individual failure recovery. Closing a dialog must not discard its queued actions.
+In the transaction import review each approval returns `approvedItemIds`: its `onResolved` drops those rows
+from the cached review and lowers the pending counts at once (closing the review when `finished`), and the
+group end only marks the transaction domains stale (`cacheRefresh: "stale"`). Item edits and reconciliations
+return only the rows they can change (the item plus the rows sharing its old/new date or external id, whose
+duplicates and transfer suggestions may move), which replace the cached rows instead of refetching the review.
 Credit card invoice PDFs are parsed on the device, never uploaded: the frontend reads the text
 with `pdf-parse` (PDF.js worker bundled from this origin, so it also works offline), runs the
 shared layouts from `@zaimu/finance/statement-parsing` and sends only the extracted purchases

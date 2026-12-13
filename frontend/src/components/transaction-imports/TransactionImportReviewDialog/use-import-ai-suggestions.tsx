@@ -4,7 +4,8 @@ import { ImportAiToolbar, ImportItemAiSuggestions, useAiTagSuggestions } from "@
 import { addTagText } from "@/components/tags";
 import type { TransactionImportItem } from "@/lib/api";
 import { dataService } from "@/lib/dataService";
-import { invalidateQueryKeys, queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { useCacheIdentity } from "@/lib/query-cache";
+import { applyChangedImportItems } from "@/lib/transaction-import-review-cache";
 import { showToast } from "@/stores";
 
 const hasPendency = (item: TransactionImportItem) => Boolean(item.duplicateReason || item.duplicates.length);
@@ -36,14 +37,14 @@ export function useImportAiSuggestions({
 		let failed = 0;
 		for (const { data, itemId } of changes) {
 			try {
-				await dataService.transactionImports.updateItem(importId, itemId, data);
+				const { items } = await dataService.transactionImports.updateItem(importId, itemId, data);
+				applyChangedImportItems(queryClient, identity!, importId, items);
 				onApplied(itemId);
 			} catch {
 				failed += 1;
 				if (failed === 1) showToast("Não foi possível aplicar a sugestão.", "negative");
 			}
 		}
-		await invalidateQueryKeys(queryClient, [queryKeys.transactionImports.detail(identity!, importId)]);
 		setApplying(false);
 		if (!failed)
 			showToast(changes.length === 1 ? "Sugestão aplicada." : "Sugestões aplicadas.", "positive");

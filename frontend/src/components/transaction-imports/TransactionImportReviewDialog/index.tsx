@@ -48,6 +48,7 @@ import type {
 	FinancialAccount,
 	Transaction,
 	TransactionImport,
+	TransactionImportApproval,
 	TransactionImportItem,
 	TransactionImportTransferSuggestion,
 } from "@/lib/api";
@@ -55,6 +56,7 @@ import { runBackgroundModalAction, useModalRecoveryStore } from "@/lib/backgroun
 import { dataService } from "@/lib/dataService";
 import { formatLocalDate } from "@/lib/date";
 import { closeImportReview, invalidateQueryKeys, queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { applyChangedImportItems, removeApprovedImportItems } from "@/lib/transaction-import-review-cache";
 import { sortTransactionsByMostRecent } from "@/lib/transaction-sort";
 import { getTransactionTitle } from "@/lib/transaction-title";
 import { showToast } from "@/stores";
@@ -292,7 +294,12 @@ export function TransactionImportReviewDialog({
 	const transactionImportData = transactionImport.data?.pages[0];
 	// Batches read by AI (provider GENERIC) are approved item by item only.
 	const aiExtracted = transactionImportData?.provider === "GENERIC";
-	const items = transactionImport.data?.pages.flatMap(page => page.items) ?? [];
+	// A row moved by an edit can come again with a later page: keep its first occurrence.
+	const items = [
+		...new Map(
+			(transactionImport.data?.pages.flatMap(page => page.items) ?? []).map(item => [item.id, item]),
+		).values(),
+	];
 	const isItemPending = (itemId: string) =>
 		Boolean(
 			pendingActions[`${identity}:transaction-import:${importId}:${itemId}`] ||
@@ -393,11 +400,19 @@ export function TransactionImportReviewDialog({
 			});
 		},
 	});
+	// Each approval leaves the review as soon as it returns; the group then only marks the related lists stale.
+	const applyApproval = (targetImportId: string, result: TransactionImportApproval) => {
+		removeApprovedImportItems(queryClient, identity!, targetImportId, result.approvedItemIds);
+		if (!result.finished) return;
+		if (reviewedImportId.current === targetImportId) onOpenChange(false);
+		void closeImportReview(queryClient, identity!, "transaction", targetImportId);
+	};
 	const approveItem = (itemId: string, recurrence?: { recurrenceId: string; date: string }) => {
 		const targetImportId = getReviewedImportId();
 		approvedFlash.request([itemId]);
 		runBackgroundModalAction({
 			cache: { client: queryClient, operations: ["transaction"] },
+			cacheRefresh: "stale",
 			close: () => {},
 			completionGroup: `transaction-import:${targetImportId}`,
 			conflictKey: `transaction-import:${targetImportId}:${itemId}`,
@@ -408,12 +423,7 @@ export function TransactionImportReviewDialog({
 				approvedFlash.forget([itemId]);
 				return invalidate(targetImportId);
 			},
-			onSuccess: async result => {
-				if (result.finished) {
-					if (reviewedImportId.current === targetImportId) onOpenChange(false);
-					await closeImportReview(queryClient, identity!, "transaction", targetImportId);
-				} else await invalidate(targetImportId);
-			},
+			onResolved: result => applyApproval(targetImportId, result),
 			progress: "record",
 			recovery: {
 				entityId: itemId,
@@ -437,6 +447,7 @@ export function TransactionImportReviewDialog({
 		approvedFlash.request(dayItemIds);
 		runBackgroundModalAction({
 			cache: { client: queryClient, operations: ["transaction"] },
+			cacheRefresh: "stale",
 			close: () => {},
 			completionGroup: `transaction-import:${targetImportId}`,
 			conflictKey: `transaction-import:${targetImportId}:day:${date}`,
@@ -452,12 +463,7 @@ export function TransactionImportReviewDialog({
 				approvedFlash.forget(dayItemIds);
 				return invalidate(targetImportId);
 			},
-			onSuccess: async result => {
-				if (result.finished) {
-					if (reviewedImportId.current === targetImportId) onOpenChange(false);
-					await closeImportReview(queryClient, identity!, "transaction", targetImportId);
-				} else await invalidate(targetImportId);
-			},
+			onResolved: result => applyApproval(targetImportId, result),
 			progress: "record",
 			recovery: {
 				entityId: date,
@@ -656,7 +662,8 @@ export function TransactionImportReviewDialog({
 			conflictKeys: [`transaction-import-row:${item.id}`],
 			failureMessage: "Não foi possível conciliar a transação.",
 			loadingMessage: "Conciliando transação...",
-			onSuccess: () => invalidate(targetImportId),
+			onSuccess: result =>
+				applyChangedImportItems(queryClient, identity!, targetImportId, result.items),
 			progress: "record",
 			recovery: {
 				entityId: item.id,
@@ -680,7 +687,8 @@ export function TransactionImportReviewDialog({
 			conflictKeys: [`transaction-import-row:${item.id}`],
 			failureMessage: "Não foi possível ignorar alerta.",
 			loadingMessage: "Ignorando alerta...",
-			onSuccess: () => invalidate(targetImportId),
+			onSuccess: result =>
+				applyChangedImportItems(queryClient, identity!, targetImportId, result.items),
 			progress: "record",
 			recovery: {
 				entityId: item.id,
@@ -1060,7 +1068,8 @@ export function TransactionImportReviewDialog({
 						conflictKeys: [`transaction-import-row:${item.id}`],
 						failureMessage: "Não foi possível salvar o item.",
 						loadingMessage: "Salvando item importado...",
-						onSuccess: () => invalidate(targetImportId),
+						onSuccess: result =>
+							applyChangedImportItems(queryClient, identity!, targetImportId, result.items),
 						progress: "record",
 						recovery: {
 							entityId: item.id,
