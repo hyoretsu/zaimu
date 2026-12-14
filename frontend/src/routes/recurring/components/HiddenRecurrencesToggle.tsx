@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { LuChevronDown, LuChevronUp, LuEyeOff } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { AuroraTile } from "@/components/ui/GlassDialog";
-import { recurringListCard } from "./recurring-styles";
 
 export function formatRecurrenceCount(count: number) {
 	return `${count} ${count === 1 ? "recorrência" : "recorrências"}`;
@@ -30,13 +31,13 @@ export function HiddenRecurrencesToggle({
 	const Chevron = expanded ? LuChevronUp : LuChevronDown;
 
 	return (
-		<section className={recurringListCard}>
-			<button
+		<Card className="gap-0 rounded-[22px] py-0" role="region" variant="glass">
+			<Button
 				aria-expanded={expanded}
 				aria-label={actionLabel}
-				className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-[18px] py-4 text-left text-[#f4f4f8] transition-colors hover:bg-white/2"
+				className="h-auto w-full justify-start gap-3 rounded-none border-0 px-[18px] py-4 text-left font-normal whitespace-normal text-[#f4f4f8] hover:bg-white/2"
 				onClick={onClick}
-				type="button"
+				variant="ghost"
 			>
 				<AuroraTile size={36}>
 					<LuEyeOff className="size-4" />
@@ -48,10 +49,10 @@ export function HiddenRecurrencesToggle({
 					</span>
 				</span>
 				<Chevron aria-hidden="true" className="size-[17px] text-[#a3a3b4]" />
-			</button>
+			</Button>
 			{expanded && children ? (
 				<div className="[animation:zgRise_.25s_ease_both] border-t border-white/6">{children}</div>
 			) : null}
-		</section>
+		</Card>
 	);
 }

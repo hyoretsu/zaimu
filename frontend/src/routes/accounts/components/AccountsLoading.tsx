@@ -1,6 +1,6 @@
+import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
-import { accountsGlassCard } from "./accounts-styles";
 
 /** Cat spinner over skeletons shaped like the institution cards (desktop) or rows (phone). */
 export function AccountsLoading({ mobile }: { mobile: boolean }) {
@@ -9,7 +9,7 @@ export function AccountsLoading({ mobile }: { mobile: boolean }) {
 			<CatSpinner size={mobile ? 52 : 60} />
 			<p className="m-0 text-[13.5px] font-semibold text-[#a3a3b4]">Carregando contas…</p>
 			{mobile ? (
-				<div className={`${accountsGlassCard} flex w-full flex-col overflow-hidden rounded-[22px]`}>
+				<Card className="w-full gap-0 rounded-[22px] py-0" variant="glass">
 					{[1, 2, 3].map(item => (
 						<div
 							className="flex items-center gap-3 border-white/6 px-3.5 py-[13px] not-first:border-t"
@@ -23,14 +23,11 @@ export function AccountsLoading({ mobile }: { mobile: boolean }) {
 							<Skeleton className="h-4 w-20" />
 						</div>
 					))}
-				</div>
+				</Card>
 			) : (
 				<div className="grid w-full grid-cols-2 gap-3.5 xl:grid-cols-3">
 					{[1, 2, 3].map(item => (
-						<div
-							className={`${accountsGlassCard} flex h-[250px] flex-col gap-4 rounded-[22px] p-5`}
-							key={item}
-						>
+						<Card className="h-[250px] gap-4 rounded-[22px] p-5" key={item} variant="glass">
 							<div className="flex items-center gap-3">
 								<Skeleton className="size-[46px] rounded-[15px]" />
 								<div className="flex flex-1 flex-col gap-2">
@@ -41,7 +38,7 @@ export function AccountsLoading({ mobile }: { mobile: boolean }) {
 							<Skeleton className="h-7 w-2/5" />
 							<Skeleton className="h-16 w-full rounded-2xl" />
 							<Skeleton className="mt-auto h-10 w-full rounded-[13px]" />
-						</div>
+						</Card>
 					))}
 				</div>
 			)}

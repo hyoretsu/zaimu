@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import { Card } from "@/components/ui/Card";
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import { cn } from "@/lib/utils";
-import { accountsGlassCard } from "./accounts-styles";
 
 /** Centered glass message for the error, empty and no-match states of the accounts listing. */
 export function AccountsStateCard({
@@ -18,12 +18,12 @@ export function AccountsStateCard({
 	title: string;
 }) {
 	return (
-		<div
+		<Card
 			className={cn(
-				accountsGlassCard,
-				"flex flex-col items-center gap-2 rounded-[24px] px-4 text-center",
+				"items-center gap-2 rounded-[24px] px-4 text-center",
 				compact ? "gap-1.5 py-10" : "py-12",
 			)}
+			variant="glass"
 		>
 			<AuroraTile className="[&_svg]:size-[22px]" size={compact ? 48 : 52}>
 				{icon}
@@ -33,6 +33,6 @@ export function AccountsStateCard({
 				{description}
 			</p>
 			{action ? <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div> : null}
-		</div>
+		</Card>
 	);
 }

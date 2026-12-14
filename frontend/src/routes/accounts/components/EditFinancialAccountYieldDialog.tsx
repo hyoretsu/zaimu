@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuCheck, LuTrash2, LuTrendingUp } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
+import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { DateField } from "@/components/ui/DateField";
@@ -12,8 +13,6 @@ import {
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { TimeField } from "@/components/ui/TimeField";
@@ -177,22 +176,17 @@ export function EditFinancialAccountYieldDialog({
 						<LuTrash2 /> Excluir
 					</ConfirmActionButton>
 					<ActionGroup>
-						<button
-							className={glassSecondaryButton}
-							onClick={() => changeOpen(false)}
-							type="button"
-						>
+						<Button onClick={() => changeOpen(false)} size="xl" variant="outline">
 							Descartar
-						</button>
-						<button
-							className={glassPrimaryButton}
+						</Button>
+						<Button
 							disabled={!amount || !date || pending}
 							onClick={() => submit(false)}
-							type="button"
+							size="xl"
 						>
 							{pending ? <CatSpinner /> : <LuCheck aria-hidden="true" className="size-4" />}
 							{pending ? "Salvando…" : "Salvar"}
-						</button>
+						</Button>
 					</ActionGroup>
 				</GlassDialogFooter>
 			</GlassDialogContent>

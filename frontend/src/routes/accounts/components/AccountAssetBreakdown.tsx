@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { useNetworks } from "@/components/network-suggestions";
+import { Button } from "@/components/ui/Button";
 import { assetKey, networkName } from "@/lib/account-assets";
 import type { FinancialAccount } from "@/lib/api";
 import { formatAssetAmount } from "@/lib/format-currency";
@@ -59,14 +60,14 @@ export function AccountAssetBreakdown({
 				))}
 			</ul>
 			{collapsible && (
-				<button
+				<Button
 					aria-expanded={expanded}
-					className="text-primary mt-1 cursor-pointer text-xs font-medium hover:underline"
+					className="mt-1 h-auto self-start p-0 text-xs font-medium"
 					onClick={() => setExpanded(open => !open)}
-					type="button"
+					variant="link"
 				>
 					{expanded ? "Minimizar" : `Expandir (+${assets.length - COLLAPSED_ASSET_COUNT})`}
-				</button>
+				</Button>
 			)}
 		</>
 	);

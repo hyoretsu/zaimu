@@ -1,9 +1,9 @@
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import { getLocalDateKey } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
+import { directionVisuals } from "./direction-visuals";
 import { getRecurrenceScheduleSummary } from "./recurrence-schedule";
 import { formatNextOccurrence, nextOccurrence } from "./recurring-groups";
-import { directionVisuals } from "./recurring-styles";
 import type { RecurringListItemData } from "./types";
 import { scheduleLabel } from "./unified-types";
 

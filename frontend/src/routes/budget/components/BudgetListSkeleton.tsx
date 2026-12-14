@@ -1,6 +1,6 @@
+import { Card } from "@/components/ui/Card";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
-import { budgetGlassCard } from "./budget-styles";
 
 /** Skeleton cards with the geometry of the general plan rows. */
 export function BudgetListSkeleton() {
@@ -12,12 +12,12 @@ export function BudgetListSkeleton() {
 			role="status"
 		>
 			{["w-32", "w-44", "w-28"].map(width => (
-				<div
+				<Card
 					className={cn(
-						budgetGlassCard,
 						"grid grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-[20px] p-3.5 sm:grid-cols-[44px_minmax(0,1fr)_auto_auto] sm:gap-x-3.5 sm:px-[18px] sm:py-4 lg:rounded-[22px]",
 					)}
 					key={width}
+					variant="glass"
 				>
 					<Skeleton className="size-10 rounded-[13px] sm:size-11" />
 					<div className="flex min-w-0 flex-col gap-2">
@@ -32,7 +32,7 @@ export function BudgetListSkeleton() {
 						<Skeleton className="size-[34px] rounded-[11px]" />
 						<Skeleton className="size-[34px] rounded-[11px]" />
 					</div>
-				</div>
+				</Card>
 			))}
 		</div>
 	);

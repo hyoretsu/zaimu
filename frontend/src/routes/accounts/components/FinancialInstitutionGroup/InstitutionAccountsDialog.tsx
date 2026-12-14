@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import { LuX } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody, DialogClose, DialogDescription, DialogTitle } from "@/components/ui/Dialog";
-import { GlassDialogContent, glassHeaderButton } from "@/components/ui/GlassDialog";
+import { GlassDialogContent } from "@/components/ui/GlassDialog";
 import { InstitutionBrandTile } from "./InstitutionBrandTile";
 import type { InstitutionGroupSummary } from "./types";
 
@@ -50,9 +51,9 @@ export function InstitutionAccountsDialog({
 						</DialogDescription>
 					</div>
 					<DialogClose asChild>
-						<button aria-label="Fechar" className={glassHeaderButton} type="button">
+						<Button aria-label="Fechar" size="icon-lg" variant="outline">
 							<LuX aria-hidden="true" className="size-4" />
-						</button>
+						</Button>
 					</DialogClose>
 				</div>
 				<DialogBody className="m-0 min-h-0 flex-1">

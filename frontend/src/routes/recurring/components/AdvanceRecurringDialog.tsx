@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { LuCalendarClock } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
 	glassDialogBody,
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { TimeField } from "@/components/ui/TimeField";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
@@ -64,37 +63,37 @@ export function AdvanceRecurringDialog({
 								className="m-0 -mt-1 flex flex-wrap gap-1.5 border-0 p-0"
 							>
 								{timeSuggestions.map(suggestion => (
-									<button
+									<Button
 										aria-pressed={time === suggestion}
-										className="inline-flex h-7 cursor-pointer items-center rounded-full border border-white/10 bg-white/4 px-[11px] text-[11.5px] font-semibold text-[#e4e4ee] tabular-nums transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:border-[oklch(0.7_0.18_285/.55)] aria-pressed:bg-[oklch(0.55_0.2_285/.22)] aria-pressed:text-white"
+										className="h-7 rounded-full px-[11px] text-[11.5px] tabular-nums aria-pressed:border-[oklch(0.7_0.18_285/.55)] aria-pressed:bg-[oklch(0.55_0.2_285/.22)] aria-pressed:text-white"
 										disabled={pending}
 										key={suggestion}
 										onClick={() => setTime(suggestion)}
-										type="button"
+										variant="outline"
 									>
 										{suggestion}
-									</button>
+									</Button>
 								))}
 							</fieldset>
 						</div>
 					</DialogBody>
 					<GlassDialogFooter>
-						<button
-							className={glassSecondaryButton}
+						<Button
 							disabled={pending}
 							onClick={() => onOpenChange(false)}
-							type="button"
+							size="xl"
+							variant="outline"
 						>
 							Cancelar
-						</button>
-						<button className={glassPrimaryButton} disabled={pending} type="submit">
+						</Button>
+						<Button disabled={pending} size="xl" type="submit">
 							{pending ? (
 								<CatSpinner size={22} />
 							) : (
 								<LuCalendarClock aria-hidden="true" className="size-4" />
 							)}
 							{pending ? "Adiantando ocorrência..." : "Adiantar para hoje"}
-						</button>
+						</Button>
 					</GlassDialogFooter>
 					{pending ? (
 						<p className="sr-only" role="status">

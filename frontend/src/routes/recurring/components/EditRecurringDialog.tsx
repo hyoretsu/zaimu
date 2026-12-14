@@ -1,12 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { LuPencil, LuRefreshCw } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
-import {
-	glassDialogBody,
-	GlassDialogContent,
-	GlassDialogHeader,
-	glassSecondaryButton,
-} from "@/components/ui/GlassDialog";
+import { glassDialogBody, GlassDialogContent, GlassDialogHeader } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { dataService } from "@/lib/dataService";
@@ -56,14 +52,10 @@ export function EditRecurringDialog({
 									<p className="m-0 text-sm text-[#fecdd3]" role="alert">
 										Não foi possível carregar recorrência.
 									</p>
-									<button
-										className={glassSecondaryButton}
-										onClick={() => detail.refetch()}
-										type="button"
-									>
+									<Button onClick={() => detail.refetch()} size="xl" variant="outline">
 										<LuRefreshCw aria-hidden="true" className="size-4" />
 										Tentar novamente
-									</button>
+									</Button>
 								</div>
 							)}
 						</div>

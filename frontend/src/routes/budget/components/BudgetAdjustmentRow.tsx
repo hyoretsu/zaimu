@@ -1,11 +1,11 @@
 import { LuPencil, LuUndo2 } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { ForeignOwner, isForeign, isReadOnly } from "@/components/sharing";
+import { Chip } from "@/components/ui/Chip";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { MonthlyBudget } from "@/lib/monthly-budget-service";
 import { cn } from "@/lib/utils";
 import { budgetLabel } from "./budget-display";
-import { budgetAdjustedChip } from "./budget-styles";
 import { BudgetRowButton, BudgetRowConfirmButton } from "./BudgetRowButton";
 
 /** Value of one plan in the chosen month, highlighted when it differs from the general plan. */
@@ -38,7 +38,7 @@ export function BudgetAdjustmentRow({
 					{isForeign(item) ? (
 						<ForeignOwner access={item.access ?? "OWNER"} ownerId={item.ownerId ?? ""} />
 					) : null}
-					{adjustment ? <span className={budgetAdjustedChip}>Ajustado</span> : null}
+					{adjustment ? <Chip tone="warning">Ajustado</Chip> : null}
 				</div>
 				<p className="m-0 text-[12.5px] text-[#8b8b9e]">
 					{adjustment ? (

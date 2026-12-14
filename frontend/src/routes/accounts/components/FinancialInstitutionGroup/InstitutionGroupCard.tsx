@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { LuList, LuReceiptText } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { OwnerBadge } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
 import { cn } from "@/lib/utils";
-import { accountsAccentButton, accountsChip, accountsGlassCard } from "../accounts-styles";
 import { InstitutionAccountsPreview } from "./InstitutionAccountsPreview";
 import { InstitutionBrandTile } from "./InstitutionBrandTile";
 import type { InstitutionGroupSummary } from "./types";
@@ -26,12 +28,13 @@ export function InstitutionGroupCard({
 	const { accounts, balances, institution, sharedOwner, title } = group;
 	const OpenIcon = single ? LuReceiptText : LuList;
 	return (
-		<article
+		<Card
 			className={cn(
-				accountsGlassCard,
-				"relative flex min-w-0 flex-col gap-4 rounded-[24px] p-5 transition hover:-translate-y-0.5 hover:border-white/16",
+				"relative min-w-0 gap-4 overflow-visible rounded-[24px] p-5 transition hover:-translate-y-0.5 hover:border-white/16",
 				sharedOwner && `border-l-[3px] ${sharedOwner.stripe}`,
 			)}
+			role="article"
+			variant="glass"
 		>
 			<div className="flex items-start gap-3">
 				<InstitutionBrandTile institution={institution} size={46} />
@@ -40,9 +43,9 @@ export function InstitutionGroupCard({
 						{title}
 					</h2>
 					<div className="flex flex-wrap gap-[5px]">
-						<span className={accountsChip}>
+						<Chip>
 							{accounts.length} {accounts.length === 1 ? "conta" : "contas"}
-						</span>
+						</Chip>
 						{sharedOwner ? (
 							<OwnerBadge
 								access={sharedOwner.access}
@@ -63,11 +66,11 @@ export function InstitutionGroupCard({
 			<InstitutionAccountsPreview accounts={accounts} />
 			<div className={cn("mt-auto grid gap-2", create ? "grid-cols-2" : "grid-cols-1")}>
 				{create}
-				<button className={accountsAccentButton} onClick={onOpen} type="button">
+				<Button className="h-10 text-[13.5px]" onClick={onOpen} size="xl" variant="accent">
 					<OpenIcon aria-hidden="true" />
 					{single ? "Ver conta" : "Ver contas"}
-				</button>
+				</Button>
 			</div>
-		</article>
+		</Card>
 	);
 }

@@ -2,10 +2,10 @@ import { useState } from "react";
 import { LuFileUp, LuPlus, LuScale, LuSend } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
 import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
+import { Button } from "@/components/ui/Button";
 import { GlassDialogFooter } from "@/components/ui/GlassDialog";
 import type { FinancialInstitution } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { accountsPrimaryButton, accountsSecondaryButton } from "../accounts-styles";
 import { BalanceAdjustmentsDialog } from "../BalanceAdjustmentsDialog";
 import { CreateFinancialAccountDialog } from "../CreateFinancialAccountDialog";
 
@@ -34,34 +34,18 @@ export function InstitutionDialogActions({
 	return (
 		<>
 			<GlassDialogFooter className={cn("justify-start gap-2", mobile && "px-3.5")}>
-				<button
-					className={cn(accountsPrimaryButton, size)}
-					onClick={() => setCreating(true)}
-					type="button"
-				>
+				<Button className={size} onClick={() => setCreating(true)} size="xl">
 					<LuPlus aria-hidden="true" strokeWidth={2.4} /> Adicionar conta
-				</button>
-				<button
-					className={cn(accountsSecondaryButton, size)}
-					onClick={() => setAdjusting(true)}
-					type="button"
-				>
+				</Button>
+				<Button className={size} onClick={() => setAdjusting(true)} size="xl" variant="outline">
 					<LuScale aria-hidden="true" /> Ajustar saldo
-				</button>
-				<button
-					className={cn(accountsSecondaryButton, size)}
-					onClick={() => setTransferring(true)}
-					type="button"
-				>
+				</Button>
+				<Button className={size} onClick={() => setTransferring(true)} size="xl" variant="outline">
 					<LuSend aria-hidden="true" /> Transferir contas
-				</button>
-				<button
-					className={cn(accountsSecondaryButton, size)}
-					onClick={() => setImporting(true)}
-					type="button"
-				>
+				</Button>
+				<Button className={size} onClick={() => setImporting(true)} size="xl" variant="outline">
 					<LuFileUp aria-hidden="true" /> Importar extrato
-				</button>
+				</Button>
 			</GlassDialogFooter>
 			<CreateFinancialAccountDialog
 				contextual

@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { LuArrowLeft, LuPlus } from "react-icons/lu";
 import { ViewScopeSelect } from "@/components/sharing";
+import { Button, buttonVariants } from "@/components/ui/Button";
 import { PageActions } from "@/components/ui/PageActions";
-import { cn } from "@/lib/utils";
-import { budgetIconButton, budgetPrimaryButton } from "./budget-styles";
 
 /** Back link, title, scope and the create action; phones keep the action in the floating menu. */
 export function BudgetHeader({ mobile, onCreate }: { mobile: boolean; onCreate: () => void }) {
@@ -13,10 +12,12 @@ export function BudgetHeader({ mobile, onCreate }: { mobile: boolean; onCreate: 
 				aria-label="Voltar para Mais"
 				className={
 					mobile
-						? cn(
-								budgetIconButton,
-								"size-11 self-start rounded-[14px] bg-[rgba(20,20,28,.62)] [&_svg]:size-[18px]",
-							)
+						? buttonVariants({
+								className:
+									"size-11 self-start rounded-[14px] bg-[rgba(20,20,28,.62)] [&_svg]:size-[18px]",
+								size: "icon-lg",
+								variant: "outline",
+							})
 						: "flex items-center gap-1.5 self-start text-[13px] font-semibold text-[#a3a3b4] no-underline transition-colors hover:text-[#f4f4f8] [&_svg]:size-3.5"
 				}
 				to="/more"
@@ -43,10 +44,10 @@ export function BudgetHeader({ mobile, onCreate }: { mobile: boolean; onCreate: 
 				) : (
 					<div className="relative z-30 ml-auto flex flex-wrap items-center justify-end gap-2">
 						<ViewScopeSelect />
-						<button className={budgetPrimaryButton} onClick={onCreate} type="button">
+						<Button onClick={onCreate} size="xl">
 							<LuPlus aria-hidden="true" strokeWidth={2.4} />
 							Adicionar
-						</button>
+						</Button>
 					</div>
 				)}
 			</header>

@@ -1,18 +1,12 @@
 import { useState } from "react";
 import { LuEllipsis, LuFileUp, LuLightbulb, LuPlus, LuScale, LuSettings2 } from "react-icons/lu";
 import { ViewScopeSelect } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
+import { MenuItem, MenuPanel } from "@/components/ui/MenuPanel";
 import type { PageAction } from "@/components/ui/page-action";
 import { PageActions } from "@/components/ui/PageActions";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
+import { Popover, PopoverTrigger } from "@/components/ui/Popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
-import { cn } from "@/lib/utils";
-import {
-	accountsIconButton,
-	accountsMenuItem,
-	accountsMenuPanel,
-	accountsPrimaryButton,
-	accountsSecondaryButton,
-} from "./accounts-styles";
 
 interface AccountsHeaderProps {
 	defaultsPending: boolean;
@@ -71,56 +65,45 @@ export function AccountsHeader({
 				{mobile ? null : (
 					<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
 						<ViewScopeSelect />
-						<button className={accountsSecondaryButton} onClick={onImport} type="button">
+						<Button onClick={onImport} size="xl" variant="outline">
 							<LuFileUp aria-hidden="true" />
 							Importar extrato
-						</button>
-						<button className={accountsSecondaryButton} onClick={onAdjust} type="button">
+						</Button>
+						<Button onClick={onAdjust} size="xl" variant="outline">
 							<LuScale aria-hidden="true" />
 							Ajustes de saldo
-						</button>
+						</Button>
 						<Popover onOpenChange={setMoreOpen} open={moreOpen}>
 							<Tooltip>
 								<TooltipTrigger asChild>
 									<PopoverTrigger asChild>
-										<button
+										<Button
 											aria-label="Mais ações"
-											className={cn(
-												accountsIconButton,
-												"size-[42px] rounded-[13px] [&_svg]:size-4",
-											)}
-											type="button"
+											className="size-[42px] rounded-[13px]"
+											size="icon-lg"
+											variant="outline"
 										>
 											<LuEllipsis aria-hidden="true" />
-										</button>
+										</Button>
 									</PopoverTrigger>
 								</TooltipTrigger>
 								<TooltipContent>Mais ações</TooltipContent>
 							</Tooltip>
-							<PopoverContent align="end" className={accountsMenuPanel} sideOffset={6}>
-								<button
-									className={accountsMenuItem}
-									disabled={defaultsPending}
-									onClick={() => runMore(onDefaults)}
-									type="button"
-								>
+							<MenuPanel align="end" sideOffset={6}>
+								<MenuItem disabled={defaultsPending} onClick={() => runMore(onDefaults)}>
 									<LuSettings2 aria-hidden="true" />
 									Contas padrão
-								</button>
-								<button
-									className={accountsMenuItem}
-									onClick={() => runMore(onSuggest)}
-									type="button"
-								>
+								</MenuItem>
+								<MenuItem onClick={() => runMore(onSuggest)}>
 									<LuLightbulb aria-hidden="true" />
 									Sugerir à equipe
-								</button>
-							</PopoverContent>
+								</MenuItem>
+							</MenuPanel>
 						</Popover>
-						<button className={accountsPrimaryButton} onClick={onCreate} type="button">
+						<Button onClick={onCreate} size="xl">
 							<LuPlus aria-hidden="true" strokeWidth={2.4} />
 							Nova conta
-						</button>
+						</Button>
 					</div>
 				)}
 			</header>

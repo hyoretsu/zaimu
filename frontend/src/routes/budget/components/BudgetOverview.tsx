@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { monthEnd } from "@zaimu/finance/monthly-budget";
 import { LuCircleAlert } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { cn } from "@/lib/utils";
 import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
-import { budgetErrorBox, budgetHint, budgetSecondaryButton } from "./budget-styles";
+import { budgetHint } from "./budget-styles";
 import { BudgetMonthPicker } from "./BudgetMonthPicker";
 import { BudgetStats, BudgetStatsSkeleton } from "./BudgetStats";
 
@@ -47,22 +48,23 @@ export function BudgetOverview({
 			{!currencyReady || forecast.isPending ? (
 				<BudgetStatsSkeleton label="Calculando disponibilidade do mês" layout="dialog" />
 			) : forecast.isError || !period ? (
-				<div className={budgetErrorBox} role="alert">
+				<Callout role="alert">
 					<LuCircleAlert aria-hidden="true" />
 					<span className="min-w-0 flex-1 basis-48">
 						Não foi possível calcular disponibilidade deste mês.
 					</span>
-					<button
-						className={cn(budgetSecondaryButton, "ml-auto h-[34px] text-[13px]")}
+					<Button
+						className="ml-auto h-[34px] text-[13px]"
 						onClick={() => {
 							void forecast.refetch();
 							showToast("Atualização solicitada.", "info");
 						}}
-						type="button"
+						size="xl"
+						variant="outline"
 					>
 						Tentar novamente
-					</button>
-				</div>
+					</Button>
+				</Callout>
 			) : (
 				<>
 					<BudgetStats

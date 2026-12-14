@@ -19,10 +19,13 @@ import {
 	supportsTransactionImport,
 	TransactionImportReviewDialog,
 } from "@/components/transaction-imports";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonVariants } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { AuroraTile } from "@/components/ui/GlassDialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
+import { MenuItem, menuItemClassName, MenuPanel } from "@/components/ui/MenuPanel";
+import { Popover, PopoverTrigger } from "@/components/ui/Popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import { primaryCurrency } from "@/lib/account-assets";
@@ -36,15 +39,6 @@ import {
 import { cn } from "@/lib/utils";
 import { accountTypeIcons } from "./account-type-icons";
 import { AccountAssetBreakdown } from "./AccountAssetBreakdown";
-import {
-	accountsChip,
-	accountsGlassCard,
-	accountsIconButton,
-	accountsMenuDangerItem,
-	accountsMenuItem,
-	accountsMenuPanel,
-	accountsSecondaryButton,
-} from "./accounts-styles";
 import { BalanceAdjustmentsDialog } from "./BalanceAdjustmentsDialog";
 import { CreateFinancialAccountDialog } from "./CreateFinancialAccountDialog";
 import { CreditCardAccountSummary } from "./CreditCardAccountSummary";
@@ -103,14 +97,14 @@ export function FinancialAccountCard({
 	const institutionLogoUrl =
 		account.institution?.logoUrl ??
 		institutions.find(institution => institution.id === account.institutionId)?.logoUrl;
-	const menuItem = accountsMenuItem;
 	return (
-		<article
+		<Card
 			className={cn(
-				accountsGlassCard,
-				"group relative row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0 rounded-[20px] p-[18px] transition hover:border-white/16",
+				"group relative row-span-3 grid min-w-0 grid-rows-subgrid gap-y-0 overflow-visible rounded-[20px] p-[18px] transition hover:border-white/16",
 				shared && !hideOwnerStripe && `border-l-[3px] ${accentOf(account.ownerId!).stripe}`,
 			)}
+			role="article"
+			variant="glass"
 		>
 			<div className="flex min-w-0 items-start gap-3">
 				<AuroraTile size={40}>
@@ -132,7 +126,7 @@ export function FinancialAccountCard({
 					)}
 					{(accountHasCustomTitle || shared) && (
 						<div className="flex flex-wrap items-center gap-[5px]">
-							{accountHasCustomTitle && <span className={accountsChip}>{typeLabel}</span>}
+							{accountHasCustomTitle && <Chip>{typeLabel}</Chip>}
 							{shared && (
 								<OwnerBadge
 									access={account.access ?? "OWNER"}
@@ -167,10 +161,11 @@ export function FinancialAccountCard({
 							onUpdate={onUpdate}
 							pending={false}
 							rewardAccounts={rewardAccounts}
-							triggerClassName={cn(
-								accountsIconButton,
-								"size-8 rounded-[10px] [&_svg]:size-3.5",
-							)}
+							triggerClassName={buttonVariants({
+								className: "size-8 rounded-[10px] [&_svg]:size-3.5",
+								size: "icon-sm",
+								variant: "outline",
+							})}
 						/>
 					)}
 					{!readOnly && (
@@ -178,73 +173,59 @@ export function FinancialAccountCard({
 							<PopoverTrigger asChild>
 								<Button
 									aria-label={`Mais ações de ${displayName}`}
-									className={cn(accountsIconButton, "size-8 rounded-[10px]")}
+									className="rounded-[10px]"
 									size="icon-sm"
 									variant="outline"
 								>
 									<LuEllipsis />
 								</Button>
 							</PopoverTrigger>
-							<PopoverContent
-								align="end"
-								className={cn(accountsMenuPanel, "w-56")}
-								sideOffset={6}
-							>
-								<Button
-									className={menuItem}
+							<MenuPanel align="end" className="w-56" sideOffset={6}>
+								<MenuItem
 									onClick={() => {
 										setMenuOpen(false);
 										setTransferOpen(true);
 									}}
-									size="sm"
-									variant="outline"
 								>
 									<LuSend /> Transferir conta
-								</Button>
+								</MenuItem>
 								{canAdjustBalance && (
-									<Button
-										className={menuItem}
+									<MenuItem
 										onClick={() => {
 											setMenuOpen(false);
 											setAdjustingBalance(true);
 										}}
-										size="sm"
-										variant="outline"
 									>
 										<LuScale /> Ajustes de saldo
-									</Button>
+									</MenuItem>
 								)}
 								{canImport && (
-									<Button
-										className={menuItem}
+									<MenuItem
 										disabled={!importSupported}
 										onClick={() => {
 											setMenuOpen(false);
 											setImportOpen(true);
 										}}
-										size="sm"
-										variant="outline"
 									>
 										<LuFileUp /> Importar extrato
-									</Button>
+									</MenuItem>
 								)}
 								{account.type !== "CREDIT_CARD" && account.type !== "CRYPTO" && (
-									<RecalculateAccountYieldButton account={account} className={menuItem} />
+									<RecalculateAccountYieldButton account={account} />
 								)}
-								<Button className={menuItem} onClick={onHide} size="sm" variant="outline">
+								<MenuItem onClick={onHide}>
 									{account.isHidden ? <LuEye /> : <LuEyeOff />}
 									{account.isHidden ? "Mostrar conta" : "Esconder conta"}
-								</Button>
+								</MenuItem>
 								<ConfirmActionButton
-									className={accountsMenuDangerItem}
+									className={menuItemClassName(true)}
 									confirmation={`Excluir ${displayName} permanentemente?`}
 									onConfirm={onDelete}
-									size="sm"
-									variant="destructive"
+									variant="ghost"
 								>
 									<LuTrash2 /> Excluir conta
 								</ConfirmActionButton>
-							</PopoverContent>
+							</MenuPanel>
 						</Popover>
 					)}
 				</div>
@@ -313,13 +294,14 @@ export function FinancialAccountCard({
 			<div>
 				{account.type !== "CREDIT_CARD" &&
 				(account.type !== "REWARDS" || account.rewardsAccount?.kind === "CASHBACK") ? (
-					<button
-						className={cn(accountsSecondaryButton, "mt-3.5 h-[38px] w-full text-[13.5px]")}
+					<Button
+						className="mt-3.5 h-[38px] w-full text-[13.5px]"
 						onClick={() => setStatementOpen(true)}
-						type="button"
+						size="xl"
+						variant="outline"
 					>
 						<LuReceiptText aria-hidden="true" /> Extrato
-					</button>
+					</Button>
 				) : null}
 				{canImport ? (
 					<>
@@ -364,6 +346,6 @@ export function FinancialAccountCard({
 					/>
 				)}
 			</div>
-		</article>
+		</Card>
 	);
 }

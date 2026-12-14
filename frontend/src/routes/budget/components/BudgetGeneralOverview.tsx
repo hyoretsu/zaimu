@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { LuCircleAlert } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { guestRate } from "@/lib/currency-conversion";
 import { dataService } from "@/lib/dataService";
 import { getLocalDateKey } from "@/lib/date";
 import { monthlyBudgetService } from "@/lib/monthly-budget-service";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { cn } from "@/lib/utils";
 import { showToast } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
 import { generalBudgetAvailability } from "./budget-general";
-import { budgetErrorBox, budgetHint, budgetSecondaryButton } from "./budget-styles";
+import { budgetHint } from "./budget-styles";
 import { BudgetStats, BudgetStatsSkeleton } from "./BudgetStats";
 
 /** Recurring income minus the general plan, without monthly adjustments. */
@@ -37,22 +38,23 @@ export function BudgetGeneralOverview() {
 			{!ready || overview.isPending ? (
 				<BudgetStatsSkeleton label="Calculando disponibilidade do plano geral" layout="page" />
 			) : overview.isError ? (
-				<div className={budgetErrorBox} role="alert">
+				<Callout role="alert">
 					<LuCircleAlert aria-hidden="true" />
 					<span className="min-w-0 flex-1 basis-48">
 						Não foi possível calcular disponibilidade do plano geral.
 					</span>
-					<button
-						className={cn(budgetSecondaryButton, "ml-auto h-[34px] text-[13px]")}
+					<Button
+						className="ml-auto h-[34px] text-[13px]"
 						onClick={() => {
 							void overview.refetch();
 							showToast("Atualização solicitada.", "info");
 						}}
-						type="button"
+						size="xl"
+						variant="outline"
 					>
 						Tentar novamente
-					</button>
-				</div>
+					</Button>
+				</Callout>
 			) : (
 				<BudgetStats
 					currency={currency}

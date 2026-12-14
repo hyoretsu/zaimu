@@ -1,5 +1,6 @@
 import { roundMoney } from "@zaimu/finance/money";
 import { useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { DialogBody } from "@/components/ui/Dialog";
 import { glassDialogBody } from "@/components/ui/GlassDialog";
 import type { MonthlyBudget, MonthlyBudgetInput } from "@/lib/monthly-budget-service";
@@ -95,15 +96,15 @@ export function BudgetAdjustmentForm({
 							{shortcuts.map(shortcut => {
 								const value = roundMoney(item.amount * shortcut.factor, item.currency);
 								return (
-									<button
-										className="h-[30px] cursor-pointer rounded-full border border-white/10 bg-white/4 px-3 text-[11.5px] font-semibold whitespace-nowrap text-[#e4e4ee] tabular-nums transition-colors hover:border-white/20 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45"
+									<Button
+										className="h-[30px] rounded-full px-3 text-[11.5px] tabular-nums"
 										disabled={pending}
 										key={shortcut.label}
 										onClick={() => change(value)}
-										type="button"
+										variant="outline"
 									>
 										{shortcut.label} · {budgetMoney(value, item.currency)}
-									</button>
+									</Button>
 								);
 							})}
 						</div>

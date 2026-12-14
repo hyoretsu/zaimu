@@ -34,22 +34,22 @@ export function InstitutionYieldTimeline({
 					const start = policyDay(policy.effectiveDate);
 					return (
 						<li key={start}>
-							<button
+							<Button
 								aria-pressed={selectedStart === start}
 								className={cn(
-									"hover:bg-muted w-full cursor-pointer rounded-md border px-3 py-2 text-left text-sm transition-colors",
+									"h-auto w-full justify-start rounded-md px-3 py-2 text-left font-normal whitespace-normal",
 									selectedStart === start &&
 										"border-primary bg-muted ring-primary font-medium ring-1",
 								)}
 								onClick={() => onSelect(policy)}
-								type="button"
+								variant="outline"
 							>
 								{start === OPEN_START ? "Início" : formatLocalDate(start)}
 								{" → "}
 								{policy.effectiveUntil
 									? formatLocalDate(policyDay(policy.effectiveUntil))
 									: "atual"}
-							</button>
+							</Button>
 						</li>
 					);
 				})}

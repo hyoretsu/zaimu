@@ -3,6 +3,7 @@ import { endOfMonth, format } from "date-fns";
 import { useState } from "react";
 import { LuPlus, LuRefreshCw, LuRepeat2, LuSearchX, LuX } from "react-icons/lu";
 import { z } from "zod";
+import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
@@ -26,7 +27,6 @@ import {
 } from "@/routes/recurring/components";
 import { showToast } from "@/stores";
 import { filterRecurringItems, groupRecurringItems, nextOccurrence } from "./recurring-groups";
-import { recurringPrimaryButton, recurringSecondaryButton } from "./recurring-styles";
 import { RecurringGroupSection } from "./RecurringGroupSection";
 import { RecurringHeader } from "./RecurringHeader";
 import { RecurringLoading } from "./RecurringLoading";
@@ -230,16 +230,16 @@ export function RecurringPage() {
 			) : isError ? (
 				<AccountsStateCard
 					action={
-						<button
-							className={recurringSecondaryButton}
+						<Button
 							onClick={() =>
 								void Promise.all([accountsQuery.refetch(), recurringQuery.refetch()])
 							}
-							type="button"
+							size="xl"
+							variant="outline"
 						>
 							<LuRefreshCw aria-hidden="true" />
 							Tentar novamente
-						</button>
+						</Button>
 					}
 					description="Não foi possível carregar recorrências."
 					icon={<LuRefreshCw />}
@@ -250,24 +250,15 @@ export function RecurringPage() {
 					action={
 						<>
 							{hasFilters && items.length > 0 ? (
-								<button
-									className={recurringSecondaryButton}
-									onClick={clearFilters}
-									type="button"
-								>
+								<Button onClick={clearFilters} size="xl" variant="outline">
 									<LuX aria-hidden="true" />
 									Limpar filtros
-								</button>
+								</Button>
 							) : null}
-							<button
-								className={recurringPrimaryButton}
-								disabled={createPending}
-								onClick={() => setIsCreateOpen(true)}
-								type="button"
-							>
+							<Button disabled={createPending} onClick={() => setIsCreateOpen(true)} size="xl">
 								<LuPlus aria-hidden="true" strokeWidth={2.4} />
 								Adicionar recorrência
-							</button>
+							</Button>
 						</>
 					}
 					description={
