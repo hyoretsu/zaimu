@@ -16,11 +16,6 @@ import {
 	LuRepeat,
 } from "react-icons/lu";
 import { sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
-import {
-	flowPrimaryButton,
-	flowPrimaryButtonStyle,
-	flowSecondaryButton,
-} from "@/components/transactions/NewTransactionDialog/flow-styles";
 import { FlowDialogShell } from "@/components/transactions/NewTransactionDialog/FlowDialogShell";
 import { OptionPicker } from "@/components/transactions/NewTransactionDialog/OptionPicker";
 import { Button } from "@/components/ui/Button";
@@ -268,27 +263,23 @@ export default function AssociateRecurrenceDialog({
 						</fieldset>
 					</DialogBody>
 					<DialogFooter className="flex-row items-center gap-2 border-t border-white/7 bg-white/2 px-[22px] pt-3.5 pb-5">
-						<button
-							className={flowSecondaryButton}
+						<Button
 							disabled={mutation.isPending}
 							onClick={() => onOpenChange(false)}
+							size="2xl"
 							type="button"
+							variant="outline"
 						>
 							Descartar
-						</button>
-						<button
-							className={`${flowPrimaryButton} flex-1`}
-							disabled={!canSave}
-							style={flowPrimaryButtonStyle(canSave)}
-							type="submit"
-						>
+						</Button>
+						<Button className="flex-1" disabled={!canSave} size="2xl" type="submit">
 							{mutation.isPending ? (
 								<CatSpinner />
 							) : (
 								<LuLink aria-hidden="true" className="size-4" />
 							)}
 							{mutation.isPending ? "Associando…" : "Salvar"}
-						</button>
+						</Button>
 					</DialogFooter>
 				</form>
 			</FlowDialogShell>

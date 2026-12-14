@@ -1,9 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { LuCheck, LuImage, LuMic, LuSparkles, LuTriangleAlert, LuX } from "react-icons/lu";
-import {
-	flowPrimaryButton,
-	flowPrimaryButtonStyle,
-} from "@/components/transactions/NewTransactionDialog/flow-styles";
+import { Button } from "@/components/ui/Button";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import {
 	type AiEntryCandidate,
@@ -156,12 +153,12 @@ export function AiEntryFlowPanel({
 						</label>
 					</span>
 				</div>
-				<button
+				<Button
 					aria-label="Preencher com IA"
-					className={cn(flowPrimaryButton, "w-11 shrink-0 px-0 sm:w-auto sm:px-3.5")}
+					className="w-11 shrink-0 px-0 sm:w-auto sm:px-3.5"
 					disabled={!entry.canSubmit}
 					onClick={entry.submit}
-					style={flowPrimaryButtonStyle(entry.canSubmit)}
+					size="2xl"
 					type="button"
 				>
 					{entry.isParsing ? (
@@ -170,7 +167,7 @@ export function AiEntryFlowPanel({
 						<LuSparkles aria-hidden="true" className="size-4" />
 					)}
 					<span className="max-sm:sr-only">Preencher</span>
-				</button>
+				</Button>
 			</div>
 			{image ? (
 				<span className="flex max-w-full min-w-0 items-center gap-2 self-start rounded-full border border-white/10 bg-white/5 py-1 pr-1 pl-2.5 text-xs text-[#c4c4d2]">

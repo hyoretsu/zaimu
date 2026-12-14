@@ -10,8 +10,6 @@ import {
 	flowPanelInput,
 	flowPanelNote,
 	flowPanelStyle,
-	flowPrimaryButtonStyle,
-	flowSecondaryButton,
 } from "@/components/transactions/NewTransactionDialog/flow-styles";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -143,14 +141,9 @@ export function StorePicker({
 	};
 	const actionButton = (props: { children: string; disabled?: boolean; onClick: () => void }) =>
 		flow ? (
-			<button
-				className={cn(flowSecondaryButton, "h-9 justify-center")}
-				disabled={props.disabled}
-				onClick={props.onClick}
-				type="button"
-			>
+			<Button disabled={props.disabled} onClick={props.onClick} type="button" variant="outline">
 				{props.children}
-			</button>
+			</Button>
 		) : (
 			<Button
 				className="cursor-pointer"
@@ -234,16 +227,15 @@ export function StorePicker({
 							<Input {...searchProps} />
 						)}
 						{flow ? (
-							<button
+							<Button
 								aria-label={exactMatch ? "Selecionar loja" : "Adicionar loja"}
-								className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] transition-transform duration-150 active:scale-90 disabled:cursor-not-allowed"
 								disabled={addDisabled}
 								onClick={createOrSelectStore}
-								style={flowPrimaryButtonStyle(!addDisabled)}
+								size="icon"
 								type="button"
 							>
 								<LuPlus aria-hidden="true" className="size-4" />
-							</button>
+							</Button>
 						) : (
 							<Button
 								aria-label={exactMatch ? "Selecionar loja" : "Adicionar loja"}

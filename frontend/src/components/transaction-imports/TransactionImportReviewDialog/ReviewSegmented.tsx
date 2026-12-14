@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { reviewCaption } from "./review-styles";
 
@@ -23,20 +24,22 @@ export function ReviewSegmented<Value extends string>({
 				{options.map(option => {
 					const on = option.value === value;
 					return (
-						<button
+						<Button
 							aria-pressed={on}
 							className={cn(
-								"flex h-[34px] flex-[1_0_auto] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold whitespace-nowrap transition-colors",
+								"flex-[1_0_auto] rounded-[10px]",
 								on
-									? "border-white/14 bg-white/10 text-[#f4f4f8]"
-									: "border-transparent bg-transparent text-[#a3a3b4] hover:text-[#f4f4f8]",
+									? "border-white/14 bg-white/10 text-[#f4f4f8] hover:bg-white/10"
+									: "text-[#a3a3b4] hover:bg-transparent hover:text-[#f4f4f8]",
 							)}
 							key={option.value}
 							onClick={() => onChange(option.value)}
+							size="md"
 							type="button"
+							variant="ghost"
 						>
 							{option.label}
-						</button>
+						</Button>
 					);
 				})}
 			</fieldset>

@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { LuArrowLeftRight } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { DialogBody } from "@/components/ui/Dialog";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
 import type { FinancialAccount } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth";
-import { FlowDialogShell, flowHeaderButton } from "./FlowDialogShell";
+import { FlowDialogShell } from "./FlowDialogShell";
 import { KindSwitch } from "./KindSwitch";
 import { LoanPurchaseFlow } from "./LoanPurchaseFlow";
 import { PurchaseFlow } from "./PurchaseFlow";
@@ -85,18 +86,19 @@ export function NewTransactionDialog({
 		<FlowDialogShell
 			actions={
 				kind && !saved ? (
-					<button
-						className={`${flowHeaderButton} px-3`}
+					<Button
 						onClick={() => {
 							carryRef.current = undefined;
 							setCarry(undefined);
 							setKind(null);
 						}}
+						size="lg"
 						type="button"
+						variant="outline"
 					>
 						<LuArrowLeftRight aria-hidden="true" className="size-3.5" />
 						Trocar tipo
-					</button>
+					</Button>
 				) : null
 			}
 			description={

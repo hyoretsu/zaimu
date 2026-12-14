@@ -2,12 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuFileUp } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
-import {
-	flowPrimaryButton,
-	flowPrimaryButtonStyle,
-	flowSecondaryButton,
-} from "@/components/transactions/NewTransactionDialog/flow-styles";
 import { FlowDialogShell } from "@/components/transactions/NewTransactionDialog/FlowDialogShell";
+import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DialogBody, DialogFooter } from "@/components/ui/Dialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
@@ -17,6 +13,7 @@ import { compareFinancialAccountsByOptionLabel } from "@/lib/financial-account";
 import { institutionOption } from "@/lib/financial-institution";
 import { startImportJob } from "@/lib/import-jobs/start-import-job";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { cn } from "@/lib/utils";
 import { showToast } from "@/stores";
 import { StatementFilePicker } from "./StatementFilePicker";
 import {
@@ -252,24 +249,25 @@ export function ImportTransactionsDialog({
 						{hint}
 					</span>
 					<div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-						<button
-							className={flowSecondaryButton}
+						<Button
 							disabled={submitting}
 							onClick={() => handleOpenChange(false)}
+							size="2xl"
 							type="button"
+							variant="outline"
 						>
 							Descartar
-						</button>
+						</Button>
 						<span className="flex-1" />
-						<button
-							className={`${flowPrimaryButton} basis-full sm:basis-auto`}
+						<Button
+							className={cn("basis-full sm:basis-auto", !ready && "opacity-60")}
 							disabled={submitting || !ready}
-							style={flowPrimaryButtonStyle(ready && !submitting)}
+							size="2xl"
 							type="submit"
 						>
 							{submitting ? <CatSpinner /> : <LuFileUp aria-hidden="true" className="size-4" />}
 							Importar extrato
-						</button>
+						</Button>
 					</div>
 				</DialogFooter>
 			</form>

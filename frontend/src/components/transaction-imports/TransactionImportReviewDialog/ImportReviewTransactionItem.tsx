@@ -18,6 +18,8 @@ import {
 	type PendingImportRecurrence,
 } from "@/components/recurrences/AssociateImportedRecurrenceDialog";
 import { TransactionBadges, useTransactionBadges } from "@/components/transactions";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
@@ -27,7 +29,6 @@ import { formatDebtSplitBadge } from "@/lib/debt-split";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { getTransactionTitle } from "@/lib/transaction-title";
 import { cn } from "@/lib/utils";
-import { reviewChip, reviewChipTone, reviewIconButton, reviewOutlineButton } from "./review-styles";
 import { TransferSuggestionActions } from "./TransferSuggestionActions";
 
 /** Account, store, debt and tag chips drawn as the review's 24px pills. */
@@ -50,15 +51,16 @@ function IconAction({
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<button
+				<Button
 					aria-label={label}
-					className={reviewIconButton}
 					disabled={disabled}
 					onClick={onClick}
+					size="icon-md"
 					type="button"
+					variant="outline"
 				>
 					{icon}
-				</button>
+				</Button>
 			</TooltipTrigger>
 			<TooltipContent>{tooltip}</TooltipContent>
 		</Tooltip>
@@ -173,15 +175,16 @@ export function ImportReviewTransactionItem({
 					</p>
 					<Tooltip>
 						<TooltipTrigger asChild>
-							<button
+							<Button
 								aria-expanded={false}
 								aria-label={expandLabel}
-								className={cn(reviewIconButton, "size-[30px] rounded-[9px]")}
 								onClick={() => onCollapsedChange(false)}
+								size="icon-sm"
 								type="button"
+								variant="outline"
 							>
 								<LuChevronDown aria-hidden="true" className="size-3.5" />
-							</button>
+							</Button>
 						</TooltipTrigger>
 						<TooltipContent>{expandLabel}</TooltipContent>
 					</Tooltip>
@@ -213,28 +216,28 @@ export function ImportReviewTransactionItem({
 					{aiSuggestions}
 					<div className="flex flex-wrap items-center gap-1.5">
 						{time ? (
-							<span className={cn(reviewChip, reviewChipTone.muted, "tabular-nums")}>
+							<Chip className="tabular-nums" tone="muted">
 								<LuClock3 aria-hidden="true" className="size-[11px]" />
 								{time}
-							</span>
+							</Chip>
 						) : null}
 						{recurrence ? (
-							<span className={cn(reviewChip, "border-white/12 bg-white/4 text-[#e4e4ee]")}>
+							<Chip tone="neutral">
 								<LuLink aria-hidden="true" className="size-[11px]" />
 								{recurrence.name}
-							</span>
+							</Chip>
 						) : null}
 						{item.duplicateReason ? (
-							<span className={cn(reviewChip, reviewChipTone.warning)}>
+							<Chip tone="warning">
 								<LuCircleAlert aria-hidden="true" className="size-[11px]" />
 								Possível duplicata
-							</span>
+							</Chip>
 						) : null}
 						{item.isReconciled ? (
-							<span className={cn(reviewChip, reviewChipTone.positive)}>
+							<Chip tone="positive">
 								<LuCheck aria-hidden="true" className="size-[11px]" />
 								Conciliada
-							</span>
+							</Chip>
 						) : null}
 						<TransactionBadges
 							accounts={badges.accounts}
@@ -269,29 +272,29 @@ export function ImportReviewTransactionItem({
 						/>
 					) : null}
 					{item.duplicates.length ? (
-						<button
-							className={cn(
-								reviewOutlineButton,
-								"border-[rgba(251,191,36,.4)] bg-[rgba(251,191,36,.1)] text-[#fde68a] hover:border-[rgba(251,191,36,.55)] hover:bg-[rgba(251,191,36,.16)]",
-							)}
+						<Button
+							className="border-[rgba(251,191,36,.4)] bg-[rgba(251,191,36,.1)] text-[#fde68a] hover:border-[rgba(251,191,36,.55)] hover:bg-[rgba(251,191,36,.16)]"
 							disabled={blocked}
 							onClick={onResolveDuplicate}
+							size="md"
 							type="button"
+							variant="outline"
 						>
 							<LuCircleAlert aria-hidden="true" className="size-3.5" />
 							Resolver duplicata
-						</button>
+						</Button>
 					) : null}
 					{item.duplicateReason ? (
-						<button
-							className={reviewOutlineButton}
+						<Button
 							disabled={blocked}
 							onClick={onIgnoreDuplicate}
+							size="md"
 							type="button"
+							variant="outline"
 						>
 							<LuShieldOff aria-hidden="true" className="size-3.5" />
 							Ignorar alerta
-						</button>
+						</Button>
 					) : null}
 					<IconAction
 						disabled={blocked}
@@ -306,19 +309,14 @@ export function ImportReviewTransactionItem({
 						tooltip="Minimizar"
 					/>
 					{item.duplicateReason ? null : (
-						<button
-							className="flex h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[11px] border border-white/22 bg-[oklch(0.55_0.21_285)] px-3.5 text-[13px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-[filter] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100"
-							disabled={disabled}
-							onClick={onApprove}
-							type="button"
-						>
+						<Button disabled={disabled} onClick={onApprove} size="md" type="button">
 							{pending ? (
 								<CatSpinner size={18} />
 							) : (
 								<LuCheck aria-hidden="true" className="size-[15px]" />
 							)}
 							{pending ? "Aprovando…" : "Aprovar"}
-						</button>
+						</Button>
 					)}
 				</div>
 			</div>

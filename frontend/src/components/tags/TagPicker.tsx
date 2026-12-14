@@ -8,8 +8,6 @@ import {
 	flowPanelInput,
 	flowPanelNote,
 	flowPanelStyle,
-	flowPrimaryButtonStyle,
-	flowSecondaryButton,
 } from "@/components/transactions/NewTransactionDialog/flow-styles";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
@@ -175,16 +173,15 @@ export function TagPicker({
 							/>
 						)}
 						{flow ? (
-							<button
+							<Button
 								aria-label="Adicionar tag"
-								className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[10px] transition-transform duration-150 active:scale-90 disabled:cursor-not-allowed"
 								disabled={!canAdd}
 								onClick={addTyped}
-								style={flowPrimaryButtonStyle(canAdd)}
+								size="icon"
 								type="button"
 							>
 								<LuPlus aria-hidden="true" className="size-4" />
-							</button>
+							</Button>
 						) : (
 							<Button
 								aria-label="Adicionar tag"
@@ -226,13 +223,13 @@ export function TagPicker({
 										Não foi possível carregar tags.
 									</p>
 									{flow ? (
-										<button
-											className={cn(flowSecondaryButton, "h-9 justify-center")}
+										<Button
 											onClick={() => tagsQuery.refetch()}
 											type="button"
+											variant="outline"
 										>
 											Tentar novamente
-										</button>
+										</Button>
 									) : (
 										<Button
 											className="cursor-pointer"
@@ -272,16 +269,17 @@ export function TagPicker({
 									)}
 									{tagsQuery.hasNextPage &&
 										(flow ? (
-											<button
-												className={cn(flowSecondaryButton, "mt-1 h-9 justify-center")}
+											<Button
+												className="mt-1"
 												disabled={tagsQuery.isFetchingNextPage}
 												onClick={() => tagsQuery.fetchNextPage()}
 												type="button"
+												variant="outline"
 											>
 												{tagsQuery.isFetchingNextPage
 													? "Carregando..."
 													: "Carregar mais"}
-											</button>
+											</Button>
 										) : (
 											<Button
 												className="cursor-pointer"
