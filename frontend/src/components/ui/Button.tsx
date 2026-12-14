@@ -13,10 +13,12 @@ const buttonVariants = cva(
 		},
 		variants: {
 			size: {
+				"2xl": "h-11 gap-2 px-[18px] has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5",
 				default:
 					"h-9 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5",
 				icon: "size-9",
 				"icon-lg": "size-[38px]",
+				"icon-md": "size-[34px] rounded-[11px]",
 				"icon-sm": "size-8",
 				"icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
 				lg: "h-10 gap-1.5 px-4 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3",
@@ -25,6 +27,7 @@ const buttonVariants = cva(
 				xs: "h-6 gap-1 px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
 			},
 			variant: {
+				accent: "text-foreground border-[oklch(0.7_0.18_285/.4)] bg-[oklch(0.55_0.2_285/.16)] hover:bg-[oklch(0.55_0.2_285/.26)]",
 				default:
 					"bg-primary text-primary-foreground border-white/22 shadow-[inset_0_1px_0_rgba(255,255,255,.25)] hover:brightness-110",
 				destructive:
