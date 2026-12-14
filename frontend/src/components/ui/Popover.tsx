@@ -34,7 +34,7 @@ function PopoverContent({
 		<PopoverPrimitive.Content
 			align={align}
 			className={cn(
-				"scrollbar-themed data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:fade-out-0 data-closed:zoom-out-95 data-open:fade-in-0 data-open:zoom-in-95 bg-popover text-popover-foreground ring-foreground/5 data-open:animate-in pointer-events-auto z-50 flex max-h-[min(var(--popup-viewport-height),var(--popover-side-height,var(--popup-viewport-height)))] w-72 max-w-[min(calc(100vw-2rem),var(--radix-popover-content-available-width))] origin-(--radix-popover-content-transform-origin) flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-2xl p-4 text-sm shadow-2xl ring-1 outline-hidden duration-100 data-closed:animate-none",
+				"scrollbar-themed data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-closed:fade-out-0 data-closed:zoom-out-95 data-open:fade-in-0 data-open:zoom-in-95 dark bg-popover text-popover-foreground data-open:animate-in pointer-events-auto z-50 flex max-h-[min(var(--popup-viewport-height),var(--popover-side-height,var(--popup-viewport-height)))] w-72 max-w-[min(calc(100vw-2rem),var(--radix-popover-content-available-width))] origin-(--radix-popover-content-transform-origin) flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-white/10 p-4 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_30px_60px_-20px_rgba(0,0,0,.85)] outline-hidden duration-100 data-closed:animate-none",
 				constrained && "max-h-(--radix-popover-content-available-height)",
 				className,
 			)}

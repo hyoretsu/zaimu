@@ -22,6 +22,7 @@
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-destructive: var(--destructive);
+	--color-destructive-solid: var(--destructive-solid);
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
@@ -92,6 +93,7 @@
 	--accent: #ffd866;
 	--accent-foreground: #242424;
 	--destructive: #c83e3e;
+	--destructive-solid: #c83e3e;
 	--border: #dedee8;
 	--input: #e8e8ef;
 	--ring: #4f53b7;
@@ -118,27 +120,29 @@
 }
 
 .dark {
-	--background: #1b1b1f;
-	--foreground: #f8f8fb;
-	--card: #242429;
-	--card-foreground: #f8f8fb;
-	--popover: #2a2a30;
-	--popover-foreground: #f8f8fb;
-	--primary: #8e92e5;
-	--primary-foreground: #181842;
-	--secondary: #30303a;
-	--secondary-foreground: #f0f0fa;
-	--muted: #303036;
-	--muted-foreground: #b0b0bd;
+	/* Zaimu identity: near-black ground, translucent glass surfaces and the violet accent. */
+	--background: #050507;
+	--foreground: #f4f4f8;
+	--card: #14141a;
+	--card-foreground: #f4f4f8;
+	--popover: #14141a;
+	--popover-foreground: #f4f4f8;
+	--primary: oklch(0.55 0.21 285);
+	--primary-foreground: #ffffff;
+	--secondary: rgb(255 255 255 / 0.06);
+	--secondary-foreground: #e4e4ee;
+	--muted: rgb(255 255 255 / 0.05);
+	--muted-foreground: #8b8b9e;
 	--accent: #ffd866;
 	--accent-foreground: #242424;
-	--destructive: #f07b7b;
-	--border: #3d3d46;
-	--input: #34343c;
-	--ring: #a5a8ef;
-	--surface-soft: #303038;
-	--surface-subtle: #202025;
-	--text-tertiary: #858591;
+	--destructive: oklch(0.72 0.17 15);
+	--destructive-solid: oklch(0.58 0.2 15);
+	--border: rgb(255 255 255 / 0.1);
+	--input: rgb(255 255 255 / 0.1);
+	--ring: oklch(0.7 0.18 285);
+	--surface-soft: rgb(255 255 255 / 0.04);
+	--surface-subtle: rgb(255 255 255 / 0.02);
+	--text-tertiary: #75758a;
 }
 
 @layer base {

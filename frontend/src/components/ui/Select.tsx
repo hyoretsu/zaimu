@@ -84,7 +84,7 @@ function SelectContent({
 			<SelectPrimitive.Content
 				align={align}
 				className={cn(
-					"scrollbar-themed data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/5 data-open:animate-in relative z-50 max-h-(--popup-viewport-height) max-w-[calc(100vw-2rem)] min-w-36 origin-(--radix-select-content-transform-origin) rounded-2xl shadow-2xl ring-1 duration-100 data-closed:animate-none data-[align-trigger=true]:animate-none",
+					"scrollbar-themed data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 dark bg-popover text-popover-foreground data-open:animate-in relative z-50 max-h-(--popup-viewport-height) max-w-[calc(100vw-2rem)] min-w-36 origin-(--radix-select-content-transform-origin) rounded-2xl border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_30px_60px_-20px_rgba(0,0,0,.85)] duration-100 data-closed:animate-none data-[align-trigger=true]:animate-none",
 					header ? "overflow-hidden" : "overflow-x-hidden overflow-y-auto",
 					position === "popper" &&
 						"data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",

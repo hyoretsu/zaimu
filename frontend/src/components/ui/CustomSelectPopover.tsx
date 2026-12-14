@@ -88,8 +88,7 @@ export function CustomSelectPopover({
 		<div className={cn("grid", glass ? "gap-[7px]" : "gap-2", className)}>
 			<p
 				className={cn(
-					"text-sm leading-none font-medium",
-					glass && "text-[11px] leading-none font-bold tracking-[.08em] text-[#8b8b9e] uppercase",
+					"text-muted-foreground text-[11px] leading-none font-bold tracking-[.08em] uppercase",
 					hideLabel && "sr-only",
 				)}
 			>

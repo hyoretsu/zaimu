@@ -5,6 +5,7 @@ import { type ComponentProps, createContext, useContext } from "react";
 import { Button } from "@/components/ui/Button";
 import { DialogBody } from "@/components/ui/DialogBody";
 import { useDialogHistory } from "@/hooks/use-dialog-history";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRouteDismissableOpen } from "@/hooks/use-route-dismissable-open";
 import { useScrollBoundary } from "@/hooks/use-scroll-boundary";
 import type { DialogUrl } from "@/lib/dialog-url";
@@ -16,7 +17,7 @@ const DialogStackContext = createContext<{
 	dismissTopmost: () => boolean;
 	isTopmost: () => boolean;
 }>({ depth: 0, dismissTopmost: () => false, isTopmost: () => true });
-const DialogContentContext = createContext({ showCloseButton: true });
+const DialogContentContext = createContext({ flush: false, showCloseButton: true });
 
 function Dialog({
 	modal = false,
@@ -53,7 +54,7 @@ function DialogOverlay({ className, style, ref, ...props }: ComponentProps<"div"
 	return (
 		<div
 			className={cn(
-				"data-open:fade-in-0 data-closed:fade-out-0 data-open:animate-in fixed inset-0 isolate z-50 touch-none bg-black/80 duration-100 data-closed:animate-none supports-backdrop-filter:backdrop-blur-xs",
+				"data-open:fade-in-0 data-closed:fade-out-0 data-open:animate-in fixed inset-0 isolate z-50 touch-none bg-black/60 duration-100 data-closed:animate-none supports-backdrop-filter:backdrop-blur-[3px]",
 				className,
 			)}
 			data-slot="dialog-overlay"
@@ -69,6 +70,8 @@ function DialogContent({
 	children,
 	overlayClassName,
 	showCloseButton = true,
+	flush = false,
+	width,
 	onEscapeKeyDown,
 	onInteractOutside,
 	onOpenAutoFocus,
@@ -77,22 +80,35 @@ function DialogContent({
 	style,
 	...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
+	/** Drops the padding and gap so header, body and footer span the full width (see `DialogHeader`). */
+	flush?: boolean;
 	overlayClassName?: string;
 	showCloseButton?: boolean;
+	/** Desktop width in px; capped to the viewport. Defaults to `sm:max-w-md`. */
+	width?: number;
 }) {
 	const { depth, dismissTopmost, isTopmost } = useContext(DialogStackContext);
+	const sheet = useMediaQuery("(max-width: 639px)");
 	const boundaryRef = useScrollBoundary(ref);
 	return (
 		<DialogPortal>
 			<DialogOverlay className={overlayClassName} />
 			<DialogPrimitive.Content
 				className={cn(
-					"data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 bg-popover text-popover-foreground ring-foreground/5 data-open:animate-in fixed top-(--visible-viewport-center,50%) left-1/2 z-50 flex max-h-[calc(var(--visible-viewport-height,100dvh)-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-6 overflow-hidden rounded-4xl p-6 text-sm ring-1 duration-100 outline-none data-closed:animate-none sm:max-w-md [&:has([data-slot=dialog-header])>[data-slot=dialog-close]]:hidden",
+					"dark data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 bg-popover text-popover-foreground data-open:animate-in fixed top-(--visible-viewport-center,50%) left-1/2 z-50 flex max-h-[calc(var(--visible-viewport-height,100dvh)-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[28px] border border-white/9 font-sans text-sm shadow-[inset_0_1px_0_rgba(255,255,255,.06),0_40px_80px_-30px_rgba(0,0,0,.9)] duration-100 outline-none data-closed:animate-none sm:max-w-md [&:has([data-slot=dialog-header])>[data-slot=dialog-close]]:hidden",
+					flush ? "zg-dialog gap-0 p-0" : "gap-6 p-6",
+					width !== undefined && "sm:max-w-none",
+					sheet &&
+						"data-open:slide-in-from-bottom data-open:zoom-in-100 top-auto bottom-[calc(100dvh-var(--visible-viewport-center,50dvh)-var(--visible-viewport-height,100dvh)/2)] left-0 max-h-[calc(var(--visible-viewport-height,100dvh)*.92)] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border-b-0 duration-300",
 					className,
 				)}
 				data-slot="dialog-content"
 				ref={boundaryRef}
-				style={{ zIndex: 51 + depth * 2, ...style }}
+				style={{
+					zIndex: 51 + depth * 2,
+					...(width !== undefined && !sheet ? { width: `min(${width}px, calc(100% - 2rem))` } : {}),
+					...style,
+				}}
 				{...props}
 				onEscapeKeyDown={event => {
 					onEscapeKeyDown?.(event);
@@ -113,6 +129,11 @@ function DialogContent({
 				onOpenAutoFocus={event => {
 					if (!isTopmost()) event.preventDefault();
 					onOpenAutoFocus?.(event);
+					if (sheet && !event.defaultPrevented) {
+						// Focus the sheet without opening the keyboard or scrolling fields during its entrance animation.
+						event.preventDefault();
+						(event.currentTarget as HTMLElement).focus({ preventScroll: true });
+					}
 					if (!event.defaultPrevented) {
 						// The close button precedes the fields in DOM order; focusing it would open its tooltip.
 						// Search fields (data-no-autofocus) are skipped so the mobile keyboard doesn't pop up.
@@ -133,7 +154,16 @@ function DialogContent({
 				}}
 			>
 				<PopupLayerContext.Provider value={Number(style?.zIndex ?? 51 + depth * 2)}>
-					<DialogContentContext.Provider value={{ showCloseButton }}>
+					<DialogContentContext.Provider value={{ flush, showCloseButton }}>
+						{sheet ? (
+							<span
+								aria-hidden="true"
+								className={cn(
+									"mx-auto h-1 w-10 shrink-0 rounded-full bg-white/18",
+									flush ? "mt-2.5" : "-mt-3 -mb-3",
+								)}
+							/>
+						) : null}
 						{children}
 					</DialogContentContext.Provider>
 				</PopupLayerContext.Provider>
@@ -210,7 +240,10 @@ function DialogFooter({
 function DialogTitle({ className, ...props }: ComponentProps<typeof DialogPrimitive.Title>) {
 	return (
 		<DialogPrimitive.Title
-			className={cn("font-heading text-base leading-none font-medium", className)}
+			className={cn(
+				"font-heading text-[19px] leading-[1.2] font-extrabold tracking-[-0.02em]",
+				className,
+			)}
 			data-slot="dialog-title"
 			{...props}
 		/>

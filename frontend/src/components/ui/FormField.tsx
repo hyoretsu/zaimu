@@ -24,7 +24,10 @@ export function FormField({
 }: FormFieldProps) {
 	return (
 		<div className="grid min-w-0 content-start gap-2">
-			<Label htmlFor={id}>
+			<Label
+				className="text-muted-foreground text-[11px] font-bold tracking-[.08em] uppercase"
+				htmlFor={id}
+			>
 				<span>
 					{label} {required && <RequiredMark />}
 				</span>

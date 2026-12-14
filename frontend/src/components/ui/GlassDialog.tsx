@@ -1,7 +1,7 @@
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { LuX } from "react-icons/lu";
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "./Button";
 import { DialogClose, DialogContent, DialogDescription, DialogTitle } from "./Dialog";
 
 /** Amber and violet glow behind the glass icon tiles (list rows, dialog headers). */
@@ -37,57 +37,14 @@ export function AuroraTile({
 }
 
 /**
- * Dark glass dialog: a centered card on desktop and a bottom sheet with a grab handle on phones. Pair it with
- * `GlassDialogHeader`, a body using `glassDialogBody` (its fields get the glass look through `zg-form`) and
- * `GlassDialogFooter`.
+ * Zaimu dialog shell without padding, for dialogs that compose `GlassDialogHeader`, a body using
+ * `glassDialogBody` and `GlassDialogFooter`. The surface, bottom sheet and focus behavior come from `DialogContent`.
  */
 export function GlassDialogContent({
-	children,
-	className,
-	style,
-	onOpenAutoFocus,
 	width = 500,
 	...props
-}: Omit<ComponentProps<typeof DialogContent>, "showCloseButton"> & { width?: number }) {
-	const sheet = useMediaQuery("(max-width: 639px)");
-	return (
-		<DialogContent
-			className={cn(
-				"zg-dialog gap-0 overflow-hidden border border-white/9 p-0 font-sans text-[#f4f4f8] ring-0 sm:max-w-none",
-				sheet
-					? "data-open:slide-in-from-bottom data-open:zoom-in-100 top-auto bottom-[calc(100dvh-var(--visible-viewport-center,50dvh)-var(--visible-viewport-height,100dvh)/2)] left-0 max-h-[calc(var(--visible-viewport-height,100dvh)*.92)] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[28px] rounded-b-none border-b-0 duration-300"
-					: "rounded-[28px]",
-				className,
-			)}
-			onOpenAutoFocus={event => {
-				onOpenAutoFocus?.(event);
-				if (sheet && !event.defaultPrevented) {
-					// Focus the sheet without opening the keyboard or scrolling fields during its entrance animation.
-					event.preventDefault();
-					(event.currentTarget as HTMLElement).focus({ preventScroll: true });
-				}
-			}}
-			overlayClassName="bg-black/60 supports-backdrop-filter:backdrop-blur-[3px]"
-			showCloseButton={false}
-			style={
-				{
-					background: sheet ? "rgba(20,20,26,.97)" : "rgba(20,20,26,.96)",
-					boxShadow: "inset 0 1px 0 rgba(255,255,255,.06),0 40px 80px -30px rgba(0,0,0,.9)",
-					...(sheet ? {} : { width: `min(${width}px, calc(100% - 2rem))` }),
-					...style,
-				} as CSSProperties
-			}
-			{...props}
-		>
-			{sheet ? (
-				<span
-					aria-hidden="true"
-					className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/18"
-				/>
-			) : null}
-			{children}
-		</DialogContent>
-	);
+}: Omit<ComponentProps<typeof DialogContent>, "flush" | "showCloseButton"> & { width?: number }) {
+	return <DialogContent flush showCloseButton={false} width={width} {...props} />;
 }
 
 /** Optional icon tile, title, description and close button of a glass dialog; `badge` follows the title and `actions` precede the close button. */
@@ -157,17 +114,13 @@ export function GlassDialogFooter({ children, className }: { children: ReactNode
 }
 
 /** Square outlined header button, matching the close button (back, extra header actions). */
-export const glassHeaderButton =
-	"flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[12px] border border-white/10 bg-white/4 text-[#f4f4f8] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50";
+export const glassHeaderButton = buttonVariants({ size: "icon-lg", variant: "outline" });
 
 /** Outlined footer button (cancel, back, secondary actions). */
-export const glassSecondaryButton =
-	"flex h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-white/10 bg-white/4 px-4 text-sm font-semibold text-[#e4e4ee] transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50";
+export const glassSecondaryButton = buttonVariants({ size: "xl", variant: "outline" });
 
 /** Filled violet footer button (save). */
-export const glassPrimaryButton =
-	"flex h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-white/22 bg-[oklch(0.55_0.21_285)] px-[18px] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-[filter,transform] hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100";
+export const glassPrimaryButton = buttonVariants({ size: "xl", variant: "default" });
 
 /** Filled red footer button (delete). */
-export const glassDangerButton =
-	"flex h-[42px] cursor-pointer items-center gap-2 rounded-[12px] border border-white/20 bg-[oklch(0.58_0.2_15)] px-[18px] text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] transition-[filter,transform] hover:brightness-110 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100";
+export const glassDangerButton = buttonVariants({ size: "xl", variant: "destructive" });
