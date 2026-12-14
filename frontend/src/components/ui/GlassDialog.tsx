@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { LuX } from "react-icons/lu";
 import { cn } from "@/lib/utils";
-import { buttonVariants } from "./Button";
+import { Button } from "./Button";
 import { DialogClose, DialogContent, DialogDescription, DialogTitle } from "./Dialog";
 
 /** Amber and violet glow behind the glass icon tiles (list rows, dialog headers). */
@@ -81,14 +81,15 @@ export function GlassDialogHeader({
 			</div>
 			{actions}
 			<DialogClose asChild>
-				<button
+				<Button
 					aria-label="Fechar"
-					className={glassHeaderButton}
 					disabled={closeDisabled}
+					size="icon-lg"
 					type="button"
+					variant="outline"
 				>
 					<LuX aria-hidden="true" className="size-4" />
-				</button>
+				</Button>
 			</DialogClose>
 		</div>
 	);
@@ -112,15 +113,3 @@ export function GlassDialogFooter({ children, className }: { children: ReactNode
 		</div>
 	);
 }
-
-/** Square outlined header button, matching the close button (back, extra header actions). */
-export const glassHeaderButton = buttonVariants({ size: "icon-lg", variant: "outline" });
-
-/** Outlined footer button (cancel, back, secondary actions). */
-export const glassSecondaryButton = buttonVariants({ size: "xl", variant: "outline" });
-
-/** Filled violet footer button (save). */
-export const glassPrimaryButton = buttonVariants({ size: "xl", variant: "default" });
-
-/** Filled red footer button (delete). */
-export const glassDangerButton = buttonVariants({ size: "xl", variant: "destructive" });

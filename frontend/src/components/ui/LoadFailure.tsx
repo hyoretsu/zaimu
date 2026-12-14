@@ -1,6 +1,5 @@
 import { LuRefreshCw } from "react-icons/lu";
-import { cn } from "@/lib/utils";
-import { glassPrimaryButton } from "./GlassDialog";
+import { Button } from "./Button";
 import { SleepingCat } from "./ZaimuLoader";
 
 /** Glass card shown in place of content that failed to load: the sleeping cat, what failed and a retry. */
@@ -24,14 +23,15 @@ export function LoadFailure({
 					{description}
 				</p>
 				{onRetry ? (
-					<button
-						className={cn(glassPrimaryButton, "mt-4 min-w-[210px] justify-center")}
+					<Button
+						className="mt-4 min-w-[210px]"
 						onClick={() => void onRetry()}
+						size="xl"
 						type="button"
 					>
 						<LuRefreshCw aria-hidden="true" className="size-4" />
 						Tentar novamente
-					</button>
+					</Button>
 				) : null}
 			</div>
 		</div>

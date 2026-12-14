@@ -2,13 +2,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuCheck, LuTrash2, LuTrendingUp } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonVariants } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { DateField } from "@/components/ui/DateField";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	glassDangerButton,
 	glassDialogBody,
 	GlassDialogContent,
 	GlassDialogFooter,
@@ -167,7 +166,7 @@ export function EditFinancialAccountYieldDialog({
 				<GlassDialogFooter>
 					<ConfirmActionButton
 						aria-label="Excluir rendimento"
-						className={glassDangerButton}
+						className={buttonVariants({ size: "xl", variant: "destructive" })}
 						confirmation="Excluir rendimento?"
 						disabled={pending}
 						onConfirm={() => submit(true)}

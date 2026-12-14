@@ -10,13 +10,9 @@ import {
 	type TransferSuggestionPair,
 } from "@/components/transfer-suggestions";
 import { ActionGroup } from "@/components/ui/ActionGroup";
+import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
-import {
-	GlassDialogContent,
-	GlassDialogHeader,
-	glassHeaderButton,
-	glassSecondaryButton,
-} from "@/components/ui/GlassDialog";
+import { GlassDialogContent, GlassDialogHeader } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SuggestionPairCard } from "./SuggestionPairCard";
 
@@ -95,16 +91,17 @@ export function TransferSuggestionsDialog({
 				<GlassDialogHeader
 					actions={
 						listing ? null : (
-							<button
+							<Button
 								aria-label="Voltar às sugestões"
-								className={glassHeaderButton}
 								disabled={pending !== null}
 								onClick={() => setStep({ kind: "list" })}
+								size="icon-lg"
 								title="Voltar às sugestões"
 								type="button"
+								variant="outline"
 							>
 								<LuArrowLeft aria-hidden="true" className="size-4" />
-							</button>
+							</Button>
 						)
 					}
 					badge={
@@ -143,13 +140,15 @@ export function TransferSuggestionsDialog({
 								<div className="text-sm text-[#c4c4d2]" role="alert">
 									<p className="m-0">{error}</p>
 									<ActionGroup>
-										<button
-											className={`${glassSecondaryButton} mt-3`}
+										<Button
+											className="mt-3"
 											onClick={onRetry}
+											size="xl"
 											type="button"
+											variant="outline"
 										>
 											Tentar novamente
-										</button>
+										</Button>
 									</ActionGroup>
 								</div>
 							) : sorted.length === 0 ? (
