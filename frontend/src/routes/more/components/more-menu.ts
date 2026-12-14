@@ -63,22 +63,11 @@ const menuGroups = [
 	{
 		items: [
 			{
-				description: "Gerencie impostos, usuários e dados financeiros",
-				icon: LuClipboardList,
-				label: "Administração",
-				to: "/admin",
-			},
-			{
-				description: "Preferências do aplicativo",
+				description: "Sincronização, conta e saída",
 				icon: LuSettings2,
 				label: "Ajustes",
 				to: "/settings",
 			},
-		],
-		label: "Conta",
-	},
-	{
-		items: [
 			{
 				description: "Moeda, fuso horário, aparência e notificações",
 				icon: LuSlidersHorizontal,
@@ -122,6 +111,17 @@ const menuGroups = [
 			},
 		],
 		label: "Suporte",
+	},
+	{
+		items: [
+			{
+				description: "Gerencie impostos, usuários e dados financeiros",
+				icon: LuClipboardList,
+				label: "Administração",
+				to: "/admin",
+			},
+		],
+		label: "Administração",
 	},
 ] as const;
 
