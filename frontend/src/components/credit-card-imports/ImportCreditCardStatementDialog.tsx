@@ -1,29 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import {
-	LuCalendarCheck,
-	LuEye,
-	LuEyeOff,
-	LuFileUp,
-	LuInfo,
-	LuLock,
-	LuReceiptText,
-	LuX,
-} from "react-icons/lu";
+import { LuCalendarCheck, LuEye, LuEyeOff, LuFileUp, LuInfo, LuLock, LuReceiptText } from "react-icons/lu";
 import { FieldLabel } from "@/components/transactions/NewTransactionDialog/FieldLabel";
 import { OptionPicker, type PickerOption } from "@/components/transactions/NewTransactionDialog/OptionPicker";
-import { ACCENT } from "@/components/transactions/NewTransactionDialog/transaction-kinds";
 import { useAccountOptions } from "@/components/transactions/NewTransactionDialog/use-account-options";
-import {
-	Dialog,
-	DialogBody,
-	DialogClose,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/Dialog";
+import { Button } from "@/components/ui/Button";
+import { Dialog, DialogBody, DialogFooter } from "@/components/ui/Dialog";
+import { GlassDialogContent, GlassDialogHeader } from "@/components/ui/GlassDialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import type { CreditCard } from "@/lib/api";
 import {
@@ -38,6 +21,7 @@ import { startImportJob } from "@/lib/import-jobs/start-import-job";
 import { resolveInstitutionBrand } from "@/lib/institution-brand";
 import { getCurrentCacheIdentity, queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { statementLabel } from "@/lib/statement-label";
+import { cn } from "@/lib/utils";
 import { showToast } from "@/stores";
 import {
 	getCreditCardImportInstitution,
@@ -247,46 +231,16 @@ export function ImportCreditCardStatementDialog({
 
 	return (
 		<Dialog onOpenChange={onOpenChange} open={open}>
-			<DialogContent
-				className="dark gap-0 rounded-[28px] border border-white/9 p-0 text-[#f4f4f8] ring-0 max-sm:top-[calc(var(--visible-viewport-center,50dvh)-var(--visible-viewport-height,100dvh)/2+52px)] max-sm:h-[calc(var(--visible-viewport-height,100dvh)-52px)] max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:border-b-0 sm:max-h-[min(820px,calc(var(--visible-viewport-height,100dvh)-48px))] sm:max-w-[500px]"
-				showCloseButton={false}
-				style={{
-					background: "rgba(20,20,26,.97)",
-					boxShadow: "inset 0 1px 0 rgba(255,255,255,.06),0 40px 80px -30px rgba(0,0,0,.9)",
-				}}
-			>
-				<div aria-hidden="true" className="flex justify-center pt-2.5 sm:hidden">
-					<span className="h-1 w-10 rounded-full bg-white/18" />
-				</div>
-				<DialogHeader className="px-[22px] pt-[22px]">
-					<div className="flex min-w-0 items-start gap-3.5">
-						<span
-							aria-hidden="true"
-							className="flex size-[42px] shrink-0 items-center justify-center rounded-[13px] border border-[oklch(0.7_0.18_285/.38)] bg-[oklch(0.6_0.2_285/.2)] text-[oklch(0.8_0.15_285)]"
-						>
-							<LuFileUp className="size-[19px]" />
-						</span>
-						<div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-							<DialogTitle className="text-[19px] leading-tight font-extrabold tracking-[-0.02em]">
-								Importar fatura
-							</DialogTitle>
-							<DialogDescription className="text-[13px] text-[#8b8b9e]">
-								{cardPreset
-									? "Selecione o PDF da fatura e revise as compras antes de aprovar."
-									: "Selecione a instituição da fatura e revise as compras antes de aprovar."}
-							</DialogDescription>
-						</div>
-						<DialogClose asChild>
-							<button
-								aria-label="Fechar"
-								className="flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/4 text-[#c4c4d2] transition-colors hover:bg-white/10"
-								type="button"
-							>
-								<LuX aria-hidden="true" className="size-4" />
-							</button>
-						</DialogClose>
-					</div>
-				</DialogHeader>
+			<GlassDialogContent className="max-sm:h-[calc(var(--visible-viewport-height,100dvh)-52px)] max-sm:max-h-none sm:max-h-[min(820px,calc(var(--visible-viewport-height,100dvh)-48px))]">
+				<GlassDialogHeader
+					description={
+						cardPreset
+							? "Selecione o PDF da fatura e revise as compras antes de aprovar."
+							: "Selecione a instituição da fatura e revise as compras antes de aprovar."
+					}
+					icon={<LuFileUp className="size-[19px]" />}
+					title="Importar fatura"
+				/>
 				<DialogBody className="m-0 min-h-0 flex-1">
 					<div className="flex flex-col gap-5 px-[22px] py-5">
 						{cardPreset ? (
@@ -394,19 +348,21 @@ export function ImportCreditCardStatementDialog({
 									type={showPassword ? "text" : "password"}
 									value={password}
 								/>
-								<button
+								<Button
 									aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
 									aria-pressed={showPassword}
-									className="absolute top-1/2 right-[5px] flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[10px] text-[#8b8b9e] transition-colors hover:bg-white/8 hover:text-white"
+									className="absolute top-1/2 right-[5px] -translate-y-1/2 text-[#8b8b9e] hover:text-white"
 									onClick={() => setShowPassword(shown => !shown)}
+									size="icon"
 									type="button"
+									variant="ghost"
 								>
 									{showPassword ? (
 										<LuEyeOff aria-hidden="true" className="size-4" />
 									) : (
 										<LuEye aria-hidden="true" className="size-4" />
 									)}
-								</button>
+								</Button>
 							</div>
 						</div>
 						<p className="m-0 flex gap-2.5 rounded-[14px] border border-[rgba(56,189,248,.18)] bg-[rgba(56,189,248,.07)] px-3 py-[11px] text-xs leading-[1.45] text-[#b9e6fb]">
@@ -435,31 +391,27 @@ export function ImportCreditCardStatementDialog({
 							: `Falta: ${missing.join(", ") || "carregar seus cartões"}`}
 					</span>
 					<div className="flex items-center gap-2">
-						<button
-							className="flex h-11 cursor-pointer items-center rounded-[13px] border border-white/10 bg-transparent px-3.5 text-sm font-semibold text-[#c4c4d2] transition-colors hover:bg-white/6"
+						<Button
 							onClick={() => onOpenChange(false)}
+							size="2xl"
 							type="button"
+							variant="outline"
 						>
 							Descartar
-						</button>
-						<button
-							className="flex h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[13px] px-[18px] text-sm font-bold whitespace-nowrap transition-[background,color,transform] duration-200 active:scale-[.97] disabled:cursor-not-allowed"
+						</Button>
+						<Button
+							className={cn("flex-1", !ready && "opacity-60")}
 							disabled={submitting || !ready}
 							onClick={submit}
-							style={{
-								background: ready ? ACCENT : "oklch(0.55 0.21 285 / .3)",
-								border: `1px solid rgba(255,255,255,${ready ? ".22" : ".08"})`,
-								boxShadow: ready ? "inset 0 1px 0 rgba(255,255,255,.25)" : "none",
-								color: ready ? "#fff" : "rgba(255,255,255,.55)",
-							}}
+							size="2xl"
 							type="button"
 						>
 							{submitting ? <CatSpinner /> : <LuFileUp aria-hidden="true" className="size-4" />}
 							{files.length > 1 ? `Importar ${files.length} faturas` : "Importar fatura"}
-						</button>
+						</Button>
 					</div>
 				</DialogFooter>
-			</DialogContent>
+			</GlassDialogContent>
 		</Dialog>
 	);
 }

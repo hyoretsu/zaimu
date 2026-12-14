@@ -1,4 +1,5 @@
 import { LuChevronDown, LuChevronUp, LuSearch, LuSlidersHorizontal, LuX } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { cn } from "@/lib/utils";
 import {
@@ -65,16 +66,12 @@ export function ImportReviewFiltersBar({
 						value={search}
 					/>
 				</div>
-				<button
+				<Button
 					aria-expanded={open}
-					className={cn(
-						"relative flex h-[42px] shrink-0 cursor-pointer items-center gap-[7px] rounded-[12px] border px-[13px] text-[13.5px] font-semibold text-[#f4f4f8] transition-colors",
-						highlighted
-							? "border-[oklch(0.7_0.18_285/.4)] bg-[oklch(0.55_0.2_285/.14)]"
-							: "border-white/10 bg-white/4 hover:bg-white/10",
-					)}
 					onClick={() => onOpenChange(!open)}
+					size="xl"
 					type="button"
+					variant={highlighted ? "accent" : "outline"}
 				>
 					<LuSlidersHorizontal aria-hidden="true" className="size-[15px]" />
 					Filtros
@@ -84,7 +81,7 @@ export function ImportReviewFiltersBar({
 						</span>
 					) : null}
 					<Chevron aria-hidden="true" className="size-3.5 text-[#8b8b9e]" />
-				</button>
+				</Button>
 			</div>
 			{open ? (
 				<div className="flex [animation:zgRise_.25s_ease_both] flex-col gap-3 rounded-2xl border border-white/7 bg-white/[.025] p-3">
@@ -109,14 +106,16 @@ export function ImportReviewFiltersBar({
 						/>
 					</div>
 					{activeCount > 0 ? (
-						<button
-							className="flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-[10px] border border-white/10 bg-white/4 px-[11px] text-[12.5px] font-semibold text-[#e4e4ee] transition-colors hover:bg-white/10"
+						<Button
+							className="self-start"
 							onClick={() => onChange(initialImportReviewFilters)}
+							size="sm"
 							type="button"
+							variant="outline"
 						>
 							<LuX aria-hidden="true" className="size-[13px]" />
 							Limpar filtros ({activeCount})
-						</button>
+						</Button>
 					) : null}
 				</div>
 			) : null}

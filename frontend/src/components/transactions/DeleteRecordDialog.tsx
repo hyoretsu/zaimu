@@ -1,13 +1,8 @@
 import type { ReactNode } from "react";
 import { LuTrash2 } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody, DialogClose } from "@/components/ui/Dialog";
-import {
-	glassDangerButton,
-	GlassDialogContent,
-	GlassDialogFooter,
-	GlassDialogHeader,
-	glassSecondaryButton,
-} from "@/components/ui/GlassDialog";
+import { GlassDialogContent, GlassDialogFooter, GlassDialogHeader } from "@/components/ui/GlassDialog";
 import { showToast } from "@/stores";
 import { StatementRowTile } from "./StatementRowTile";
 
@@ -75,14 +70,14 @@ export function DeleteRecordDialog({
 				</DialogBody>
 				<GlassDialogFooter>
 					<DialogClose asChild>
-						<button className={glassSecondaryButton} type="button">
+						<Button size="xl" type="button" variant="outline">
 							Cancelar
-						</button>
+						</Button>
 					</DialogClose>
-					<button className={glassDangerButton} onClick={confirm} type="button">
+					<Button onClick={confirm} size="xl" type="button" variant="destructive">
 						<LuTrash2 aria-hidden="true" className="size-4" />
 						Excluir
-					</button>
+					</Button>
 				</GlassDialogFooter>
 			</GlassDialogContent>
 		</Dialog>

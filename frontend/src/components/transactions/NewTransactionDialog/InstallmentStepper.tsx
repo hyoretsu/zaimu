@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { LuLayers, LuMinus, LuPlus } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 
 export const MAX_INSTALLMENTS = 48;
 
@@ -37,16 +38,16 @@ export function InstallmentStepper({
 				aria-labelledby="purchase-installments-label"
 				className="m-0 flex min-w-0 items-center gap-1 border-0 p-0 @[170px]:gap-1.5"
 			>
-				<button
+				<Button
 					aria-label="Menos parcelas"
-					className="flex size-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-white/10 bg-white/5 transition-[color,transform] duration-150 active:scale-[.88] disabled:cursor-not-allowed @[170px]:size-[34px]"
 					disabled={atMin}
 					onClick={() => change(-1)}
-					style={{ color: atMin ? "#4a4a58" : "#f4f4f8" }}
+					size="icon-sm"
 					type="button"
+					variant="outline"
 				>
 					<LuMinus aria-hidden="true" className="size-4" />
-				</button>
+				</Button>
 				<span className="min-w-0 flex-1 overflow-hidden text-center">
 					<span
 						aria-live="polite"
@@ -61,16 +62,16 @@ export function InstallmentStepper({
 						{value === 1 ? "À vista" : `${value}x`}
 					</span>
 				</span>
-				<button
+				<Button
 					aria-label="Mais parcelas"
-					className="flex size-[30px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-[oklch(0.7_0.18_285/.45)] bg-[oklch(0.55_0.21_285/.2)] transition-[color,transform] duration-150 active:scale-[.88] disabled:cursor-not-allowed @[170px]:size-[34px]"
 					disabled={atMax}
 					onClick={() => change(1)}
-					style={{ color: atMax ? "#4a4a58" : "#fff" }}
+					size="icon-sm"
 					type="button"
+					variant="accent"
 				>
 					<LuPlus aria-hidden="true" className="size-4" />
-				</button>
+				</Button>
 			</fieldset>
 			<span className="truncate text-center text-[11px] font-semibold text-[oklch(0.8_0.14_285)]">
 				{note}

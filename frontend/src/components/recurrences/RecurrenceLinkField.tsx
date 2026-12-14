@@ -115,15 +115,15 @@ export function RecurrenceLinkField({
 					)}
 				</button>
 				{linked ? (
-					<button
-						className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[11px] border border-white/10 px-2.5 text-[13px] font-semibold text-[#c4c4d2] transition-colors hover:bg-white/6 disabled:cursor-not-allowed disabled:opacity-50"
+					<Button
 						disabled={disabled}
 						onClick={() => onChange(current ? null : undefined)}
 						type="button"
+						variant="outline"
 					>
 						<LuUnlink aria-hidden="true" className="size-3.5" />
 						Remover
-					</button>
+					</Button>
 				) : null}
 				{dialog}
 			</div>

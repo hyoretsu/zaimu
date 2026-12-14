@@ -1,6 +1,6 @@
 import { LuArrowLeftRight, LuEye } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import type { TransactionImportTransferSuggestion } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 /** One violet box per suggested transfer of an imported item, with the button that opens the decision. */
 export function TransferSuggestionActions({
@@ -30,19 +30,18 @@ export function TransferSuggestionActions({
 						Transferência sugerida com {account}
 					</span>
 				</span>
-				<button
+				<Button
 					aria-label={`Ver transferência sugerida com ${account}`}
-					className={cn(
-						"flex h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-white/12 bg-white/6 px-3 text-[13px] font-semibold text-[#f4f4f8] transition-colors hover:border-white/20 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-45",
-						mobile ? "flex-[1_1_100%]" : "flex-none",
-					)}
+					className={mobile ? "flex-[1_1_100%]" : "flex-none"}
 					disabled={disabled}
 					onClick={() => onView(suggestion)}
+					size="md"
 					type="button"
+					variant="outline"
 				>
 					<LuEye aria-hidden="true" className="size-3.5" />
 					Ver transação
-				</button>
+				</Button>
 			</div>
 		);
 	});

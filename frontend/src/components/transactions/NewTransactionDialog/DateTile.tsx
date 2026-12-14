@@ -1,6 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
 import { LuCalendarDays, LuChevronDown, LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { makeDate, MONTHS } from "@/components/ui/DateRangePicker/range-calendar";
 import { RangeMonthGrid } from "@/components/ui/DateRangePicker/RangeMonthGrid";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
@@ -8,11 +9,6 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-
-const navButton =
-	"zc-nav flex size-9 cursor-pointer items-center justify-center rounded-[11px] border border-white/8 bg-white/3 text-[#c4c4d2]";
-const quickButton =
-	"zc-footer-btn h-9 flex-1 cursor-pointer rounded-[11px] border border-white/10 text-[13px] font-semibold text-[#c4c4d2]";
 
 const today = () => {
 	const now = new Date();
@@ -118,14 +114,15 @@ export function DateTile({
 				}}
 			>
 				<div className="flex items-center justify-between gap-2">
-					<button
+					<Button
 						aria-label="Mês anterior"
-						className={navButton}
 						onClick={() => go(-1)}
+						size="icon"
 						type="button"
+						variant="outline"
 					>
 						<LuChevronLeft aria-hidden="true" className="size-4" strokeWidth={2.2} />
-					</button>
+					</Button>
 					<p
 						className="m-0 text-[15px] font-bold tracking-[-0.01em] text-[#f4f4f8]"
 						key={`${view.year}-${view.month}`}
@@ -133,14 +130,15 @@ export function DateTile({
 					>
 						{MONTHS[view.month]} {view.year}
 					</p>
-					<button
+					<Button
 						aria-label="Próximo mês"
-						className={navButton}
 						onClick={() => go(1)}
+						size="icon"
 						type="button"
+						variant="outline"
 					>
 						<LuChevronRight aria-hidden="true" className="size-4" strokeWidth={2.2} />
-					</button>
+					</Button>
 				</div>
 				<RangeMonthGrid
 					animation={animation}
@@ -157,19 +155,20 @@ export function DateTile({
 					year={view.year}
 				/>
 				<div className="flex gap-2">
-					<button className={quickButton} onClick={() => pick(today())} type="button">
+					<Button className="flex-1" onClick={() => pick(today())} type="button" variant="outline">
 						Hoje
-					</button>
-					<button
-						className={quickButton}
+					</Button>
+					<Button
+						className="flex-1"
 						onClick={() => {
 							const now = today();
 							pick(makeDate(now.getFullYear(), now.getMonth(), now.getDate() - 1));
 						}}
 						type="button"
+						variant="outline"
 					>
 						Ontem
-					</button>
+					</Button>
 				</div>
 			</PopoverContent>
 		</Popover>

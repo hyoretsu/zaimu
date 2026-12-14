@@ -28,16 +28,10 @@ import {
 	type TransferSuggestionOutcome,
 	type TransferSuggestionPair,
 } from "@/components/transfer-suggestions";
+import { Button } from "@/components/ui/Button";
 import { DialogBody } from "@/components/ui/Dialog";
 import { EmptyState } from "@/components/ui/EmptyState";
-import {
-	AuroraTile,
-	GlassDialogFooter,
-	GlassDialogHeader,
-	glassHeaderButton,
-	glassPrimaryButton,
-	glassSecondaryButton,
-} from "@/components/ui/GlassDialog";
+import { AuroraTile, GlassDialogFooter, GlassDialogHeader } from "@/components/ui/GlassDialog";
 import { GlassResult } from "@/components/ui/GlassResult";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
@@ -809,16 +803,18 @@ export function TransactionImportReviewDialog({
 					<GlassDialogHeader
 						actions={
 							view === "discard" || view === "decide" ? (
-								<button
+								<Button
 									aria-label="Voltar à revisão"
-									className={glassHeaderButton}
+
 									disabled={backDisabled}
 									onClick={backToReview}
+									size="icon-lg"
 									title="Voltar à revisão"
 									type="button"
+									variant="outline"
 								>
 									<LuArrowLeft aria-hidden="true" className="size-4" />
-								</button>
+								</Button>
 							) : null
 						}
 						closeDisabled={view === "decide" && decisionBusy}
@@ -986,13 +982,14 @@ export function TransactionImportReviewDialog({
 											{transactionImport.hasNextPage ? (
 												transactionImport.isFetchNextPageError ? (
 													<div className="flex justify-center py-3">
-														<button
-															className={glassSecondaryButton}
+														<Button
 															onClick={() => transactionImport.fetchNextPage()}
+															size="xl"
 															type="button"
+															variant="outline"
 														>
 															Tentar novamente
-														</button>
+														</Button>
 													</div>
 												) : (
 													<div
@@ -1014,20 +1011,22 @@ export function TransactionImportReviewDialog({
 								</>
 							) : null}
 							<GlassDialogFooter className="justify-between">
-								<button
-									className="flex h-[42px] cursor-pointer items-center gap-[7px] rounded-[12px] border border-[rgba(251,113,133,.35)] bg-[rgba(251,113,133,.1)] px-3.5 text-sm font-semibold text-[#fecdd3] transition-colors hover:bg-[rgba(251,113,133,.18)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-[rgba(251,113,133,.1)]"
+								<Button
 									disabled={discardPending || footerBusy}
 									onClick={() => setDiscardConfirmationOpen(true)}
+									size="xl"
 									type="button"
+									variant="destructive-soft"
 								>
 									<LuTrash2 aria-hidden="true" className="size-[15px]" />
 									{mobile ? "Descartar" : "Descartar extrato"}
-								</button>
-								<button
-									className={glassPrimaryButton}
+								</Button>
+								<Button
 									disabled={aiExtracted || footerBusy || discardPending}
 									onClick={finishImport}
+									size="xl"
 									type="button"
+									variant="default"
 								>
 									{approve.isPending ? (
 										<CatSpinner size={20} />
@@ -1039,7 +1038,7 @@ export function TransactionImportReviewDialog({
 										: mobile
 											? "Aprovar itens"
 											: "Aprovar itens sem pendências"}
-								</button>
+								</Button>
 							</GlassDialogFooter>
 						</div>
 					)}

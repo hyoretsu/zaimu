@@ -1,14 +1,10 @@
 import { CARD_NETWORKS, type CardNetwork } from "@zaimu/finance/card-identity";
 import { LuCalendar, LuCreditCard, LuMinus, LuPlus } from "react-icons/lu";
 import { FieldLabel } from "@/components/transactions/NewTransactionDialog/FieldLabel";
+import { Button } from "@/components/ui/Button";
 import { CARD_NETWORK_LABELS } from "@/lib/card-network";
+import { cn } from "@/lib/utils";
 import { lastFourInput, stepDay } from "./card-form";
-
-const selectedTile = (on: boolean) => ({
-	background: on ? "oklch(0.55 0.21 285 / .18)" : "rgba(255,255,255,.03)",
-	border: `1px solid ${on ? "oklch(0.7 0.18 285 / .7)" : "rgba(255,255,255,.08)"}`,
-	transition: "background .25s, border-color .25s",
-});
 
 const textInput =
 	"h-[52px] w-full rounded-2xl border border-white/8 bg-white/3 px-4 text-[15px] text-[#f4f4f8] outline-none placeholder:text-[#6b6b7e] focus:border-[oklch(0.7_0.18_285/.6)] focus:bg-[oklch(0.55_0.21_285/.08)]";
@@ -32,28 +28,30 @@ export function DayTile({
 				{label} <span className="text-[#ff8a96]">*</span>
 			</span>
 			<div className="flex items-center justify-between gap-1.5">
-				<button
+				<Button
 					aria-label={`${label}: dia anterior`}
-					className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-white/10 bg-white/4 text-[#c4c4d2] transition-colors hover:bg-white/10"
 					onClick={() => onDayChange(stepDay(day, -1))}
+					size="icon-sm"
 					type="button"
+					variant="outline"
 				>
 					<LuMinus aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
-				</button>
+				</Button>
 				<span
 					aria-live="polite"
 					className="text-xl font-extrabold tracking-[-0.02em] whitespace-nowrap text-white tabular-nums"
 				>
 					Dia {day}
 				</span>
-				<button
+				<Button
 					aria-label={`${label}: próximo dia`}
-					className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[oklch(0.7_0.18_285/.5)] bg-[oklch(0.55_0.21_285/.25)] text-white transition-colors hover:bg-[oklch(0.55_0.21_285/.4)]"
 					onClick={() => onDayChange(stepDay(day, 1))}
+					size="icon-sm"
 					type="button"
+					variant="accent"
 				>
 					<LuPlus aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
-				</button>
+				</Button>
 			</div>
 			<span className="text-center text-[11px] font-semibold text-[#a78bfa]">Próximo: {next}</span>
 		</div>
@@ -85,13 +83,13 @@ export function NetworkGrid({
 				{CARD_NETWORKS.map(network => {
 					const on = value === network;
 					return (
-						<button
+						<Button
 							aria-pressed={on}
-							className="flex h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] text-white"
+							className="h-14 min-w-0 flex-col gap-1 rounded-[14px] px-0 text-white"
 							key={network}
 							onClick={() => onValueChange(on ? null : network)}
-							style={selectedTile(on)}
 							type="button"
+							variant={on ? "accent" : "outline"}
 						>
 							{network === "MASTERCARD" ? (
 								<span aria-hidden="true" className="flex items-center">
@@ -109,7 +107,7 @@ export function NetworkGrid({
 							<span className="max-w-full truncate text-[10px] font-semibold text-[#8b8b9e]">
 								{CARD_NETWORK_LABELS[network]}
 							</span>
-						</button>
+						</Button>
 					);
 				})}
 			</div>
@@ -217,13 +215,14 @@ export function CountryChips({
 					{countries.map(country => {
 						const on = country.code === value;
 						return (
-							<button
+							<Button
 								aria-pressed={on}
-								className="flex h-[38px] cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13px] font-bold"
+								className={cn("rounded-full font-bold", on ? "text-white" : "text-[#c4c4d2]")}
 								key={country.code}
 								onClick={() => onValueChange(country.code)}
-								style={{ ...selectedTile(on), color: on ? "#fff" : "#c4c4d2" }}
+								size="lg"
 								type="button"
+								variant={on ? "accent" : "outline"}
 							>
 								{country.label}
 								{country.currency ? (
@@ -231,7 +230,7 @@ export function CountryChips({
 										{country.currency}
 									</span>
 								) : null}
-							</button>
+							</Button>
 						);
 					})}
 				</div>
@@ -265,18 +264,14 @@ export function OwnerTiles({
 				{owners.map(owner => {
 					const on = owner.id === value;
 					return (
-						<button
+						<Button
 							aria-pressed={on}
-							className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-[14px] px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-45"
+							className="h-auto min-w-0 justify-start gap-2.5 rounded-[14px] px-3 py-2.5 text-left font-normal whitespace-normal"
 							disabled={owner.disabled}
 							key={owner.id || "self"}
 							onClick={() => onValueChange(owner.id)}
-							style={{
-								background: on ? "oklch(0.55 0.21 285 / .14)" : "rgba(255,255,255,.03)",
-								border: `1px solid ${on ? "oklch(0.7 0.18 285 / .6)" : "rgba(255,255,255,.08)"}`,
-								transition: "background .25s, border-color .25s",
-							}}
 							type="button"
+							variant={on ? "accent" : "outline"}
 						>
 							<span
 								aria-hidden="true"
@@ -291,7 +286,7 @@ export function OwnerTiles({
 								</span>
 								<span className="text-[11px] text-[#8b8b9e]">{owner.description}</span>
 							</span>
-						</button>
+						</Button>
 					);
 				})}
 			</div>

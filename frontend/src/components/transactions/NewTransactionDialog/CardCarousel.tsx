@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { LuCheck, LuChevronLeft, LuChevronRight, LuPlus } from "react-icons/lu";
 import { isForeign, useOwnerLabel } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useIncomingShares } from "@/hooks/use-data-shares";
 import { useDragScroll } from "@/hooks/use-drag-scroll";
@@ -17,9 +18,6 @@ import { accountBrand } from "./use-account-options";
 
 const CARD_WIDTH = 212;
 const CARD_GAP = 12;
-
-const arrowButton =
-	"flex size-[30px] cursor-pointer items-center justify-center rounded-[10px] border border-white/10 bg-white/4 text-[#c4c4d2] transition-[background,transform] duration-200 hover:bg-white/10 active:scale-90";
 
 const shimmer = {
 	animation: "zShim 1.4s ease-in-out infinite",
@@ -78,22 +76,24 @@ export function CardCarousel({
 				trailing={
 					hasCards ? (
 						<span className="flex gap-1">
-							<button
+							<Button
 								aria-label="Cartão anterior"
-								className={arrowButton}
 								onClick={() => step(-1)}
+								size="icon-sm"
 								type="button"
+								variant="outline"
 							>
 								<LuChevronLeft aria-hidden="true" className="size-4" />
-							</button>
-							<button
+							</Button>
+							<Button
 								aria-label="Próximo cartão"
-								className={arrowButton}
 								onClick={() => step(1)}
+								size="icon-sm"
 								type="button"
+								variant="outline"
 							>
 								<LuChevronRight aria-hidden="true" className="size-4" />
-							</button>
+							</Button>
 						</span>
 					) : null
 				}
@@ -121,13 +121,9 @@ export function CardCarousel({
 				) : loadError ? (
 					<div className="mx-[22px] mt-2 mb-3.5 flex items-center justify-between gap-3 rounded-2xl border border-[rgba(255,77,109,.3)] bg-[rgba(255,77,109,.06)] px-4 py-3.5">
 						<span className="text-[13px] text-[#ffb3bd]">Não foi possível carregar cartões.</span>
-						<button
-							className="h-[34px] cursor-pointer rounded-[10px] border border-white/14 bg-white/5 px-3 text-[13px] font-semibold whitespace-nowrap text-[#f4f4f8] hover:bg-white/10"
-							onClick={onRetry}
-							type="button"
-						>
+						<Button onClick={onRetry} size="md" type="button" variant="outline">
 							Tentar novamente
-						</button>
+						</Button>
 					</div>
 				) : cards.length === 0 ? (
 					<div className="flex justify-center px-[22px] pt-2 pb-3.5">

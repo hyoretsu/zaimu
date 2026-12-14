@@ -33,6 +33,8 @@ const buttonVariants = cva(
 					"bg-primary text-primary-foreground border-white/22 shadow-[inset_0_1px_0_rgba(255,255,255,.25)] hover:brightness-110",
 				destructive:
 					"bg-destructive-solid focus-visible:border-destructive/40 focus-visible:ring-destructive/20 border-white/20 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] hover:brightness-110",
+				"destructive-soft":
+					"border-[rgba(251,113,133,.35)] bg-[rgba(251,113,133,.1)] text-[#fecdd3] hover:bg-[rgba(251,113,133,.18)]",
 				ghost: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
 				link: "text-primary underline-offset-4 hover:underline",
 				outline:

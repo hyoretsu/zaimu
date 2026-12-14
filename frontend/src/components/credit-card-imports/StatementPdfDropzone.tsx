@@ -2,6 +2,7 @@ import { useState } from "react";
 import { LuUpload, LuX } from "react-icons/lu";
 import { usePdfFiles } from "@/components/transaction-imports";
 import { FieldLabel } from "@/components/transactions/NewTransactionDialog/FieldLabel";
+import { Button } from "@/components/ui/Button";
 import { FillingCat } from "@/components/ui/ZaimuLoader";
 
 const sizeLabel = (bytes: number) =>
@@ -97,14 +98,16 @@ export function StatementPdfDropzone({
 								</span>
 								<span className="text-[11px] text-[#8b8b9e]">{sizeLabel(file.size)}</span>
 							</span>
-							<button
+							<Button
 								aria-label={`Remover ${file.name}`}
-								className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[#8b8b9e] transition-colors hover:bg-white/8 hover:text-white"
+								className="text-[#8b8b9e]"
 								onClick={() => removeFile(index)}
+								size="icon-sm"
 								type="button"
+								variant="ghost"
 							>
 								<LuX aria-hidden="true" className="size-[15px]" />
-							</button>
+							</Button>
 						</li>
 					))}
 				</ul>

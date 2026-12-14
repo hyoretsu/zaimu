@@ -58,11 +58,12 @@ export function AiTagSuggestionsPanel({
 				tags={tags}
 			/>
 			{appearance === "flow" ? (
-				<button
-					className="flex h-9 cursor-pointer items-center gap-2 justify-self-start rounded-full border border-[oklch(0.7_0.18_285/.3)] bg-[oklch(0.55_0.21_285/.12)] px-3.5 text-[13px] font-semibold text-[#e4e4ee] transition-colors hover:bg-[oklch(0.55_0.21_285/.2)] disabled:cursor-not-allowed disabled:opacity-60"
+				<Button
+					className="justify-self-start rounded-full"
 					disabled={disabled || ai.isPending}
 					onClick={suggest}
 					type="button"
+					variant="accent"
 				>
 					{ai.isPending ? (
 						<CatSpinner size={18} />
@@ -70,7 +71,7 @@ export function AiTagSuggestionsPanel({
 						<LuSparkles aria-hidden="true" className="size-3.5 text-[oklch(0.76_0.17_285)]" />
 					)}
 					{ai.isPending ? "Consultando IA…" : "Sugerir tags com IA"}
-				</button>
+				</Button>
 			) : (
 				<Button
 					className="cursor-pointer justify-self-start disabled:cursor-not-allowed"

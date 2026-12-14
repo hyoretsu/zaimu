@@ -10,6 +10,7 @@ import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey, sameOwnerRows, useOwnerLabel, writableRows } from "@/components/sharing";
 import { StorePicker } from "@/components/stores";
 import { TagPicker } from "@/components/tags";
+import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { TimeField } from "@/components/ui/TimeField";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
@@ -1047,20 +1048,22 @@ export function TransactionFlow({
 function SwapButton({ onSwap }: { onSwap: () => void }) {
 	const [turns, setTurns] = useState(0);
 	return (
-		<button
+		<Button
 			aria-label="Inverter contas"
-			className="flex size-[34px] cursor-pointer items-center justify-center rounded-full border border-white/14 bg-[#1c1c24] text-[#c4c4d2] hover:bg-white/10"
+			className="rounded-full bg-[#1c1c24]"
 			onClick={() => {
 				setTurns(current => current + 1);
 				onSwap();
 			}}
+			size="icon-md"
 			style={{
 				transform: `rotate(${turns * 180}deg)`,
 				transition: "transform .45s cubic-bezier(.34,1.4,.64,1), background .2s",
 			}}
 			type="button"
+			variant="outline"
 		>
 			<LuArrowUpDown aria-hidden="true" className="size-4" />
-		</button>
+		</Button>
 	);
 }
