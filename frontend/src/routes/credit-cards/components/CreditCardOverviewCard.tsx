@@ -5,8 +5,8 @@ import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount
 import { isForeign, OwnerBadge } from "@/components/sharing";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { cardProductLabel } from "@/components/transactions/NewTransactionDialog/card-face";
-import { ACCENT } from "@/components/transactions/NewTransactionDialog/transaction-kinds";
 import { accountBrand } from "@/components/transactions/NewTransactionDialog/use-account-options";
+import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useIncomingShares } from "@/hooks/use-data-shares";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
@@ -165,45 +165,31 @@ export function CreditCardOverviewCard({
 					</span>
 				) : null}
 				<div className="grid grid-cols-2 gap-2">
-					<button
-						className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/4 text-[13px] font-semibold text-[#e4e4ee] transition-colors hover:border-white/28"
-						onClick={onViewStatements}
-						type="button"
-					>
+					<Button className="text-[13px]" onClick={onViewStatements} size="lg" variant="outline">
 						<LuReceiptText aria-hidden="true" className="size-[15px]" />
 						Ver faturas
-					</button>
+					</Button>
 					{readOnly ? (
 						<Tooltip>
 							<TooltipTrigger asChild>
 								<span className="flex">
-									<button
-										className="flex h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-white/10 text-[13px] font-bold text-white/55"
-										disabled
-										style={{ background: "oklch(0.55 0.21 285 / .3)" }}
-										type="button"
-									>
+									<Button className="w-full text-[13px]" disabled size="lg">
 										<LuPlus
 											aria-hidden="true"
 											className="size-[15px]"
 											strokeWidth={2.4}
 										/>
 										Registrar compra
-									</button>
+									</Button>
 								</span>
 							</TooltipTrigger>
 							<TooltipContent>Somente leitura</TooltipContent>
 						</Tooltip>
 					) : (
-						<button
-							className="flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/22 text-[13px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)]"
-							onClick={onAddPurchase}
-							style={{ background: ACCENT }}
-							type="button"
-						>
+						<Button className="text-[13px]" onClick={onAddPurchase} size="lg">
 							<LuPlus aria-hidden="true" className="size-[15px]" strokeWidth={2.4} />
 							Registrar compra
-						</button>
+						</Button>
 					)}
 				</div>
 			</div>

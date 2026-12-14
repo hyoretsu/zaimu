@@ -24,8 +24,6 @@ import {
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -301,15 +299,10 @@ export function EditCreditPurchaseDialog({
 						</div>
 					</DialogBody>
 					<GlassDialogFooter>
-						<Button
-							className={glassSecondaryButton}
-							onClick={() => onOpenChange(false)}
-							variant="outline"
-						>
+						<Button onClick={() => onOpenChange(false)} size="xl" variant="outline">
 							Descartar
 						</Button>
 						<Button
-							className={glassPrimaryButton}
 							disabled={
 								pending || isSynced || !Number.isFinite(Number(amount)) || Number(amount) <= 0
 							}
@@ -320,6 +313,7 @@ export function EditCreditPurchaseDialog({
 									"Salvando compra…",
 								)
 							}
+							size="xl"
 						>
 							{pending ? (
 								<CatSpinner size={20} />
@@ -357,19 +351,11 @@ export function EditCreditPurchaseDialog({
 						</div>
 					</DialogBody>
 					<GlassDialogFooter>
-						<Button
-							className={glassSecondaryButton}
-							onClick={() => onOpenChange(false)}
-							variant="outline"
-						>
+						<Button onClick={() => onOpenChange(false)} size="xl" variant="outline">
 							Descartar
 						</Button>
 						{canonical.isError && (
-							<Button
-								className={glassSecondaryButton}
-								onClick={() => void canonical.refetch()}
-								variant="outline"
-							>
+							<Button onClick={() => void canonical.refetch()} size="xl" variant="outline">
 								Tentar novamente
 							</Button>
 						)}
@@ -455,12 +441,7 @@ export function EditCreditPurchaseDialog({
 					<DialogBody className="m-0 min-h-0 flex-1">
 						<div className={glassDialogBody}>
 							{onRefund ? (
-								<Button
-									className={glassSecondaryButton}
-									onClick={onRefund}
-									type="button"
-									variant="outline"
-								>
+								<Button onClick={onRefund} size="xl" type="button" variant="outline">
 									<LuUndo2 aria-hidden="true" className="size-4" />
 									Registrar reembolso
 								</Button>
@@ -741,16 +722,10 @@ export function EditCreditPurchaseDialog({
 						</div>
 					</DialogBody>
 					<GlassDialogFooter>
-						<Button
-							className={glassSecondaryButton}
-							onClick={() => onOpenChange(false)}
-							type="button"
-							variant="outline"
-						>
+						<Button onClick={() => onOpenChange(false)} size="xl" type="button" variant="outline">
 							Descartar
 						</Button>
 						<Button
-							className={glassPrimaryButton}
 							disabled={
 								pending ||
 								(isDebt && !calculateDebtSplit(bookedTotal, debtSplit, cardCurrency)) ||
@@ -761,6 +736,7 @@ export function EditCreditPurchaseDialog({
 								installments > 48 ||
 								!date
 							}
+							size="xl"
 							type="submit"
 						>
 							{pending ? (
