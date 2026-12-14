@@ -53,49 +53,6 @@ export function InstitutionCardRuleFields({
 			</CheckboxField>
 			<CheckboxField
 				checkboxProps={{
-					checked: !!value.loan,
-					onCheckedChange: checked =>
-						onChange({
-							...value,
-							loan: checked === true ? { dayCount: "MONTHLY", workingDueDate: false } : null,
-						}),
-				}}
-			>
-				Empréstimos têm regras conhecidas
-			</CheckboxField>
-			{value.loan && (
-				<FormFieldRow>
-					<CustomSelect
-						label="Contagem dos juros do empréstimo"
-						onValueChange={dayCount =>
-							onChange({
-								...value,
-								loan: { ...value.loan!, dayCount: dayCount as "MONTHLY" | "ACTUAL_30" },
-							})
-						}
-						options={[
-							{ label: "Mensal (meses cheios)", value: "MONTHLY" },
-							{ label: "Dias corridos (dias ÷ 30)", value: "ACTUAL_30" },
-						]}
-						placeholder="Ex: Dias corridos"
-						value={value.loan.dayCount}
-					/>
-					<CheckboxField
-						checkboxProps={{
-							checked: value.loan.workingDueDate,
-							onCheckedChange: checked =>
-								onChange({
-									...value,
-									loan: { ...value.loan!, workingDueDate: checked === true },
-								}),
-						}}
-					>
-						Vencimento do empréstimo em fim de semana vai para a segunda
-					</CheckboxField>
-				</FormFieldRow>
-			)}
-			<CheckboxField
-				checkboxProps={{
 					checked: reward !== null,
 					onCheckedChange: checked =>
 						onChange({

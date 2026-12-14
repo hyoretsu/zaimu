@@ -28,11 +28,7 @@ export function describeCardRules(rules: InstitutionCardRules | null | undefined
 		},
 		{
 			label: "Empréstimos",
-			value: rules?.loan
-				? `${rules.loan.dayCount === "ACTUAL_30" ? "Dias corridos (dias ÷ 30)" : "Meses cheios"}${
-						rules.loan.workingDueDate ? ", vencimento em dia útil" : ""
-					}`
-				: "Regras desconhecidas",
+			value: loanRulesSummary(rules),
 		},
 	];
 	if (!reward) {
@@ -69,4 +65,13 @@ export function cardRulesSummary(rules: InstitutionCardRules | null | undefined)
 	const lines = describeCardRules(rules);
 	const reward = lines.find(line => line.label === "Recompensa")?.value ?? "Nenhuma";
 	return `${reward} - ${lines[0].value.toLowerCase()}`;
+}
+
+/** One-line summary of the lender's loan conventions. */
+export function loanRulesSummary(rules: InstitutionCardRules | null | undefined) {
+	const loan = rules?.loan;
+	if (!loan) return "Regras desconhecidas: cada contrato informa";
+	return `${loan.dayCount === "ACTUAL_30" ? "Dias corridos (dias ÷ 30)" : "Meses cheios"}${
+		loan.workingDueDate ? ", vencimento em dia útil" : ""
+	}`;
 }

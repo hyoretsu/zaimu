@@ -14,7 +14,9 @@ import { CardRulesSection } from "./CardRulesSection";
 import { CountriesSection } from "./CountriesSection";
 import { IdentitySection } from "./IdentitySection";
 import { InvoiceSection } from "./InvoiceSection";
+import { LoanRulesSection } from "./LoanRulesSection";
 import { PoliciesSection } from "./PoliciesSection";
+import { ProfilesSection } from "./ProfilesSection";
 import {
 	buildProposalBody,
 	duplicateProfileName,
@@ -179,16 +181,31 @@ export function InstitutionForm({
 								<InvoiceSection disabled={pending} onChange={patch} state={state} />
 								<CardRulesSection
 									disabled={pending}
-									onChange={patch}
-									profiles={profiles}
-									state={state}
+									onChange={rules => patch({ rules })}
+									rules={state.rules}
 								/>
 							</>
 						)}
+						<LoanRulesSection
+							disabled={pending}
+							onChange={rules => patch({ rules })}
+							rules={state.rules}
+						/>
 						{offersYield && (
 							<PoliciesSection
 								disabled={pending}
 								institutionId={institution?.id}
+								onChange={patch}
+								profiles={profiles}
+								state={state}
+							/>
+						)}
+						{!reserved && (
+							<ProfilesSection
+								disabled={pending}
+								institutionId={institution?.id}
+								offersCards={offersCards}
+								offersYield={offersYield}
 								onChange={patch}
 								profiles={profiles}
 								state={state}
