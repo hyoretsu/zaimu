@@ -2,6 +2,7 @@ import { HiBanknotes, HiCheckCircle, HiClock } from "react-icons/hi2";
 import { LuListChecks, LuTrash2 } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { isForeign, OwnerBadge, useOwnerStripe } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import type { Loan } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "./loan-format";
@@ -63,22 +64,24 @@ export function LoanCard({
 				</div>
 				<div className="flex shrink-0 items-center gap-2">
 					{onPayments && (
-						<button
+						<Button
 							aria-label="Ver parcelas e pagamentos"
-							className="border-primary/30 bg-primary/15 text-primary hover:bg-primary/25 cursor-pointer rounded-xl border p-2.5 transition-colors"
 							onClick={onPayments}
+							size="icon-lg"
+							variant="accent"
 						>
-							<LuListChecks className="h-5 w-5" />
-						</button>
+							<LuListChecks className="size-5" />
+						</Button>
 					)}
 					{onDelete && (
-						<button
+						<Button
 							aria-label="Excluir empréstimo"
-							className="border-danger-500/30 bg-danger-500/10 text-danger-600 hover:bg-danger-500/20 cursor-pointer rounded-xl border p-2.5 transition-colors"
 							onClick={onDelete}
+							size="icon-lg"
+							variant="destructive"
 						>
-							<LuTrash2 className="h-5 w-5" />
-						</button>
+							<LuTrash2 className="size-5" />
+						</Button>
 					)}
 				</div>
 			</div>

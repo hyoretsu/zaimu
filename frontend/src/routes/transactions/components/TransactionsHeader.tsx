@@ -1,5 +1,6 @@
 import { LuFileUp, LuPlus } from "react-icons/lu";
 import { ViewScopeSelect } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import type { PageAction } from "@/components/ui/page-action";
 import { PageActions } from "@/components/ui/PageActions";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -10,9 +11,6 @@ interface TransactionsHeaderProps {
 	onImport: () => void;
 	onNewTransaction: () => void;
 }
-
-const secondaryButton =
-	"flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/10 bg-white/4 px-4 text-sm font-semibold text-[#e4e4ee] transition-colors hover:border-white/28";
 
 /** Page title with the desktop actions inline, as on the cards page; phones keep the floating menu. */
 export function TransactionsHeader({ actions, onImport, onNewTransaction }: TransactionsHeaderProps) {
@@ -39,19 +37,14 @@ export function TransactionsHeader({ actions, onImport, onNewTransaction }: Tran
 				</div>
 				{desktop ? (
 					<div className="flex gap-2.5">
-						<button className={secondaryButton} onClick={onImport} type="button">
+						<Button onClick={onImport} size="2xl" variant="outline">
 							<LuFileUp aria-hidden="true" className="size-4" />
 							Importar extrato
-						</button>
-						<button
-							className="flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/22 px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_12px_28px_-14px_oklch(0.55_0.21_285)] transition-transform duration-200 hover:-translate-y-px"
-							onClick={onNewTransaction}
-							style={{ background: "oklch(0.55 0.21 285)" }}
-							type="button"
-						>
+						</Button>
+						<Button onClick={onNewTransaction} size="2xl">
 							<LuPlus aria-hidden="true" className="size-[17px]" strokeWidth={2.4} />
 							Nova transação
-						</button>
+						</Button>
 					</div>
 				) : null}
 			</header>
