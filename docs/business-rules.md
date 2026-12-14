@@ -216,6 +216,8 @@ Migração SQL preserva referências de histórico, conciliação e dívida ante
 
 Amortizações disponíveis: PRICE (prestação fixa), SAC (amortização constante) e cronograma manual. SACRE foi removido. Registros legados não recebem conversão financeira automática; migração SQL recusa empréstimos ainda nessa modalidade até revisão explícita. PRICE com taxa zero divide principal pelo prazo. Vencimentos preservam dia original e ajustam meses curtos ao último dia disponível.
 
+Contagem dos juros (meses cheios ou dias corridos ÷ 30) e vencimento em fim de semana para a segunda são regras da instituição (`creditCardRules.loan`). Quando a instituição as conhece, o contrato as aplica e não pergunta; quando não conhece, o contrato exibe os dois campos.
+
 Cronograma contratual carrega ao abrir empréstimo. Pagamentos integrais ou parciais e antecipações registram valor efetivo, data e alocações. FRONT seleciona primeiras pendentes; BACK seleciona últimas pendentes. Simulação aplica convenção de desconto do contrato; efetivação exige valor confirmado pelo credor.
 
 Migração guest gera cronograma de empréstimos antigos sem parcelas. Resumos com pagamentos históricos exigem revisão: usuário confirma amortização e data comum para primeiras parcelas declaradas pagas; totais passam a ser calculados pelo cronograma confirmado. Revisão grava parcelas e empréstimo atomicamente, sem classificar pagamentos históricos como antecipações. Sync bloqueia históricos pendentes de revisão.
