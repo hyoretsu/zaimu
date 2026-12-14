@@ -9,7 +9,6 @@ resources:
   - backend.yaml
   - worker.yaml
   - frontend.yaml
-  - ingress.yaml
 images:
   - name: ghcr.io/hyoretsu/zaimu_backend
     newTag: stable
