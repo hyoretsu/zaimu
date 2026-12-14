@@ -1,0 +1,9 @@
+# /config.js differs per deployment and is replaced without changing the image: never cache it, otherwise
+# browsers keep using the previous API URL (static-web-server caches scripts for a year by default).
+[advanced]
+
+[[advanced.headers]]
+source = "/config.js"
+
+[advanced.headers.headers]
+Cache-Control = "no-cache, must-revalidate"

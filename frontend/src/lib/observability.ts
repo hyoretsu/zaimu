@@ -1,6 +1,7 @@
 import { initializeBrowser } from "@zaimu/observability/browser";
+import { runtimeConfig } from "./runtime-config";
 
-const api = new URL(import.meta.env.VITE_API_URL || "http://localhost:3333");
+const api = new URL(runtimeConfig.apiUrl);
 export const telemetry = initializeBrowser({
 	apiOrigin: api.origin,
 	// On by default in production builds; VITE_OTEL_ENABLED=false/true overrides in either mode.

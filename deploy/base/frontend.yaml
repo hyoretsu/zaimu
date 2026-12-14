@@ -28,6 +28,17 @@ spec:
           resources:
             requests: { cpu: 10m, memory: 16Mi }
             limits: { memory: 64Mi }
+          volumeMounts:
+            # Per-environment runtime config; each overlay generates this ConfigMap (the name gets a content hash,
+            # so changing it rolls the pods).
+            - name: config
+              mountPath: /public/config.js
+              subPath: config.js
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: zaimu-frontend-config
 ---
 apiVersion: v1
 kind: Service

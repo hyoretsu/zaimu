@@ -26,12 +26,7 @@ WORKDIR /app
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
 
-# Vite inlines VITE_* vars at build time, so they must be present here.
-ARG VITE_API_URL=http://localhost:3333
-ARG VITE_CDN_URL
-
-ENV VITE_API_URL=${VITE_API_URL}
-ENV VITE_CDN_URL=${VITE_CDN_URL}
+# The API and CDN URLs are not inlined: the deployment provides /public/config.js (see frontend/public/config.js).
 
 COPY . .
 RUN --mount=type=secret,id=DATABASE_URL DATABASE_URL="$(cat /run/secrets/DATABASE_URL)" bunx turbo -F frontend build
@@ -39,11 +34,14 @@ RUN --mount=type=secret,id=DATABASE_URL DATABASE_URL="$(cat /run/secrets/DATABAS
 FROM ghcr.io/static-web-server/static-web-server:2 AS runtime
 
 COPY --from=build /app/frontend/dist /public
+COPY frontend/sws.toml /sws.toml
 
 # Scratch-based static binary: no OS packages, so ~no CVEs.
 ENV SERVER_ROOT=/public
 ENV SERVER_PORT=3000
 # SPA fallback: client-side routing handles unknown paths.
 ENV SERVER_FALLBACK_PAGE=/public/index.html
+# Only adds a Cache-Control override for /config.js; every other option comes from the SERVER_* variables.
+ENV SERVER_CONFIG_FILE=/sws.toml
 
 EXPOSE 3000

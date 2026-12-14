@@ -89,11 +89,6 @@ jobs:
         include: ${{ fromJSON(needs.plan-images.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Validate production web URLs
-        if: matrix.service == 'frontend'
-        env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-        run: python .github/scripts/validate-build-urls.py
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Image metadata
@@ -121,8 +116,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             NODE_ENV=production
-            VITE_API_URL=${{ vars.VITE_API_URL }}
-            VITE_CDN_URL=${{ vars.VITE_CDN_URL }}
             VARIANT=${{ matrix.variant.slug }}
             BRANDING_REVISION=${{ github.run_id }}-${{ github.run_attempt }}
           secrets: DATABASE_URL=${{ secrets.DATABASE_URL }}

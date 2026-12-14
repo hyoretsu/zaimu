@@ -1,4 +1,6 @@
-const cdnUrl = import.meta.env.VITE_CDN_URL?.replace(/\/+$/, "");
+import { runtimeConfig } from "./runtime-config";
+
+const cdnUrl = runtimeConfig.cdnUrl;
 
 const defaultWidths = [160, 240, 320, 400, 480, 640, 800];
 

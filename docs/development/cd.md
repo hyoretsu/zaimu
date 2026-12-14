@@ -31,15 +31,22 @@ refuses commits without a complete `sha-<commit>` image set (they never passed C
 never overwrites a version already published. Bump the version again right after releasing:
 until then beta app builds are skipped, because `X.Y.Z-beta.N` would sort below the released `X.Y.Z`.
 
-### Same API for both channels
+### API URL per environment
 
-`VITE_API_URL` is inlined at build time, and a stable image is the very image main built, so beta
-and stable web/apps talk to the **same backend** and keep the backward-compatible migrations the
-next section requires. A separate staging backend would mean building per channel instead of
-retagging: define `VITE_API_URL` as a variable of GitHub environments `beta` and `production` and
-build the frontend image and apps once per environment (stable then rebuilds the frontend instead
-of retagging it), or serve the API URL at runtime (a `config.js` written by the container entrypoint)
-for the web image. Native apps always need a build per environment.
+The web image does not inline the API URL: the frontend reads `window.__APP_CONFIG__` from `/config.js`
+(`frontend/src/lib/runtime-config.ts`), a plain file of constants (`apiUrl`, optional `cdnUrl`) that every deployment
+provides, and falls back to the build-time `VITE_API_URL` / `VITE_CDN_URL`. The image ships an empty
+`frontend/public/config.js`; without a value in production the app throws `apiUrl is not configured` instead of calling
+`localhost`. `frontend/sws.toml` serves `/config.js` with `Cache-Control: no-cache` (scripts are otherwise cached for a
+year), so a changed file takes effect on the next page load.
+
+- **Kubernetes:** each overlay has a `config.js` turned into the `zaimu-frontend-config` ConfigMap by Kustomize
+  (the name carries a content hash, so editing it rolls the frontend pods) and mounted at `/public/config.js`.
+- **Compose:** `compose.production.yaml` bind-mounts `deploy/compose/frontend-config.js`.
+
+The same image therefore serves beta (staging backend) and stable (production backend) and stable still only retags.
+Native apps cannot read a server file: `apps.yml` keeps inlining `VITE_API_URL`/`VITE_CDN_URL` and needs a build per
+environment. A new key goes in `AppConfig` (`runtime-config.ts`) and in each environment's `config.js`.
 
 ## Migrations on deploy
 
@@ -303,5 +310,5 @@ The tunnel's Public Hostnames point at Caddy like the other sites. Remove any ol
 first so Cloudflare can create the tunnel CNAME.
 
 Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
-the API URL baked into the image (see [Same API for both channels](#same-api-for-both-channels)).
+the API URL in its ConfigMap (see [API URL per environment](#api-url-per-environment)).
 Pin a tag by digest or `sha-<commit>` in the overlay when a rollout must be reproducible.

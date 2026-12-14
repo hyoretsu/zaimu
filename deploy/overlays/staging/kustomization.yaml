@@ -3,6 +3,10 @@ kind: Kustomization
 namespace: zaimu-staging
 resources:
   - ../../base
+configMapGenerator:
+  - name: zaimu-frontend-config
+    files:
+      - config.js
 images:
   - name: ghcr.io/hyoretsu/zaimu_backend
     newTag: beta
