@@ -758,13 +758,18 @@ export function TransactionImportReviewDialog({
 						title: "Transferência sugerida",
 					}
 				: view === "result"
-					? { description: undefined, icon: undefined, title: "Revisar extrato importado" }
+					? { description: undefined, icon: undefined, title: "Revisar movimentações" }
 					: {
 							description: transactionImportData
-								? `${transactionImportData.fileName} · ${remainingItemCountLabel}. Apenas transações aprovadas serão registradas; as demais permanecerão no extrato.`
+								? [
+										transactionImportData.fileName.split(" - ")[0],
+										accountNames.get(transactionImportData.financialAccountId),
+									]
+										.filter(Boolean)
+										.join(" · ")
 								: "Carregando transações do extrato…",
 							icon: <LuFileSearch className="size-[18px]" />,
-							title: "Revisar extrato importado",
+							title: "Revisar movimentações",
 						};
 	const width = view === "discard" ? 480 : view === "decide" ? 576 : 672;
 	// Counters, notices, search and filters: fixed above the list on desktop, scrolling with it on phones.
