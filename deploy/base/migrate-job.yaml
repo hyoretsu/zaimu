@@ -16,6 +16,7 @@ spec:
       containers:
         - name: migrate
           image: ghcr.io/hyoretsu/zaimu_backend
+          imagePullPolicy: Always
           workingDir: /app/packages/sql
           command: ["bun", "run", "migrate:deploy"]
           envFrom:
