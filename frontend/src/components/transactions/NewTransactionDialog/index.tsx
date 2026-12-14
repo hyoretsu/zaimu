@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LuArrowLeftRight } from "react-icons/lu";
 import { DialogBody } from "@/components/ui/Dialog";
 import { useDialogCloseReset } from "@/hooks/use-dialog-close-reset";
@@ -16,7 +16,7 @@ import {
 	type PickerKind,
 	transactionKindInfo,
 } from "./transaction-kinds";
-import { type CashKind, TransactionFlow } from "./TransactionFlow";
+import { type CashKind, type FlowCarry, TransactionFlow } from "./TransactionFlow";
 import { TransactionTypePicker } from "./TransactionTypePicker";
 
 export type { TransactionKind } from "./transaction-kinds";
@@ -47,7 +47,19 @@ export function NewTransactionDialog({
 	const [method, setMethod] = useState<PurchaseMethod>("CARD");
 	const [session, setSession] = useState(0);
 	const [saved, setSaved] = useState<{ summary: string; title: string } | null>(null);
+	// Latest accounts and amount of the movement flow; survives switching between expense, income and transfer.
+	const carryRef = useRef<FlowCarry | undefined>(undefined);
+	const [carry, setCarry] = useState<FlowCarry | undefined>(undefined);
+	const trackCarry = useRef((value: FlowCarry) => {
+		carryRef.current = value;
+	}).current;
+	const switchMovement = (next: MovementKind) => {
+		setCarry(carryRef.current);
+		setMovement(next);
+	};
 	const restart = () => {
+		carryRef.current = undefined;
+		setCarry(undefined);
 		setKind(null);
 		setMovement("EXPENSE");
 		setMethod("CARD");
@@ -75,7 +87,11 @@ export function NewTransactionDialog({
 				kind && !saved ? (
 					<button
 						className={`${flowHeaderButton} px-3`}
-						onClick={() => setKind(null)}
+						onClick={() => {
+							carryRef.current = undefined;
+							setCarry(undefined);
+							setKind(null);
+						}}
 						type="button"
 					>
 						<LuArrowLeftRight aria-hidden="true" className="size-3.5" />
@@ -127,15 +143,17 @@ export function NewTransactionDialog({
 					{kind === "MOVEMENT" ? (
 						<KindSwitch
 							label="Tipo de movimentação"
-							onValueChange={setMovement}
+							onValueChange={switchMovement}
 							options={MOVEMENT_KINDS}
 							value={movement}
 						/>
 					) : null}
 					<TransactionFlow
 						account={account}
+						carry={kind === "MOVEMENT" ? carry : undefined}
 						key={`${session}-${flowKind}`}
 						kind={flowKind}
+						onCarryChange={trackCarry}
 						onDiscard={close}
 						onSaved={onSaved}
 					/>

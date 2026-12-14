@@ -56,10 +56,42 @@ function validAssetAmount(value: string, code: string) {
 
 const validNumber = (value: string | number) => /^[+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(value));
 
-const initialDraft = (kind: CashKind, account?: FinancialAccount) => {
+/** What survives switching between movement kinds: the chosen accounts and amount. */
+export interface FlowCarry {
+	amount: string;
+	currency: string;
+	destinationFinancialAccountId: string;
+	originFinancialAccountId: string;
+}
+
+const initialDraft = (kind: CashKind, account?: FinancialAccount, carry?: FlowCarry) => {
 	const savingsDestination = account?.type === "SAVINGS" && kind === "TRANSFER";
 	const destinationOnly = kind === "INCOME" || kind === "YIELD";
-	return {
+	// A single-sided kind keeps its one account when moving to the opposite side (origin <-> destination).
+	const carriedOrigin = carry ? carry.originFinancialAccountId || carry.destinationFinancialAccountId : "";
+	const carriedDestination = carry
+		? carry.destinationFinancialAccountId || carry.originFinancialAccountId
+		: "";
+	const carried =
+		carry && !account
+			? {
+					amount: carry.amount,
+					currency: carry.currency,
+					destinationFinancialAccountId:
+						kind === "INCOME"
+							? carriedDestination
+							: kind === "TRANSFER"
+								? carry.destinationFinancialAccountId
+								: "",
+					originFinancialAccountId:
+						kind === "EXPENSE"
+							? carriedOrigin
+							: kind === "TRANSFER"
+								? carry.originFinancialAccountId
+								: "",
+				}
+			: null;
+	const base = {
 		amount: "",
 		currency:
 			account?.assets?.length === 1
@@ -81,6 +113,7 @@ const initialDraft = (kind: CashKind, account?: FinancialAccount) => {
 		time: getCurrentLocalTime(),
 		type: kind,
 	};
+	return carried ? { ...base, ...carried } : base;
 };
 
 type Draft = ReturnType<typeof initialDraft>;
@@ -97,20 +130,34 @@ interface CreateInput {
 /** Steps, validation and saving of an expense, income, transfer or yield. */
 export function TransactionFlow({
 	account,
+	carry,
 	kind,
+	onCarryChange,
 	onDiscard,
 	onSaved,
 }: {
 	/** Account the dialog was opened from: preselected and locked where it applies. */
 	account?: FinancialAccount;
+	/** Accounts and amount carried over from the kind the user switched from. */
+	carry?: FlowCarry;
 	kind: CashKind;
+	/** Reports the current accounts and amount so a kind switch can carry them over. */
+	onCarryChange?: (carry: FlowCarry) => void;
 	onDiscard: () => void;
 	onSaved: (title: string, summary: string) => void;
 }) {
 	const identity = useCacheIdentity();
 	const flow = useFlowSteps();
 	const info = transactionKindInfo(kind);
-	const [rawDraft, setDraft] = useState(() => initialDraft(kind, account));
+	const [rawDraft, setDraft] = useState(() => initialDraft(kind, account, carry));
+	useEffect(() => {
+		onCarryChange?.({
+			amount: rawDraft.amount,
+			currency: rawDraft.currency,
+			destinationFinancialAccountId: rawDraft.destinationFinancialAccountId,
+			originFinancialAccountId: rawDraft.originFinancialAccountId,
+		});
+	}, [onCarryChange, rawDraft]);
 	const currencyExplicit = useRef(false);
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
 	const [tried, setTried] = useState(false);
