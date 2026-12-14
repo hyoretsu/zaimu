@@ -15,6 +15,14 @@ export const InstitutionCardRulesDTO = t.Object({
 		}),
 	),
 	installmentMode: t.Optional(t.Union([t.Literal("PER_CYCLE"), t.Literal("PER_MONTH")])),
+	loan: t.Optional(
+		t.Nullable(
+			t.Object({
+				dayCount: t.Union([t.Literal("MONTHLY"), t.Literal("ACTUAL_30")]),
+				workingDueDate: t.Boolean(),
+			}),
+		),
+	),
 	transitionMode: t.Optional(t.Union([t.Literal("EXTRA_CYCLE"), t.Literal("NEXT_CYCLE")])),
 	workingDueDate: t.Boolean(),
 });

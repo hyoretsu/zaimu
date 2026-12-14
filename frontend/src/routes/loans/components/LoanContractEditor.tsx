@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { shiftMonths } from "@zaimu/finance/financial-indicators";
+import { resolveInstitutionCardRules } from "@zaimu/finance/institution-card-rules";
 import {
 	activeLoanVersion,
 	type LoanContractBook,
@@ -126,6 +127,12 @@ export function LoanContractEditor({
 		queryFn: () => dataService.financialInstitutions.getAll(),
 		queryKey: ["identity", identity, "loan-institutions"],
 	});
+	const lenderInstitution = institutions.data?.find(row => row.id === institutionId);
+	// A known lender dictates how its loans count interest and move due dates; the contract only asks when unknown.
+	const lenderLoanRules = lenderInstitution
+		? resolveInstitutionCardRules(lenderInstitution, lenderInstitution.cardRulesProfiles).loan
+		: null;
+	const effectiveDraft = lenderLoanRules ? { ...draft, ...lenderLoanRules } : draft;
 	const payrollEnabled = !!identity && !restructure && !useAuthStore.getState().isGuestMode;
 	const recurrences = useQuery({
 		enabled: payrollEnabled,
@@ -204,7 +211,7 @@ export function LoanContractEditor({
 						setError("");
 						try {
 							let backfilled: number | undefined;
-							const terms = submittedLoanTerms(event.currentTarget, draft);
+							const terms = submittedLoanTerms(event.currentTarget, effectiveDraft);
 							validateLoanTerms(terms);
 							if (!institutionId) throw new Error("Selecione instituição financeira");
 							setPending(true);
@@ -520,7 +527,11 @@ export function LoanContractEditor({
 									value={settlement}
 								/>
 							)}
-							<LoanContractFields onChange={setDraft} value={draft} />
+							<LoanContractFields
+								hideCounting={!!lenderLoanRules}
+								onChange={setDraft}
+								value={effectiveDraft}
+							/>
 							{pending && (
 								<p className="flex items-center gap-2" role="status">
 									<CatSpinner size={20} />

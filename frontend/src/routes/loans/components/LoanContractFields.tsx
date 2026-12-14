@@ -20,12 +20,15 @@ export function LoanContractFields({
 	onChange,
 	idPrefix = "",
 	hideCurrency = false,
+	hideCounting = false,
 }: {
 	value: LoanContractTerms;
 	onChange: (value: LoanContractTerms) => void;
 	/** Distinguishes field ids when several contracts are edited on one page. */
 	idPrefix?: string;
 	hideCurrency?: boolean;
+	/** The lender's counting rules are known (institution configuration), so they are not asked per contract. */
+	hideCounting?: boolean;
 }) {
 	const set = <K extends keyof LoanContractTerms>(key: K, v: LoanContractTerms[K]) =>
 		onChange({ ...value, [key]: v });
@@ -65,26 +68,28 @@ export function LoanContractFields({
 					value={value.amortization}
 				/>
 			</FormFieldRow>
-			<FormFieldRow>
-				<CustomSelect
-					label="Contagem dos juros"
-					onValueChange={v => set("dayCount", v as NonNullable<LoanContractTerms["dayCount"]>)}
-					options={[
-						{ label: "Mensal (meses cheios)", value: "MONTHLY" },
-						{ label: "Dias corridos (dias ÷ 30)", value: "ACTUAL_30" },
-					]}
-					placeholder="Ex: Mensal"
-					value={value.dayCount ?? "MONTHLY"}
-				/>
-				<CheckboxField
-					checkboxProps={{
-						checked: value.workingDueDate ?? false,
-						onCheckedChange: checked => set("workingDueDate", checked === true),
-					}}
-				>
-					Vencimento em fim de semana vai para a segunda
-				</CheckboxField>
-			</FormFieldRow>
+			{!hideCounting && (
+				<FormFieldRow>
+					<CustomSelect
+						label="Contagem dos juros"
+						onValueChange={v => set("dayCount", v as NonNullable<LoanContractTerms["dayCount"]>)}
+						options={[
+							{ label: "Mensal (meses cheios)", value: "MONTHLY" },
+							{ label: "Dias corridos (dias ÷ 30)", value: "ACTUAL_30" },
+						]}
+						placeholder="Ex: Mensal"
+						value={value.dayCount ?? "MONTHLY"}
+					/>
+					<CheckboxField
+						checkboxProps={{
+							checked: value.workingDueDate ?? false,
+							onCheckedChange: checked => set("workingDueDate", checked === true),
+						}}
+					>
+						Vencimento em fim de semana vai para a segunda
+					</CheckboxField>
+				</FormFieldRow>
+			)}
 			<FormFieldRow>
 				<DateField
 					id={`${idPrefix}contract-start`}

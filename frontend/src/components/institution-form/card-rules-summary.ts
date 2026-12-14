@@ -26,6 +26,14 @@ export function describeCardRules(rules: InstitutionCardRules | null | undefined
 			label: "Vencimento em dia útil",
 			value: rules?.workingDueDate ? "Sim" : "Não",
 		},
+		{
+			label: "Empréstimos",
+			value: rules?.loan
+				? `${rules.loan.dayCount === "ACTUAL_30" ? "Dias corridos (dias ÷ 30)" : "Meses cheios"}${
+						rules.loan.workingDueDate ? ", vencimento em dia útil" : ""
+					}`
+				: "Regras desconhecidas",
+		},
 	];
 	if (!reward) {
 		lines.push({ label: "Recompensa", value: "Nenhuma" });

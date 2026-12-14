@@ -179,6 +179,14 @@ export const FinancialInstitutionReturn = t.Object({
 									yieldReferenceRate: t.Union([t.Null(), t.Number()]),
 								}),
 							]),
+							loan: t.Optional(
+								t.Nullable(
+									t.Object({
+										dayCount: t.Union([t.Literal("MONTHLY"), t.Literal("ACTUAL_30")]),
+										workingDueDate: t.Boolean(),
+									}),
+								),
+							),
 							workingDueDate: t.Boolean(),
 						}),
 					]),
@@ -204,6 +212,14 @@ export const FinancialInstitutionReturn = t.Object({
 						yieldReferenceRate: t.Union([t.Null(), t.Number()]),
 					}),
 				]),
+				loan: t.Optional(
+					t.Nullable(
+						t.Object({
+							dayCount: t.Union([t.Literal("MONTHLY"), t.Literal("ACTUAL_30")]),
+							workingDueDate: t.Boolean(),
+						}),
+					),
+				),
 				workingDueDate: t.Boolean(),
 			}),
 		]),
