@@ -98,8 +98,14 @@ const menuGroups = [
 				label: "Segurança",
 				to: "/settings/account",
 			},
+			{
+				description: "Gerencie impostos, usuários e dados financeiros",
+				icon: LuClipboardList,
+				label: "Administração",
+				to: "/admin",
+			},
 		],
-		label: "Conta financeira",
+		label: "Conta",
 	},
 	{
 		items: [
@@ -111,17 +117,6 @@ const menuGroups = [
 			},
 		],
 		label: "Suporte",
-	},
-	{
-		items: [
-			{
-				description: "Gerencie impostos, usuários e dados financeiros",
-				icon: LuClipboardList,
-				label: "Administração",
-				to: "/admin",
-			},
-		],
-		label: "Administração",
 	},
 ] as const;
 
