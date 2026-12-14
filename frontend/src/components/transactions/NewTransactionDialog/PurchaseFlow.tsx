@@ -268,20 +268,22 @@ export function PurchaseFlow({
 				onApply={applyAiEntry}
 				onPick={pickAiCandidate}
 			/>
-			<CardCarousel
-				accounts={accountsQuery.data ?? []}
-				cards={writableCards}
-				error={required(Boolean(card), "Escolha um cartão")}
-				loadError={cardsQuery.isError}
-				loading={cardsQuery.isPending || accountsQuery.isPending}
-				onAddCard={() => void navigate({ to: "/credit-cards" })}
-				onRetry={() => void cardsQuery.refetch()}
-				onValueChange={id => {
-					setCardId(id);
-					setStatementDate(null);
-				}}
-				value={cardId}
-			/>
+			{!lockCard && (
+				<CardCarousel
+					accounts={accountsQuery.data ?? []}
+					cards={writableCards}
+					error={required(Boolean(card), "Escolha um cartão")}
+					loadError={cardsQuery.isError}
+					loading={cardsQuery.isPending || accountsQuery.isPending}
+					onAddCard={() => void navigate({ to: "/credit-cards" })}
+					onRetry={() => void cardsQuery.refetch()}
+					onValueChange={id => {
+						setCardId(id);
+						setStatementDate(null);
+					}}
+					value={cardId}
+				/>
+			)}
 			<AmountBox
 				assetCode={currencyCode}
 				currency={
