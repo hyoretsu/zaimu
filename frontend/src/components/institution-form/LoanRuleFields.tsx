@@ -3,7 +3,9 @@ import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { FormFieldRow } from "@/components/ui/FormFieldRow";
 
-/** How the lender computes loan schedules; unchecked means unknown, so each contract asks for it. */
+const UNSET = { dayCount: "MONTHLY", workingDueDate: false } as const;
+
+/** How the lender computes loan schedules. `loan` stays null (unknown: each contract asks) until a value is chosen. */
 export function LoanRuleFields({
 	onChange,
 	value,
@@ -11,49 +13,30 @@ export function LoanRuleFields({
 	onChange: (value: InstitutionCardRules) => void;
 	value: InstitutionCardRules;
 }) {
-	const loan = value.loan;
+	const loan = value.loan ?? UNSET;
 	return (
-		<div className="space-y-4">
+		<FormFieldRow>
+			<CustomSelect
+				label="Contagem dos juros"
+				onValueChange={dayCount =>
+					onChange({ ...value, loan: { ...loan, dayCount: dayCount as typeof loan.dayCount } })
+				}
+				options={[
+					{ label: "Mensal (meses cheios)", value: "MONTHLY" },
+					{ label: "Dias corridos (dias ÷ 30)", value: "ACTUAL_30" },
+				]}
+				placeholder="Ex: Dias corridos"
+				value={loan.dayCount}
+			/>
 			<CheckboxField
 				checkboxProps={{
-					checked: !!loan,
+					checked: loan.workingDueDate,
 					onCheckedChange: checked =>
-						onChange({
-							...value,
-							loan: checked === true ? { dayCount: "MONTHLY", workingDueDate: false } : null,
-						}),
+						onChange({ ...value, loan: { ...loan, workingDueDate: checked === true } }),
 				}}
 			>
-				Regras de empréstimo conhecidas
+				Vencimento em dia útil
 			</CheckboxField>
-			{loan && (
-				<FormFieldRow>
-					<CustomSelect
-						label="Contagem dos juros"
-						onValueChange={dayCount =>
-							onChange({
-								...value,
-								loan: { ...loan, dayCount: dayCount as typeof loan.dayCount },
-							})
-						}
-						options={[
-							{ label: "Mensal (meses cheios)", value: "MONTHLY" },
-							{ label: "Dias corridos (dias ÷ 30)", value: "ACTUAL_30" },
-						]}
-						placeholder="Ex: Dias corridos"
-						value={loan.dayCount}
-					/>
-					<CheckboxField
-						checkboxProps={{
-							checked: loan.workingDueDate,
-							onCheckedChange: checked =>
-								onChange({ ...value, loan: { ...loan, workingDueDate: checked === true } }),
-						}}
-					>
-						Vencimento em fim de semana vai para a segunda
-					</CheckboxField>
-				</FormFieldRow>
-			)}
-		</div>
+		</FormFieldRow>
 	);
 }
