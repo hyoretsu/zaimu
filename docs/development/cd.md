@@ -261,7 +261,7 @@ uploads require their respective runners and configured credentials.
 
 Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
 Ingress (class `traefik`); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
-`staging.zaimu.me` / `api.staging.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
+`staging.zaimu.me` / `staging-api.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
 `zaimu.me` / `api.zaimu.me`, 2 replicas of backend and frontend) only patch tag, hosts and replicas.
 `deploy/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
 Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migrate:deploy`, equivalent to
@@ -293,7 +293,7 @@ spec:
 Caddyfile (`import cloudflare` provides the certificate; Caddy passes `Host` through unchanged):
 
 ```caddyfile
-api.zaimu.me, api.staging.zaimu.me, staging.zaimu.me, zaimu.me {
+api.zaimu.me, staging-api.zaimu.me, staging.zaimu.me, zaimu.me {
     import cloudflare
     reverse_proxy host.containers.internal:30090
 }

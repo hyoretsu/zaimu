@@ -12,4 +12,4 @@ patches:
   - target: { kind: Ingress, name: zaimu }
     patch: |-
       - { op: replace, path: /spec/rules/0/host, value: staging.zaimu.me }
-      - { op: replace, path: /spec/rules/1/host, value: api.staging.zaimu.me }
+      - { op: replace, path: /spec/rules/1/host, value: staging-api.zaimu.me }
