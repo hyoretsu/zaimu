@@ -20,7 +20,6 @@ import { formatLocalDate } from "@/lib/date";
 import { getFinancialAccountSummaryName } from "@/lib/financial-account";
 import { DashboardEmptyList } from "./DashboardEmptyList";
 import {
-	dashboardListButtonClass,
 	DashboardListCard,
 	dashboardListRowClass,
 	DashboardListSkeleton,
@@ -76,9 +75,9 @@ export function DashboardAccounts({ accounts = [], endDate, loading = false }: D
 		<>
 			<DashboardListCard
 				action={
-					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
+					<Button onClick={() => setOpen(true)} size="md" variant="outline">
 						Ver todas <LuArrowRight aria-hidden="true" size={14} />
-					</button>
+					</Button>
 				}
 				description={`Saldos em ${formatLocalDate(endDate)}`}
 				icon={LuLandmark}

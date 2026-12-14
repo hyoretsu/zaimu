@@ -1,4 +1,5 @@
 import { LuPlus } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { dashboardColors, dashboardEntrance } from "./dashboard-motion";
 import { DashboardPrivacyToggle } from "./DashboardPrivacyToggle";
 
@@ -33,12 +34,7 @@ export function DashboardHeader({ firstName, onNewTransaction }: DashboardHeader
 			</div>
 			<div className="flex gap-2.5">
 				<DashboardPrivacyToggle variant="header" />
-				<button
-					className="relative flex h-[46px] cursor-pointer items-center gap-2 overflow-hidden rounded-[14px] border border-white/22 px-5 text-[14px] font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-transform duration-200 hover:-translate-y-px"
-					onClick={onNewTransaction}
-					style={{ background: dashboardColors.violet }}
-					type="button"
-				>
+				<Button className="relative overflow-hidden" onClick={onNewTransaction} size="2xl">
 					<span
 						aria-hidden="true"
 						className="absolute top-0 bottom-0 left-[-60%] w-[40%]"
@@ -50,7 +46,7 @@ export function DashboardHeader({ firstName, onNewTransaction }: DashboardHeader
 					/>
 					<LuPlus aria-hidden="true" className="relative" size={17} strokeWidth={2.4} />
 					<span className="relative">Nova transação</span>
-				</button>
+				</Button>
 			</div>
 		</header>
 	);

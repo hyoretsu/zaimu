@@ -14,12 +14,7 @@ import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { Dashboard } from "@/lib/api";
 import { DashboardEmptyList } from "./DashboardEmptyList";
 import { DashboardForecastItem } from "./DashboardForecastItem";
-import {
-	dashboardListButtonClass,
-	DashboardListCard,
-	dashboardListRowClass,
-	DashboardListSkeleton,
-} from "./DashboardListCard";
+import { DashboardListCard, dashboardListRowClass, DashboardListSkeleton } from "./DashboardListCard";
 
 function nextMonthStart(now = new Date()) {
 	return new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -49,9 +44,9 @@ export function DashboardForecasts({
 		<>
 			<DashboardListCard
 				action={
-					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
+					<Button onClick={() => setOpen(true)} size="md" variant="outline">
 						Ver todas
-					</button>
+					</Button>
 				}
 				description="Entradas e saídas previstas por data. Assinaturas do cartão compõem as faturas."
 				icon={LuCalendarClock}

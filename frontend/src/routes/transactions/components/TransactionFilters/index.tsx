@@ -12,6 +12,8 @@ import {
 	LuX,
 } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { formatDateRange } from "@/components/ui/DateRangePicker/date-range-label";
@@ -153,14 +155,15 @@ export const TransactionFilters = memo(function TransactionFilters({
 				value={search}
 			/>
 			{search ? (
-				<button
+				<Button
 					aria-label="Limpar pesquisa"
-					className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#8b8b9e] transition-colors hover:bg-white/8 hover:text-[#f4f4f8]"
+					className="absolute top-1/2 right-2 -translate-y-1/2 text-[#8b8b9e]"
 					onClick={() => setSearch("")}
-					type="button"
+					size="icon-sm"
+					variant="ghost"
 				>
 					<LuX aria-hidden="true" className="size-4" />
-				</button>
+				</Button>
 			) : null}
 		</div>
 	);
@@ -170,17 +173,18 @@ export const TransactionFilters = memo(function TransactionFilters({
 			{typeOptions.map(option => {
 				const active = filters.type === option.value;
 				return (
-					<button
+					<Button
 						aria-pressed={active}
 						className={cn(
-							"flex h-9 cursor-pointer items-center gap-[7px] rounded-[10px] border px-3 text-[13px] font-semibold whitespace-nowrap transition-colors sm:h-[34px]",
+							"gap-[7px] rounded-[10px] max-sm:h-9",
 							active
 								? "border-white/14 bg-white/10 text-[#f4f4f8] shadow-[inset_0_1px_0_rgba(255,255,255,.12)]"
-								: "border-transparent text-[#a3a3b4] hover:text-[#f4f4f8]",
+								: "text-[#a3a3b4] hover:text-[#f4f4f8]",
 						)}
 						key={option.value}
 						onClick={() => set("type", option.value)}
-						type="button"
+						size="md"
+						variant="ghost"
 					>
 						{option.color ? (
 							<span
@@ -190,7 +194,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 							/>
 						) : null}
 						{option.label}
-					</button>
+					</Button>
 				);
 			})}
 		</fieldset>
@@ -206,38 +210,31 @@ export const TransactionFilters = memo(function TransactionFilters({
 				{detailCount}
 			</span>
 		) : null;
-	const toggleClass = expanded
-		? "border-[oklch(0.7_0.18_285/.4)] bg-[oklch(0.55_0.2_285/.16)]"
-		: "border-white/10 bg-white/4 hover:border-white/24";
 
 	return (
-		<section
+		<Card
 			aria-label="Filtros"
-			className="relative z-[3] flex flex-col rounded-[20px] border border-white/8 backdrop-blur-[40px] backdrop-saturate-150 sm:rounded-[22px]"
-			style={{
-				animation: "zIn .6s .08s cubic-bezier(.22,.8,.3,1) both",
-				background: "linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02))",
-				boxShadow: "inset 0 1px 0 rgba(255,255,255,.08),0 24px 50px -32px rgba(0,0,0,.95)",
-			}}
+			className="relative z-[3] gap-0 overflow-visible rounded-[20px] py-0 sm:rounded-[22px]"
+			role="region"
+			style={{ animation: "zIn .6s .08s cubic-bezier(.22,.8,.3,1) both" }}
+			variant="glass"
 		>
 			{isMobile ? (
 				<>
 					<div className="flex gap-2 p-2.5">
 						{searchField}
-						<button
+						<Button
 							aria-controls="transaction-filter-details"
 							aria-expanded={expanded}
 							aria-label={`${expanded ? "Minimizar" : "Expandir"} filtros`}
-							className={cn(
-								"relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border text-[#f4f4f8] transition-colors",
-								toggleClass,
-							)}
+							className="relative"
 							onClick={() => setExpanded(value => !value)}
-							type="button"
+							size="icon-2xl"
+							variant={expanded ? "accent" : "outline"}
 						>
 							<LuSlidersHorizontal aria-hidden="true" className="size-[17px]" />
 							{countBadge}
-						</button>
+						</Button>
 					</div>
 					<ScrollArea className="min-w-0" horizontalScrollbar verticalScrollbar={false}>
 						<div className="w-max min-w-full px-2.5 pb-3">{typeGroup}</div>
@@ -247,16 +244,13 @@ export const TransactionFilters = memo(function TransactionFilters({
 				<div className="flex flex-wrap items-center gap-2.5 p-3">
 					{searchField}
 					{typeGroup}
-					<button
+					<Button
 						aria-controls="transaction-filter-details"
 						aria-expanded={expanded}
 						aria-label={`${expanded ? "Minimizar" : "Expandir"} filtros`}
-						className={cn(
-							"flex h-[42px] cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-[13px] font-semibold text-[#f4f4f8] transition-colors",
-							toggleClass,
-						)}
 						onClick={() => setExpanded(value => !value)}
-						type="button"
+						size="xl"
+						variant={expanded ? "accent" : "outline"}
 					>
 						<LuSlidersHorizontal aria-hidden="true" className="size-[15px]" />
 						Filtros
@@ -266,7 +260,7 @@ export const TransactionFilters = memo(function TransactionFilters({
 						) : (
 							<LuChevronDown aria-hidden="true" className="size-[15px]" />
 						)}
-					</button>
+					</Button>
 				</div>
 			)}
 			{expanded ? (
@@ -364,16 +358,17 @@ export const TransactionFilters = memo(function TransactionFilters({
 							value={chip.value}
 						/>
 					))}
-					<button
-						className="ml-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-[9px] px-2 text-xs font-semibold whitespace-nowrap text-[#a3a3b4] transition-colors hover:bg-white/6 hover:text-[#f4f4f8] sm:px-2.5"
+					<Button
+						className="ml-auto text-xs text-[#a3a3b4]"
 						onClick={onClear}
-						type="button"
+						size="sm"
+						variant="ghost"
 					>
 						<LuX aria-hidden="true" className="size-[13px]" />
 						Limpar filtros
-					</button>
+					</Button>
 				</div>
 			) : null}
-		</section>
+		</Card>
 	);
 });

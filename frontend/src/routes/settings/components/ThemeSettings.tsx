@@ -1,4 +1,5 @@
 import { HiCheck, HiDevicePhoneMobile, HiMoon, HiSun } from "react-icons/hi2";
+import { Button } from "@/components/ui/Button";
 import { type ThemeMode, useThemeStore } from "@/stores";
 
 const themeOptions: { id: ThemeMode; label: string; icon: typeof HiSun; description: string }[] = [
@@ -37,18 +38,14 @@ export function ThemeSettings() {
 
 				<div className="space-y-2">
 					{themeOptions.map(option => (
-						<button
-							className={`flex w-full cursor-pointer items-center gap-4 rounded-xl p-3 transition-all ${
-								mode === option.id
-									? "bg-primary-500 text-white"
-									: "bg-background-card text-foreground hover:bg-primary-500/10"
-							}`}
+						<Button
+							className="h-auto w-full justify-start gap-4 rounded-xl p-3 text-left"
 							key={option.id}
 							onClick={() => setMode(option.id)}
-							type="button"
+							variant={mode === option.id ? "default" : "outline"}
 						>
 							<option.icon className="h-5 w-5" />
-							<div className="flex-1 text-left">
+							<div className="flex-1 text-left whitespace-normal">
 								<p className="font-medium">{option.label}</p>
 								<p
 									className={`text-xs ${mode === option.id ? "text-white/70" : "text-foreground-secondary"}`}
@@ -57,7 +54,7 @@ export function ThemeSettings() {
 								</p>
 							</div>
 							{mode === option.id && <HiCheck className="animate-scale-in h-5 w-5" />}
-						</button>
+						</Button>
 					))}
 				</div>
 			</div>

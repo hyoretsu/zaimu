@@ -10,6 +10,7 @@ import { HiddenAccountsList } from "@/components/hidden-accounts";
 import { SuggestionHubDialog, type SuggestionType } from "@/components/institution-suggestions";
 import { PendingNotices } from "@/components/pending-notices";
 import { groupRowsByOwner, ViewScopeSelect } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import { PageActions } from "@/components/ui/PageActions";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
@@ -22,7 +23,7 @@ import { dataService } from "@/lib/dataService";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { scopeIncludesOwner, useOverviewViewScope } from "@/lib/view-scope";
 import { viewNullableId } from "@/lib/view-state";
-import { dashboardListButtonClass, DashboardListCard } from "@/routes/components/DashboardListCard";
+import { DashboardListCard } from "@/routes/components/DashboardListCard";
 import {
 	CardAdjustmentsDialog,
 	CreatePurchaseDialog,
@@ -150,9 +151,6 @@ export function CreditCardsPage() {
 	const selectedCard = cards.data?.find(card => card.id === selectedCardId) ?? null;
 	const statementsCard = cards.data?.find(card => card.id === statementsCardId) ?? null;
 
-	const secondaryButton =
-		"flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/10 bg-white/4 px-4 text-sm font-semibold text-[#e4e4ee] transition-colors hover:border-white/28 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-white/10";
-
 	return (
 		<PageContainer className="flex max-w-[1264px] flex-col gap-6 lg:gap-8">
 			<header
@@ -175,35 +173,30 @@ export function CreditCardsPage() {
 				</div>
 				{desktop ? (
 					<div className="flex gap-2.5">
-						<button
-							className={secondaryButton}
+						<Button
 							disabled={!hasCards}
 							onClick={() => setIsImportOpen(true)}
+							size="2xl"
 							title={hasCards ? undefined : "Cadastre um cartão primeiro"}
-							type="button"
+							variant="outline"
 						>
 							<LuFileUp aria-hidden="true" className="size-4" />
 							Importar fatura
-						</button>
-						<button
-							className={secondaryButton}
+						</Button>
+						<Button
 							disabled={!hasCards}
 							onClick={() => setIsCreatePurchaseOpen(true)}
+							size="2xl"
 							title={hasCards ? undefined : "Cadastre um cartão primeiro"}
-							type="button"
+							variant="outline"
 						>
 							<LuCreditCard aria-hidden="true" className="size-4" />
 							Nova compra
-						</button>
-						<button
-							className="flex h-[46px] cursor-pointer items-center gap-2 rounded-[14px] border border-white/22 px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] transition-transform duration-200 hover:-translate-y-px"
-							onClick={openCreateCard}
-							style={{ background: "oklch(0.55 0.21 285)" }}
-							type="button"
-						>
+						</Button>
+						<Button onClick={openCreateCard} size="2xl">
 							<LuPlus aria-hidden="true" className="size-[17px]" strokeWidth={2.4} />
 							Novo cartão
-						</button>
+						</Button>
 					</div>
 				) : null}
 			</header>
@@ -269,10 +262,10 @@ export function CreditCardsPage() {
 			<DashboardListCard
 				action={
 					hasCards ? (
-						<button className={dashboardListButtonClass} onClick={openCreateCard} type="button">
+						<Button onClick={openCreateCard} size="md" variant="outline">
 							<LuPlus aria-hidden="true" className="size-[15px]" strokeWidth={2.4} />
 							Adicionar
-						</button>
+						</Button>
 					) : undefined
 				}
 				description={
@@ -378,9 +371,9 @@ function WalletNotice({
 		<div className="flex flex-col items-center gap-3 rounded-[18px] border border-dashed border-white/12 bg-white/2 px-6 py-10 text-center">
 			<p className="m-0 text-lg font-bold text-[#f4f4f8]">{title}</p>
 			<p className="m-0 text-sm text-[#8b8b9e]">{description}</p>
-			<button className={dashboardListButtonClass} onClick={() => void onAction()} type="button">
+			<Button onClick={() => void onAction()} size="md" variant="outline">
 				{actionLabel}
-			</button>
+			</Button>
 		</div>
 	);
 }

@@ -16,7 +16,6 @@ import { compareDebtPersonNames } from "@/lib/debt-split";
 import { formatAssetAmount } from "@/lib/format-currency";
 import { DashboardEmptyList } from "./DashboardEmptyList";
 import {
-	dashboardListButtonClass,
 	DashboardListCard,
 	dashboardListRowClass,
 	DashboardListSkeleton,
@@ -109,9 +108,9 @@ export function DashboardDebts({
 		<>
 			<DashboardListCard
 				action={
-					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
+					<Button onClick={() => setOpen(true)} size="md" variant="outline">
 						Ver todas
-					</button>
+					</Button>
 				}
 				description="Acertos em aberto com outras pessoas"
 				icon={LuHandshake}

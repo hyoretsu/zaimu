@@ -1,8 +1,10 @@
 import { LuArrowDownLeft, LuArrowUpRight, LuCalendarClock } from "react-icons/lu";
+import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import {
 	dashboardColors,
-	dashboardGlassCard,
+	dashboardEntrance,
 	dashboardMoney,
 	useDashboardMobile,
 	useEntered,
@@ -21,20 +23,20 @@ const copy = {
 	expense: {
 		color: "#ff4d6d",
 		description: "Saídas superam entradas a partir de amanhã.",
-		pill: ["rgba(255,77,109,.14)", "rgba(255,77,109,.38)"],
 		resultLabel: "Gasto projetado",
+		tone: "danger",
 	},
 	gain: {
 		color: "#22e39a",
 		description: "Entradas superam saídas a partir de amanhã.",
-		pill: ["rgba(34,227,154,.14)", "rgba(34,227,154,.38)"],
 		resultLabel: "Saldo projetado",
+		tone: "positive",
 	},
 	neutral: {
 		color: "#a3a3b4",
 		description: "Entradas e saídas se equilibram a partir de amanhã.",
-		pill: ["rgba(255,255,255,.06)", "rgba(255,255,255,.12)"],
 		resultLabel: "Fluxo projetado",
+		tone: "muted",
 	},
 } as const;
 
@@ -71,9 +73,12 @@ export function DashboardProjectedCashFlowCard({
 		</span>
 	);
 	return (
-		<section
+		<Card
 			aria-label="Fluxo projetado até fim do mês"
-			style={dashboardGlassCard(mobile, { animationDelay: ".3s" })}
+			className="relative gap-3.5 p-[18px] leading-[normal] lg:gap-[18px] lg:p-6"
+			role="region"
+			style={{ animation: dashboardEntrance(0.3, 0.7) }}
+			variant="glass"
 		>
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="flex items-start gap-3">
@@ -96,16 +101,7 @@ export function DashboardProjectedCashFlowCard({
 						</p>
 					</div>
 				</div>
-				<span
-					className="rounded-full px-3 py-1.5 text-[12px] font-bold"
-					style={{
-						background: text.pill[0],
-						border: `1px solid ${text.pill[1]}`,
-						color: text.color,
-					}}
-				>
-					{text.resultLabel}
-				</span>
+				<Chip tone={text.tone}>{text.resultLabel}</Chip>
 			</div>
 			<div
 				style={{
@@ -165,6 +161,6 @@ export function DashboardProjectedCashFlowCard({
 					<span>Saídas</span>
 				</div>
 			</div>
-		</section>
+		</Card>
 	);
 }

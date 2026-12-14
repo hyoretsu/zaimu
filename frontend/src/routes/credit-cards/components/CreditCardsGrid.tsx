@@ -1,13 +1,11 @@
 import { type ComponentProps, memo, useRef, useState } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
 import { CreditCardManagementActions } from "./CreditCardManagementActions";
 import { CreditCardOverviewCard } from "./CreditCardOverviewCard";
 import { sortCards } from "./CreditCardsSummary";
 import { pageButtons, walletPage } from "./wallet-pages";
-
-const pagerButton =
-	"flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-[11px] border px-2.5 text-[13px] font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
 type Props = Pick<ComponentProps<typeof CreditCardManagementActions>, "onDelete" | "onHide" | "onUpdate"> & {
 	cards: CreditCard[];
@@ -72,15 +70,15 @@ export const CreditCardsGrid = memo(function CreditCardsGrid({
 						de <span className="font-bold text-white tabular-nums">{cards.length}</span> cartões
 					</p>
 					<div className="flex items-center gap-1.5">
-						<button
+						<Button
 							aria-label="Página anterior"
-							className={`${pagerButton} border-white/10 bg-white/4 text-[#e4e4ee] enabled:hover:border-white/28`}
 							disabled={page === 0}
 							onClick={() => goTo(page - 1)}
-							type="button"
+							size="icon"
+							variant="outline"
 						>
 							<LuChevronLeft aria-hidden="true" className="size-4" />
-						</button>
+						</Button>
 						{pageButtons(pageCount, page).map((entry, index) =>
 							entry === "gap" ? (
 								<span
@@ -91,31 +89,28 @@ export const CreditCardsGrid = memo(function CreditCardsGrid({
 									…
 								</span>
 							) : (
-								<button
+								<Button
 									aria-current={entry === page ? "page" : undefined}
 									aria-label={`Página ${entry + 1}`}
-									className={`${pagerButton} ${
-										entry === page
-											? "border-[oklch(0.7_0.18_285/.6)] bg-[oklch(0.55_0.21_285/.28)] text-white"
-											: "border-white/10 bg-white/4 text-[#c4c4d2] hover:border-white/28"
-									}`}
+									className="w-auto min-w-9 px-2.5 tabular-nums"
 									key={entry}
 									onClick={() => goTo(entry)}
-									type="button"
+									size="icon"
+									variant={entry === page ? "accent" : "outline"}
 								>
 									{entry + 1}
-								</button>
+								</Button>
 							),
 						)}
-						<button
+						<Button
 							aria-label="Próxima página"
-							className={`${pagerButton} border-white/10 bg-white/4 text-[#e4e4ee] enabled:hover:border-white/28`}
 							disabled={page === pageCount - 1}
 							onClick={() => goTo(page + 1)}
-							type="button"
+							size="icon"
+							variant="outline"
 						>
 							<LuChevronRight aria-hidden="true" className="size-4" />
-						</button>
+						</Button>
 					</div>
 				</nav>
 			) : null}

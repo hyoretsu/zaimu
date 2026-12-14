@@ -28,28 +28,6 @@ export const dashboardMoney: CSSProperties = {
 	transition: "filter .55s cubic-bezier(.22,.8,.3,1),opacity .55s ease",
 };
 
-/** Glass card used by the dashboard sections. */
-export function dashboardGlassCard(mobile: boolean, extra: CSSProperties = {}): CSSProperties {
-	return {
-		animation: "zIn .7s cubic-bezier(.22,.8,.3,1) both",
-		backdropFilter: "blur(32px) saturate(1.6)",
-		background: "linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))",
-		border: "1px solid rgba(255,255,255,.07)",
-		borderRadius: 28,
-		boxShadow:
-			"inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(255,255,255,.04),0 24px 50px -32px rgba(0,0,0,.95)",
-		display: "flex",
-		flexDirection: "column",
-		gap: mobile ? 14 : 18,
-		lineHeight: "normal",
-		overflow: "hidden",
-		padding: mobile ? 18 : 24,
-		position: "relative",
-		WebkitBackdropFilter: "blur(32px) saturate(1.6)",
-		...extra,
-	};
-}
-
 /** The dashboard switches to its phone layout together with the app shell. */
 export const useDashboardMobile = () => useMediaQuery("(max-width: 1023px)");
 

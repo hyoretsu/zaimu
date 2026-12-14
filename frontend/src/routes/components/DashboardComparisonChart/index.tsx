@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { currencyLocale } from "@zaimu/finance/money";
 import { endOfMonth, format, startOfMonth } from "date-fns";
 import { useState } from "react";
+import { Card } from "@/components/ui/Card";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
@@ -99,23 +100,10 @@ export function DashboardComparisonChart() {
 	const activeFlow = points[Math.max(current, 0)];
 	const flowHead = activeFlow ? (flow === "in" ? inOf(activeFlow) : outOf(activeFlow)) : 0;
 	return (
-		<section
-			style={{
-				animation: "zIn .7s cubic-bezier(.22,.8,.3,1) both",
-				animationDelay: ".35s",
-				backdropFilter: "blur(32px) saturate(1.6)",
-				background: "linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))",
-				border: "1px solid rgba(255,255,255,.07)",
-				borderRadius: 28,
-				boxShadow:
-					"inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(255,255,255,.04),0 24px 50px -32px rgba(0,0,0,.95)",
-				display: "flex",
-				flexDirection: "column",
-				gap: mobile ? 14 : 18,
-				overflow: "hidden",
-				padding: mobile ? 18 : 24,
-				position: "relative",
-			}}
+		<Card
+			className="relative gap-3.5 p-[18px] sm:gap-[18px] sm:p-6"
+			style={{ animation: "zIn .7s .35s cubic-bezier(.22,.8,.3,1) both" }}
+			variant="glass"
 		>
 			<div
 				style={{
@@ -290,6 +278,6 @@ export function DashboardComparisonChart() {
 				/>
 			)}
 			{kind === "balances" && !loading && <DashboardReferenceRateNotice />}
-		</section>
+		</Card>
 	);
 }

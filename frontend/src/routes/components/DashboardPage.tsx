@@ -7,6 +7,7 @@ import { HistoryCollectionObserver, TravelCurrencyBanner } from "@/components/cu
 import { PendingNotices } from "@/components/pending-notices";
 import { ViewScopeSelect } from "@/components/sharing";
 import { TransactionImportReviewDialog } from "@/components/transaction-imports";
+import { Card } from "@/components/ui/Card";
 import type { DateRangeValue } from "@/components/ui/DateRangePicker/types";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -18,12 +19,7 @@ import { useOverviewViewScope } from "@/lib/view-scope";
 import { viewDateRange, viewDateRangeParameters } from "@/lib/view-state";
 import { type AuthState, useAuthStore } from "@/stores";
 import { useCurrencyStore } from "@/stores/currency";
-import {
-	dashboardColors,
-	dashboardEntrance,
-	dashboardGlassCard,
-	useDashboardMobile,
-} from "./dashboard-motion";
+import { dashboardColors, dashboardEntrance, useDashboardMobile } from "./dashboard-motion";
 import { DashboardBalanceHero } from "./DashboardBalanceHero";
 import { DashboardComparisonChart } from "./DashboardComparisonChart";
 import { DashboardDateFilter } from "./DashboardDateFilter";
@@ -120,12 +116,13 @@ export function DashboardPage() {
 	const gettingStarted = lastGettingStarted.current;
 	const showTop = loading || (dashboard?.period && dashboard.balanceBreakdown);
 	const unavailableNotice = (text: string) => (
-		<div
-			className="text-sm"
-			style={{ ...dashboardGlassCard(mobile), color: dashboardColors.muted, padding: 24 }}
+		<Card
+			className="relative p-6 text-sm leading-[normal]"
+			style={{ animation: dashboardEntrance(0, 0.7), color: dashboardColors.muted }}
+			variant="glass"
 		>
 			{text}
-		</div>
+		</Card>
 	);
 	return (
 		<div

@@ -17,13 +17,10 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { DateField } from "@/components/ui/DateField";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
-	glassDangerButton,
 	glassDialogBody,
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { MoneyField } from "@/components/ui/MoneyField";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -434,21 +431,16 @@ export function RefundCreditPurchaseDialog({
 						</div>
 					</DialogBody>
 					<GlassDialogFooter>
-						<Button
-							className={glassSecondaryButton}
-							onClick={() => onOpenChange(false)}
-							type="button"
-							variant="outline"
-						>
+						<Button onClick={() => onOpenChange(false)} size="xl" type="button" variant="outline">
 							Descartar
 						</Button>
 						{isEditing && onDelete ? (
 							<ConfirmActionButton
 								aria-label="Excluir reembolso"
-								className={glassDangerButton}
 								confirmation="Excluir este reembolso permanentemente?"
 								disabled={pending}
 								onConfirm={onDelete}
+								size="xl"
 								type="button"
 								variant="destructive"
 							>
@@ -457,7 +449,6 @@ export function RefundCreditPurchaseDialog({
 							</ConfirmActionButton>
 						) : null}
 						<Button
-							className={glassPrimaryButton}
 							disabled={
 								pending ||
 								bookQuery.isPending ||
@@ -468,6 +459,7 @@ export function RefundCreditPurchaseDialog({
 								Boolean(debtRuleError) ||
 								(effectiveMode === "cancellation" && cancellable.length === 0)
 							}
+							size="xl"
 							type="submit"
 						>
 							{pending ? (

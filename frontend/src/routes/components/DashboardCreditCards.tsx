@@ -19,12 +19,7 @@ import type { Dashboard } from "@/lib/api";
 import { getCreditCardDisplayName } from "@/lib/credit-card";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { DashboardEmptyList } from "./DashboardEmptyList";
-import {
-	dashboardListButtonClass,
-	DashboardListCard,
-	DashboardListSkeleton,
-	dashboardMoneyStyle,
-} from "./DashboardListCard";
+import { DashboardListCard, DashboardListSkeleton, dashboardMoneyStyle } from "./DashboardListCard";
 
 const cardColors = ["#b45cff", "#3b82f6", "#ff8a1f"];
 const cardGradients = [
@@ -150,9 +145,9 @@ export function DashboardCreditCards({
 		<>
 			<DashboardListCard
 				action={
-					<button className={dashboardListButtonClass} onClick={() => setOpen(true)} type="button">
+					<Button onClick={() => setOpen(true)} size="md" variant="outline">
 						Ver todos <LuArrowRight aria-hidden="true" size={14} />
-					</button>
+					</Button>
 				}
 				description={
 					selectedCard

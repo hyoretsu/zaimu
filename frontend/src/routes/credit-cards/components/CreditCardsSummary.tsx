@@ -4,6 +4,9 @@ import { CardFace } from "@/components/credit-cards";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { accountBrand } from "@/components/transactions/NewTransactionDialog/use-account-options";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { AuroraTile } from "@/components/ui/GlassDialog";
 import { useIncomingShares } from "@/hooks/use-data-shares";
 import { usePreferredRates } from "@/hooks/use-preferred-rates";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
@@ -32,14 +35,6 @@ const shimmer: CSSProperties = {
 	backgroundSize: "200% 100%",
 	borderRadius: 8,
 	display: "inline-block",
-};
-
-const glass: CSSProperties = {
-	backdropFilter: "blur(32px) saturate(1.6)",
-	background: "linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018))",
-	border: "1px solid rgba(255,255,255,.07)",
-	boxShadow: "inset 0 1px 0 rgba(255,255,255,.08),0 24px 50px -32px rgba(0,0,0,.95)",
-	WebkitBackdropFilter: "blur(32px) saturate(1.6)",
 };
 
 /** Current statement of a card: what it owes so far and whether the statement already closed. */
@@ -105,17 +100,11 @@ export function CreditLimitHero({
 	const legendShown = legendExpanded || hiddenRows <= 0 ? legend : legend.slice(0, LEGEND_ROWS);
 
 	return (
-		<article
+		<Card
 			aria-busy={loading}
-			className="relative flex flex-col gap-[18px] overflow-hidden rounded-[28px] p-5 lg:p-[26px]"
-			style={{
-				animation: "zIn .7s .1s cubic-bezier(.22,.8,.3,1) both",
-				backdropFilter: "blur(32px) saturate(1.6)",
-				background: "linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.025) 60%)",
-				border: "1px solid rgba(255,255,255,.1)",
-				boxShadow: "inset 0 1px 0 rgba(255,255,255,.1),0 30px 60px -30px rgba(0,0,0,.95)",
-				WebkitBackdropFilter: "blur(32px) saturate(1.6)",
-			}}
+			className="relative gap-[18px] p-5 lg:p-[26px]"
+			style={{ animation: "zIn .7s .1s cubic-bezier(.22,.8,.3,1) both" }}
+			variant="glass"
 		>
 			<div
 				aria-hidden="true"
@@ -202,22 +191,23 @@ export function CreditLimitHero({
 						</div>
 					))}
 					{hiddenRows > 0 ? (
-						<button
+						<Button
 							aria-expanded={legendExpanded}
-							className="mt-1.5 flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-[10px] border border-white/12 bg-white/5 px-3 text-xs font-semibold text-[#e4e4ee] transition-colors hover:border-white/30"
+							className="mt-1.5 self-start text-xs"
 							onClick={() => setLegendExpanded(expanded => !expanded)}
-							type="button"
+							size="sm"
+							variant="outline"
 						>
 							<LuChevronDown
 								aria-hidden="true"
 								className={`size-3.5 transition-transform duration-300 ${legendExpanded ? "rotate-180" : ""}`}
 							/>
 							{legendExpanded ? "Minimizar" : `Expandir · mais ${hiddenRows}`}
-						</button>
+						</Button>
 					) : null}
 				</div>
 			) : null}
-		</article>
+		</Card>
 	);
 }
 
@@ -265,21 +255,15 @@ export function CardStack({
 	const setFrontId = (cardId: string) => setPicked({ cardId, focusAccountId });
 	const order = stackOrder(shown, front);
 	return (
-		<article
-			className="flex min-w-0 flex-col gap-4 rounded-[28px] p-5 [--peek:30px] lg:p-[26px] lg:[--peek:34px]"
-			style={{ ...glass, animation: "zIn .7s .2s cubic-bezier(.22,.8,.3,1) both" }}
+		<Card
+			className="min-w-0 gap-4 overflow-visible p-5 [--peek:30px] lg:p-[26px] lg:[--peek:34px]"
+			style={{ animation: "zIn .7s .2s cubic-bezier(.22,.8,.3,1) both" }}
+			variant="glass"
 		>
 			<div className="flex items-center gap-3">
-				<span
-					className="flex size-[38px] shrink-0 items-center justify-center rounded-xl border"
-					style={{
-						background: "oklch(0.6 0.2 285 / .2)",
-						borderColor: "oklch(0.7 0.18 285 / .38)",
-						color: "oklch(0.76 0.17 285)",
-					}}
-				>
+				<AuroraTile size={38}>
 					<LuTicket aria-hidden="true" size={18} />
-				</span>
+				</AuroraTile>
 				<div className="min-w-0 flex-1">
 					<p className="m-0 text-sm font-semibold text-[#c4c4d2]">Seus cartões</p>
 					<p className="m-0 mt-0.5 text-xs text-[#8b8b9e]">
@@ -287,15 +271,9 @@ export function CardStack({
 						{count === 1 ? "cartão cadastrado" : "cartões cadastrados"}
 					</p>
 				</div>
-				<button
-					aria-label="Cadastrar cartão"
-					className="flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[11px] border border-white/10 bg-white/4 text-[#e4e4ee] transition-colors hover:border-white/28"
-					onClick={onAddCard}
-					title="Cadastrar cartão"
-					type="button"
-				>
+				<Button aria-label="Cadastrar cartão" onClick={onAddCard} size="icon-md" variant="outline">
 					<LuPlus aria-hidden="true" className="size-[15px]" strokeWidth={2.4} />
-				</button>
+				</Button>
 			</div>
 			{!loading && count > 1 ? (
 				<span className="relative block">
@@ -319,14 +297,15 @@ export function CardStack({
 						value={search}
 					/>
 					{search ? (
-						<button
+						<Button
 							aria-label="Limpar busca"
-							className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-[#8b8b9e] transition-colors hover:bg-white/8 hover:text-white"
+							className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg text-[#8b8b9e]"
 							onClick={() => setSearch("")}
-							type="button"
+							size="icon-xs"
+							variant="ghost"
 						>
 							<LuX aria-hidden="true" className="size-3.5" />
-						</button>
+						</Button>
 					) : null}
 				</span>
 			) : null}
@@ -343,13 +322,9 @@ export function CardStack({
 					<p className="m-0 text-xs text-[#8b8b9e]">
 						Tente outro nome, banco ou os 4 últimos dígitos.
 					</p>
-					<button
-						className="h-8 cursor-pointer rounded-[10px] border border-white/12 bg-white/5 px-3 text-xs font-semibold text-[#e4e4ee] transition-colors hover:border-white/30"
-						onClick={() => setSearch("")}
-						type="button"
-					>
+					<Button className="text-xs" onClick={() => setSearch("")} size="sm" variant="outline">
 						Limpar busca
-					</button>
+					</Button>
 				</div>
 			) : count ? (
 				<div className="flex flex-1 flex-col justify-center gap-3.5">
@@ -467,7 +442,7 @@ export function CardStack({
 					</button>
 				</div>
 			)}
-		</article>
+		</Card>
 	);
 }
 

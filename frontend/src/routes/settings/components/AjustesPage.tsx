@@ -12,6 +12,7 @@ import {
 	HiUser,
 	HiUserGroup,
 } from "react-icons/hi2";
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useBankSyncCountryAvailable } from "@/hooks/use-bank-sync";
@@ -144,14 +145,14 @@ export function AjustesPage() {
 								</p>
 								<p className="text-foreground-secondary truncate text-sm">{user.email}</p>
 							</div>
-							<button
+							<Button
 								aria-label="Minha conta"
-								className="icon-box-sm bg-primary-500/10 text-primary-500 hover:bg-primary-500/20 cursor-pointer transition-colors"
 								onClick={() => void navigate({ to: "/settings/account" })}
-								type="button"
+								size="icon-md"
+								variant="accent"
 							>
-								<HiChevronRight className="h-5 w-5" />
-							</button>
+								<HiChevronRight className="size-5" />
+							</Button>
 						</div>
 					</div>
 				)}
@@ -170,14 +171,10 @@ export function AjustesPage() {
 								</p>
 							</div>
 						</div>
-						<button
-							className="btn-primary flex w-full items-center justify-center gap-2"
-							onClick={handleUpgradeToAccount}
-							type="button"
-						>
-							<HiCloudArrowUp className="h-5 w-5" />
+						<Button className="w-full" onClick={handleUpgradeToAccount} size="xl">
+							<HiCloudArrowUp className="size-5" />
 							<span>Crie uma conta para sincronizar</span>
-						</button>
+						</Button>
 						<p className="text-foreground-tertiary mt-2 text-center text-xs">
 							Your local data will be synced to your new account
 						</p>
@@ -187,17 +184,16 @@ export function AjustesPage() {
 				{/* Sync Button - Only for authenticated users */}
 				{isAuthenticated && user && (
 					<div className="animate-fade-in" style={{ animationDelay: "0.05s" }}>
-						<button
-							className="card text-primary-500 hover:bg-primary-500/5 flex w-full items-center justify-center gap-3 p-4 transition-colors disabled:opacity-50"
+						<Button
+							className="w-full gap-3"
 							disabled={isSyncing}
 							onClick={handleSync}
-							type="button"
+							size="2xl"
+							variant="outline"
 						>
-							{isSyncing ? <CatSpinner /> : <HiArrowPath className="h-5 w-5" />}
-							<span className="font-semibold">
-								{isSyncing ? "Sincronizando…" : "Sincronizar dados"}
-							</span>
-						</button>
+							{isSyncing ? <CatSpinner /> : <HiArrowPath className="size-5" />}
+							<span>{isSyncing ? "Sincronizando…" : "Sincronizar dados"}</span>
+						</Button>
 					</div>
 				)}
 
@@ -237,17 +233,16 @@ export function AjustesPage() {
 
 				{/* Logout Button */}
 				{(isAuthenticated || isGuestMode) && (
-					<button
-						className="card animate-fade-in text-danger hover:bg-danger/5 flex w-full items-center justify-center gap-3 p-4 transition-colors"
+					<Button
+						className="animate-fade-in w-full gap-3"
 						onClick={handleLogout}
+						size="2xl"
 						style={{ animationDelay: "0.4s" }}
-						type="button"
+						variant="destructive"
 					>
-						<HiArrowRightOnRectangle className="h-5 w-5" />
-						<span className="font-semibold">
-							{isGuestMode ? "Sair do modo convidado" : "Sair"}
-						</span>
-					</button>
+						<HiArrowRightOnRectangle className="size-5" />
+						<span>{isGuestMode ? "Sair do modo convidado" : "Sair"}</span>
+					</Button>
 				)}
 
 				{/* Version */}
