@@ -46,13 +46,11 @@ export async function associateRecurrence(userId: string, id: string, body: Asso
 			for (const date of coveredRecurrenceDates(recurrence, body.coverUnit, body.date)) {
 				const existing = await getRecurrencePeriodOccurrence(recurrence, date);
 				if (!existing) continue;
-				if (!existing.deletedAt && existing.transactionId && existing.transactionId !== body.recordId)
+				// A deleted occurrence only reserves its slot; the explicit coverage releases and re-covers it.
+				if (existing.deletedAt) absorbedDates.push(existing.date);
+				else if (existing.transactionId && existing.transactionId !== body.recordId)
 					absorbed.push(existing.transactionId);
-				else if (
-					existing.deletedAt ||
-					existing.purchaseId ||
-					existing.transactionId === body.recordId
-				)
+				else if (existing.purchaseId || existing.transactionId === body.recordId)
 					settled.add(recurrencePeriodStart(recurrence.unit, date));
 				else absorbedDates.push(existing.date);
 			}

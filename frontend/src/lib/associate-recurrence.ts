@@ -38,7 +38,10 @@ export async function associateLocalRecurrence(
 			)
 		: transaction?.data;
 	if (!target) throw new Error("Lançamento não encontrado.");
-	const rows = await getByRecurrenceId<RecurrenceOccurrence>("recurrenceOccurrences", id, owner);
+	const allRows = await getByRecurrenceId<RecurrenceOccurrence>("recurrenceOccurrences", id, owner);
+	// Deleted occurrences only reserve their slot; an explicit coverage releases and re-covers them.
+	const rows = input.coverUnit ? allRows.filter(row => !row.data.deletedAt) : allRows;
+	const released = allRows.filter(row => !rows.includes(row));
 	const periodOf = (date: string) => recurrencePeriodStart(record.data.unit, date);
 	// A payment referenced to a coarser period settles every still-open occurrence scheduled inside it.
 	const covered = input.coverUnit
@@ -66,6 +69,9 @@ export async function associateLocalRecurrence(
 		{ ...target, creditCardId: purchase ? cardId : undefined, kind: input.kind },
 		date,
 	);
+	for (const row of released)
+		if (covered.some(day => periodOf(day) === periodOf(row.data.date)))
+			await localRecurrenceOccurrences.delete(row.data.id, owner);
 	const existing = rows.find(row => periodOf(row.data.date) === periodOf(date));
 	if (existing) {
 		if (

@@ -116,4 +116,28 @@ describe("recurrence payments covering a period", () => {
 		);
 		expect(left).toEqual([]);
 	});
+	test("a monthly reference re-covers weekly occurrences that were deleted", async () => {
+		await queryRaw(
+			`INSERT INTO "Recurrence" ("id","userId","name","amount","movement","unit","interval","dayOfWeek","startDate","materializedThrough") VALUES ('cov-deleted',$1,'Psicóloga',290,'EXPENSE','WEEK',1,1,'2026-11-02','2026-11-30')`,
+			[owner],
+		);
+		await queryRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","description","type") VALUES ('del-paid',$1,1160,'2026-11-01','Psicóloga','EXPENSE')`,
+			[owner],
+		);
+		await queryRaw(
+			`INSERT INTO "RecurrenceOccurrence" ("recurrenceId","date","deletedAt") VALUES ('cov-deleted','2026-11-02',now()),('cov-deleted','2026-11-09',now())`,
+		);
+		await associateRecurrence(owner, "cov-deleted", {
+			coverUnit: "MONTH",
+			date: "2026-11-01",
+			kind: "TRANSACTION",
+			recordId: "del-paid",
+		});
+		const rows = await queryRaw<{ date: string; transactionId: string | null }>(
+			`SELECT "date"::text AS "date","transactionId" FROM "RecurrenceOccurrence" WHERE "recurrenceId"='cov-deleted' AND "deletedAt" IS NULL ORDER BY "date"`,
+		);
+		expect(rows.map(row => row.transactionId)).toEqual(Array(rows.length).fill("del-paid"));
+		expect(rows.length).toBeGreaterThanOrEqual(4);
+	});
 });
