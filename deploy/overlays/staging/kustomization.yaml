@@ -9,11 +9,7 @@ images:
   - name: ghcr.io/hyoretsu/zaimu_frontend
     newTag: beta
 patches:
-  - target: { kind: Service, name: zaimu-frontend }
+  - target: { kind: Ingress, name: zaimu }
     patch: |-
-      - { op: add, path: /spec/type, value: NodePort }
-      - { op: add, path: /spec/ports/0/nodePort, value: 30110 }
-  - target: { kind: Service, name: zaimu-backend }
-    patch: |-
-      - { op: add, path: /spec/type, value: NodePort }
-      - { op: add, path: /spec/ports/0/nodePort, value: 30111 }
+      - { op: replace, path: /spec/rules/0/host, value: staging.zaimu.me }
+      - { op: replace, path: /spec/rules/1/host, value: api.staging.zaimu.me }

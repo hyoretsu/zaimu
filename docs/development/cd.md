@@ -259,7 +259,8 @@ uploads require their respective runners and configured credentials.
 
 ## Kubernetes and Argo CD
 
-Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker and frontend; `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
+Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
+Ingress (class `traefik`); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
 `staging.zaimu.me` / `api.staging.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
 `zaimu.me` / `api.zaimu.me`, 2 replicas of backend and frontend) only patch tag, hosts and replicas.
 `deploy/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
@@ -267,28 +268,39 @@ Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migra
 the compose `migrate` service. Both environments read one Secret, `zaimu-env`, with the variables of
 `backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is never committed.
 
-Exposure: there is no Ingress controller. The frontend and backend Services are `NodePort` with fixed ports per
-overlay (staging `30110`/`30111`, prod `30120`/`30121`; frontend/backend). The host's reverse proxy (caddy-docker-proxy,
-reached by the Cloudflare Tunnel, which terminates TLS) forwards each hostname to its NodePort, e.g. in the Caddyfile:
+Ingress and TLS: traffic reaches the cluster through a Cloudflare Tunnel (which terminates public TLS), then the
+host's Caddy (caddy-docker-proxy owns host ports 80/443), then k3s's bundled Traefik (Ingress class `traefik`), which
+routes by `Host`. The overlays carry no `tls` block. Traefik is exposed as a single fixed NodePort for the whole
+cluster, so projects never need to know each other's ports; each repository only declares an Ingress with its hosts.
+Configure Traefik once per cluster in `/var/lib/rancher/k3s/server/manifests/traefik-config.yaml` (do not set
+`disable: [traefik]` in `/etc/rancher/k3s/config.yaml`), then `sudo systemctl restart k3s`:
+
+```yaml
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+    name: traefik
+    namespace: kube-system
+spec:
+    valuesContent: |-
+        service:
+          type: NodePort
+        ports:
+          web:
+            nodePort: 30090
+```
+
+Caddyfile (`import cloudflare` provides the certificate; Caddy passes `Host` through unchanged):
 
 ```caddyfile
-staging.zaimu.me {
-    reverse_proxy host.containers.internal:30110
-}
-api.staging.zaimu.me {
-    reverse_proxy host.containers.internal:30111
-}
-zaimu.me {
-    reverse_proxy host.containers.internal:30120
-}
-api.zaimu.me {
-    reverse_proxy host.containers.internal:30121
+api.zaimu.me, api.staging.zaimu.me, staging.zaimu.me, zaimu.me {
+    import cloudflare
+    reverse_proxy host.containers.internal:30090
 }
 ```
 
-With caddy-docker-proxy as a container, the same can be written as labels
-(`caddy: staging.zaimu.me`, `caddy.reverse_proxy: host.containers.internal:30110`). The tunnel's Public
-Hostnames keep pointing at the proxy, as for the other sites.
+The tunnel's Public Hostnames point at Caddy like the other sites. Remove any old A/CNAME record with the same name
+first so Cloudflare can create the tunnel CNAME.
 
 Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
 the API URL baked into the image (see [Same API for both channels](#same-api-for-both-channels)).
