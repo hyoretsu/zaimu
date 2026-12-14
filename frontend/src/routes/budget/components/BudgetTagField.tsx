@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { LuCircleAlert, LuTag } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { dataService } from "@/lib/dataService";
@@ -76,13 +77,13 @@ export function BudgetTagField({
 				>
 					<LuCircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
 					Falha ao carregar etiquetas.
-					<button
-						className="cursor-pointer border-0 bg-transparent p-0 font-bold text-[oklch(0.8_0.13_285)]"
+					<Button
+						className="h-auto p-0 font-bold text-[oklch(0.8_0.13_285)]"
 						onClick={() => void tags.refetch()}
-						type="button"
+						variant="link"
 					>
 						Tentar novamente
-					</button>
+					</Button>
 				</div>
 			)}
 		</div>

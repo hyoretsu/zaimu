@@ -1,6 +1,6 @@
 import type { IconType } from "react-icons";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
-import { accountsTileAurora } from "@/routes/accounts/components/accounts-styles";
+import { accountsTileAurora } from "@/routes/accounts/components/tile-aurora";
 import { formatRecurrenceCount } from "./HiddenRecurrencesToggle";
 
 /** Aurora tile with a direction total for the forecast period and how many recurrences make it up. */

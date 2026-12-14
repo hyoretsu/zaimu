@@ -1,21 +1,17 @@
 import { useState } from "react";
 import { LuEllipsis, LuSend, LuTrash2 } from "react-icons/lu";
 import { AccountTransferDialog } from "@/components/account-transfers";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonVariants } from "@/components/ui/Button";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/Popover";
+import { MenuItem, menuItemClassName, MenuPanel } from "@/components/ui/MenuPanel";
+import { Popover, PopoverTrigger } from "@/components/ui/Popover";
 import type { FinancialInstitution } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import {
-	accountsIconButton,
-	accountsMenuDangerItem,
-	accountsMenuItem,
-	accountsMenuPanel,
-	accountsSecondaryButton,
-} from "./accounts-styles";
 import { InstitutionProfileDialog } from "./InstitutionProfileDialog";
 
-const rowButton = cn(accountsSecondaryButton, "h-9 rounded-[13px] text-[13px] [&_svg]:size-3.5");
+const rowButtonClass = "h-9 rounded-[13px] text-[13px] [&_svg]:size-3.5";
+const rowButton = buttonVariants({ className: rowButtonClass, size: "xl", variant: "outline" });
+const iconButton = buttonVariants({ className: "size-[34px]", size: "icon-md", variant: "outline" });
 
 /**
  * Profile, transfer and delete actions of an institution: icon buttons with a menu on the card (`icons`), or a
@@ -46,12 +42,17 @@ export function InstitutionActions({
 			<div className="flex [scrollbar-width:none] gap-2 overflow-x-auto">
 				{transferDialog}
 				<InstitutionProfileDialog institution={institution} showLabel triggerClassName={rowButton} />
-				<button className={rowButton} onClick={() => setTransferOpen(true)} type="button">
+				<Button
+					className={rowButtonClass}
+					onClick={() => setTransferOpen(true)}
+					size="xl"
+					variant="outline"
+				>
 					<LuSend aria-hidden="true" /> Transferir contas
-				</button>
+				</Button>
 				<ConfirmActionButton
 					className={cn(
-						rowButton,
+						rowButtonClass,
 						"border-[rgba(251,113,133,.3)] bg-[rgba(251,113,133,.08)] text-[#fecdd3] hover:bg-[rgba(251,113,133,.2)] hover:text-[#fecdd3]",
 					)}
 					confirmation={confirmation}
@@ -63,8 +64,8 @@ export function InstitutionActions({
 					onConfirm={async () => {
 						await onDelete(institution);
 					}}
-					size="sm"
-					variant="destructive"
+					size="xl"
+					variant="outline"
 				>
 					<LuTrash2 aria-hidden="true" /> Excluir instituição
 				</ConfirmActionButton>
@@ -73,45 +74,33 @@ export function InstitutionActions({
 	return (
 		<>
 			{transferDialog}
-			<InstitutionProfileDialog
-				institution={institution}
-				triggerClassName={cn(accountsIconButton, "size-[34px]")}
-			/>
+			<InstitutionProfileDialog institution={institution} triggerClassName={iconButton} />
 			<Popover onOpenChange={setMenuOpen} open={menuOpen}>
 				<PopoverTrigger asChild>
-					<Button
-						aria-label={`Mais ações de ${institution.name}`}
-						className={cn(accountsIconButton, "size-[34px]")}
-						size="icon-sm"
-						variant="outline"
-					>
+					<Button aria-label={`Mais ações de ${institution.name}`} size="icon-md" variant="outline">
 						<LuEllipsis />
 					</Button>
 				</PopoverTrigger>
-				<PopoverContent align="end" className={accountsMenuPanel} sideOffset={6}>
-					<Button
-						className={accountsMenuItem}
+				<MenuPanel align="end" sideOffset={6}>
+					<MenuItem
 						onClick={() => {
 							setMenuOpen(false);
 							setTransferOpen(true);
 						}}
-						size="sm"
-						variant="outline"
 					>
 						<LuSend /> Transferir contas
-					</Button>
+					</MenuItem>
 					<ConfirmActionButton
-						className={accountsMenuDangerItem}
+						className={menuItemClassName(true)}
 						confirmation={confirmation}
 						onConfirm={async () => {
 							await onDelete(institution);
 						}}
-						size="sm"
-						variant="destructive"
+						variant="ghost"
 					>
 						<LuTrash2 /> Excluir instituição
 					</ConfirmActionButton>
-				</PopoverContent>
+				</MenuPanel>
 			</Popover>
 		</>
 	);

@@ -1,4 +1,5 @@
 import { LuArrowDown, LuArrowLeftRight, LuArrowUp, LuSearch } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { cn } from "@/lib/utils";
 import type { RecurringDirection } from "./types";
@@ -36,17 +37,15 @@ export function RecurringToolbar({
 				{filterOptions.map(option => {
 					const active = filter === option.id;
 					return (
-						<button
+						<Button
 							aria-pressed={active}
 							className={cn(
-								"flex h-9 flex-[0_0_auto] cursor-pointer items-center justify-center gap-[7px] rounded-[11px] border px-[13px] text-[13px] font-semibold whitespace-nowrap transition-colors max-lg:flex-[1_0_auto] [&_svg]:size-3.5",
-								active
-									? "border-white/16 bg-[oklch(0.55_0.21_285)] text-white"
-									: "border-transparent bg-transparent text-[#a3a3b4] hover:text-[#e4e4ee]",
+								"h-9 flex-[0_0_auto] gap-[7px] rounded-[11px] px-[13px] text-[13px] max-lg:flex-[1_0_auto] [&_svg]:size-3.5",
+								!active && "text-[#a3a3b4] hover:bg-transparent hover:text-[#e4e4ee]",
 							)}
 							key={option.id}
 							onClick={() => onFilterChange(option.id)}
-							type="button"
+							variant={active ? "default" : "ghost"}
 						>
 							{option.icon ? <option.icon aria-hidden="true" /> : null}
 							{option.label}
@@ -58,7 +57,7 @@ export function RecurringToolbar({
 							>
 								{counts[option.id]}
 							</span>
-						</button>
+						</Button>
 					);
 				})}
 			</fieldset>

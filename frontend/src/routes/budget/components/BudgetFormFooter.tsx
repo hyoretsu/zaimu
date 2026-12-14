@@ -1,4 +1,5 @@
-import { GlassDialogFooter, glassPrimaryButton, glassSecondaryButton } from "@/components/ui/GlassDialog";
+import { Button } from "@/components/ui/Button";
+import { GlassDialogFooter } from "@/components/ui/GlassDialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 
 /** Discard and save actions of the budget forms. */
@@ -14,13 +15,13 @@ export function BudgetFormFooter({
 }) {
 	return (
 		<GlassDialogFooter>
-			<button className={glassSecondaryButton} disabled={pending} onClick={onDiscard} type="button">
+			<Button disabled={pending} onClick={onDiscard} size="xl" variant="outline">
 				Descartar
-			</button>
-			<button className={glassPrimaryButton} disabled={pending || blocked} type="submit">
+			</Button>
+			<Button disabled={pending || blocked} size="xl" type="submit">
 				{pending ? <CatSpinner size={22} /> : null}
 				{pending ? "Salvando..." : "Salvar"}
-			</button>
+			</Button>
 		</GlassDialogFooter>
 	);
 }

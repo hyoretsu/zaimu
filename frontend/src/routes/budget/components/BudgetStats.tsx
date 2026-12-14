@@ -3,8 +3,8 @@ import { LuArrowDown, LuArrowUp, LuWallet } from "react-icons/lu";
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/utils";
+import { accountsTileAurora } from "@/routes/accounts/components/tile-aurora";
 import { budgetMoney } from "./budget-display";
-import { budgetTileAurora } from "./budget-styles";
 
 type BudgetStatsLayout = "dialog" | "page";
 
@@ -57,7 +57,7 @@ function BudgetStat({
 				<span
 					aria-hidden="true"
 					className="pointer-events-none absolute -inset-[35%] -z-10 blur-[28px]"
-					style={{ background: budgetTileAurora.total }}
+					style={{ background: accountsTileAurora.total }}
 				/>
 			) : null}
 			<AuroraTile

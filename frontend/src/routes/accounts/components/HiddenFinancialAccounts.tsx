@@ -1,9 +1,9 @@
 import { useId, useState } from "react";
 import { LuChevronDown, LuChevronUp, LuEyeOff } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { compareFinancialAccountsByTitle } from "@/lib/financial-account";
-import { cn } from "@/lib/utils";
-import { accountsGlassCard } from "./accounts-styles";
 import { FinancialAccountCard } from "./FinancialAccountCard";
 
 /** Collapsible glass section listing the hidden accounts, each with its institution's name. */
@@ -27,13 +27,14 @@ export function HiddenFinancialAccounts({
 	if (!accounts.length) return null;
 	const Chevron = expanded ? LuChevronUp : LuChevronDown;
 	return (
-		<section className={cn(accountsGlassCard, "rounded-[22px]")}>
-			<button
+		<Card className="gap-0 overflow-visible rounded-[22px] py-0" role="region" variant="glass">
+			<Button
 				aria-controls={contentId}
 				aria-expanded={expanded}
-				className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-[18px] py-4 text-left text-[#f4f4f8]"
+				className="h-auto w-full justify-start gap-3 rounded-none border-0 px-[18px] py-4 text-left font-normal whitespace-normal text-[#f4f4f8] hover:bg-transparent"
 				onClick={() => setExpanded(value => !value)}
 				type="button"
+				variant="ghost"
 			>
 				<span className="flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-white/10 bg-white/4 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]">
 					<LuEyeOff aria-hidden="true" className="size-4" />
@@ -46,7 +47,7 @@ export function HiddenFinancialAccounts({
 				</span>
 				<span className="sr-only">{expanded ? "Minimizar" : "Expandir"}</span>
 				<Chevron aria-hidden="true" className="size-[17px] text-[#a3a3b4]" />
-			</button>
+			</Button>
 			<div
 				className="grid [animation:zgRise_.25s_ease_both] gap-3 px-4 pb-4 md:grid-cols-2 xl:grid-cols-3"
 				hidden={!expanded}
@@ -68,6 +69,6 @@ export function HiddenFinancialAccounts({
 					/>
 				))}
 			</div>
-		</section>
+		</Card>
 	);
 }

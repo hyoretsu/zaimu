@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { LuArrowLeft, LuPlus } from "react-icons/lu";
 import { ViewScopeSelect } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import { PageActions } from "@/components/ui/PageActions";
 import { RefreshStatus } from "@/components/ui/RefreshStatus";
-import { recurringPrimaryButton } from "./recurring-styles";
 
 /** Back link, title, refresh status, scope and the create action; phones keep the action in the floating menu. */
 export function RecurringHeader({
@@ -52,15 +52,10 @@ export function RecurringHeader({
 					<div className="relative z-30 ml-auto flex flex-wrap items-center justify-end gap-2">
 						<RefreshStatus error={refreshError} onRetry={onRetry} pending={refreshing} />
 						<ViewScopeSelect />
-						<button
-							className={recurringPrimaryButton}
-							disabled={createDisabled}
-							onClick={onCreate}
-							type="button"
-						>
+						<Button disabled={createDisabled} onClick={onCreate} size="xl">
 							<LuPlus aria-hidden="true" strokeWidth={2.4} />
 							Adicionar
-						</button>
+						</Button>
 					</div>
 				)}
 			</header>

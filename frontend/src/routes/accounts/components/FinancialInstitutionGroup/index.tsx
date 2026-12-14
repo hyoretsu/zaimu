@@ -1,9 +1,8 @@
 import { useOwnerAccent } from "@/components/sharing";
+import { buttonVariants } from "@/components/ui/Button";
 import { useUrlModalSelection } from "@/hooks/use-url-modal-selection";
 import type { FinancialAccount, FinancialInstitution } from "@/lib/api";
 import { getFinancialAccountMoneyPositions } from "@/lib/financial-account";
-import { cn } from "@/lib/utils";
-import { accountsSecondaryButton } from "../accounts-styles";
 import { CreateFinancialAccountDialog } from "../CreateFinancialAccountDialog";
 import { FinancialAccountCard } from "../FinancialAccountCard";
 import { FinancialAccountStatementDialog } from "../FinancialAccountStatementDialog";
@@ -98,7 +97,11 @@ export function FinancialInstitutionGroup({
 								onCreate={onCreate}
 								pending={pending}
 								rewardAccounts={rewardAccounts}
-								triggerClassName={cn(accountsSecondaryButton, "h-10 w-full text-[13.5px]")}
+								triggerClassName={buttonVariants({
+									className: "h-10 w-full text-[13.5px]",
+									size: "xl",
+									variant: "outline",
+								})}
 							/>
 						)
 					}

@@ -6,6 +6,7 @@ import { PendingNotices } from "@/components/pending-notices";
 import { groupRowsByOwner } from "@/components/sharing";
 import { ImportTransactionsDialog, TransactionImportReviewDialog } from "@/components/transaction-imports";
 import { ActionNoticeRail } from "@/components/ui/ActionNotice";
+import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
@@ -15,7 +16,6 @@ import { dataService } from "@/lib/dataService";
 import { compareFinancialAccountsByTitle } from "@/lib/financial-account";
 import { getFinancialInstitutions } from "@/lib/financial-institution";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { cn } from "@/lib/utils";
 import { scopeIncludesOwner, useOverviewViewScope } from "@/lib/view-scope";
 import {
 	AccountDefaultsDialog,
@@ -35,7 +35,6 @@ import {
 	paginate,
 } from "./account-filters";
 import type { AccountDefaultsDraft } from "./AccountDefaultsForm";
-import { accountsGlassCard, accountsPrimaryButton, accountsSecondaryButton } from "./accounts-styles";
 import { AccountsFilters } from "./AccountsFilters";
 import { AccountsHeader } from "./AccountsHeader";
 import { AccountsLoading } from "./AccountsLoading";
@@ -43,6 +42,7 @@ import { AccountsPagination } from "./AccountsPagination";
 import { AccountsStateCard } from "./AccountsStateCard";
 import { AccountsSummary } from "./AccountsSummary";
 import { HiddenFinancialAccounts } from "./HiddenFinancialAccounts";
+import { InstitutionsList } from "./InstitutionsList";
 
 export function AccountsPage() {
 	const [isImportOpen, setIsImportOpen] = useState(false);
@@ -250,13 +250,9 @@ export function AccountsPage() {
 			) : accounts.isError && accounts.data === undefined ? (
 				<AccountsStateCard
 					action={
-						<button
-							className={accountsSecondaryButton}
-							onClick={() => accounts.refetch()}
-							type="button"
-						>
+						<Button onClick={() => accounts.refetch()} size="xl" variant="outline">
 							<LuRefreshCw aria-hidden="true" /> Tentar novamente
-						</button>
+						</Button>
 					}
 					description="Tente novamente em instantes."
 					icon={<LuLandmark />}
@@ -280,14 +276,7 @@ export function AccountsPage() {
 									<span className="text-[12.5px] text-[#8b8b9e]">{resultLabel}</span>
 								</div>
 							) : null}
-							<section
-								aria-label="Instituições"
-								className={cn(
-									mobile
-										? `${accountsGlassCard} flex flex-col divide-y divide-white/6 overflow-hidden rounded-[22px]`
-										: "grid grid-cols-2 items-stretch gap-4 xl:grid-cols-3",
-								)}
-							>
+							<InstitutionsList mobile={mobile}>
 								{pagination.items.map(group => (
 									<FinancialInstitutionGroup
 										accounts={group.accounts}
@@ -309,7 +298,7 @@ export function AccountsPage() {
 										rewardAccounts={rewardAccounts}
 									/>
 								))}
-							</section>
+							</InstitutionsList>
 							<AccountsPagination
 								current={pagination.current}
 								first={pagination.first}
@@ -323,13 +312,14 @@ export function AccountsPage() {
 					) : (
 						<AccountsStateCard
 							action={
-								<button
-									className={cn(accountsSecondaryButton, "h-9 text-[13px]")}
+								<Button
+									className="h-9 text-[13px]"
 									onClick={() => changeFilters(initialAccountFilters)}
-									type="button"
+									size="xl"
+									variant="outline"
 								>
 									<LuX aria-hidden="true" /> Limpar filtros
-								</button>
+								</Button>
 							}
 							compact
 							description="Ajuste a pesquisa ou o tipo para ver outras contas."
@@ -341,13 +331,9 @@ export function AccountsPage() {
 			) : (
 				<AccountsStateCard
 					action={
-						<button
-							className={accountsPrimaryButton}
-							onClick={() => setIsCreateAccountOpen(true)}
-							type="button"
-						>
+						<Button onClick={() => setIsCreateAccountOpen(true)} size="xl">
 							<LuPlus aria-hidden="true" strokeWidth={2.4} /> Nova conta
-						</button>
+						</Button>
 					}
 					description="Comece cadastrando sua conta principal."
 					icon={<LuWalletCards />}

@@ -202,11 +202,11 @@ export function BalanceAdjustmentsDialog({
 								!adjustmentsQuery.isPending &&
 								!adjustmentsQuery.isError &&
 								groups.map(([accountId, entries]) => (
-									<button
-										className="hover:bg-muted/50 flex min-w-0 cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-left"
+									<Button
+										className="h-auto min-w-0 justify-between gap-3 rounded-xl p-3 text-left font-normal whitespace-normal"
 										key={accountId}
 										onClick={() => setAccountId(accountId)}
-										type="button"
+										variant="outline"
 									>
 										<span className="min-w-0">
 											<span className="block truncate font-medium">
@@ -220,7 +220,7 @@ export function BalanceAdjustmentsDialog({
 											</span>
 										</span>
 										<LuChevronRight className="shrink-0" />
-									</button>
+									</Button>
 								))}
 						</div>
 					</div>

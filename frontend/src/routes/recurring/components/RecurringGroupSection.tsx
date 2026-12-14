@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import { LuCalendarDays, LuCalendarRange, LuCircleAlert, LuClock3 } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
+import { Card } from "@/components/ui/Card";
 import type { RecurringGroup, RecurringGroupId } from "./recurring-groups";
-import { recurringListCard } from "./recurring-styles";
 import type { RecurringListItemData } from "./types";
 
 const groupVisuals: Record<
@@ -53,7 +53,9 @@ export function RecurringGroupSection({
 					</span>
 				) : null}
 			</div>
-			<div className={recurringListCard}>{group.items.map(renderItem)}</div>
+			<Card className="gap-0 rounded-[22px] py-0" variant="glass">
+				{group.items.map(renderItem)}
+			</Card>
 		</section>
 	);
 }

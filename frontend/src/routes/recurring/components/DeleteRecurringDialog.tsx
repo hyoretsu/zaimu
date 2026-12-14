@@ -1,4 +1,5 @@
 import { LuChevronRight, LuRepeat2, LuTrash2 } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
 	AuroraTile,
@@ -12,7 +13,7 @@ import { RecurringItemPreview } from "./RecurringItemPreview";
 import type { RecurringListItemData } from "./types";
 
 const optionButton =
-	"flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55";
+	"h-auto w-full justify-start gap-3 rounded-2xl p-3.5 text-left font-normal whitespace-normal";
 
 export function DeleteRecurringDialog({
 	deleting,
@@ -52,14 +53,11 @@ export function DeleteRecurringDialog({
 				<DialogBody className="m-0 min-h-0 flex-1">
 					<div className={cn(glassDialogBody, "gap-2.5")}>
 						<RecurringItemPreview item={item} />
-						<button
-							className={cn(
-								optionButton,
-								"mt-1 border-white/10 bg-white/[.035] text-[#f4f4f8] hover:border-white/20 hover:bg-white/10",
-							)}
+						<Button
+							className={cn(optionButton, "mt-1 text-[#f4f4f8]")}
 							disabled={deleting}
 							onClick={() => onDelete(false)}
-							type="button"
+							variant="outline"
 						>
 							<AuroraTile size={36}>
 								<LuRepeat2 className="size-4" />
@@ -73,15 +71,15 @@ export function DeleteRecurringDialog({
 								</span>
 							</span>
 							<LuChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#8b8b9e]" />
-						</button>
-						<button
+						</Button>
+						<Button
 							className={cn(
 								optionButton,
-								"border-[rgba(251,113,133,.4)] bg-[rgba(251,113,133,.1)] text-[#fecdd3] hover:bg-[rgba(251,113,133,.18)]",
+								"border-[rgba(251,113,133,.4)] bg-[rgba(251,113,133,.1)] text-[#fecdd3] hover:bg-[rgba(251,113,133,.18)] hover:text-[#fecdd3]",
 							)}
 							disabled={deleting}
 							onClick={() => onDelete(true)}
-							type="button"
+							variant="outline"
 						>
 							<span className="flex size-9 shrink-0 items-center justify-center rounded-[11px] border border-[rgba(251,113,133,.4)] bg-[rgba(251,113,133,.15)] text-[#f4f4f8]">
 								{deleting ? (
@@ -99,7 +97,7 @@ export function DeleteRecurringDialog({
 								</span>
 							</span>
 							<LuChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#fda4af]" />
-						</button>
+						</Button>
 					</div>
 				</DialogBody>
 			</GlassDialogContent>

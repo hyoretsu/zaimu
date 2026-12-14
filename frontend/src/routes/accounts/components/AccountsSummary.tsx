@@ -3,9 +3,9 @@ import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount
 import { MoneyValue } from "@/components/ui/MoneyValue";
 import type { FinancialAccount } from "@/lib/api";
 import { getFinancialAccountMoneyPositions } from "@/lib/financial-account";
-import { accountsTileAurora } from "./accounts-styles";
 import { AccountsOwnerTotal } from "./AccountsOwnerTotal";
 import { AccountsSummaryTile } from "./AccountsSummaryTile";
+import { accountsTileAurora } from "./tile-aurora";
 
 const headline = "m-0 text-2xl font-extrabold tracking-[-0.03em] text-white tabular-nums sm:text-4xl";
 

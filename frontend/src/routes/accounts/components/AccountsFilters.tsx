@@ -9,6 +9,7 @@ import {
 	LuSparkles,
 	LuWallet,
 } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
 import { cn } from "@/lib/utils";
@@ -73,17 +74,17 @@ export function AccountsFilters({
 					{chips.map(chip => {
 						const on = filters.type === chip.value;
 						return (
-							<button
+							<Button
 								aria-pressed={on}
 								className={cn(
-									"flex h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold whitespace-nowrap transition-colors",
+									"h-[34px] gap-1.5 rounded-full px-3 text-[13px]",
 									on
 										? "border-[oklch(0.7_0.18_285/.5)] bg-[oklch(0.55_0.2_285/.2)] text-white"
 										: "border-white/8 bg-white/3 text-[#c4c4d2] hover:border-white/18",
 								)}
 								key={chip.value}
 								onClick={() => onChange({ ...filters, search, type: chip.value })}
-								type="button"
+								variant="outline"
 							>
 								<chip.icon aria-hidden="true" className="size-3.5" />
 								{chip.label}
@@ -95,7 +96,7 @@ export function AccountsFilters({
 								>
 									{chip.count}
 								</span>
-							</button>
+							</Button>
 						);
 					})}
 				</fieldset>

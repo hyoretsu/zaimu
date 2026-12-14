@@ -3,6 +3,8 @@ import { isMonthlyAdjustment } from "@zaimu/finance/monthly-budget";
 import { format } from "date-fns";
 import { useState } from "react";
 import { LuCalendarDays, LuPlus, LuRefreshCw, LuWallet } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { RefreshStatus } from "@/components/ui/RefreshStatus";
 import { useUrlViewState } from "@/hooks/use-url-view-state";
@@ -13,12 +15,10 @@ import {
 } from "@/lib/monthly-budget-service";
 import { mutationCacheMeta } from "@/lib/mutation-cache";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
-import { cn } from "@/lib/utils";
 import { viewMonth } from "@/lib/view-state";
 import { AccountsStateCard } from "@/routes/accounts/components/AccountsStateCard";
 import { useDashboardMobile } from "@/routes/components/dashboard-motion";
 import { showToast } from "@/stores";
-import { budgetChip, budgetPrimaryButton, budgetSecondaryButton } from "./budget-styles";
 import { BudgetAdjustmentsDialog } from "./BudgetAdjustmentsDialog";
 import { BudgetDialog } from "./BudgetDialog";
 import { BudgetGeneralOverview } from "./BudgetGeneralOverview";
@@ -95,20 +95,21 @@ export function BudgetPage() {
 							Plano geral
 						</h2>
 						{defaults.length ? (
-							<span className={cn(budgetChip, "font-medium")}>
+							<Chip className="font-medium">
 								{defaults.length} {defaults.length === 1 ? "item" : "itens"}
-							</span>
+							</Chip>
 						) : null}
 					</div>
-					<button
-						className={cn(budgetSecondaryButton, "ml-auto h-[38px] text-[13.5px]")}
+					<Button
+						className="ml-auto h-[38px] text-[13.5px]"
 						disabled={budgets.isPending || error}
 						onClick={() => setAdjustmentsOpen(true)}
-						type="button"
+						size="xl"
+						variant="outline"
 					>
 						<LuCalendarDays aria-hidden="true" />
 						Ajustes por mês
-					</button>
+					</Button>
 				</div>
 				<RefreshStatus
 					error={budgets.isError && !error}
@@ -120,10 +121,10 @@ export function BudgetPage() {
 				) : error ? (
 					<AccountsStateCard
 						action={
-							<button className={budgetSecondaryButton} onClick={retry} type="button">
+							<Button onClick={retry} size="xl" variant="outline">
 								<LuRefreshCw aria-hidden="true" />
 								Tentar novamente
-							</button>
+							</Button>
 						}
 						description="Tente novamente para consultar seu planejamento."
 						icon={<LuWallet />}
@@ -132,14 +133,10 @@ export function BudgetPage() {
 				) : !defaults.length ? (
 					<AccountsStateCard
 						action={
-							<button
-								className={budgetPrimaryButton}
-								onClick={() => setEditing("new")}
-								type="button"
-							>
+							<Button onClick={() => setEditing("new")} size="xl">
 								<LuPlus aria-hidden="true" strokeWidth={2.4} />
 								Adicionar
-							</button>
+							</Button>
 						}
 						description="Use Adicionar para planejar suas despesas."
 						icon={<LuWallet />}

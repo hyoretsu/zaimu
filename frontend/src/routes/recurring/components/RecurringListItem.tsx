@@ -14,6 +14,8 @@ import {
 } from "react-icons/lu";
 import { ForeignOwner, isForeign, isReadOnly } from "@/components/sharing";
 import { TransactionBadges } from "@/components/transactions/TransactionListItem/TransactionBadges";
+import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { AuroraTile } from "@/components/ui/GlassDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
@@ -21,20 +23,12 @@ import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { formatLocalDate } from "@/lib/date";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import { cn } from "@/lib/utils";
+import { directionVisuals } from "./direction-visuals";
 import { isRecurrenceEnded } from "./recurrence-dates";
 import { formatRecurrenceStartDate, getRecurrenceScheduleSummary } from "./recurrence-schedule";
 import { formatNextOccurrence, isNextOccurrenceSoon } from "./recurring-groups";
-import {
-	directionVisuals,
-	recurringAmberChip,
-	recurringChip,
-	recurringDangerChip,
-	recurringIconButton,
-} from "./recurring-styles";
 import type { RecurringListItemData } from "./types";
 import { movementLabels, scheduleLabel } from "./unified-types";
-
-const rowButton = cn(recurringIconButton, "size-[34px]");
 
 function RowIconButton({
 	children,
@@ -50,15 +44,15 @@ function RowIconButton({
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<button
+				<Button
 					aria-label={label}
-					className={rowButton}
 					disabled={disabled}
 					onClick={onClick}
-					type="button"
+					size="icon-md"
+					variant="outline"
 				>
 					{children}
-				</button>
+				</Button>
 			</TooltipTrigger>
 			<TooltipContent>{label}</TooltipContent>
 		</Tooltip>
@@ -140,27 +134,27 @@ export function RecurringListItem({
 					<p className="m-0 max-w-full min-w-0 truncate text-[15px] leading-[22px] font-bold text-[#f4f4f8] lg:text-base">
 						{item.title}
 					</p>
-					<span className={recurringChip}>{movementLabels[item.movement ?? item.direction]}</span>
+					<Chip>{movementLabels[item.movement ?? item.direction]}</Chip>
 					{needsConfiguration ? (
-						<span className={recurringDangerChip}>
+						<Chip tone="danger">
 							<LuCircleAlert aria-hidden="true" />
 							Configuração pendente
-						</span>
+						</Chip>
 					) : null}
 					{item.direction === "TRANSFER" ? (
 						<span className="text-xs text-[#8b8b9e]">Entre contas próprias</span>
 					) : null}
 					{item.active ? null : (
-						<span className={recurringChip}>
-							<LuPause aria-hidden="true" className="size-3" />
+						<Chip>
+							<LuPause aria-hidden="true" />
 							Pausada
-						</span>
+						</Chip>
 					)}
 					{hasEnded ? (
-						<span className={recurringChip}>
-							<LuFlag aria-hidden="true" className="size-3" />
+						<Chip>
+							<LuFlag aria-hidden="true" />
 							Encerrada
-						</span>
+						</Chip>
 					) : null}
 				</div>
 				<p className="m-0 flex min-w-0 items-start gap-1.5 text-[12.5px] leading-[18px] text-[#8b8b9e]">
@@ -185,12 +179,12 @@ export function RecurringListItem({
 						tags={item.tags}
 					/>
 					{debtParticipants ? (
-						<span className={recurringAmberChip}>
+						<Chip tone="warning">
 							<LuHandshake aria-hidden="true" />
 							<span className="truncate">
 								<span className="text-[#d6b25e]">Dívida</span> {debtParticipants}
 							</span>
-						</span>
+						</Chip>
 					) : null}
 					{isForeign(item) ? <ForeignOwner access={item.access} ownerId={item.ownerId} /> : null}
 				</div>
@@ -204,15 +198,13 @@ export function RecurringListItem({
 					{formatter.format(item.amount)}
 				</p>
 				{nextDate && today && item.active && !hasEnded ? (
-					<span
-						className={cn(
-							isNextOccurrenceSoon(nextDate, today) ? recurringAmberChip : recurringChip,
-							"tabular-nums",
-						)}
+					<Chip
+						className="tabular-nums"
+						tone={isNextOccurrenceSoon(nextDate, today) ? "warning" : "neutral"}
 					>
-						<LuCalendarClock aria-hidden="true" className="size-3" />
+						<LuCalendarClock aria-hidden="true" />
 						{formatNextOccurrence(nextDate, today)}
-					</span>
+					</Chip>
 				) : null}
 			</div>
 			{readOnly ? null : (
@@ -227,15 +219,15 @@ export function RecurringListItem({
 						</span>
 					) : null}
 					{needsConfiguration ? (
-						<button
-							className="flex h-[34px] cursor-pointer items-center gap-1.5 rounded-[11px] border border-[rgba(251,113,133,.4)] bg-[rgba(251,113,133,.12)] px-3 text-[13px] font-semibold text-[#fecdd3] transition-colors hover:bg-[rgba(251,113,133,.2)] disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:size-3.5"
+						<Button
+							className="h-[34px] gap-1.5 rounded-[11px] border-[rgba(251,113,133,.4)] bg-[rgba(251,113,133,.12)] px-3 text-[13px] text-[#fecdd3] hover:bg-[rgba(251,113,133,.2)] hover:text-[#fecdd3] [&_svg]:size-3.5"
 							disabled={busy}
 							onClick={onEdit}
-							type="button"
+							variant="outline"
 						>
 							<LuSettings2 aria-hidden="true" />
 							Configurar
-						</button>
+						</Button>
 					) : null}
 					{canAdvance ? (
 						<RowIconButton disabled={busy} label="Adiantar para hoje" onClick={onAdvance!}>
@@ -256,16 +248,13 @@ export function RecurringListItem({
 					)}
 					<ConfirmActionButton
 						aria-label="Excluir recorrência"
-						className={cn(
-							rowButton,
-							"text-[#f4f4f8] hover:border-[rgba(251,113,133,.35)] hover:bg-[rgba(251,113,133,.16)] hover:text-[#fecdd3]",
-						)}
+						className="size-[34px] rounded-[11px] border-white/10 bg-white/4 text-[#f4f4f8] hover:border-[rgba(251,113,133,.35)] hover:bg-[rgba(251,113,133,.16)] hover:text-[#fecdd3]"
 						confirmation={`Excluir ${item.title} permanentemente?`}
 						confirmChildren={<LuCheck aria-hidden="true" />}
 						disabled={busy}
 						onConfirm={onDelete}
-						size="icon-sm"
-						variant="ghost"
+						size="icon-md"
+						variant="outline"
 					>
 						<LuTrash2 aria-hidden="true" />
 					</ConfirmActionButton>

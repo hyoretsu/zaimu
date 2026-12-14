@@ -16,6 +16,7 @@ import {
 import { AiEntryField } from "@/components/ai/AiEntryField";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
 import { CreateForField, rowsOwnedBy } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { ChoiceGroup } from "@/components/ui/ChoiceGroup";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
@@ -25,8 +26,6 @@ import {
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
@@ -597,16 +596,12 @@ export function CreateRecurringDialog({
 							</div>
 						</DialogBody>
 						<GlassDialogFooter>
-							<button
-								className={glassSecondaryButton}
-								onClick={() => onOpenChange(false)}
-								type="button"
-							>
+							<Button onClick={() => onOpenChange(false)} size="xl" variant="outline">
 								Descartar
-							</button>
-							<button className={glassPrimaryButton} type="submit">
+							</Button>
+							<Button size="xl" type="submit">
 								{completedWrite ? "Retomar recomposição" : "Salvar"}
-							</button>
+							</Button>
 						</GlassDialogFooter>
 					</form>
 				)}
