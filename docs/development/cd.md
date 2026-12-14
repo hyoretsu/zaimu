@@ -260,7 +260,7 @@ uploads require their respective runners and configured credentials.
 ## Kubernetes and Argo CD
 
 Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
-Ingress (class `caddy`); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
+Ingress (class `traefik`); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
 `staging.zaimu.me` / `api.staging.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
 `zaimu.me` / `api.zaimu.me`, 2 replicas of backend and frontend) only patch tag, hosts and replicas.
 `deploy/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
@@ -268,19 +268,14 @@ Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migra
 the compose `migrate` service. Both environments read one Secret, `zaimu-env`, with the variables of
 `backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is never committed.
 
-Ingress controller: the cluster runs the [Caddy ingress controller](https://github.com/caddyserver/ingress) instead of
-k3s's Traefik. Install it once per cluster, before the first sync (existing Traefik Ingresses stop working):
-
-```bash
-# /etc/rancher/k3s/config.yaml: disable: [traefik]   (then: sudo systemctl restart k3s)
-helm repo add caddyserver https://caddyserver.github.io/ingress/
-helm install caddy-ingress-controller caddyserver/caddy-ingress-controller \
-  -n caddy-system --create-namespace --set ingressController.config.email=<acme-email>
-```
-
-DNS A records for `zaimu.me`, `api.zaimu.me`, `staging.zaimu.me` and `api.staging.zaimu.me` must point at the
-node, with ports 80 and 443 open. Caddy obtains and renews one certificate per host and stores it in the cluster,
-so no cert-manager or TLS Secret is needed.
+Ingress and TLS: traffic reaches the cluster through a Cloudflare Tunnel, which terminates TLS, then k3s's bundled
+Traefik (Ingress class `traefik`) routes by `Host`. The overlays carry no `tls` block and no certificate is issued
+in the cluster. Host port 80/443 may belong to another proxy (e.g. caddy-docker-proxy), so point the tunnel at the
+Traefik Service instead of `localhost`. In the Zero Trust dashboard (Networks → Tunnels → Public Hostnames) add
+`staging.zaimu.me`, `api.staging.zaimu.me` (and `zaimu.me`, `api.zaimu.me` for prod) with service
+`http://traefik.kube-system.svc.cluster.local:80` when `cloudflared` runs in the cluster, or the Traefik ClusterIP
+(`kubectl -n kube-system get svc traefik`) when it runs on the host. Remove any old A/CNAME record with the same
+name first so Cloudflare can create the tunnel CNAME.
 
 Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
 the API URL baked into the image (see [Same API for both channels](#same-api-for-both-channels)).
