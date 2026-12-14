@@ -41,14 +41,21 @@ export async function syncStatus(userId: string, runId?: string) {
 	);
 	if (runId && !run) throw new HttpException("Busca não encontrada", 404);
 	const reviews = await queryRaw<{ count: number; importIds: string[]; kind: string; name: string }>(
-		`SELECT CASE WHEN c."id" IS NOT NULL THEN 'PURCHASE' ELSE 'TRANSACTION' END AS "kind", COALESCE(fa."name", fa."institutionAlias", fi."name", 'Conta') AS "name",
- array_agg(DISTINCT r."importId" ORDER BY r."importId") AS "importIds", count(*)::integer AS "count"
+		// The review opens whole imports: after reconciliation a record can sit in a manually uploaded statement,
+		// so "count" is what those imports list, not how many sync records point at them.
+		`SELECT g."kind", g."name", g."importIds",
+ CASE WHEN g."kind"='PURCHASE'
+  THEN (SELECT count(*)::integer FROM "CreditCardImportItem" ci WHERE ci."creditCardImportId"=ANY(g."importIds"))
+  ELSE (SELECT count(*)::integer FROM "TransactionImportItem" ti WHERE ti."transactionImportId"=ANY(g."importIds"))
+ END AS "count"
+ FROM (SELECT CASE WHEN c."id" IS NOT NULL THEN 'PURCHASE' ELSE 'TRANSACTION' END AS "kind", COALESCE(fa."name", fa."institutionAlias", fi."name", 'Conta') AS "name",
+ array_agg(DISTINCT r."importId" ORDER BY r."importId") AS "importIds"
  FROM "BankSyncRecord" r LEFT JOIN "CreditCardImport" c ON c."id"=r."importId" LEFT JOIN "TransactionImport" t ON t."id"=r."importId"
  LEFT JOIN "CreditCard" cc ON cc."id"=c."creditCardId"
  JOIN "FinancialAccount" fa ON fa."id"=COALESCE(cc."financialAccountId", t."financialAccountId")
  LEFT JOIN "FinancialInstitution" fi ON fi."id"=fa."institutionId"
  WHERE r."userId"=$1 AND r."state"='REVIEW' AND (c."status"='PENDING' OR t."status"='PENDING')
- GROUP BY fa."id", fa."name", fa."institutionAlias", fi."name", (c."id" IS NOT NULL) ORDER BY 2`,
+ GROUP BY fa."id", fa."name", fa."institutionAlias", fi."name", (c."id" IS NOT NULL)) g ORDER BY 2`,
 		[userId],
 	);
 	return { reviews, run: run ? runView(run) : null };
