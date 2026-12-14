@@ -1,5 +1,5 @@
 import { LuCheck } from "react-icons/lu";
-import { ACCENT } from "./transaction-kinds";
+import { Button } from "@/components/ui/Button";
 
 /** Confirmation shown in place of the form once the record is saved. */
 export function SavedPane({
@@ -31,21 +31,12 @@ export function SavedPane({
 				{summary}
 			</p>
 			<div className="mt-3.5 flex gap-2" style={{ animation: "zcFade .4s .3s both" }}>
-				<button
-					className="h-11 cursor-pointer rounded-[13px] border border-white/10 bg-transparent px-4 text-sm font-semibold text-[#c4c4d2] transition-colors hover:bg-white/6"
-					onClick={onClose}
-					type="button"
-				>
+				<Button onClick={onClose} size="2xl" type="button" variant="outline">
 					Fechar
-				</button>
-				<button
-					className="h-11 cursor-pointer rounded-[13px] border border-white/22 px-[18px] text-sm font-bold text-white"
-					onClick={onNew}
-					style={{ background: ACCENT }}
-					type="button"
-				>
+				</Button>
+				<Button onClick={onNew} size="2xl" type="button">
 					{newLabel}
-				</button>
+				</Button>
 			</div>
 		</div>
 	);

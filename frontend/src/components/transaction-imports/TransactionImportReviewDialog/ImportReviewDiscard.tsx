@@ -1,5 +1,6 @@
 import { LuFileText, LuTrash2 } from "react-icons/lu";
-import { glassDangerButton, GlassDialogFooter, glassSecondaryButton } from "@/components/ui/GlassDialog";
+import { Button } from "@/components/ui/Button";
+import { GlassDialogFooter } from "@/components/ui/GlassDialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 
 /** Discard confirmation: the statement about to be deleted, Fechar modal and Excluir extrato. */
@@ -28,13 +29,13 @@ export function ImportReviewDiscard({
 				</div>
 			</div>
 			<GlassDialogFooter>
-				<button className={glassSecondaryButton} disabled={pending} onClick={onClose} type="button">
+				<Button disabled={pending} onClick={onClose} size="xl" type="button" variant="outline">
 					Fechar modal
-				</button>
-				<button className={glassDangerButton} disabled={pending} onClick={onConfirm} type="button">
+				</Button>
+				<Button disabled={pending} onClick={onConfirm} size="xl" type="button" variant="destructive">
 					{pending ? <CatSpinner size={20} /> : <LuTrash2 aria-hidden="true" className="size-4" />}
 					{pending ? "Excluindo extrato…" : "Excluir extrato"}
-				</button>
+				</Button>
 			</GlassDialogFooter>
 		</>
 	);

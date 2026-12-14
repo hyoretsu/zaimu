@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { LuFileText, LuFileUp, LuX } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 import { FillingCat } from "@/components/ui/ZaimuLoader";
 import { cn } from "@/lib/utils";
@@ -103,16 +104,18 @@ export function StatementFilePicker({
 								<span className="shrink-0 text-xs text-[#75758a] tabular-nums">
 									{formatSize(file.size)}
 								</span>
-								<button
+								<Button
 									aria-label={`Remover ${file.name}`}
-									className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#a3a3b4] transition-colors hover:bg-white/8 hover:text-[#f4f4f8] disabled:cursor-not-allowed disabled:opacity-50"
+									className="text-[#a3a3b4]"
 									disabled={disabled}
 									onClick={() => removeFile(index)}
+									size="icon-sm"
 									title="Remover"
 									type="button"
+									variant="ghost"
 								>
 									<LuX aria-hidden="true" className="size-4" />
-								</button>
+								</Button>
 							</div>
 							{errors?.get(file) && (
 								<p className="m-0 text-xs text-[#ff6b81]" role="alert">

@@ -1,11 +1,8 @@
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { DialogFooter } from "@/components/ui/Dialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
-import {
-	flowPrimaryButton,
-	flowPrimaryButtonStyle,
-	flowSecondaryButton as secondaryButton,
-} from "./flow-styles";
+import { cn } from "@/lib/utils";
 
 /** Requirement hint and the step navigation; saving is offered on every step. */
 export function FlowFooter({
@@ -46,36 +43,32 @@ export function FlowFooter({
 			</span>
 			<div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
 				{onBack ? (
-					<button className={secondaryButton} onClick={onBack} type="button">
+					<Button onClick={onBack} size="2xl" type="button" variant="outline">
 						<LuChevronLeft aria-hidden="true" className="size-4" />
 						Voltar
-					</button>
+					</Button>
 				) : (
-					<button className={secondaryButton} disabled={pending} onClick={onDiscard} type="button">
+					<Button disabled={pending} onClick={onDiscard} size="2xl" type="button" variant="outline">
 						Descartar
-					</button>
+					</Button>
 				)}
 				<span className="flex-1" />
 				{onNext && nextLabel ? (
-					<button
-						className="flex h-11 cursor-pointer items-center gap-1.5 rounded-[13px] border border-white/12 bg-white/6 px-3.5 text-sm font-semibold whitespace-nowrap text-[#f4f4f8] transition-colors hover:bg-white/10"
-						onClick={onNext}
-						type="button"
-					>
+					<Button onClick={onNext} size="2xl" type="button" variant="outline">
 						{nextLabel}
 						<LuChevronRight aria-hidden="true" className="size-4" />
-					</button>
+					</Button>
 				) : null}
-				<button
-					className={`${flowPrimaryButton} basis-full sm:basis-auto`}
+				<Button
+					className={cn("basis-full sm:basis-auto", !canSave && "opacity-60")}
 					data-submit-primary
 					disabled={pending}
-					style={flowPrimaryButtonStyle(canSave)}
+					size="2xl"
 					type="submit"
 				>
 					{pending ? <CatSpinner /> : null}
 					{pending ? "Salvando…" : saveLabel}
-				</button>
+				</Button>
 			</div>
 		</DialogFooter>
 	);

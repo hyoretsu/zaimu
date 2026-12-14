@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { LuCheckCheck, LuChevronDown, LuChevronUp } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
-import { reviewIconButton, reviewOutlineButton } from "./review-styles";
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -55,26 +55,28 @@ export function ImportReviewDateSection({
 					</div>
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
-					<button
-						className={reviewOutlineButton}
+					<Button
 						disabled={approveAllDisabled}
 						onClick={onApproveAll}
+						size="md"
 						type="button"
+						variant="outline"
 					>
 						<LuCheckCheck aria-hidden="true" className="size-[15px]" />
 						{approveAllPending ? "Aprovando…" : "Aprovar todas"}
-					</button>
+					</Button>
 					<Tooltip>
 						<TooltipTrigger asChild>
-							<button
+							<Button
 								aria-expanded={!collapsed}
 								aria-label={actionLabel}
-								className={reviewIconButton}
 								onClick={() => onCollapsedChange(!collapsed)}
+								size="icon-md"
 								type="button"
+								variant="outline"
 							>
 								<Chevron aria-hidden="true" className="size-[15px]" />
-							</button>
+							</Button>
 						</TooltipTrigger>
 						<TooltipContent>{actionLabel}</TooltipContent>
 					</Tooltip>

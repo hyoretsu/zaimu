@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LuCheck, LuPencil } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
 import {
@@ -9,8 +10,6 @@ import {
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
@@ -202,18 +201,15 @@ export function EditStatementPaymentDialog({
 					</div>
 				</DialogBody>
 				<GlassDialogFooter>
-					<button
-						className={glassSecondaryButton}
-						onClick={() => onOpenChange(false)}
-						type="button"
-					>
+					<Button onClick={() => onOpenChange(false)} size="xl" type="button" variant="outline">
 						Descartar
-					</button>
-					<button
-						className={glassPrimaryButton}
+					</Button>
+					<Button
 						disabled={!draft.amount || !draft.originFinancialAccountId || update.isPending}
 						onClick={() => update.mutate()}
+						size="xl"
 						type="button"
+						variant="default"
 					>
 						{update.isPending ? (
 							<CatSpinner />
@@ -221,7 +217,7 @@ export function EditStatementPaymentDialog({
 							<LuCheck aria-hidden="true" className="size-4" />
 						)}
 						{update.isPending ? "Salvando…" : "Salvar"}
-					</button>
+					</Button>
 				</GlassDialogFooter>
 			</GlassDialogContent>
 		</Dialog>

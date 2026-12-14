@@ -6,6 +6,7 @@ import { LuCheck, LuPencil } from "react-icons/lu";
 import { DebtSplitEditor } from "@/components/debts";
 import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey, useOwnerLabel, writableRows } from "@/components/sharing";
+import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Dialog, DialogBody } from "@/components/ui/Dialog";
@@ -14,8 +15,6 @@ import {
 	GlassDialogContent,
 	GlassDialogFooter,
 	GlassDialogHeader,
-	glassPrimaryButton,
-	glassSecondaryButton,
 } from "@/components/ui/GlassDialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { useDebouncedInput } from "@/hooks/use-debounced-input";
@@ -740,15 +739,10 @@ export function EditTransactionForm({
 					</div>
 				</DialogBody>
 				<GlassDialogFooter>
-					<button
-						className={glassSecondaryButton}
-						onClick={() => onOpenChange(false)}
-						type="button"
-					>
+					<Button onClick={() => onOpenChange(false)} size="xl" type="button" variant="outline">
 						Descartar
-					</button>
-					<button
-						className={glassPrimaryButton}
+					</Button>
+					<Button
 						disabled={
 							!validAssetAmount(draft.amount, draft.currency) ||
 							(isCryptoAsset(draft.currency) &&
@@ -814,7 +808,9 @@ export function EditTransactionForm({
 								transaction,
 							});
 						}}
+						size="xl"
 						type="button"
+						variant="default"
 					>
 						{update.isPending ? (
 							<CatSpinner />
@@ -822,7 +818,7 @@ export function EditTransactionForm({
 							<LuCheck aria-hidden="true" className="size-4" />
 						)}
 						{update.isPending ? "Salvando…" : "Salvar"}
-					</button>
+					</Button>
 				</GlassDialogFooter>
 			</GlassDialogContent>
 		</Dialog>

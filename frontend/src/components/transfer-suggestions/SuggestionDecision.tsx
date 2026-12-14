@@ -1,17 +1,14 @@
 import { useState } from "react";
 import { LuArrowLeftRight, LuCircleAlert, LuX } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { DialogBody } from "@/components/ui/Dialog";
-import { AuroraTile } from "@/components/ui/GlassDialog";
+import { AuroraTile, GlassDialogFooter } from "@/components/ui/GlassDialog";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
-import { cn } from "@/lib/utils";
 import { SuggestionSideCard } from "./SuggestionSideCard";
 import { TimeGapBadge } from "./TimeGapBadge";
 import { timeGap } from "./transfer-suggestion-display";
 import type { TransferSuggestionPair } from "./types";
-
-const footerButton =
-	"flex h-[42px] w-full cursor-pointer items-center justify-center gap-[7px] rounded-[12px] px-3.5 text-sm font-semibold whitespace-nowrap transition-[background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-55";
-const outlineButton = "border border-white/10 bg-white/4";
 
 /** Both sides of the pair with Cancelar, Recusar (confirmed inline) and Combinar. */
 export function SuggestionDecision({
@@ -49,35 +46,33 @@ export function SuggestionDecision({
 				</div>
 			</DialogBody>
 			{rejecting ? (
-				<div
-					className="mx-[22px] mb-3.5 flex shrink-0 [animation:zgRise_.25s_ease_both] items-center gap-2.5 rounded-[12px] border border-[rgba(251,113,133,.3)] bg-[rgba(251,113,133,.08)] px-3 py-2.5 text-[13px] font-semibold text-[#fecdd3]"
+				<Callout
+					className="mx-[22px] mb-3.5 shrink-0 [animation:zgRise_.25s_ease_both] rounded-[12px] px-3 py-2.5 font-semibold"
 					role="alert"
 				>
-					<LuCircleAlert aria-hidden="true" className="size-4 shrink-0" />
+					<LuCircleAlert aria-hidden="true" />
 					Nunca sugerir este par novamente?
-				</div>
+				</Callout>
 			) : null}
-			<div
-				className="grid shrink-0 grid-cols-1 gap-2 border-t border-white/7 bg-white/2 px-[22px] py-3.5 max-sm:pb-6 sm:grid-cols-[1fr_1fr_1.2fr]"
-				data-slot="dialog-footer"
-			>
-				<button
-					className={cn(footerButton, outlineButton, "text-[#e4e4ee] hover:bg-white/10")}
+			<GlassDialogFooter className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1.2fr]">
+				<Button
+					className="w-full"
 					disabled={busy}
 					onClick={rejecting ? () => setRejecting(false) : onCancel}
+					size="xl"
 					type="button"
+					variant="outline"
 				>
 					{rejecting ? "Voltar" : "Cancelar"}
-				</button>
+				</Button>
 				{rejecting ? (
-					<button
-						className={cn(
-							footerButton,
-							"border border-white/20 bg-[oklch(0.58_0.2_15)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)] hover:brightness-110",
-						)}
+					<Button
+						className="w-full"
 						disabled={busy}
 						onClick={onReject}
+						size="xl"
 						type="button"
+						variant="destructive"
 					>
 						{pending === "reject" ? (
 							<CatSpinner />
@@ -85,39 +80,29 @@ export function SuggestionDecision({
 							<LuX aria-hidden="true" className="size-4" />
 						)}
 						{pending === "reject" ? "Recusando…" : "Confirmar"}
-					</button>
+					</Button>
 				) : (
-					<button
-						className={cn(
-							footerButton,
-							outlineButton,
-							"text-[#f4f4f8] hover:border-[rgba(251,113,133,.35)] hover:bg-[rgba(251,113,133,.14)]",
-						)}
+					<Button
+						className="w-full hover:border-[rgba(251,113,133,.35)] hover:bg-[rgba(251,113,133,.14)]"
 						disabled={busy}
 						onClick={() => setRejecting(true)}
+						size="xl"
 						type="button"
+						variant="outline"
 					>
 						<LuX aria-hidden="true" className="size-4" />
 						Recusar
-					</button>
+					</Button>
 				)}
-				<button
-					className={cn(
-						footerButton,
-						"border border-white/22 bg-[oklch(0.55_0.21_285)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25)] hover:brightness-110",
-					)}
-					disabled={busy}
-					onClick={onAccept}
-					type="button"
-				>
+				<Button className="w-full" disabled={busy} onClick={onAccept} size="xl" type="button">
 					{pending === "accept" ? (
 						<CatSpinner />
 					) : (
 						<LuArrowLeftRight aria-hidden="true" className="size-4" />
 					)}
 					{pending === "accept" ? "Combinando…" : "Combinar"}
-				</button>
-			</div>
+				</Button>
+			</GlassDialogFooter>
 		</>
 	);
 }

@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
+import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +21,14 @@ const chipVariants = cva(
 );
 
 /** Small rounded status pill (counts, types, alerts, sharing). */
-function Chip({ className, tone, ...props }: ComponentProps<"span"> & VariantProps<typeof chipVariants>) {
-	return <span className={cn(chipVariants({ tone }), className)} data-slot="chip" {...props} />;
+function Chip({
+	asChild = false,
+	className,
+	tone,
+	...props
+}: ComponentProps<"span"> & VariantProps<typeof chipVariants> & { asChild?: boolean }) {
+	const Comp = asChild ? Slot.Root : "span";
+	return <Comp className={cn(chipVariants({ tone }), className)} data-slot="chip" {...props} />;
 }
 
 export { Chip, chipVariants };

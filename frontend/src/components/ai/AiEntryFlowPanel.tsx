@@ -1,9 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { LuCheck, LuImage, LuMic, LuSparkles, LuTriangleAlert, LuX } from "react-icons/lu";
-import {
-	flowPrimaryButton,
-	flowPrimaryButtonStyle,
-} from "@/components/transactions/NewTransactionDialog/flow-styles";
+import { Button } from "@/components/ui/Button";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import {
 	type AiEntryCandidate,
@@ -156,12 +153,12 @@ export function AiEntryFlowPanel({
 						</label>
 					</span>
 				</div>
-				<button
+				<Button
 					aria-label="Preencher com IA"
-					className={cn(flowPrimaryButton, "w-11 shrink-0 px-0 sm:w-auto sm:px-3.5")}
+					className="w-11 shrink-0 px-0 sm:w-auto sm:px-3.5"
 					disabled={!entry.canSubmit}
 					onClick={entry.submit}
-					style={flowPrimaryButtonStyle(entry.canSubmit)}
+					size="2xl"
 					type="button"
 				>
 					{entry.isParsing ? (
@@ -170,20 +167,22 @@ export function AiEntryFlowPanel({
 						<LuSparkles aria-hidden="true" className="size-4" />
 					)}
 					<span className="max-sm:sr-only">Preencher</span>
-				</button>
+				</Button>
 			</div>
 			{image ? (
 				<span className="flex max-w-full min-w-0 items-center gap-2 self-start rounded-full border border-white/10 bg-white/5 py-1 pr-1 pl-2.5 text-xs text-[#c4c4d2]">
 					<LuImage aria-hidden="true" className="size-3.5 shrink-0" style={{ color: VIOLET }} />
 					<span className="min-w-0 truncate">Recibo: {image.name}</span>
-					<button
+					<Button
 						aria-label="Remover imagem"
-						className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#8b8b9e] transition-colors hover:bg-white/10 hover:text-[#f4f4f8]"
+						className="rounded-full text-[#8b8b9e]"
 						onClick={entry.removeImage}
+						size="icon-xs"
 						type="button"
+						variant="ghost"
 					>
 						<LuX className="size-3.5" />
-					</button>
+					</Button>
 				</span>
 			) : null}
 			{result ? (
@@ -237,17 +236,19 @@ export function AiEntryFlowPanel({
 							{item.candidates.length > 0 ? (
 								<div className="flex flex-wrap gap-1.5">
 									{item.candidates.map(candidate => (
-										<button
-											className="h-8 cursor-pointer rounded-full border border-white/12 bg-white/5 px-3 text-xs font-semibold text-[#e4e4ee] transition-colors hover:border-[oklch(0.7_0.18_285/.5)] hover:bg-[oklch(0.55_0.21_285/.16)]"
+										<Button
+											className="rounded-full text-xs"
 											key={candidate.id}
 											onClick={() => {
 												onPick(item.slot, candidate);
 												entry.resolvePending(item.slot);
 											}}
+											size="sm"
 											type="button"
+											variant="outline"
 										>
 											{candidate.name}
-										</button>
+										</Button>
 									))}
 								</div>
 							) : null}
