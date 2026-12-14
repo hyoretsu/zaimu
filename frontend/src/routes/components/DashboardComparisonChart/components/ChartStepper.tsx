@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/Button";
+
 interface ChartStepperProps {
 	label: string;
 	max: number;
@@ -5,9 +7,6 @@ interface ChartStepperProps {
 	onChange: (value: number) => void;
 	value: number;
 }
-
-const stepButton =
-	"flex size-[30px] cursor-pointer items-center justify-center rounded-[9px] border-0 bg-transparent p-0 text-[#f4f4f8] hover:bg-white/[.08]";
 
 export function ChartStepper({ label, max, min, onChange, value }: ChartStepperProps) {
 	return (
@@ -24,11 +23,11 @@ export function ChartStepper({ label, max, min, onChange, value }: ChartStepperP
 			}}
 		>
 			<span style={{ color: "#a3a3b4", fontSize: 13, marginRight: 8 }}>{label}</span>
-			<button
+			<Button
 				aria-label="Diminuir"
-				className={stepButton}
 				onClick={() => onChange(Math.max(min, value - 1))}
-				type="button"
+				size="icon-sm"
+				variant="ghost"
 			>
 				<svg
 					fill="none"
@@ -41,7 +40,7 @@ export function ChartStepper({ label, max, min, onChange, value }: ChartStepperP
 				>
 					<path d="M5 12h14" />
 				</svg>
-			</button>
+			</Button>
 			<span
 				style={{
 					color: "#f4f4f8",
@@ -54,11 +53,11 @@ export function ChartStepper({ label, max, min, onChange, value }: ChartStepperP
 			>
 				{value}
 			</span>
-			<button
+			<Button
 				aria-label="Aumentar"
-				className={stepButton}
 				onClick={() => onChange(Math.min(max, value + 1))}
-				type="button"
+				size="icon-sm"
+				variant="ghost"
 			>
 				<svg
 					fill="none"
@@ -72,7 +71,7 @@ export function ChartStepper({ label, max, min, onChange, value }: ChartStepperP
 					<path d="M5 12h14" />
 					<path d="M12 5v14" />
 				</svg>
-			</button>
+			</Button>
 		</div>
 	);
 }

@@ -1,4 +1,6 @@
 import type { CSSProperties } from "react";
+import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 
 interface ChartSegmentedProps<T extends string> {
 	className?: string;
@@ -47,30 +49,19 @@ export function ChartSegmented<T extends string>({ items, onChange, style, value
 			{items.map(item => {
 				const active = item.id === value;
 				return (
-					<button
+					<Button
 						aria-selected={active}
+						className={cn(
+							"relative z-[1] h-[34px] rounded-xl px-3.5 text-[13px] hover:bg-transparent",
+							active ? "text-white hover:text-white" : "text-[#a3a3b4]",
+						)}
 						key={item.id}
 						onClick={() => onChange(item.id)}
 						role="tab"
-						style={{
-							background: "transparent",
-							border: 0,
-							borderRadius: 12,
-							color: active ? "#fff" : "#a3a3b4",
-							cursor: "pointer",
-							font: "inherit",
-							fontSize: 13,
-							fontWeight: 600,
-							height: 34,
-							padding: "0 14px",
-							position: "relative",
-							transition: "all .25s",
-							zIndex: 1,
-						}}
-						type="button"
+						variant="ghost"
 					>
 						{item.label}
-					</button>
+					</Button>
 				);
 			})}
 		</div>

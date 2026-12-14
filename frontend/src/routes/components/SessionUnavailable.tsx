@@ -1,5 +1,5 @@
 import { LuRefreshCw } from "react-icons/lu";
-import { glassPrimaryButton } from "@/components/ui/GlassDialog";
+import { Button } from "@/components/ui/Button";
 import { SleepingCat } from "@/components/ui/ZaimuLoader";
 import { useRetryAttempt } from "@/hooks/use-retry-attempt";
 import { cn } from "@/lib/utils";
@@ -16,15 +16,10 @@ export function SessionUnavailable({ onRetry, pending }: { onRetry: () => Promis
 				<p className="m-0 text-sm text-pretty text-[#a3a3b4] sm:text-[15px]" role="alert">
 					Servidor indisponível. Aguarde um instante e tente novamente.
 				</p>
-				<button
-					className={cn(glassPrimaryButton, "mt-4 min-w-[210px] justify-center")}
-					disabled={busy}
-					onClick={() => void retry()}
-					type="button"
-				>
+				<Button className="mt-4 min-w-[210px]" disabled={busy} onClick={() => void retry()} size="xl">
 					<LuRefreshCw aria-hidden="true" className={cn("size-4", busy && "animate-spin")} />
 					{busy ? "Tentando novamente..." : "Tentar novamente"}
-				</button>
+				</Button>
 			</div>
 		</main>
 	);

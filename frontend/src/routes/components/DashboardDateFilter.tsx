@@ -1,8 +1,9 @@
 import { addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { useRef } from "react";
+import { Button } from "@/components/ui/Button";
 import { DateRangePicker } from "@/components/ui/DateRangePicker";
 import type { DateRangeValue } from "@/components/ui/DateRangePicker/types";
-import { dashboardColors } from "./dashboard-motion";
+import { cn } from "@/lib/utils";
 
 type Period = "custom" | "last" | "month" | "today";
 
@@ -60,9 +61,13 @@ export function DashboardDateFilter({ mobile = false, onChange, value }: Dashboa
 				}}
 			/>
 			{order.map(period => (
-				<button
+				<Button
 					aria-selected={active === period}
-					className="relative z-[1] h-9 min-w-0 cursor-pointer overflow-hidden rounded-xl border-0 bg-transparent font-semibold text-ellipsis whitespace-nowrap transition-all duration-250"
+					className={cn(
+						"relative z-[1] h-9 min-w-0 overflow-hidden rounded-xl font-semibold text-ellipsis hover:bg-transparent",
+						mobile ? "px-1 text-xs" : "px-3.5 text-[13px]",
+						active === period ? "text-white hover:text-white" : "text-[#a3a3b4]",
+					)}
 					key={period}
 					onClick={() => {
 						if (period === "custom") {
@@ -72,15 +77,10 @@ export function DashboardDateFilter({ mobile = false, onChange, value }: Dashboa
 						onChange(rangeOf(period));
 					}}
 					role="tab"
-					style={{
-						color: active === period ? "#fff" : dashboardColors.muted,
-						fontSize: mobile ? 12 : 13,
-						padding: mobile ? "0 4px" : "0 14px",
-					}}
-					type="button"
+					variant="ghost"
 				>
 					{text[period]}
-				</button>
+				</Button>
 			))}
 			<span
 				className="pointer-events-none absolute top-0 right-0 bottom-0 w-1/4 opacity-0"

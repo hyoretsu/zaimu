@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { LuFileText, LuPlus, LuRepeat2, LuWalletCards } from "react-icons/lu";
+import { Button } from "@/components/ui/Button";
 import { catOutline } from "@/lib/cat-paths";
 import { dashboardEntrance, dashboardMoney, useDashboardMobile, useEntered } from "./dashboard-motion";
 import { DashboardPrivacyToggle } from "./DashboardPrivacyToggle";
@@ -249,8 +250,7 @@ function QuickAction({
 	onClick?: () => void;
 	to?: "/credit-cards" | "/recurring";
 }) {
-	const className =
-		"flex cursor-pointer flex-col items-center gap-[7px] border-0 bg-transparent p-0 text-white";
+	const className = "flex cursor-pointer flex-col items-center gap-[7px] p-0 text-white";
 	const content = (
 		<>
 			<span
@@ -269,8 +269,12 @@ function QuickAction({
 			{content}
 		</Link>
 	) : (
-		<button className={className} onClick={onClick} type="button">
+		<Button
+			className="h-auto flex-col gap-[7px] p-0 font-normal text-white hover:bg-transparent"
+			onClick={onClick}
+			variant="ghost"
+		>
 			{content}
-		</button>
+		</Button>
 	);
 }

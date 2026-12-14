@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
 import { LuArrowDownLeft, LuArrowUpRight, LuTrendingUp } from "react-icons/lu";
+import { Card } from "@/components/ui/Card";
 import { createCurrencyFormatter } from "@/lib/format-currency";
 import {
 	dashboardColors,
 	dashboardEntrance,
-	dashboardGlassCard,
 	dashboardMoney,
 	useDashboardMobile,
 	useEntered,
@@ -36,16 +36,10 @@ function StatCard({
 	style?: CSSProperties;
 }) {
 	return (
-		<article
-			style={{
-				...dashboardGlassCard(false, {
-					animation: dashboardEntrance(delay),
-					borderRadius: 26,
-					gap: 12,
-					padding: 18,
-				}),
-				...style,
-			}}
+		<Card
+			className="relative gap-3 rounded-[26px] p-[18px] leading-[normal]"
+			style={{ animation: dashboardEntrance(delay), ...style }}
+			variant="glass"
 		>
 			<div className="flex items-center gap-2.5">
 				{chip}
@@ -57,7 +51,7 @@ function StatCard({
 				</span>
 			</div>
 			{children}
-		</article>
+		</Card>
 	);
 }
 

@@ -1,6 +1,8 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { LuCheck, LuChevronRight } from "react-icons/lu";
-import { dashboardColors, dashboardGlassCard, useDashboardMobile, useEntered } from "./dashboard-motion";
+import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
+import { dashboardColors, dashboardEntrance, useDashboardMobile, useEntered } from "./dashboard-motion";
 
 interface Step {
 	description: string;
@@ -15,7 +17,11 @@ export function DashboardGettingStarted({ steps }: { steps: Step[] }) {
 	const entered = useEntered();
 	const done = steps.filter(step => step.done).length;
 	return (
-		<section style={dashboardGlassCard(mobile, { animationDelay: ".3s" })}>
+		<Card
+			className="relative gap-3.5 p-[18px] leading-[normal] lg:gap-[18px] lg:p-6"
+			style={{ animation: dashboardEntrance(0.3, 0.7) }}
+			variant="glass"
+		>
 			<div className="flex flex-wrap items-start justify-between gap-4">
 				<div className="flex flex-col gap-1">
 					<p
@@ -34,16 +40,9 @@ export function DashboardGettingStarted({ steps }: { steps: Step[] }) {
 						Três passos e o Zaimu já mostra para onde vai seu dinheiro.
 					</p>
 				</div>
-				<span
-					className="rounded-full px-3 py-1.5 text-[12px] font-bold"
-					style={{
-						background: "oklch(0.6 0.2 285 / .14)",
-						border: "1px solid oklch(0.7 0.18 285 / .3)",
-						color: dashboardColors.accent,
-					}}
-				>
+				<Chip tone="accent">
 					{done} de {steps.length}
-				</span>
+				</Chip>
 			</div>
 			<div
 				aria-valuemax={steps.length}
@@ -105,6 +104,6 @@ export function DashboardGettingStarted({ steps }: { steps: Step[] }) {
 					</Link>
 				))}
 			</div>
-		</section>
+		</Card>
 	);
 }

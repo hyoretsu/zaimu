@@ -1,5 +1,5 @@
 import { LuEye, LuEyeOff } from "react-icons/lu";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
 import { usePrivacyStore } from "@/stores/privacy";
 
 /** Blurs every amount marked with `z-money`; the choice persists on the device. */
@@ -16,19 +16,14 @@ export function DashboardPrivacyToggle({
 	const Icon = hidden ? LuEyeOff : LuEye;
 	const header = variant === "header";
 	return (
-		<button
+		<Button
 			aria-label={label}
 			aria-pressed={hidden}
-			className={cn(
-				"flex shrink-0 cursor-pointer items-center justify-center p-0",
-				header
-					? "size-[46px] rounded-[14px] border border-white/12 bg-white/5 text-[#f4f4f8] backdrop-blur-lg transition-[transform,border-color] duration-200 hover:-translate-y-px hover:border-white/30"
-					: "size-[38px] rounded-xl border border-white/20 bg-white/10 text-white transition-colors duration-200 hover:bg-white/18",
-				className,
-			)}
+			className={className}
 			onClick={toggle}
+			size={header ? "icon-2xl" : "icon-lg"}
 			title={label}
-			type="button"
+			variant="outline"
 		>
 			<Icon
 				aria-hidden="true"
@@ -36,6 +31,6 @@ export function DashboardPrivacyToggle({
 				size={header ? 18 : 17}
 				style={{ animation: "zPop .35s ease" }}
 			/>
-		</button>
+		</Button>
 	);
 }
