@@ -350,16 +350,6 @@ export function PurchaseFlow({
 							Valor na fatura: {formatAmount(String(bookedTotal), cardCurrency)}
 						</span>
 					) : null}
-					{installmentCount > 1 && bookedTotal !== null ? (
-						<span className="text-xs text-[#a3a3b4]">
-							{installmentCount}x de{" "}
-							{formatAmount(
-								String(roundMoney(bookedTotal / installmentCount, cardCurrency)),
-								cardCurrency,
-							)}
-							. Cada parcela entra na fatura correspondente.
-						</span>
-					) : null}
 				</div>
 			) : null}
 			{!isStatementCharge ? (
