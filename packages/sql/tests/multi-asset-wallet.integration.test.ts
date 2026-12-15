@@ -54,6 +54,8 @@ ALTER TABLE "Transaction" ADD COLUMN "originNetworkId" varchar(36), ADD COLUMN "
 ALTER TABLE "BalanceAdjustment" ADD COLUMN "networkId" varchar(36);
 CREATE TABLE "CryptoAccountHolding" ("financialAccountId" varchar(36),"assetCode" varchar(12),"networkId" varchar(36));
 ALTER TABLE "LoanPayment" ADD COLUMN "transactionId" varchar(36);
+-- The current ledger queries read loan cashback columns added after this snapshot.
+ALTER TABLE "Loan" ADD COLUMN "cashbackAccountId" varchar(36), ADD COLUMN "cashbackAmount" numeric(38,18), ADD COLUMN "cashbackCurrency" varchar(12), ADD COLUMN "cashbackYieldPeriod" "CashbackYieldPeriod", ADD COLUMN "cashbackYieldReferencePercentage" numeric(7,4), ADD COLUMN "cashbackYieldReferenceRate" numeric(7,4);
 `);
 }
 
