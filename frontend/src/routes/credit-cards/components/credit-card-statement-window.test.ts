@@ -49,9 +49,21 @@ describe("credit card statement window", () => {
 		expect(window[0]).toEqual(actual);
 	});
 
-	test("hides zero totals in any month even with payments or charges", () => {
-		const zero = { ...actual, dueDate: "2026-09-15", id: "zero", totalAmount: 0 };
+	test("hides zero totals without payments, but keeps zero totals that received payments", () => {
+		const zero = {
+			...actual,
+			dueDate: "2026-09-15",
+			id: "zero",
+			periodPaymentAmount: 0,
+			scheduledPaymentAmount: 0,
+			totalAmount: 0,
+		};
+		const paid = { ...zero, id: "paid", periodPaymentAmount: 7.66 };
+		const scheduled = { ...zero, id: "scheduled", scheduledPaymentAmount: 7.66 };
 		expect(getStatementWindow(card, [actual, zero], "2026-09", 3, 3)).toEqual([actual]);
+		expect(getStatementWindow(card, [actual, paid, scheduled], "2026-09", 3, 3).map(s => s.id)).toEqual(
+			expect.arrayContaining(["paid", "scheduled"]),
+		);
 	});
 
 	test("keeps paid invoices and negative totals across gaps between months", () => {

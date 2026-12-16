@@ -17,9 +17,10 @@ import { getLocalMonthKey } from "@/lib/date";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { viewNullableId } from "@/lib/view-state";
 import {
-	getFirstNonZeroStatementMonth,
+	getFirstActiveStatementMonth,
 	getSelectedStatement,
 	getStatementWindow,
+	hasStatementActivity,
 } from "./credit-card-statement-window";
 import { CreditCardStatementDetails } from "./CreditCardStatementDetails";
 import { CreditCardStatementSkeleton } from "./CreditCardStatementSkeleton";
@@ -74,7 +75,7 @@ export function CreditCardStatementBrowser({
 		queryKey: [...queryKeys.creditCardStatements.list(identity!, card.id), "browser"],
 	});
 	const selectedStatement = getSelectedStatement(
-		(statements.data ?? []).filter(statement => statement.totalAmount !== 0),
+		(statements.data ?? []).filter(hasStatementActivity),
 		selectedStatementId,
 		currentMonth,
 	);
@@ -93,7 +94,7 @@ export function CreditCardStatementBrowser({
 			),
 		[card, statements.data, selectedMonth, radius, extra],
 	);
-	const firstMonth = getFirstNonZeroStatementMonth(statements.data ?? []) ?? currentMonth;
+	const firstMonth = getFirstActiveStatementMonth(statements.data ?? []) ?? currentMonth;
 	const selectedDetail = useQuery({
 		enabled: identity !== null && !!selectedStatement && !selectedStatement.isEmptyCycle,
 		queryFn: () => dataService.creditCards.getStatement(card.id, selectedStatement!.id),

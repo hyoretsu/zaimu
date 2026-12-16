@@ -5,6 +5,15 @@ import { getLocalDateKey, getLocalMonthKey } from "@/lib/date";
 
 export type StatementWindowItem = CreditCardStatement & { isEmptyCycle?: boolean };
 
+/** Payments belong to the statement, so a statement with payments stays visible even without purchases. */
+export function hasStatementActivity(statement: StatementWindowItem) {
+	return (
+		statement.totalAmount !== 0 ||
+		toCents(statement.periodPaymentAmount ?? 0) > 0 ||
+		toCents(statement.scheduledPaymentAmount ?? 0) > 0
+	);
+}
+
 function isFullyScheduled(statement: StatementWindowItem) {
 	const remaining = toCents(getCreditCardStatementDisplayBalance(statement));
 	return remaining > 0 && toCents(statement.scheduledPaymentAmount ?? 0) >= remaining;
@@ -38,9 +47,9 @@ export function getSelectedStatement(
 	);
 }
 
-export function getFirstNonZeroStatementMonth(statements: CreditCardStatement[]) {
+export function getFirstActiveStatementMonth(statements: CreditCardStatement[]) {
 	return statements
-		.filter(statement => statement.totalAmount !== 0)
+		.filter(hasStatementActivity)
 		.map(statement => getLocalMonthKey(statement.dueDate))
 		.toSorted()[0];
 }
@@ -58,7 +67,7 @@ export function getStatementWindow(
 	next: number,
 ): StatementWindowItem[] {
 	const visible = statements
-		.filter(statement => statement.totalAmount !== 0)
+		.filter(hasStatementActivity)
 		.toSorted((a, b) => a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id));
 	const currentIndex = visible.findIndex(statement => getLocalMonthKey(statement.dueDate) >= month);
 	const center = currentIndex === -1 ? Math.max(0, visible.length - 1) : currentIndex;
