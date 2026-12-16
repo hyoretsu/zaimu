@@ -11,12 +11,19 @@ import { listedRecurrenceStatements, projectRecurrenceCreditBook } from "./recur
 
 const asOf = "2026-10-04";
 
-/** The listing exactly as it was before the second replay was skipped for unchanged projections. */
+/** The listing (purchases, balances or payments) exactly as it was before the second replay was skipped for unchanged projections. */
 function referenceListedStatements(book: CreditBook, projected: CreditBook) {
 	const purchaseStatements = new Set(creditBookPlan(book).installments.map(row => row.statementId));
 	const actualStatements = new Map(replayCreditBook(book, asOf).statements.map(row => [row.id, row]));
 	const outstandingStatements = new Set(
-		[...actualStatements.values()].filter(row => row.balanceAmount !== 0).map(row => row.id),
+		[...actualStatements.values()]
+			.filter(
+				row =>
+					row.balanceAmount !== 0 ||
+					row.periodPaymentAmount !== 0 ||
+					row.scheduledPaymentAmount !== 0,
+			)
+			.map(row => row.id),
 	);
 	return replayCreditBook(projected, asOf)
 		.statements.filter(row => purchaseStatements.has(row.id) || outstandingStatements.has(row.id))
@@ -153,3 +160,41 @@ test("skipping the second replay yields the same listing for randomized books, w
 	expect(reused).toBeGreaterThan(10);
 	expect(replayed).toBeGreaterThan(10);
 }, 120_000);
+
+test("lists an empty statement that received a payment, so the carried credit has a visible origin", () => {
+	const book: CreditBook = {
+		card: {
+			dueDay: 25,
+			id: "card",
+			ignoreStatementsBefore: null,
+			institutionId: "bank",
+			statementDay: 18,
+			userId: "owner",
+			workingDueDate: false,
+		},
+		charges: [],
+		installments: [],
+		payments: [{ amount: 84.61, date: "2025-03-20", id: "payment" }],
+		purchases: [],
+		refunds: [],
+		statements: [
+			{
+				dueDate: "2025-03-25",
+				id: "empty",
+				isPaid: true,
+				paidAmount: 0,
+				statementDate: "2025-03-18",
+				totalAmount: 0,
+			},
+			{
+				dueDate: "2025-04-25",
+				id: "next",
+				isPaid: true,
+				paidAmount: 0,
+				statementDate: "2025-04-18",
+				totalAmount: 0,
+			},
+		],
+	} as unknown as CreditBook;
+	expect(listedRecurrenceStatements(book, book, asOf).map(row => row.id)).toEqual(["empty", "next"]);
+});

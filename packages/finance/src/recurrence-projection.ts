@@ -110,14 +110,22 @@ function hasSameEntries(book: CreditBook, projected: CreditBook) {
 	);
 }
 
-/** Listing visibility comes from existing purchases, never recurring forecasts alone. */
+/** Listing visibility comes from existing purchases or payments, never recurring forecasts alone. */
 export function listedRecurrenceStatements(book: CreditBook, projected: CreditBook, asOf?: string) {
 	const plan = creditBookPlan(book);
 	const purchaseStatements = new Set(plan.installments.map(row => row.statementId));
 	const actual = replayCreditBook(book, asOf, plan);
 	const actualStatements = new Map(actual.statements.map(row => [row.id, row]));
+	// Payments belong to the statement, so one that received any stays listed (it explains carried credit).
 	const outstandingStatements = new Set(
-		[...actualStatements.values()].filter(row => row.balanceAmount !== 0).map(row => row.id),
+		[...actualStatements.values()]
+			.filter(
+				row =>
+					row.balanceAmount !== 0 ||
+					row.periodPaymentAmount !== 0 ||
+					row.scheduledPaymentAmount !== 0,
+			)
+			.map(row => row.id),
 	);
 	// Projection only appends to copies of the book arrays, so equal lengths mean no forecast entered
 	// the replay and a second identical pass would only repeat the same work.
