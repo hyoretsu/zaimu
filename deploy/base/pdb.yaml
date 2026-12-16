@@ -1,0 +1,20 @@
+# Node drains and upgrades may evict at most one replica at a time (a no-op with a single replica).
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: zaimu-backend
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zaimu-backend
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: zaimu-frontend
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zaimu-frontend

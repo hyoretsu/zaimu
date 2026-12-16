@@ -5,6 +5,9 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
   selector:
     matchLabels:
       app.kubernetes.io/name: zaimu-backend
@@ -16,7 +19,7 @@ spec:
       containers:
         - name: backend
           image: ghcr.io/hyoretsu/zaimu_backend
-          # beta is a moving tag: IfNotPresent would keep the node\'s stale copy.
+          # beta is a moving tag: IfNotPresent would keep the node's stale copy.
           imagePullPolicy: Always
           ports:
             - name: http
@@ -28,14 +31,14 @@ spec:
             - secretRef:
                 name: zaimu-env
           startupProbe:
-            tcpSocket: { port: http }
+            httpGet: { path: /health, port: http }
             periodSeconds: 3
             failureThreshold: 40
           readinessProbe:
-            tcpSocket: { port: http }
+            httpGet: { path: /health, port: http }
             periodSeconds: 10
           livenessProbe:
-            tcpSocket: { port: http }
+            httpGet: { path: /health, port: http }
             periodSeconds: 20
             failureThreshold: 3
           resources:

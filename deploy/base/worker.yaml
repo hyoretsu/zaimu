@@ -18,7 +18,7 @@ spec:
       containers:
         - name: worker
           image: ghcr.io/hyoretsu/zaimu_backend
-          # beta is a moving tag: IfNotPresent would keep the node\'s stale copy.
+          # beta is a moving tag: IfNotPresent would keep the node's stale copy.
           imagePullPolicy: Always
           command: ["bun", "dist/worker.js"]
           envFrom:
