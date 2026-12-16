@@ -1419,6 +1419,25 @@ describe("bank sync local integration", () => {
 			)[0],
 		).toMatchObject({ kind: "MANUAL", origin: "USER" });
 	});
+	test("an untouched review left without candidates imports the record as new", async () => {
+		await sql.executeRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","description","type","originFinancialAccountId") VALUES ('nm-a','owner',41,'2026-04-22','Nm A','EXPENSE','account'),('nm-b','owner',41,'2026-04-22','Nm B','EXPENSE','account')`,
+		);
+		const record = remote("no-match", { amount: -41, date: "2026-04-22", description: "Sem par" });
+		expect(await processRemote(record)).toBe("pending");
+		await sql.executeRaw(`DELETE FROM "Transaction" WHERE "id" IN ('nm-a','nm-b')`);
+		expect(await processRemote(record)).toBe("imported");
+		expect(
+			await sql.queryRaw(`SELECT 1 FROM "TransactionImportItem" WHERE "description"='Sem par'`),
+		).toHaveLength(0);
+		expect(
+			(
+				await sql.queryRaw<{ state: string }>(
+					`SELECT "state" FROM "BankSyncRecord" WHERE "identity"='polp:no-match'`,
+				)
+			)[0],
+		).toMatchObject({ state: "APPLIED" });
+	});
 	test("disconnect revokes at the provider, removes connections and bindings, preserves history and aliases", async () => {
 		const previousFetch = globalThis.fetch;
 		const revoked: string[] = [];

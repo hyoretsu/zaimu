@@ -90,6 +90,8 @@ Uma compra do banco que bate com **uma única** compra do cartão (mesmo dia, me
 
 Um rascunho de cartão que a revisão já conciliou com uma compra ("Conciliada") e que o usuário não editou (sem campos editados) é vinculado a essa compra na leitura seguinte e some da revisão, sem precisar ser excluído. A conciliação copia loja, tags e rateio da compra para o rascunho, então esses dados não contam como edição. Isso também acontece na própria leitura da revisão: assim que a conciliação automática liga o rascunho a uma única compra, o registro do banco é vinculado a ela na hora, sem esperar a próxima sincronização.
 
+Um rascunho sem edições do usuário que fica sem nenhuma candidata (nem de conta, nem de cartão) deixa de esperar a revisão: na leitura seguinte é descartado e o registro do banco é importado como novo e aprovado. Só os ambíguos (duas ou mais candidatas, ou candidata não segura) permanecem pendentes na tela de sincronização bancária e como importação nos cartões das outras telas. Registros que já estiveram vinculados a um lançamento (a correção do banco virou rascunho) e cartões sem o calendário da fatura continuam na revisão.
+
 ## Total da fatura
 
 Ao fim da leitura de um cartão sem erros, o total que o banco informa em cada fatura (`bill_total_amount`, com `total_amount` como alternativa) é gravado como o valor da fatura (`manualTotalAmount`), no lugar da soma das compras sincronizadas. O nome do campo segue o padrão do Open Finance e ainda não foi confirmado contra a resposta real da Polp; sem o campo a fatura continua calculada.

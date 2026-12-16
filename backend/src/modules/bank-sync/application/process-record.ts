@@ -493,7 +493,8 @@ async function dissolveResolvableReview(
 	nativeCurrency: string,
 	context?: RecordContext,
 ) {
-	if (binding.creditCardId) return dissolveResolvableCardReview(userId, binding, recordId, remote, context);
+	if (binding.creditCardId)
+		return dissolveResolvableCardReview(userId, binding, recordId, remote, nativeCurrency, context);
 	if (
 		remote.pending ||
 		remote.currency !== nativeCurrency ||
@@ -504,7 +505,8 @@ async function dissolveResolvableReview(
 	const [fresh] = await queryRaw<{
 		reviewItemId: string | null;
 		appliedSnapshot: Record<string, unknown> | null;
-	}>(`SELECT "reviewItemId", "appliedSnapshot" FROM "BankSyncRecord" WHERE "id"=$1`, [recordId]);
+		localId: string | null;
+	}>(`SELECT "reviewItemId", "appliedSnapshot", "localId" FROM "BankSyncRecord" WHERE "id"=$1`, [recordId]);
 	const applied = fresh?.appliedSnapshot;
 	if (!fresh?.reviewItemId || !applied?.review) return false;
 	const untouched =
@@ -524,10 +526,11 @@ async function dissolveResolvableReview(
 	const candidates = (await findCandidates(userId, binding, remote, { context, recordId })).filter(
 		candidate => candidate.id !== fresh.reviewItemId,
 	);
+	// Only an ambiguous draft stays: no candidate means the bank record is simply new.
+	// A record once bound to an entry (its correction is the draft) is never imported again as new.
 	const settled =
-		remote.operation === "YIELD"
-			? candidates.length === 0 || (candidates.length === 1 && candidates[0].auto)
-			: candidates.length === 1 && candidates[0].auto;
+		(candidates.length === 0 && (remote.operation === "YIELD" || !fresh.localId)) ||
+		(candidates.length === 1 && candidates[0].auto);
 	if (!settled) return false;
 	await executeRaw(
 		`UPDATE "BankSyncRecord" SET "state"='NEW', "reviewItemId"=NULL, "importId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "id"=$1`,
@@ -555,11 +558,12 @@ async function dissolveResolvableCardReview(
 	binding: Binding,
 	recordId: string,
 	remote: NormalizedRecord,
+	nativeCurrency: string,
 	context?: RecordContext,
 ) {
-	if (remote.pending || remote.operation !== "PURCHASE") return false;
-	const [draft] = await queryRaw<{ batchId: string; id: string }>(
-		`SELECT i."id", i."creditCardImportId" AS "batchId" FROM "BankSyncRecord" r JOIN "CreditCardImportItem" i ON i."id"=r."reviewItemId" JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE r."id"=$1 AND b."provider"='BANK_SYNC' AND b."status"='PENDING' AND COALESCE(jsonb_array_length(to_jsonb(i."editedFields")), 0)=0 AND NOT i."isStatementCharge" AND NOT EXISTS (SELECT 1 FROM "DebtSplit" d WHERE d."creditCardImportItemId"=i."id") AND NOT EXISTS (SELECT 1 FROM "TagAssignment" t WHERE t."entityType"='CREDIT_CARD_IMPORT_ITEM' AND t."entityId"=i."id" AND t."tag" <> ALL($2::text[]))`,
+	if (remote.pending || remote.operation !== "PURCHASE" || remote.currency !== nativeCurrency) return false;
+	const [draft] = await queryRaw<{ batchId: string; id: string; localId: string | null }>(
+		`SELECT i."id", i."creditCardImportId" AS "batchId", r."localId" FROM "BankSyncRecord" r JOIN "CreditCardImportItem" i ON i."id"=r."reviewItemId" JOIN "CreditCardImport" b ON b."id"=i."creditCardImportId" WHERE r."id"=$1 AND b."provider"='BANK_SYNC' AND b."status"='PENDING' AND COALESCE(jsonb_array_length(to_jsonb(i."editedFields")), 0)=0 AND NOT i."isStatementCharge" AND NOT EXISTS (SELECT 1 FROM "DebtSplit" d WHERE d."creditCardImportItemId"=i."id") AND NOT EXISTS (SELECT 1 FROM "TagAssignment" t WHERE t."entityType"='CREDIT_CARD_IMPORT_ITEM' AND t."entityId"=i."id" AND t."tag" <> ALL($2::text[]))`,
 		[recordId, remote.tags],
 	);
 	if (!draft) return false;
@@ -567,13 +571,14 @@ async function dissolveResolvableCardReview(
 		candidate => candidate.id !== draft.id,
 	);
 	const [candidate] = candidates;
-	if (
-		candidates.length !== 1 ||
-		!candidate.auto ||
-		candidate.source !== "LOCAL" ||
-		(remote.incomplete.length && !bindsExistingCardEntry(binding, remote, candidates))
-	)
-		return false;
+	// Without a candidate the purchase is new and needs the statement calendar to be created.
+	const resolvable = candidates.length
+		? candidates.length === 1 &&
+			candidate.auto &&
+			candidate.source === "LOCAL" &&
+			(!remote.incomplete.length || bindsExistingCardEntry(binding, remote, candidates))
+		: !draft.localId && !remote.incomplete.length;
+	if (!resolvable) return false;
 	await executeRaw(
 		`UPDATE "BankSyncRecord" SET "state"='NEW', "reviewItemId"=NULL, "importId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "id"=$1`,
 		[recordId],
