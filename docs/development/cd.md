@@ -127,8 +127,10 @@ installers may prompt users because they are unsigned.
 
 Installed Windows, Linux (AppImage) and macOS apps update themselves through
 `tauri-plugin-updater`. `DesktopUpdateBanner` (mounted in `__root.tsx`) checks on
-launch and every 6 hours and offers "Update and restart"; it never restarts on its
-own, so open work is not lost. Mobile apps and `.deb`/`.rpm` installs use their
+launch and every 6 hours and offers "Update and restart"; the periodic check never
+restarts on its own, so open work is not lost. Before the UI mounts, `main.tsx` awaits
+`installUpdateBeforeLaunch` (`native-updater.ts`): a pending release is downloaded, installed and the
+app relaunched without asking (5 s check timeout; offline or any failure just starts the app). Mobile apps and `.deb`/`.rpm` installs use their
 stores or package managers instead.
 
 One-time setup (run locally; nothing leaves the machine automatically):

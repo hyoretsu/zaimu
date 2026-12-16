@@ -10,6 +10,7 @@ import { configureModalRecoveryNavigation } from "@/lib/background-modal-actions
 import { initializeDeepLinks } from "@/lib/deep-links";
 import { initializeIconHoverMotion } from "@/lib/icon-hover-motion";
 import { configureMutationInvalidation } from "@/lib/mutation-cache";
+import { installUpdateBeforeLaunch } from "@/lib/native-updater";
 import { shouldRetryQuery } from "@/lib/query-retry";
 import { configureQueryTags } from "@/lib/query-tags";
 import { telemetry } from "./lib/observability";
@@ -58,7 +59,10 @@ declare module "@tanstack/react-router" {
 
 void initializeDeepLinks(router);
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root")!;
+await installUpdateBeforeLaunch(rootElement);
+
+createRoot(rootElement).render(
 	<StrictMode>
 		<QueryClientProvider client={queryClient}>
 			<TooltipProvider>
