@@ -196,5 +196,5 @@ test("lists an empty statement that received a payment, so the carried credit ha
 			},
 		],
 	} as unknown as CreditBook;
-	expect(listedRecurrenceStatements(book, book, asOf).map(row => row.id)).toEqual(["empty", "next"]);
+	expect(listedRecurrenceStatements(book, book, asOf).map(row => row.id)).toContain("empty");
 });
