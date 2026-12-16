@@ -234,10 +234,12 @@ async function processBinding(input: {
 		return;
 	}
 	let bills: RemoteBill[] = [];
+	let billsRead = false;
 	if (binding.creditCardId) {
 		try {
 			await renew();
 			bills = await provider.bills({ id: binding.remoteAccountId });
+			billsRead = true;
 		} catch (error) {
 			input.errors.push({
 				connectionId: input.connectionId,
@@ -250,6 +252,13 @@ async function processBinding(input: {
 	const country = await userCountry(userId);
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	const cardCalendar = binding.creditCardId ? await loadCardCalendar(binding.creditCardId) : null;
+	// Identified bills fix their closing, due date and total at once, before any purchase is allocated or when none is pending.
+	if (binding.creditCardId && billsRead) {
+		const cardId = binding.creditCardId;
+		const affected = await withShareRecipients([userId]);
+		if (await withWorkerCacheWrite(affected, namespaces, () => applyBillTotals(userId, cardId, bills)))
+			events.touch("card", affected);
+	}
 	const card = { id: binding.remoteAccountId };
 	const entries = binding.creditCardId ? "card" : "ledger";
 	// Every card purchase belongs to a bill: read the bank's bills one by one, then only what no bill holds yet.
@@ -341,14 +350,6 @@ async function processBinding(input: {
 			)
 		)
 			events.touch("reviews", affected);
-	}
-	// The bank's bill total replaces the sum of its purchases; skipped when the read was incomplete.
-	if (binding.creditCardId && input.errors.length === errorsBefore) {
-		await renew();
-		const cardId = binding.creditCardId;
-		const affected = await withShareRecipients([userId]);
-		if (await withWorkerCacheWrite(affected, namespaces, () => applyBillTotals(userId, cardId, bills)))
-			events.touch("card", affected);
 	}
 	// After the history: the checkpoint is the provider's current balance, so partial history still ends right.
 	if (!binding.creditCardId && binding.financialAccountId && local) {
