@@ -9,6 +9,7 @@ import {
 } from "@zaimu/finance/imported-anticipation";
 import { isInvoicePayment } from "@zaimu/finance/statement-parsing/invoice-payment";
 import { requireEditableOwner } from "~/modules/auth/ownership";
+import { linkReconciledBankSyncDrafts } from "~/modules/bank-sync/application/link-reconciled-drafts";
 import {
 	refreshAppliedSnapshotsForIds,
 	settleExternalReview,
@@ -225,6 +226,7 @@ async function reconcileUniquePurchases(userId: string, importId: string, credit
 		>(`SELECT * FROM "CreditCardImportItem" WHERE "creditCardImportId"=$1`, [importId]);
 		const duplicates = await getPotentialDuplicates(creditCardId, items, importId);
 		const entries = await readCreditEntries(creditCardId);
+		let reconciled = 0;
 		for (const [itemId, candidate] of uniquePurchaseMatches(
 			duplicates,
 			(itemId, candidate) => {
@@ -256,6 +258,7 @@ async function reconcileUniquePurchases(userId: string, importId: string, credit
 				continue;
 			const original = entries.find(entry => entry.id === candidate.id);
 			if (!original) continue;
+			reconciled++;
 			const values = existingPurchaseImportValues(item.description, original);
 			await executeStatement(
 				db.sql.public.CreditCardImportItem.update({
@@ -281,6 +284,8 @@ async function reconcileUniquePurchases(userId: string, importId: string, credit
 				itemId,
 			});
 		}
+		// A bank sync draft that found its single purchase is approved on the spot, not on the next sync.
+		if (reconciled) await linkReconciledBankSyncDrafts(userId, importId);
 	});
 }
 

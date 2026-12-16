@@ -28,7 +28,7 @@ import { refreshUntouchedReview, reviewSnapshot } from "./review-snapshot";
 import { forgetExternalRecords } from "./review-tracking";
 import type { YieldRecalculations } from "./yield-recalculations";
 
-interface ExternalRecord extends Record<string, unknown> {
+export interface ExternalRecord extends Record<string, unknown> {
 	id: string;
 	snapshot: NormalizedRecord;
 	appliedSnapshot: Record<string, unknown> | null;
@@ -595,7 +595,7 @@ async function dissolveResolvableCardReview(
  * is that purchase: the record binds to it on the spot and the draft goes away. The review copied the purchase's store,
  * tags and split into the draft, so those say nothing about edits; the purchase keeps its own values.
  */
-async function linkReconciledCardDraft(
+export async function linkReconciledCardDraft(
 	userId: string,
 	binding: Binding,
 	record: ExternalRecord,

@@ -856,6 +856,52 @@ describe("bank sync local integration", () => {
 		);
 		expect(bound).toEqual({ localId: seed.localId, state: "APPLIED" });
 	});
+	test("reading the review approves a draft the review reconciled to a single purchase", async () => {
+		const target = {
+			...binding,
+			creditCardId: "card",
+			financialAccountId: null,
+			remoteAccountId: "remote-card",
+		};
+		const bank = (id: string, calendar: boolean, description: string) =>
+			normalizeTransaction(
+				{
+					accountId: "remote-card",
+					amount: 23.45,
+					...(calendar ? { billId: "auto-bill" } : {}),
+					date: "2026-10-09",
+					description,
+					id,
+					installmentNumber: 1,
+					provider: "POLP",
+					purchaseDate: "2026-10-09",
+					totalAmount: 23.45,
+					totalInstallments: 1,
+				},
+				true,
+				calendar ? [{ closingDate: "2026-11-01", dueDate: "2026-11-10", id: "auto-bill" }] : [],
+			);
+		expect(await processRemote(bank("auto-seed", true, "Compra manual"), target)).toBe("imported");
+		const [seed] = await sql.queryRaw<{ localId: string }>(
+			`SELECT "localId" FROM "BankSyncRecord" WHERE "identity"='polp:auto-seed'`,
+		);
+		expect(await processRemote(bank("auto-draft", false, "Nome do banco"), target)).toBe("pending");
+		await sql.executeRaw(
+			`UPDATE "BankSyncRecord" SET "state"='DISCARDED' WHERE "identity"='polp:auto-seed'; UPDATE "CreditInstallmentRecord" SET "hasImportedAmount"=false WHERE "purchaseId"='${seed.localId}'`,
+		);
+		const [draft] = await sql.queryRaw<{ importId: string }>(
+			`SELECT "creditCardImportId" AS "importId" FROM "CreditCardImportItem" WHERE "description"='Nome do banco'`,
+		);
+		await sql.executeRaw(
+			`INSERT INTO "BankSyncBinding" ("id","connectionId","remoteAccountId","creditCardId") VALUES ('binding-card','connection','remote-card','card') ON CONFLICT DO NOTHING`,
+		);
+		const { getImportReturn } = await import("~/modules/credit-card-imports/application/import-service");
+		await getImportReturn("owner", draft.importId);
+		const [bound] = await sql.queryRaw<{ localId: string; state: string }>(
+			`SELECT "localId","state" FROM "BankSyncRecord" WHERE "identity"='polp:auto-draft'`,
+		);
+		expect(bound).toEqual({ localId: seed.localId, state: "APPLIED" });
+	});
 	test("inconsistent totals stay in review without creating a purchase", async () => {
 		const input = normalizeTransaction(
 			{
