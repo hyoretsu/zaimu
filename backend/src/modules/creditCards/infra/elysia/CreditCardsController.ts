@@ -24,7 +24,7 @@ import {
 import { assertImportedPurchaseEdit } from "@zaimu/finance/credit-purchase";
 import { cardRuleValues } from "@zaimu/finance/institution-card-rules";
 import { convertFixedSplitAtDate, currencyScale } from "@zaimu/finance/money";
-import { legacyPurchaseFees, purchaseFeeTotal } from "@zaimu/finance/purchase-fees";
+import { purchaseFeeTotal } from "@zaimu/finance/purchase-fees";
 import { businessNow } from "@zaimu/finance/time-zone";
 import Elysia, { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
@@ -586,8 +586,6 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						purchaseDate: Date;
 						time: string | null;
 						externalId: string | null;
-						feeAmount: number | null;
-						feeDescription: string | null;
 						currency: string;
 						bookingCurrency: string;
 						originalAmount: number | null;
@@ -602,7 +600,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 				SELECT (SELECT i."purchaseId" FROM "CreditInstallmentRecord" i WHERE i."settledByPurchaseId"=p."id" LIMIT 1) AS "refinancedFromPurchaseId",
 COALESCE((SELECT jsonb_agg(DISTINCT i."settledByPurchaseId") FROM "CreditInstallmentRecord" i WHERE i."purchaseId"=p."id" AND i."settledByPurchaseId" IS NOT NULL), '[]'::jsonb) AS "refinancingPurchaseIds",
 p."userId" AS "ownerId", ${accessSql("p", "CreditPurchaseRecord", { actor: "$3" })} AS "access",
-p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."externalId", p."feeAmount", p."feeDescription", p."currency", p."originalAmount", p."exchangeRate", p."fees",
+p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."externalId", p."currency", p."originalAmount", p."exchangeRate", p."fees",
 				COALESCE((SELECT jsonb_agg(plan."number" ORDER BY plan."number") FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."hasImportedAmount"), '[]'::jsonb) AS "installmentImportedNumbers",
 				COALESCE((SELECT to_char(st."statementDate",'YYYY-MM-DD') FROM "CreditInstallmentRecord" i JOIN "CreditCardStatement" st ON st."id"=i."statementId" WHERE i."purchaseId"=p."id" AND i."number"=1), (SELECT to_char(plan."statementDate",'YYYY-MM-DD') FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."number"=1)) AS "statementDate"
 				FROM "CreditPurchaseRecord" p WHERE p."id"=$1 AND p."creditCardId"=$2 AND ${movementScopeSql(view, "p", { actor: "$3", owners: "$4" }, "CREDIT_PURCHASE")}`,
@@ -620,7 +618,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						),
 						exchangeRate: row.exchangeRate == null ? null : Number(row.exchangeRate),
 						externalId: row.externalId,
-						fees: legacyPurchaseFees(row),
+						fees: row.fees,
 						id: row.id,
 						installmentImportedNumbers: row.installmentImportedNumbers,
 						originalAmount: row.originalAmount == null ? null : Number(row.originalAmount),

@@ -251,7 +251,7 @@ WITH combined AS (
   UNION ALL
 
   SELECT
-    purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", CASE WHEN jsonb_typeof(purchase_record."fees"::jsonb) = 'array' AND jsonb_array_length(purchase_record."fees"::jsonb) > 0 THEN purchase_record."fees" WHEN COALESCE(purchase_record."feeAmount", 0) > 0 THEN json_build_array(json_build_object('amount', purchase_record."feeAmount", 'name', COALESCE(NULLIF(purchase_record."feeDescription", ''), 'Taxa'), 'type', 'FIXED')) ELSE purchase_record."fees" END AS "fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
+    purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", purchase_record."fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
     purchase."time"::text AS "time", purchase."description", purchase."storeName", false AS "isHidden",
     CASE WHEN purchase."isRefund" THEN 'REFUND' ELSE 'EXPENSE' END AS "type",
     purchase."createdAt", purchase."userId" AS "ownerId", ${access("purchase_record", "CreditPurchaseRecord")} AS "access",
@@ -276,7 +276,7 @@ WITH combined AS (
       to_char(purchase."purchaseDate", 'DD/MM/YYYY'), to_char(purchase."purchaseDate", 'YYYY-MM-DD'),
       purchase."time"::text, purchase."description", purchase."storeName",
       CASE WHEN purchase."isRefund" THEN 'Reembolso' ELSE 'Saída' END,
-      ${nullable("account", `account."name"`)}, ${nullable("account", `institution."name"`)}, purchase."feeDescription", purchase."feeAmount"::text,
+      ${nullable("account", `account."name"`)}, ${nullable("account", `institution."name"`)}, CASE WHEN jsonb_typeof(purchase_record."fees"::jsonb) = 'array' THEN (SELECT string_agg(concat_ws(' ', fee->>'name', fee->>'amount'), ' ') FROM jsonb_array_elements(purchase_record."fees"::jsonb) fee) END,
       to_char(statement."statementDate", 'MM/YYYY'), purchase."installments"::text,
       CASE WHEN purchase."installments" IS NOT NULL THEN concat(purchase."installments", 'x') END,
       purchase."installmentAmount"::text,

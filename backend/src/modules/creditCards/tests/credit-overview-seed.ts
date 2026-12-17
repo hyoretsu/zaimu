@@ -122,8 +122,6 @@ export async function seedCreditOverviewUser(client: Client, userId: string, see
 				]),
 				exchangeRate: maybe(0.2) ? 5.1 : null,
 				externalId: imported ? id("ext", c, p) : null,
-				feeAmount: maybe(0.4) ? int(1, 5000) / 100 : null,
-				feeDescription: maybe(0.4) ? pick(["IOF do parcelamento", "Taxa", null]) : null,
 				fees: maybe(0.3) ? [{ amount: 1, name: "x", type: "FIXED" }] : [],
 				id: purchaseId,
 				originalAmount: maybe(0.2) ? 12.5 : null,

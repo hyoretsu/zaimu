@@ -1,0 +1,165 @@
+[
+  {
+    "id": "creditPurchase.feesFromLegacyColumns",
+    "label": "Move the legacy purchase fee into fees",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Backfill CreditPurchaseRecord.fees from feeAmount/feeDescription",
+        "sql": "UPDATE public.\"CreditPurchaseRecord\"\nSET \"fees\" = json_build_array(json_build_object('amount', \"feeAmount\", 'name', COALESCE(NULLIF(\"feeDescription\", ''), 'Taxa'), 'type', 'FIXED'))\nWHERE COALESCE(\"feeAmount\", 0) > 0\n  AND NOT (jsonb_typeof(\"fees\"::jsonb) = 'array' AND jsonb_array_length(\"fees\"::jsonb) > 0);\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "No purchase keeps a fee only in the legacy columns",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM public.\"CreditPurchaseRecord\" WHERE COALESCE(\"feeAmount\", 0) > 0 AND NOT (jsonb_typeof(\"fees\"::jsonb) = 'array' AND jsonb_array_length(\"fees\"::jsonb) > 0)) AS result"
+      }
+    ]
+  },
+  {
+    "id": "credit.dropViewsOverFeeColumns",
+    "label": "Drop the credit views that expose the fee columns",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Drop CreditConsumption and CreditEntry",
+        "sql": "DROP VIEW IF EXISTS public.\"CreditConsumption\";\nDROP VIEW IF EXISTS public.\"CreditEntry\";\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "The views are gone",
+        "sql": "SELECT to_regclass('public.\"CreditEntry\"') IS NULL AND to_regclass('public.\"CreditConsumption\"') IS NULL AS result"
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.CreditPurchaseRecord.feeAmount",
+    "label": "Drop column \"feeAmount\" from \"CreditPurchaseRecord\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "feeAmount",
+        "table": "CreditPurchaseRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"feeAmount\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditPurchaseRecord",
+          "feeAmount"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"feeAmount\" on \"CreditPurchaseRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"feeAmount\"",
+        "sql": "ALTER TABLE \"public\".\"CreditPurchaseRecord\" DROP COLUMN \"feeAmount\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"feeAmount\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditPurchaseRecord",
+          "feeAmount"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"feeAmount\" on \"CreditPurchaseRecord\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.CreditPurchaseRecord.feeDescription",
+    "label": "Drop column \"feeDescription\" from \"CreditPurchaseRecord\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "feeDescription",
+        "table": "CreditPurchaseRecord"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"feeDescription\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditPurchaseRecord",
+          "feeDescription"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"feeDescription\" on \"CreditPurchaseRecord\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"feeDescription\"",
+        "sql": "ALTER TABLE \"public\".\"CreditPurchaseRecord\" DROP COLUMN \"feeDescription\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"feeDescription\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "CreditPurchaseRecord",
+          "feeDescription"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"feeDescription\" on \"CreditPurchaseRecord\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "credit.createViewsWithoutFeeColumns",
+    "label": "Recreate CreditConsumption and CreditEntry without the fee columns",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create CreditConsumption and CreditEntry",
+        "sql": "CREATE VIEW public.\"CreditConsumption\" AS  SELECT p.id,\n    p.id AS \"purchaseId\",\n    'INSTALLMENT'::text AS \"entryKind\",\n    p.\"userId\",\n    p.\"creditCardId\",\n    i.\"statementId\",\n    p.description,\n    p.\"storeName\",\n    p.\"purchaseDate\",\n    i.\"occurrenceDate\",\n    p.\"time\",\n    p.\"totalAmount\" - COALESCE(( SELECT sum(r.amount) AS sum\n           FROM \"CreditRefundRecord\" r\n          WHERE r.\"purchaseId\"::text = p.id::text AND r.\"deletedAt\" IS NULL AND r.\"creditDate\" <= CURRENT_DATE), 0::numeric) AS \"totalAmount\",\n    ( SELECT count(*)::smallint AS count\n           FROM \"CreditInstallmentPlan\" plan\n          WHERE plan.\"purchaseId\"::text = p.id::text) AS installments,\n    1::smallint AS \"currentInstallment\",\n    COALESCE(i.amount, ( SELECT \"CreditInstallmentPlan\".amount\n           FROM \"CreditInstallmentPlan\"\n          WHERE \"CreditInstallmentPlan\".\"purchaseId\"::text = p.id::text AND \"CreditInstallmentPlan\".number = 1)) AS \"installmentAmount\",\n    i.\"hasImportedAmount\",\n    NULL::character varying AS \"parentId\",\n    false AS \"isRefund\",\n    false AS \"isStatementCharge\",\n    NULL::character varying AS \"refundOfPurchaseId\",\n    i.\"isSettled\",\n    i.\"settledByPurchaseId\",\n    p.\"refinancingFeeAmount\",\n    p.\"cashbackAccountId\",\n    p.\"cashbackAmount\",\n    p.\"cashbackYieldPeriod\",\n    p.\"cashbackYieldReferencePercentage\",\n    p.\"cashbackYieldReferenceRate\",\n    p.\"recurrenceId\",\n    p.\"recurrenceOccurrenceDate\",\n    p.\"externalId\",\n    p.\"createdAt\",\n    p.\"updatedAt\"\n   FROM \"CreditPurchaseRecord\" p\n     LEFT JOIN LATERAL ( SELECT i_1.amount,\n            i_1.\"createdAt\",\n            i_1.\"hasImportedAmount\",\n            i_1.id,\n            i_1.number,\n            i_1.\"occurrenceDate\",\n            i_1.\"purchaseId\",\n            i_1.\"settledByPurchaseId\",\n            i_1.\"statementId\",\n            i_1.\"updatedAt\",\n            i_1.\"isSettled\"\n           FROM \"CreditInstallmentRecord\" i_1\n          WHERE i_1.\"purchaseId\"::text = p.id::text\n          ORDER BY i_1.number\n         LIMIT 1) i ON true\nUNION ALL\n SELECT r.id,\n    p.id AS \"purchaseId\",\n    'REFUND'::text AS \"entryKind\",\n    p.\"userId\",\n    p.\"creditCardId\",\n    r.\"statementId\",\n    p.description,\n    p.\"storeName\",\n    r.\"creditDate\" AS \"purchaseDate\",\n    r.\"creditDate\" AS \"occurrenceDate\",\n    r.\"time\",\n    - (r.amount - r.\"canceledAmount\") AS \"totalAmount\",\n    1::smallint AS installments,\n    1::smallint AS \"currentInstallment\",\n    - (r.amount - r.\"canceledAmount\") AS \"installmentAmount\",\n    r.\"externalId\" IS NOT NULL AS \"hasImportedAmount\",\n    NULL::character varying AS \"parentId\",\n    true AS \"isRefund\",\n    false AS \"isStatementCharge\",\n    p.id AS \"refundOfPurchaseId\",\n    false AS \"isSettled\",\n    NULL::character varying AS \"settledByPurchaseId\",\n    NULL::numeric AS \"refinancingFeeAmount\",\n    NULL::character varying AS \"cashbackAccountId\",\n    NULL::numeric AS \"cashbackAmount\",\n    p.\"cashbackYieldPeriod\",\n    p.\"cashbackYieldReferencePercentage\",\n    p.\"cashbackYieldReferenceRate\",\n    NULL::character varying AS \"recurrenceId\",\n    NULL::date AS \"recurrenceOccurrenceDate\",\n    r.\"externalId\",\n    r.\"createdAt\",\n    GREATEST(r.\"updatedAt\", p.\"updatedAt\") AS \"updatedAt\"\n   FROM \"CreditRefundEffect\" r\n     JOIN \"CreditPurchaseRecord\" p ON p.id::text = r.\"purchaseId\"::text\nUNION ALL\n SELECT ch.id,\n    NULL::character varying AS \"purchaseId\",\n    'CHARGE'::text AS \"entryKind\",\n    a.\"userId\",\n    s.\"creditCardId\",\n    ch.\"statementId\",\n    ch.description,\n    NULL::character varying AS \"storeName\",\n    ch.\"chargeDate\" AS \"purchaseDate\",\n    ch.\"chargeDate\" AS \"occurrenceDate\",\n    ch.\"time\",\n    ch.amount AS \"totalAmount\",\n    1::smallint AS installments,\n    1::smallint AS \"currentInstallment\",\n    ch.amount AS \"installmentAmount\",\n    ch.\"externalId\" IS NOT NULL AS \"hasImportedAmount\",\n    NULL::character varying AS \"parentId\",\n    false AS \"isRefund\",\n    true AS \"isStatementCharge\",\n    NULL::character varying AS \"refundOfPurchaseId\",\n    ch.\"isSettled\",\n    ch.\"settledByPurchaseId\",\n    NULL::numeric AS \"refinancingFeeAmount\",\n    NULL::character varying AS \"cashbackAccountId\",\n    NULL::numeric AS \"cashbackAmount\",\n    NULL::\"CashbackYieldPeriod\" AS \"cashbackYieldPeriod\",\n    NULL::numeric AS \"cashbackYieldReferencePercentage\",\n    NULL::numeric AS \"cashbackYieldReferenceRate\",\n    NULL::character varying AS \"recurrenceId\",\n    NULL::date AS \"recurrenceOccurrenceDate\",\n    ch.\"externalId\",\n    ch.\"createdAt\",\n    ch.\"updatedAt\"\n   FROM \"CreditStatementCharge\" ch\n     JOIN \"CreditCardStatement\" s ON s.id::text = ch.\"statementId\"::text\n     JOIN \"CreditCard\" c ON c.id::text = s.\"creditCardId\"::text\n     JOIN \"FinancialAccount\" a ON a.id::text = c.\"financialAccountId\"::text;\n\nCREATE VIEW public.\"CreditEntry\" AS  SELECT i.id,\n    p.id AS \"purchaseId\",\n    'INSTALLMENT'::text AS \"entryKind\",\n    p.\"userId\",\n    p.\"creditCardId\",\n    i.\"statementId\",\n    p.description,\n    p.\"storeName\",\n    p.\"purchaseDate\",\n    i.\"occurrenceDate\",\n    p.\"time\",\n    p.\"totalAmount\",\n    ( SELECT count(*)::smallint AS count\n           FROM \"CreditInstallmentPlan\" plan\n          WHERE plan.\"purchaseId\"::text = p.id::text) AS installments,\n    i.number AS \"currentInstallment\",\n    i.amount AS \"installmentAmount\",\n    i.\"hasImportedAmount\",\n        CASE\n            WHEN i.id::text = p.id::text THEN NULL::character varying\n            ELSE p.id\n        END AS \"parentId\",\n    false AS \"isRefund\",\n    false AS \"isStatementCharge\",\n    NULL::character varying AS \"refundOfPurchaseId\",\n    i.\"isSettled\",\n    i.\"settledByPurchaseId\",\n    p.\"refinancingFeeAmount\",\n        CASE\n            WHEN i.id::text = p.id::text THEN p.\"cashbackAccountId\"\n            ELSE NULL::character varying\n        END AS \"cashbackAccountId\",\n        CASE\n            WHEN i.id::text = p.id::text THEN p.\"cashbackAmount\"\n            ELSE NULL::numeric\n        END AS \"cashbackAmount\",\n    p.\"cashbackYieldPeriod\",\n    p.\"cashbackYieldReferencePercentage\",\n    p.\"cashbackYieldReferenceRate\",\n    p.\"recurrenceId\",\n    p.\"recurrenceOccurrenceDate\",\n    p.\"externalId\",\n    i.\"createdAt\",\n    GREATEST(i.\"updatedAt\", p.\"updatedAt\") AS \"updatedAt\"\n   FROM \"CreditInstallmentRecord\" i\n     JOIN \"CreditPurchaseRecord\" p ON p.id::text = i.\"purchaseId\"::text\n     JOIN \"CreditCardStatement\" s ON s.id::text = i.\"statementId\"::text\n  WHERE NOT (EXISTS ( SELECT 1\n           FROM \"CreditRefundEffect\" r\n             JOIN \"CreditCardStatement\" rs ON rs.id::text = r.\"statementId\"::text\n          WHERE r.\"purchaseId\"::text = p.id::text AND r.\"canceledAmount\" > 0::numeric AND s.\"statementDate\" > rs.\"statementDate\" AND NOT i.\"isSettled\" AND i.\"settledByPurchaseId\" IS NULL))\nUNION ALL\n SELECT r.id,\n    p.id AS \"purchaseId\",\n    'REFUND'::text AS \"entryKind\",\n    p.\"userId\",\n    p.\"creditCardId\",\n    r.\"statementId\",\n    p.description,\n    p.\"storeName\",\n    r.\"creditDate\" AS \"purchaseDate\",\n    r.\"creditDate\" AS \"occurrenceDate\",\n    r.\"time\",\n    - r.amount AS \"totalAmount\",\n    1::smallint AS installments,\n    1::smallint AS \"currentInstallment\",\n    - (r.amount - r.\"canceledAmount\") AS \"installmentAmount\",\n    r.\"externalId\" IS NOT NULL AS \"hasImportedAmount\",\n    NULL::character varying AS \"parentId\",\n    true AS \"isRefund\",\n    false AS \"isStatementCharge\",\n    p.id AS \"refundOfPurchaseId\",\n    false AS \"isSettled\",\n    NULL::character varying AS \"settledByPurchaseId\",\n    NULL::numeric AS \"refinancingFeeAmount\",\n    NULL::character varying AS \"cashbackAccountId\",\n    NULL::numeric AS \"cashbackAmount\",\n    p.\"cashbackYieldPeriod\",\n    p.\"cashbackYieldReferencePercentage\",\n    p.\"cashbackYieldReferenceRate\",\n    NULL::character varying AS \"recurrenceId\",\n    NULL::date AS \"recurrenceOccurrenceDate\",\n    r.\"externalId\",\n    r.\"createdAt\",\n    GREATEST(r.\"updatedAt\", p.\"updatedAt\") AS \"updatedAt\"\n   FROM \"CreditRefundEffect\" r\n     JOIN \"CreditPurchaseRecord\" p ON p.id::text = r.\"purchaseId\"::text\nUNION ALL\n SELECT ch.id,\n    NULL::character varying AS \"purchaseId\",\n    'CHARGE'::text AS \"entryKind\",\n    a.\"userId\",\n    s.\"creditCardId\",\n    ch.\"statementId\",\n    ch.description,\n    NULL::character varying AS \"storeName\",\n    ch.\"chargeDate\" AS \"purchaseDate\",\n    ch.\"chargeDate\" AS \"occurrenceDate\",\n    ch.\"time\",\n    ch.amount AS \"totalAmount\",\n    1::smallint AS installments,\n    1::smallint AS \"currentInstallment\",\n    ch.amount AS \"installmentAmount\",\n    ch.\"externalId\" IS NOT NULL AS \"hasImportedAmount\",\n    NULL::character varying AS \"parentId\",\n    false AS \"isRefund\",\n    true AS \"isStatementCharge\",\n    NULL::character varying AS \"refundOfPurchaseId\",\n    ch.\"isSettled\",\n    ch.\"settledByPurchaseId\",\n    NULL::numeric AS \"refinancingFeeAmount\",\n    NULL::character varying AS \"cashbackAccountId\",\n    NULL::numeric AS \"cashbackAmount\",\n    NULL::\"CashbackYieldPeriod\" AS \"cashbackYieldPeriod\",\n    NULL::numeric AS \"cashbackYieldReferencePercentage\",\n    NULL::numeric AS \"cashbackYieldReferenceRate\",\n    NULL::character varying AS \"recurrenceId\",\n    NULL::date AS \"recurrenceOccurrenceDate\",\n    ch.\"externalId\",\n    ch.\"createdAt\",\n    ch.\"updatedAt\"\n   FROM \"CreditStatementCharge\" ch\n     JOIN \"CreditCardStatement\" s ON s.id::text = ch.\"statementId\"::text\n     JOIN \"CreditCard\" c ON c.id::text = s.\"creditCardId\"::text\n     JOIN \"FinancialAccount\" a ON a.id::text = c.\"financialAccountId\"::text;\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "The views exist and no longer expose the fee columns",
+        "sql": "SELECT to_regclass('public.\"CreditEntry\"') IS NOT NULL AND to_regclass('public.\"CreditConsumption\"') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name IN ('CreditEntry', 'CreditConsumption') AND column_name IN ('feeAmount', 'feeDescription')) AS result"
+      }
+    ]
+  }
+]

@@ -64,8 +64,6 @@ const purchaseColumns = [
 	"creditCardId",
 	"description",
 	"externalId",
-	"feeAmount",
-	"feeDescription",
 	"id",
 	"purchaseDate",
 	"recurrenceId",

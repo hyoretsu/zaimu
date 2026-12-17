@@ -82,9 +82,6 @@ test("the purchase becomes a fee and keeps every external id on the target", asy
 	expect(Number(target.totalAmount)).toBe(102.36);
 	expect(Number(target.originalAmount)).toBe(100);
 	expect(target.fees).toEqual([{ amount: 2.36, name: "IOF INTERNACIONAL", type: "FIXED" }]);
-	// The legacy columns are only a mirror of `fees`, written when the book is saved.
-	expect(Number(target.feeAmount)).toBe(2.36);
-	expect(target.feeDescription).toBe("IOF INTERNACIONAL");
 	const installments = (
 		await client.query(`SELECT * FROM "CreditInstallmentRecord" WHERE "purchaseId"=$1`, [ids.target])
 	).rows;

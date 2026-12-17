@@ -169,8 +169,6 @@ test("control: removing a column the replay does read changes the output", async
 		"totalAmount",
 		"purchaseDate",
 		"description",
-		"feeDescription",
-		"feeAmount",
 		"refinancingFeeAmount",
 		"externalId",
 		"createdAt",

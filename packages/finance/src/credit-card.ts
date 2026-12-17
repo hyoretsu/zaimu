@@ -412,8 +412,7 @@ interface ChargePurchase {
 	description?: string;
 	isStatementCharge?: boolean;
 	isSettled?: boolean;
-	feeAmount?: number | string | null;
-	feeDescription?: string | null;
+	fees?: readonly { amount: number | string; name: string }[] | null;
 	refinancingFeeAmount?: number | string | null;
 }
 
@@ -440,8 +439,10 @@ export function statementCharges(purchases: ChargePurchase[]) {
 			const charges =
 				(purchase.isStatementCharge ?? statementEntryKind(purchase.description ?? "") === "CHARGE")
 					? amount
-					: purchase.feeDescription === "IOF do parcelamento"
-						? toCents(purchase.feeAmount ?? 0)
+					: purchase.fees?.some(fee => fee.name === "IOF do parcelamento")
+						? purchase.fees
+								.filter(fee => fee.name === "IOF do parcelamento")
+								.reduce((sum, fee) => sum + toCents(fee.amount), 0)
 						: proportional - allocated;
 			allocated = proportional;
 			add(purchase.statementId, charges);

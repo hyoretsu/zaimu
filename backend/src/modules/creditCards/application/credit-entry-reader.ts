@@ -25,8 +25,6 @@ export interface CreditReadRow extends Record<string, unknown> {
 	refundOfPurchaseId: string | null;
 	isSettled: boolean;
 	settledByPurchaseId: string | null;
-	feeAmount: number | null;
-	feeDescription: string | null;
 	refinancingFeeAmount: number | null;
 	cashbackAccountId: string | null;
 	cashbackAmount: number | null;

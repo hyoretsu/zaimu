@@ -265,15 +265,13 @@ test("separates informed refinancing costs with exact cents and no new interest 
 			statementId: "september",
 		},
 		{
-			feeAmount: 2.12,
-			feeDescription: "IOF do parcelamento",
+			fees: [{ amount: 2.12, name: "IOF do parcelamento" }],
 			id: "iof",
 			installmentAmount: 50,
 			statementId: "september",
 		},
 		{
-			feeAmount: 5,
-			feeDescription: "Taxa da compra",
+			fees: [{ amount: 5, name: "Taxa da compra" }],
 			id: "ordinary",
 			installmentAmount: 20,
 			statementId: "august",

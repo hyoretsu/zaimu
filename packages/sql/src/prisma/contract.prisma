@@ -1183,8 +1183,6 @@ namespace public {
     purchaseDate         Date
     time                 Time(precision: 3)?
     totalAmount          Numeric(20, 6)
-    feeDescription       Varchar(100)?
-    feeAmount            Numeric(20, 6)?
     refinancingFeeAmount Numeric(20, 6)?
     cashbackAccountId    Varchar(36)?
     cashbackAmount       Numeric(38, 18)?

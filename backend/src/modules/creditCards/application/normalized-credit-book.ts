@@ -17,7 +17,7 @@ import {
 import { currentDateKey, recalculateStatementDueDate } from "@zaimu/finance/credit-card";
 import { assertPurchase, distributePurchaseCents } from "@zaimu/finance/credit-purchase";
 import { currencyScale } from "@zaimu/finance/money";
-import { legacyPurchaseFees, purchaseFeeLabel, purchaseFeeTotal } from "@zaimu/finance/purchase-fees";
+import { purchaseFeeTotal } from "@zaimu/finance/purchase-fees";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
 import { measureOperation } from "sql";
 import { workingDueDateSql } from "~/modules/accounts/application/institution-card-rules";
@@ -155,7 +155,7 @@ export async function loadCreditBook(
 			date: date(row.date),
 			id: String(row.id),
 		})),
-		purchases: purchases.map(({ feeAmount, feeDescription, ...p }) => {
+		purchases: purchases.map(p => {
 			const plan = plansByPurchase.get(String(p.id)) ?? [];
 			return {
 				...p,
@@ -164,12 +164,6 @@ export async function loadCreditBook(
 				createdAt: timestamp(p.createdAt),
 				debtSplitRule: splits.get(String(p.id)) ?? null,
 				exchangeRate: p.exchangeRate == null ? null : Number(p.exchangeRate),
-				// `feeAmount`/`feeDescription` only mirror `fees`; rows from before `fees` existed hold their one fee there.
-				fees: legacyPurchaseFees({
-					feeAmount: feeAmount as number | string | null,
-					feeDescription: feeDescription as string | null,
-					fees: p.fees as string | null,
-				}),
 				installmentAmountsCents: plan.map(row => moneyCents(Number(row.amount), 1, card.currency)),
 				installmentImportedNumbers: plan
 					.filter(row => row.hasImportedAmount)
@@ -230,8 +224,6 @@ const purchaseColumns = [
 	"purchaseDate",
 	"time",
 	"totalAmount",
-	"feeDescription",
-	"feeAmount",
 	"currency",
 	"bookingCurrency",
 	"originalAmount",
@@ -545,9 +537,6 @@ export async function saveCreditBook(
 			bookingCurrency: book.card.currency ?? "BRL",
 			currency: p.currency ?? book.card.currency ?? "BRL",
 			exchangeRate: p.exchangeRate ?? 1,
-			// The legacy columns stay as a derived mirror of `fees` until the views stop exposing them.
-			feeAmount: purchaseFeeTotal({ ...p, bookingCurrency: book.card.currency ?? "BRL" }) || null,
-			feeDescription: purchaseFeeLabel(p.fees)?.slice(0, 100) ?? null,
 			fees: JSON.stringify(p.fees ?? []),
 			originalAmount:
 				p.originalAmount ??
