@@ -25,6 +25,12 @@ import { RunEvents } from "./run-events";
 import type { SyncError } from "./run-status";
 import { YieldRecalculations } from "./yield-recalculations";
 
+class LockLost extends Error {
+	constructor() {
+		super("Busca perdeu bloqueio");
+	}
+}
+
 /** Narrows a run to one remote account; its window is a hint, widened back to the binding's checkpoint. */
 export interface RunScope {
 	remoteAccountId: string;
@@ -147,7 +153,7 @@ async function syncPosition(input: {
 			`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
 			[input.runId, input.token],
 		);
-		if (!current) throw new Error("Busca perdeu bloqueio");
+		if (!current) throw new LockLost();
 		const params = [userId, accountId, position.currencyCode, position.amount, position.date];
 		const [previous] = await queryRaw<{ same: boolean }>(
 			`SELECT "balance"=$4::numeric AS "same" FROM "BalanceAdjustment" WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date`,
@@ -244,6 +250,7 @@ async function processBinding(input: {
 			input.errors.push({
 				connectionId: input.connectionId,
 				message: failureMessage(error, "Não foi possível consultar faturas"),
+				remoteAccountId: binding.remoteAccountId,
 			});
 		}
 	}
@@ -309,7 +316,7 @@ async function processBinding(input: {
 					`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
 					[runId, token],
 				);
-				if (!current) throw new Error("Busca perdeu bloqueio");
+				if (!current) throw new LockLost();
 				const [currentBinding] = await queryRaw<Binding>(
 					`SELECT b.* FROM "BankSyncBinding" b JOIN "BankSyncConnection" c ON c."id"=b."connectionId" WHERE b."id"=$1 AND c."userId"=$2 AND NOT b."paused"`,
 					[binding.id, userId],
@@ -372,6 +379,7 @@ async function processBinding(input: {
 			input.errors.push({
 				connectionId: input.connectionId,
 				message: failureMessage(error, "Não foi possível consultar o saldo"),
+				remoteAccountId: binding.remoteAccountId,
 			});
 		}
 	}
@@ -402,7 +410,7 @@ async function processConnection(
 			`UPDATE "BankSyncRun" SET "lockedUntil"=${lease} WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' RETURNING "id"`,
 			[runId, token],
 		);
-		if (!result.length) throw new Error("Busca perdeu bloqueio");
+		if (!result.length) throw new LockLost();
 	};
 	await renew();
 	let accounts = connection.remoteAccounts;
@@ -419,29 +427,39 @@ async function processConnection(
 		scope ? [connection.id, scope.remoteAccountId] : [connection.id],
 	);
 	for (const binding of bindings) {
-		const account = accounts.find(a => a.id === binding.remoteAccountId);
-		if (
-			!account ||
-			(binding.creditCardId
-				? account.kind !== "CREDIT"
-				: account.kind !== "BANK" && account.kind !== "INVESTMENT")
-		)
-			throw new Error("Conta remota indisponível");
-		await processBinding({
-			account,
-			binding,
-			connectionId: connection.id,
-			errors,
-			events,
-			full,
-			provider,
-			renew,
-			runId,
-			scopeWindow: scope?.window ?? null,
-			token,
-			userId,
-			yields,
-		});
+		try {
+			const account = accounts.find(a => a.id === binding.remoteAccountId);
+			if (
+				!account ||
+				(binding.creditCardId
+					? account.kind !== "CREDIT"
+					: account.kind !== "BANK" && account.kind !== "INVESTMENT")
+			)
+				throw new Error("Conta remota indisponível");
+			await processBinding({
+				account,
+				binding,
+				connectionId: connection.id,
+				errors,
+				events,
+				full,
+				provider,
+				renew,
+				runId,
+				scopeWindow: scope?.window ?? null,
+				token,
+				userId,
+				yields,
+			});
+		} catch (error) {
+			if (error instanceof LockLost) throw error;
+			// One account failing must not hide or skip its siblings: the failure belongs to that account.
+			errors.push({
+				connectionId: connection.id,
+				message: failureMessage(error, "Falha ao processar conta. Tente buscar novamente."),
+				remoteAccountId: binding.remoteAccountId,
+			});
+		}
 	}
 }
 export async function handleBankSyncSync(event: EventEnvelope) {

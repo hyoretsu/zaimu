@@ -102,7 +102,13 @@ export const SyncStatusReturn = t.Object({
 	),
 	run: t.Nullable(
 		t.Object({
-			errors: t.Array(t.Object({ connectionId: t.String(), message: t.String() })),
+			errors: t.Array(
+				t.Object({
+					connectionId: t.String(),
+					message: t.String(),
+					remoteAccountId: t.Optional(t.String()),
+				}),
+			),
 			finishedAt: nullableString,
 			id: t.String(),
 			imported: t.Number(),

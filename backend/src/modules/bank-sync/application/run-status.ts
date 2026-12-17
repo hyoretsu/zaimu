@@ -4,6 +4,8 @@ import { queryRaw } from "~/shared/infra/sql";
 export interface SyncError {
 	connectionId: string;
 	message: string;
+	/** Set when the failure belongs to one account of the connection. */
+	remoteAccountId?: string;
 }
 interface RunRow {
 	id: string;
