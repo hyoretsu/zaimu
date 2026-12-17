@@ -157,14 +157,6 @@ export function DashboardPage() {
 							<DashboardDateFilter mobile={mobile} onChange={setDateRange} value={dateRange} />
 							<ViewScopeSelect mobile={mobile} />
 						</section>
-						<PendingNotices
-							accountTransfers
-							debtInvitations
-							onReviewCreditCardImport={setReviewingCreditCardImportId}
-							onReviewTransactionImport={setReviewingImportId}
-							paymentSuggestions
-							shareInvitations
-						/>
 						{showTop ? (
 							<section
 								style={
@@ -222,14 +214,23 @@ export function DashboardPage() {
 								`Consolidação em ${currencyCode} indisponível enquanto faltam cotações. Saldos nativos continuam disponíveis abaixo.`,
 							)
 						)}
-						{!loading && dashboard?.accountShortfalls?.length ? (
-							<DashboardMonthShortfall
-								accounts={dashboard.accounts}
-								currencyCode={currencyCode}
-								onTransfer={openTransfer}
-								shortfalls={dashboard.accountShortfalls}
-							/>
-						) : null}
+						<PendingNotices
+							accountTransfers
+							debtInvitations
+							onReviewCreditCardImport={setReviewingCreditCardImportId}
+							onReviewTransactionImport={setReviewingImportId}
+							paymentSuggestions
+							shareInvitations
+						>
+							{!loading && dashboard?.accountShortfalls?.length ? (
+								<DashboardMonthShortfall
+									accounts={dashboard.accounts}
+									currencyCode={currencyCode}
+									onTransfer={openTransfer}
+									shortfalls={dashboard.accountShortfalls}
+								/>
+							) : null}
+						</PendingNotices>
 					</>
 				)}
 			</DashboardQuickActions>
