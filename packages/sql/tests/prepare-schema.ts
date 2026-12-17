@@ -21,6 +21,7 @@ export async function prepareSchema(
 		file.endsWith("prisma8-contract-parity.integration.test.ts") ||
 		file.endsWith("normalized-refunds.test.ts") ||
 		file.endsWith("statement-reads.integration.test.ts") ||
+		file.endsWith("associate-purchase-as-fee.integration.test.ts") ||
 		file.endsWith("import-purchase-taxes.integration.test.ts") ||
 		file.endsWith("discard-import-item.integration.test.ts") ||
 		file.endsWith("parsed-batch-import.integration.test.ts") ||
