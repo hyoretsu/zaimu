@@ -1158,6 +1158,7 @@ export type DashboardReturn = typeof DashboardReturn.static;
 
 export const DebtEventReturn = t.Object({
 	amount: t.Number(),
+	canEdit: t.Optional(t.Boolean()),
 	createdByMe: t.Boolean(),
 	createdByName: t.String(),
 	createdByUserId: t.String(),

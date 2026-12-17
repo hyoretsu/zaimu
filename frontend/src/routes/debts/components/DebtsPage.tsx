@@ -3,16 +3,21 @@ import { useState } from "react";
 import { LuPlus, LuRefreshCw, LuUsersRound } from "react-icons/lu";
 import { PreferredMoneyAmount } from "@/components/currency/PreferredMoneyAmount";
 import { PendingNotices } from "@/components/pending-notices";
+import { canEditDebts, canViewDebts } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { QueryRefreshStatus } from "@/components/ui/QueryRefreshStatus";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useBackgroundModalRecovery } from "@/hooks/use-background-modal-recovery";
+import { useDataShares, useIncomingShares } from "@/hooks/use-data-shares";
+import { useUrlViewState } from "@/hooks/use-url-view-state";
 import type { DebtEvent, DebtPerson } from "@/lib/api";
 import { useModalRecoveryStore } from "@/lib/background-modal-actions";
 import { dataService } from "@/lib/dataService";
 import { compareDebtPersonNames } from "@/lib/debt-split";
 import { invalidateCacheOperation, queryKeys, useCacheIdentity } from "@/lib/query-cache";
+import { viewNullableId } from "@/lib/view-state";
 import {
 	CreateDebtDialog,
 	type CreateDebtOriginDraft,
@@ -21,6 +26,7 @@ import {
 	type UpdateDebtOriginDraft,
 } from "@/routes/debts/components";
 import { showToast } from "@/stores";
+import { useAuthStore } from "@/stores/auth";
 
 const formatTotals = (
 	rows: { currency: string; iOwe: number; net: number; owedToMe: number }[],
@@ -47,14 +53,26 @@ export function DebtsPage() {
 	const [recoveredEdit, setRecoveredEdit] = useState<UpdateDebtOriginDraft>();
 	useBackgroundModalRecovery<UpdateDebtOriginDraft>("debt-edit", entry => {
 		setRecoveredEdit(entry.payload);
-		setEditing({ event: { id: entry.entityId } as DebtEvent, personId: entry.payload.personId });
+		setEditing({ event: { id: entry.entityId } as DebtEvent, personId: entry.payload.personId ?? "" });
 	});
 	const [editingPerson, setEditingPerson] = useState<DebtPerson | null>(null);
 	const pending = useModalRecoveryStore(state => state.pending);
+	// Whose ledger is on screen: the user's own, or that of an owner who shares everything with them.
+	const userName = useAuthStore(state => state.user?.name);
+	const shares = useDataShares();
+	const sharedLedgers = useIncomingShares().filter(canViewDebts);
+	const [selectedOwner, setSelectedOwner] = useUrlViewState<string | null>("owner", null, viewNullableId);
+	const ownerShare = sharedLedgers.find(share => share.ownerId === selectedOwner);
+	const ownerId = ownerShare?.ownerId;
+	const canEditLedger = ownerShare ? canEditDebts(ownerShare) : true;
+	// A picked owner is only known to still share once the shares have loaded.
+	const resolvingOwner = !!selectedOwner && shares.isLoading;
 	const ledger = useQuery({
-		enabled: identity !== null,
-		queryFn: () => dataService.debts.getLedger(),
-		queryKey: queryKeys.debts.ledger(identity!),
+		enabled: identity !== null && !resolvingOwner,
+		queryFn: () => dataService.debts.getLedger(ownerId),
+		queryKey: ownerId
+			? queryKeys.debts.ownerLedger(identity!, ownerId)
+			: queryKeys.debts.ledger(identity!),
 	});
 	const refresh = () => invalidateCacheOperation(queryClient, identity!, "debt");
 	const deletePerson = useMutation({
@@ -66,7 +84,7 @@ export function DebtsPage() {
 	});
 	const deleteEvent = useMutation({
 		meta: { cacheOperations: ["debt"] },
-		mutationFn: (id: string) => dataService.debts.deleteEvent(id),
+		mutationFn: (id: string) => dataService.debts.deleteEvent(id, ownerId),
 		onSuccess: async () => {
 			showToast("Lançamento excluído.", "info");
 		},
@@ -116,7 +134,7 @@ export function DebtsPage() {
 		/>
 	);
 
-	if (ledger.isPending)
+	if (ledger.isPending || resolvingOwner)
 		return (
 			<div className="mx-auto grid min-h-screen w-full max-w-5xl gap-4 p-4 lg:py-10">
 				{pageHeader}
@@ -140,7 +158,33 @@ export function DebtsPage() {
 
 	return (
 		<main className="bg-background mx-auto min-h-screen w-full max-w-5xl overflow-x-clip pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:py-10">
-			<div className="px-4">{pageHeader}</div>
+			<div className="px-4">
+				{pageHeader}
+				{sharedLedgers.length ? (
+					<div className="mb-4">
+						<CustomSelect
+							label="Dívidas de"
+							onValueChange={owner => setSelectedOwner(owner || null)}
+							options={[
+								{ label: userName || "Eu", special: true, value: "" },
+								...sharedLedgers.map(share => ({
+									label: share.ownerName,
+									value: share.ownerId,
+								})),
+							]}
+							placeholder="Ex: Eu"
+							value={ownerId ?? ""}
+						/>
+						{ownerShare ? (
+							<p className="text-muted-foreground mt-2 text-xs">
+								{canEditLedger
+									? `Dívidas de ${ownerShare.ownerName}: você pode adicionar e alterar lançamentos nesta conta.`
+									: `Dívidas de ${ownerShare.ownerName}: somente leitura.`}
+							</p>
+						) : null}
+					</div>
+				) : null}
+			</div>
 			<QueryRefreshStatus
 				error={ledger.isError}
 				onRetry={() => ledger.refetch()}
@@ -211,7 +255,9 @@ export function DebtsPage() {
 							onDeletePerson={(id, linked) => deletePerson.mutate({ id, linked })}
 							onEditEvent={(event, personId) => setEditing({ event, personId })}
 							onEditPerson={setEditingPerson}
+							ownerId={ownerId}
 							person={person}
+							readOnly={!canEditLedger}
 						/>
 					))
 				) : (
@@ -226,8 +272,9 @@ export function DebtsPage() {
 			</section>
 			<CreateDebtDialog
 				initialDraft={recoveredCreate}
+				initialOwnerId={ownerId}
 				initialPersonId={createPersonId}
-				key={createPersonId ?? "new"}
+				key={`${ownerId ?? "own"}:${createPersonId ?? "new"}`}
 				mode="create"
 				onOpenChange={open => {
 					setCreateOpen(open);
@@ -249,6 +296,7 @@ export function DebtsPage() {
 							description: editing.event.description ?? undefined,
 							dueDate: editing.event.dueDate ?? undefined,
 							isOwedToMe: editing.event.effect >= 0,
+							ownerId,
 							personId: editing.personId,
 						}
 					}
@@ -265,6 +313,7 @@ export function DebtsPage() {
 					}
 					open
 					pending={!!pending[`${identity}:debt-event:${editing.event.id}`]}
+					personLocked={editing.event.createdByMe === false}
 				/>
 			) : null}
 			{editingPerson ? (

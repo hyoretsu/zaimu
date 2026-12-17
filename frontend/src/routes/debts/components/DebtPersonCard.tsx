@@ -44,7 +44,9 @@ export function DebtPersonCard({
 	onDeletePerson,
 	onEditEvent,
 	onEditPerson,
+	ownerId,
 	person,
+	readOnly = false,
 }: {
 	createPending: boolean;
 	onCreateEvent: (personId: string) => void;
@@ -52,7 +54,11 @@ export function DebtPersonCard({
 	onDeletePerson: (id: string, linked: boolean) => void;
 	onEditEvent: (event: DebtEvent, personId: string) => void;
 	onEditPerson: (person: DebtPerson) => void;
+	/** Owner of the shared ledger being shown; omitted for the user's own ledger. */
+	ownerId?: string;
 	person: DebtPerson;
+	/** The signed-in user may not add debts to this ledger. */
+	readOnly?: boolean;
 }) {
 	const [selectedPerson, setSelectedPerson] = useUrlViewState<string | null>(
 		"person",
@@ -69,8 +75,8 @@ export function DebtPersonCard({
 		enabled: expanded && identity !== null,
 		getNextPageParam: (page: DebtEventPage) => page.nextCursor ?? undefined,
 		initialPageParam: null as null | string,
-		queryFn: ({ pageParam }) => dataService.debts.getEventPage(person.id, pageParam),
-		queryKey: queryKeys.debts.events(identity!, person.id),
+		queryFn: ({ pageParam }) => dataService.debts.getEventPage(person.id, pageParam, 50, ownerId),
+		queryKey: queryKeys.debts.events(identity!, person.id, ownerId),
 	});
 	const events = useMemo(
 		() => eventsQuery.data?.pages.flatMap(page => page.items) ?? person.events,
@@ -89,7 +95,7 @@ export function DebtPersonCard({
 			const haystack = [
 				getDebtEventLabel(event),
 				getDebtEventKindLabel(event),
-				getDebtEventCreatorLabel(event),
+				getDebtEventCreatorLabel(event, !!ownerId),
 				getDebtEventInstallmentLabel(event) ?? "",
 				event.date ? formatLocalDate(event.date) : "",
 				event.dueDate ? formatLocalDate(event.dueDate) : "",
@@ -158,7 +164,9 @@ export function DebtPersonCard({
 				</div>
 				{balanceSummary}
 			</div>
-			<div className="mt-3 grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
+			<div
+				className={`mt-3 grid min-w-0 gap-2 ${ownerId ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_auto_auto]"}`}
+			>
 				<Button
 					className="min-w-0 cursor-pointer"
 					onClick={() => setExpanded(true)}
@@ -167,39 +175,44 @@ export function DebtPersonCard({
 				>
 					<LuList /> Ver lançamentos
 				</Button>
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							aria-label={`Editar ${person.name}`}
+				{ownerId ? null : (
+					<>
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<Button
+									aria-label={`Editar ${person.name}`}
+									className="cursor-pointer"
+									disabled={personPending}
+									onClick={() => onEditPerson(person)}
+									size="icon"
+									type="button"
+									variant="outline"
+								>
+									<LuPencil />
+								</Button>
+							</TooltipTrigger>
+							<TooltipContent>Editar pessoa</TooltipContent>
+						</Tooltip>
+						<ConfirmActionButton
+							aria-label={`${linked ? "Esconder" : "Excluir"} ${person.name}`}
 							className="cursor-pointer"
-							disabled={personPending}
-							onClick={() => onEditPerson(person)}
+							confirmation={
+								linked
+									? `Esconder ${person.name}? A outra pessoa continuará vendo a dívida.`
+									: `Excluir ${person.name}?`
+							}
+							disabled={
+								personPending ||
+								events.some(event => !!pending[`${identity}:debt-event:${event.id}`])
+							}
+							onConfirm={() => onDeletePerson(person.id, linked)}
 							size="icon"
-							type="button"
-							variant="outline"
+							variant={linked ? "outline" : "destructive"}
 						>
-							<LuPencil />
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent>Editar pessoa</TooltipContent>
-				</Tooltip>
-				<ConfirmActionButton
-					aria-label={`${linked ? "Esconder" : "Excluir"} ${person.name}`}
-					className="cursor-pointer"
-					confirmation={
-						linked
-							? `Esconder ${person.name}? A outra pessoa continuará vendo a dívida.`
-							: `Excluir ${person.name}?`
-					}
-					disabled={
-						personPending || events.some(event => !!pending[`${identity}:debt-event:${event.id}`])
-					}
-					onConfirm={() => onDeletePerson(person.id, linked)}
-					size="icon"
-					variant={linked ? "outline" : "destructive"}
-				>
-					{linked ? <LuEyeOff /> : <LuTrash2 />}
-				</ConfirmActionButton>
+							{linked ? <LuEyeOff /> : <LuTrash2 />}
+						</ConfirmActionButton>
+					</>
+				)}
 			</div>
 			<Dialog
 				onOpenChange={setExpanded}
@@ -254,6 +267,7 @@ export function DebtPersonCard({
 										key={event.id}
 										onDeleteEvent={onDeleteEvent}
 										onEditEvent={onEditEvent}
+										ownerView={!!ownerId}
 										personId={person.id}
 										personPending={personPending}
 									/>
@@ -292,18 +306,20 @@ export function DebtPersonCard({
 							) : null}
 						</div>
 					</DialogBody>
-					<ActionGroup className="absolute right-6 bottom-6 z-10">
-						<FloatingActionMenu
-							actions={[
-								{
-									disabled: createPending || personPending,
-									icon: LuPlus,
-									label: `Adicionar lançamento para ${person.name}`,
-									onClick: () => onCreateEvent(person.id),
-								},
-							]}
-						/>
-					</ActionGroup>
+					{readOnly ? null : (
+						<ActionGroup className="absolute right-6 bottom-6 z-10">
+							<FloatingActionMenu
+								actions={[
+									{
+										disabled: createPending || personPending,
+										icon: LuPlus,
+										label: `Adicionar lançamento para ${person.name}`,
+										onClick: () => onCreateEvent(person.id),
+									},
+								]}
+							/>
+						</ActionGroup>
+					)}
 				</DialogContent>
 			</Dialog>
 		</article>

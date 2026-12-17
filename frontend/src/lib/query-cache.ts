@@ -86,10 +86,13 @@ export const queryKeys = {
 	},
 	debts: {
 		all: (identity: CacheIdentity) => domainKey(identity, "debts"),
-		events: (identity: CacheIdentity, personId: string) =>
-			[...domainKey(identity, "debts"), "events", personId] as const,
+		events: (identity: CacheIdentity, personId: string, ownerId?: string) =>
+			[...domainKey(identity, "debts"), "events", ...(ownerId ? [ownerId] : []), personId] as const,
 		invitations: (identity: CacheIdentity) => [...domainKey(identity, "debts"), "invitations"] as const,
 		ledger: (identity: CacheIdentity) => [...domainKey(identity, "debts"), "ledger"] as const,
+		/** Another account's ledger, shared with the user; never mirrored into local storage. */
+		ownerLedger: (identity: CacheIdentity, ownerId: string) =>
+			[...domainKey(identity, "debts"), "ledger", "owner", ownerId] as const,
 	},
 	loans: {
 		all: (identity: CacheIdentity) => domainKey(identity, "loans"),

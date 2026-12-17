@@ -1,6 +1,7 @@
 import { type SyntheticEvent, useEffect, useState } from "react";
 import { CurrencySelect } from "@/components/currency/CurrencySelect";
 import { DebtPersonPicker, DebtSplitEditor } from "@/components/debts";
+import { CreateForField } from "@/components/sharing";
 import { Button } from "@/components/ui/Button";
 import { DateField } from "@/components/ui/DateField";
 import {
@@ -36,16 +37,23 @@ interface DebtOriginFields {
 
 export interface CreateDebtOriginDraft extends DebtOriginFields {
 	debtSplit: DebtSplitInput;
+	/** Owner of the shared ledger the debt is created in; `""`/absent is the user's own ledger. */
+	ownerId?: string;
 }
 
 export interface UpdateDebtOriginDraft extends DebtOriginFields {
-	personId: string;
+	/** Owner of the shared ledger being edited; `""`/absent is the user's own ledger. */
+	ownerId?: string;
+	/** Absent when the debt was created by another account, which keeps its person. */
+	personId?: string;
 }
 
 type CreateDebtDialogProps =
 	| {
 			mode: "create";
 			initialDraft?: CreateDebtOriginDraft;
+			/** Ledger preselected in the "Criar para" field (the one the page is showing). */
+			initialOwnerId?: string;
 			initialPersonId?: string;
 			onOpenChange: (open: boolean) => void;
 			onSaved: () => Promise<unknown> | unknown;
@@ -56,6 +64,8 @@ type CreateDebtDialogProps =
 	| {
 			initialValue: UpdateDebtOriginDraft;
 			eventId: string;
+			/** The debt belongs to another creator's ledger: its person cannot be changed. */
+			personLocked?: boolean;
 			onSaved: () => Promise<unknown> | unknown;
 			mode: "edit";
 			onOpenChange: (open: boolean) => void;
@@ -75,6 +85,8 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 	const initialValue = props.mode === "edit" ? props.initialValue : null;
 	const recovered = props.mode === "create" ? props.initialDraft : undefined;
 	const initialPersonId = props.mode === "create" ? props.initialPersonId : undefined;
+	const initialOwnerId = props.mode === "create" ? (props.initialOwnerId ?? "") : "";
+	const personLocked = props.mode === "edit" && !!props.personLocked;
 	const effectiveCurrency = useCurrencyStore(state => state.currency);
 	const [selectedCurrency, setCurrency] = useState<string | null>(null);
 	const currency = selectedCurrency ?? initialValue?.currency ?? effectiveCurrency;
@@ -83,6 +95,9 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 	const [dueDate, setDueDate] = useState("");
 	const [description, setDescription] = useDebouncedInput("", () => undefined);
 	const [personId, setPersonId] = useState("");
+	const [createOwnerId, setCreateOwnerId] = useState(initialOwnerId);
+	// Opened from a person's card the ledger is that person's, so the field is not offered.
+	const ownerId = props.mode === "edit" ? (props.initialValue.ownerId ?? "") : createOwnerId;
 	const [editedSplit, setDebtSplit] = useState<DebtSplitInput>(() => initialDebtSplit(initialPersonId));
 	// Opened from a person's card: the debt is exclusive with that person, so no split is edited.
 	const debtSplit = initialPersonId ? initialDebtSplit(initialPersonId) : editedSplit;
@@ -94,7 +109,7 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 		setDate(initialValue.date?.slice(0, 10) ?? "");
 		setDueDate(initialValue.dueDate?.slice(0, 10) ?? "");
 		setDescription(initialValue.description ?? "");
-		setPersonId(initialValue.personId);
+		setPersonId(initialValue.personId ?? "");
 		setIsOwedToMe(initialValue.isOwedToMe);
 	}, [initialValue, open, setDescription]);
 	useEffect(() => {
@@ -105,6 +120,7 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 		setDueDate(recovered.dueDate ?? "");
 		setDescription(recovered.description ?? "");
 		setDebtSplit(recovered.debtSplit);
+		setCreateOwnerId(recovered.ownerId ?? "");
 		setIsOwedToMe(recovered.isOwedToMe);
 	}, [open, recovered, setDescription]);
 	const reset = () => {
@@ -115,6 +131,7 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 		setDescription("");
 		setPersonId("");
 		setDebtSplit(initialDebtSplit(initialPersonId));
+		setCreateOwnerId(initialOwnerId);
 		setIsOwedToMe(true);
 	};
 	useDialogCloseReset(open, reset);
@@ -133,7 +150,7 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 			isOwedToMe,
 		};
 		if (props.mode === "create") {
-			const draft = { ...fields, debtSplit };
+			const draft = { ...fields, debtSplit, ownerId: ownerId || undefined };
 			runBackgroundModalAction({
 				close: () => onOpenChange(false),
 				conflictKey: "debt-create",
@@ -146,7 +163,11 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 			});
 			return;
 		}
-		const draft = { ...fields, personId };
+		const draft = {
+			...fields,
+			ownerId: ownerId || undefined,
+			personId: personLocked ? undefined : personId,
+		};
 		runBackgroundModalAction({
 			close: () => onOpenChange(false),
 			conflictKey: `debt-event:${props.eventId}`,
@@ -192,15 +213,34 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 							</Button>
 						</div>
 						{mode === "edit" ? (
-							<DebtPersonPicker onValueChange={setPersonId} required value={personId} />
+							personLocked ? null : (
+								<DebtPersonPicker
+									onValueChange={setPersonId}
+									ownerId={ownerId || undefined}
+									required
+									value={personId}
+								/>
+							)
 						) : initialPersonId ? null : (
-							<DebtSplitEditor
-								amount={Number(amount)}
-								currencyCode={currency}
-								onChange={setDebtSplit}
-								showParticipantDescriptions={false}
-								value={debtSplit}
-							/>
+							<>
+								<CreateForField
+									kind="DEBT"
+									onValueChange={owner => {
+										// Each ledger has its own people, so the split starts over.
+										setCreateOwnerId(owner);
+										setDebtSplit(initialDebtSplit());
+									}}
+									value={createOwnerId}
+								/>
+								<DebtSplitEditor
+									amount={Number(amount)}
+									currencyCode={currency}
+									onChange={setDebtSplit}
+									ownerId={createOwnerId || undefined}
+									showParticipantDescriptions={false}
+									value={debtSplit}
+								/>
+							</>
 						)}
 						<FormFieldRow>
 							<CurrencySelect
@@ -263,7 +303,7 @@ export function CreateDebtDialog({ ...props }: CreateDebtDialogProps) {
 							disabled={
 								pending ||
 								Number(amount) <= 0 ||
-								(mode === "edit" ? !personId : !hasValidSplit)
+								(mode === "edit" ? !personId && !personLocked : !hasValidSplit)
 							}
 							type="submit"
 						>

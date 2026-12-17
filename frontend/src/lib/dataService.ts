@@ -168,6 +168,8 @@ import {
 	getDashboard,
 	getDashboardComparison,
 	getDebtsInvitationsByIdPreview,
+	getDebtsOwnersByOwnerIdLedger,
+	getDebtsOwnersByOwnerIdPeopleByIdEvents,
 	getDebtsPeopleByIdEvents,
 	getFinancialAccountYields,
 	getLoansByIdNextPayment,
@@ -3035,6 +3037,8 @@ export const dataService = {
 			description?: string;
 			dueDate?: string;
 			isOwedToMe: boolean;
+			/** Owner of a shared ledger the debt is created in; omitted for the user's own ledger. */
+			ownerId?: string;
 		}): Promise<void> {
 			if (isGuestMode()) {
 				const currency = data.currency ?? activeCurrency();
@@ -3065,7 +3069,9 @@ export const dataService = {
 				);
 				return;
 			}
-			await postDebtsEvents({ body: data }).then(result => result.data);
+			await postDebtsEvents({ body: { ...data, ownerId: data.ownerId || undefined } }).then(
+				result => result.data,
+			);
 		},
 		async createPerson(name: string): Promise<Pick<DebtPerson, "id" | "name">> {
 			if (isGuestMode()) {
@@ -3093,7 +3099,7 @@ export const dataService = {
 			await postDebtsInvitationsByIdDecline({ path: { id } }).then(result => result.data);
 		},
 
-		async deleteEvent(id: string): Promise<void> {
+		async deleteEvent(id: string, ownerId?: string): Promise<void> {
 			if (isGuestMode()) {
 				const row = await localDebtEvents.getById(id);
 				if (row?.data.kind !== "ORIGIN")
@@ -3101,7 +3107,9 @@ export const dataService = {
 				await localDebtEvents.delete(id);
 				return;
 			}
-			await deleteDebtsEventsByEventId({ path: { eventId: id } }).then(result => result.data);
+			await deleteDebtsEventsByEventId({ path: { eventId: id }, query: { ownerId } }).then(
+				result => result.data,
+			);
 		},
 		async deletePerson(id: string): Promise<void> {
 			if (isGuestMode()) {
@@ -3110,7 +3118,18 @@ export const dataService = {
 			}
 			await deleteDebtsPeopleById({ path: { id } }).then(result => result.data);
 		},
-		async getEventPage(personId: string, cursor?: null | string, limit = 50): Promise<DebtEventPage> {
+		async getEventPage(
+			personId: string,
+			cursor?: null | string,
+			limit = 50,
+			ownerId?: string,
+		): Promise<DebtEventPage> {
+			if (!isGuestMode() && ownerId) {
+				return getDebtsOwnersByOwnerIdPeopleByIdEvents({
+					path: { id: personId, ownerId },
+					query: { cursor: cursor ?? undefined, limit },
+				}).then(result => result.data);
+			}
 			if (!isGuestMode()) {
 				return getDebtsPeopleByIdEvents({
 					path: { id: personId },
@@ -3138,7 +3157,14 @@ export const dataService = {
 			if (isGuestMode()) return [];
 			return getDebtsInvitations({}).then(result => result.data);
 		},
-		async getLedger(): Promise<DebtLedger> {
+		async getLedger(ownerId?: string): Promise<DebtLedger> {
+			// Another account's ledger is shared data: it is never written to the local store.
+			if (!isGuestMode() && ownerId) {
+				const summary = await getDebtsOwnersByOwnerIdLedger({ path: { ownerId } }).then(
+					result => result.data,
+				);
+				return { ...summary, people: summary.people.map(person => ({ ...person, events: [] })) };
+			}
 			if (!isGuestMode()) {
 				const owner = getCurrentCacheIdentity();
 				if (!owner) throw new Error("Identidade local indisponível.");
@@ -3366,10 +3392,14 @@ export const dataService = {
 				description?: string;
 				dueDate?: string;
 				isOwedToMe: boolean;
-				personId: string;
+				/** Owner of the shared ledger being edited; omitted for the user's own ledger. */
+				ownerId?: string;
+				/** Omitted when the debt was created by another account and keeps its person. */
+				personId?: string;
 			},
 		): Promise<void> {
 			if (isGuestMode()) {
+				if (!data.personId) throw new Error("Origem não encontrada");
 				const person = await localDebtPeople.getById(data.personId);
 				const event = await localDebtEvents.getById(id);
 				if (!person || !event || event.data.kind !== "ORIGIN")
@@ -3393,9 +3423,10 @@ export const dataService = {
 				);
 				return;
 			}
-			await patchDebtsEventsByEventId({ body: data, path: { eventId: id } }).then(
-				result => result.data,
-			);
+			await patchDebtsEventsByEventId({
+				body: { ...data, ownerId: data.ownerId || undefined },
+				path: { eventId: id },
+			}).then(result => result.data);
 		},
 		async updatePerson(id: string, data: { accountEmail?: null | string; name: string }): Promise<void> {
 			if (isGuestMode()) {

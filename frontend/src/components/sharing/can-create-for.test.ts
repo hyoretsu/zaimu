@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { DataShareRule } from "@/lib/api/data-shares";
-import { canCreateFor } from "./can-create-for";
+import { canCreateFor, canEditDebts, canViewDebts } from "./can-create-for";
 
 const rule = (overrides: Partial<DataShareRule>): DataShareRule => ({
 	entityId: null,
@@ -125,5 +125,21 @@ describe("canCreateFor", () => {
 
 	test("a share without rules covers nothing", () => {
 		expect(canCreateFor(share(), "FINANCIAL_ACCOUNT")).toBe(false);
+	});
+});
+
+describe("debt ledger access", () => {
+	test("only an everything rule exposes the ledger, and only EDIT lets the recipient change it", () => {
+		expect(canViewDebts(share(rule({ permission: "VIEW", scope: "ALL" })))).toBe(true);
+		expect(canEditDebts(share(rule({ permission: "VIEW", scope: "ALL" })))).toBe(false);
+		expect(canEditDebts(share(rule({ permission: "EDIT", scope: "ALL" })))).toBe(true);
+		const narrow = share(
+			rule({ resourceType: "LOANS", scope: "RESOURCE_TYPE" }),
+			rule({ institutionId: "inst", scope: "INSTITUTION" }),
+			rule({ entityId: "a", entityType: "LOAN", scope: "ENTITY" }),
+			rule({ scope: "TAG", tag: "casa" }),
+		);
+		expect(canViewDebts(narrow)).toBe(false);
+		expect(canEditDebts(narrow)).toBe(false);
 	});
 });

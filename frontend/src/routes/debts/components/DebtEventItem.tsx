@@ -18,6 +18,7 @@ import {
 export function DebtEventItem({
 	effectLabel,
 	event,
+	ownerView = false,
 	personId,
 	personPending,
 	onEditEvent,
@@ -25,6 +26,8 @@ export function DebtEventItem({
 }: {
 	effectLabel?: string;
 	event: DebtEvent;
+	/** The event belongs to another account's ledger. */
+	ownerView?: boolean;
 	personId: string;
 	personPending: boolean;
 	onEditEvent: (event: DebtEvent, personId: string) => void;
@@ -33,6 +36,8 @@ export function DebtEventItem({
 	const identity = useCacheIdentity();
 	const pending = useModalRecoveryStore(state => state.pending);
 	const installmentLabel = getDebtEventInstallmentLabel(event);
+	// The server decides who may change a manual debt; local guest data has no flag and is always the user's.
+	const editable = event.kind === "ORIGIN" && (event.canEdit ?? event.createdByMe);
 	return (
 		<div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-xl border p-3 [contain-intrinsic-size:auto_96px] [content-visibility:auto]">
 			<div className="text-muted-foreground">
@@ -44,7 +49,7 @@ export function DebtEventItem({
 					{event.date ? formatLocalDate(event.date) : ""}
 					{formatLocalTime(event.time) ? ` · ${formatLocalTime(event.time)}` : ""}
 					{event.date || event.time ? " · " : ""}
-					{getDebtEventCreatorLabel(event)}
+					{getDebtEventCreatorLabel(event, ownerView)}
 				</p>
 				{installmentLabel ? (
 					<p className="text-muted-foreground text-xs">{installmentLabel}</p>
@@ -72,9 +77,9 @@ export function DebtEventItem({
 				</strong>
 				{effectLabel ? <p className="text-muted-foreground text-sm">{effectLabel}</p> : null}
 			</div>
-			{event.kind === "ORIGIN" && event.createdByMe ? (
+			{editable ? (
 				<ActionGroup className="col-span-3 border-t pt-2">
-					{event.kind === "ORIGIN" && event.createdByMe ? (
+					{editable ? (
 						<Button
 							aria-label="Editar lançamento"
 							className="cursor-pointer"
@@ -87,7 +92,7 @@ export function DebtEventItem({
 							<LuPencil />
 						</Button>
 					) : null}
-					{event.kind === "ORIGIN" && event.createdByMe ? (
+					{editable ? (
 						<ConfirmActionButton
 							aria-label="Excluir lançamento"
 							className="cursor-pointer"

@@ -3,12 +3,16 @@ import Elysia, { t } from "elysia";
 import { requireUserId } from "~/modules/auth";
 import { assertSupportedCurrency, defaultCurrency } from "~/modules/currencies/application/currency-defaults";
 import {
+	canEditDebtEvent,
 	createDebtEvent,
 	findOrCreatePerson,
 	getAccessibleDebtEvent,
 	getOwnedDebtPerson,
+	hasDebtShare,
 	listDebtPeople,
+	listEditableDebtCreators,
 	normalizeDebtPersonName,
+	requireDebtLedgerOwner,
 	resolveDebtPersonConnection,
 } from "~/modules/debts/application";
 import { calculateDebtSplitOrThrow } from "~/modules/debts/application/debt-splits";
@@ -204,11 +208,13 @@ export async function getPersonEventPage(
 	cursorValue?: string,
 	pageLimit = 50,
 	previewPerson?: { id: string; connectionId: null; invitationId: string },
+	actorId = userId,
 ) {
 	const person = previewPerson ?? (await getOwnedDebtPerson(personId, userId));
 	const connection = await getConnection(person.connectionId);
 	const connectionId = connection?.status === "ACCEPTED" ? connection.id : null;
 	const filterHash = paginationFilterHash(userId, {
+		actorId,
 		connectionId,
 		invitationId: previewPerson?.invitationId,
 		personId,
@@ -350,6 +356,17 @@ export async function getPersonEventPage(
 		for (const { purchaseId } of installments)
 			installmentCounts.set(purchaseId, (installmentCounts.get(purchaseId) ?? 0) + 1);
 	}
+	// Whoever works on this ledger (its owner, or a recipient with an everything/edit rule) may change the
+	// manual debts the ledger owner may change: their own and those of creators who let them edit everything.
+	const actorCanEdit = !previewPerson && (await hasDebtShare(userId, actorId, "EDIT"));
+	// Received data is never re-shared: through someone else's ledger only that owner's own debts are editable.
+	const editableCreators =
+		actorCanEdit && actorId === userId
+			? await listEditableDebtCreators(
+					userId,
+					pageRows.map(row => row.createdByUserId),
+				)
+			: new Set<string>();
 	const items = pageRows.map(row => {
 		const createdByMe = row.createdByUserId === userId;
 		const installments = row.purchaseId ? (installmentCounts.get(row.purchaseId) ?? 0) : 0;
@@ -368,6 +385,10 @@ export async function getPersonEventPage(
 				: row.description || row.sourceDescription || null;
 		return {
 			amount: Number(row.amount),
+			canEdit:
+				actorCanEdit &&
+				row.kind === "ORIGIN" &&
+				(createdByMe || editableCreators.has(row.createdByUserId)),
 			createdByMe,
 			createdByName: row.createdByName,
 			createdByUserId: row.createdByUserId,
@@ -475,51 +496,45 @@ export async function getInvitationPreview(
 	};
 }
 
+async function buildDebtLedger(userId: string) {
+	const people = await getPeopleLedger(userId);
+	const totals = people.reduce(
+		(result, person) => {
+			if (person.balance > 0) result.owedToMe += person.balance;
+			if (person.balance < 0) result.iOwe += Math.abs(person.balance);
+			result.net += person.balance;
+			return result;
+		},
+		{ iOwe: 0, net: 0, owedToMe: 0 },
+	);
+	const native = new Map<string, { currency: string; iOwe: number; net: number; owedToMe: number }>();
+	for (const person of people)
+		for (const balance of person.balances) {
+			const total = native.get(balance.currency) ?? {
+				currency: balance.currency,
+				iOwe: 0,
+				net: 0,
+				owedToMe: 0,
+			};
+			total.net += balance.amount;
+			if (balance.amount > 0) total.owedToMe += balance.amount;
+			if (balance.amount < 0) total.iOwe -= balance.amount;
+			native.set(balance.currency, total);
+		}
+	return {
+		people,
+		totals,
+		totalsByCurrency: [...native.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
+	};
+}
+
 export const DebtsController = new Elysia({ prefix: "/debts" })
 	.get(
 		"/",
 		async ({ request, set }) => {
 			const userId = await requireUserId(request);
-			const cached = await distributedCache.remember(
-				userId,
-				"debts:overview",
-				{ version: 3 },
-				async () => {
-					const people = await getPeopleLedger(userId);
-					const totals = people.reduce(
-						(result, person) => {
-							if (person.balance > 0) result.owedToMe += person.balance;
-							if (person.balance < 0) result.iOwe += Math.abs(person.balance);
-							result.net += person.balance;
-							return result;
-						},
-						{ iOwe: 0, net: 0, owedToMe: 0 },
-					);
-					const native = new Map<
-						string,
-						{ currency: string; iOwe: number; net: number; owedToMe: number }
-					>();
-					for (const person of people)
-						for (const balance of person.balances) {
-							const total = native.get(balance.currency) ?? {
-								currency: balance.currency,
-								iOwe: 0,
-								net: 0,
-								owedToMe: 0,
-							};
-							total.net += balance.amount;
-							if (balance.amount > 0) total.owedToMe += balance.amount;
-							if (balance.amount < 0) total.iOwe -= balance.amount;
-							native.set(balance.currency, total);
-						}
-					return {
-						people,
-						totals,
-						totalsByCurrency: [...native.values()].sort((a, b) =>
-							a.currency.localeCompare(b.currency),
-						),
-					};
-				},
+			const cached = await distributedCache.remember(userId, "debts:overview", { version: 3 }, () =>
+				buildDebtLedger(userId),
 			);
 			set.headers.etag = cached.etag;
 			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
@@ -535,7 +550,7 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 			const cached = await distributedCache.remember(
 				userId,
 				"debts:events",
-				{ cursor: query.cursor, limit, personId: params.id },
+				{ cursor: query.cursor, limit, personId: params.id, version: 2 },
 				() => getPersonEventPage(userId, params.id, query.cursor, limit),
 			);
 			set.headers.etag = cached.etag;
@@ -545,6 +560,56 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 		{
 			detail: { operationId: "getDebtsPeopleByIdEvents", tags: ["Debts"] },
 			params: PersonIdParams,
+			query: t.Object({
+				cursor: t.Optional(t.String()),
+				limit: t.Optional(t.Integer({ maximum: 100, minimum: 1 })),
+			}),
+			response: DebtEventPageReturn,
+		},
+	)
+	.get(
+		"/owners/:ownerId/ledger",
+		async ({ params, request, set }) => {
+			const ownerId = await requireDebtLedgerOwner(
+				await requireUserId(request),
+				params.ownerId,
+				"VIEW",
+			);
+			const cached = await distributedCache.remember(ownerId, "debts:overview", { version: 3 }, () =>
+				buildDebtLedger(ownerId),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			return cached.value;
+		},
+		{
+			detail: { operationId: "getDebtsOwnersByOwnerIdLedger", tags: ["Debts"] },
+			params: t.Object({ ownerId: t.String({ maxLength: 36, minLength: 1 }) }),
+			response: DebtLedgerReturn,
+		},
+	)
+	.get(
+		"/owners/:ownerId/people/:id/events",
+		async ({ params, query, request, set }) => {
+			const actorId = await requireUserId(request);
+			const ownerId = await requireDebtLedgerOwner(actorId, params.ownerId, "VIEW");
+			const limit = Math.min(query.limit ?? 50, 100);
+			const cached = await distributedCache.remember(
+				ownerId,
+				"debts:events",
+				{ actorId, cursor: query.cursor, limit, personId: params.id, version: 2 },
+				() => getPersonEventPage(ownerId, params.id, query.cursor, limit, undefined, actorId),
+			);
+			set.headers.etag = cached.etag;
+			set.headers["x-cache"] = cached.hit ? "HIT" : "MISS";
+			return cached.value;
+		},
+		{
+			detail: { operationId: "getDebtsOwnersByOwnerIdPeopleByIdEvents", tags: ["Debts"] },
+			params: t.Object({
+				id: t.String({ maxLength: 36, minLength: 1 }),
+				ownerId: t.String({ maxLength: 36, minLength: 1 }),
+			}),
 			query: t.Object({
 				cursor: t.Optional(t.String()),
 				limit: t.Optional(t.Integer({ maximum: 100, minimum: 1 })),
@@ -923,7 +988,9 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 	.post(
 		"/events",
 		async ({ body, request }) => {
-			const userId = await requireUserId(request);
+			const actorId = await requireUserId(request);
+			// On another person's ledger the debt is theirs: they are its creator and see it from their side.
+			const userId = await requireDebtLedgerOwner(actorId, body.ownerId, "EDIT");
 			const split =
 				body.debtSplit ??
 				(body.personId
@@ -935,7 +1002,7 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 					: undefined);
 			if (!split) throw new HttpException("Informe ao menos uma pessoa", 400);
 			const currency = await assertSupportedCurrency(
-				body.currency ?? (await defaultCurrency(userId, request.headers.get("X-Currency"))),
+				body.currency ?? (await defaultCurrency(actorId, request.headers.get("X-Currency"))),
 			);
 			const calculated = calculateDebtSplitOrThrow(body.amount, split, currency);
 			await Promise.all(
@@ -968,6 +1035,8 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 				description: t.Optional(t.String({ maxLength: 1000 })),
 				dueDate: t.Optional(t.String()),
 				isOwedToMe: t.Boolean(),
+				/** Ledger owner the debt is created for; defaults to the signed-in user. */
+				ownerId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				personId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 			}),
 			detail: { operationId: "postDebtsEvents", tags: ["Debts"] },
@@ -1010,13 +1079,27 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 	.patch(
 		"/events/:eventId",
 		async ({ body, params, request }) => {
-			const userId = await requireUserId(request);
+			// `userId` is whose ledger (and point of view) the edit happens in: the signed-in user or an owner who shares.
+			const actorId = await requireUserId(request);
+			const userId = await requireDebtLedgerOwner(actorId, body.ownerId, "EDIT");
 			const event = await getAccessibleDebtEvent(params.eventId, userId);
-			if (event.createdByUserId !== userId || event.kind !== "ORIGIN")
-				throw new HttpException("Somente a origem manual pode ser editada pelo autor", 403);
-			const personId = body.personId ?? event.debtPersonId;
+			if (
+				!(await canEditDebtEvent(userId, event)) ||
+				(userId !== actorId && event.createdByUserId !== userId)
+			)
+				throw new HttpException("Sem permissão para editar este lançamento manual", 403);
+			const ownEvent = event.createdByUserId === userId;
+			// Another creator's debt stays in that creator's ledger and keeps its link to this ledger.
+			if (!ownEvent && body.personId && body.personId !== event.debtPersonId)
+				throw new HttpException(
+					"A pessoa de uma dívida criada por outra conta não pode ser alterada",
+					403,
+				);
+			const personId = (ownEvent ? body.personId : undefined) ?? event.debtPersonId;
 			if (!personId) throw new HttpException("Pessoa da dívida não encontrada", 404);
-			const { connectionId } = await resolveDebtPersonConnection(personId, userId);
+			const connectionId = ownEvent
+				? (await resolveDebtPersonConnection(personId, userId)).connectionId
+				: event.connectionId;
 			const amount = body.amount ?? Number(event.amount);
 			if (body.currency && body.currency !== event.currency)
 				throw new HttpException("Moeda do lançamento existente não pode ser alterada", 409);
@@ -1025,7 +1108,9 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 			} catch {
 				throw new HttpException("Valor incompatível com a moeda", 400);
 			}
+			// The stored effect is from the creator's side; `isOwedToMe` is from the editing ledger's side.
 			const direction = Number(event.effect) >= 0 ? 1 : -1;
+			const side = ownEvent ? 1 : -1;
 			const updated = await queryFirst(
 				db.sql.public.DebtEvent.update({
 					amount: String(amount),
@@ -1035,7 +1120,8 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 					description: body.description,
 					dueDate: body.dueDate ?? null,
 					effect: String(
-						(body.isOwedToMe === undefined ? direction : body.isOwedToMe ? 1 : -1) * amount,
+						(body.isOwedToMe === undefined ? direction : (body.isOwedToMe ? 1 : -1) * side) *
+							amount,
 					),
 					updatedAt: new Date(),
 				})
@@ -1068,6 +1154,8 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 				description: t.Optional(t.String({ maxLength: 1000 })),
 				dueDate: t.Optional(t.String()),
 				isOwedToMe: t.Optional(t.Boolean()),
+				/** Ledger owner editing from their side; defaults to the signed-in user. */
+				ownerId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 				personId: t.Optional(t.String({ maxLength: 36, minLength: 1 })),
 			}),
 			detail: { operationId: "patchDebtsEventsByEventId", tags: ["Debts"] },
@@ -1095,11 +1183,15 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 	)
 	.delete(
 		"/events/:eventId",
-		async ({ params, request }) => {
-			const userId = await requireUserId(request);
+		async ({ params, query, request }) => {
+			const actorId = await requireUserId(request);
+			const userId = await requireDebtLedgerOwner(actorId, query.ownerId, "EDIT");
 			const event = await getAccessibleDebtEvent(params.eventId, userId);
-			if (event.createdByUserId !== userId || event.kind !== "ORIGIN")
-				throw new HttpException("Somente o criador pode excluir um lançamento manual", 403);
+			if (
+				!(await canEditDebtEvent(userId, event)) ||
+				(userId !== actorId && event.createdByUserId !== userId)
+			)
+				throw new HttpException("Sem permissão para excluir este lançamento manual", 403);
 			await executeStatement(
 				db.sql.public.DebtEvent.update({ deletedAt: new Date(), updatedAt: new Date() })
 					.where((fields, functions) => functions.eq(fields.id, event.id))
@@ -1110,6 +1202,7 @@ export const DebtsController = new Elysia({ prefix: "/debts" })
 		{
 			detail: { operationId: "deleteDebtsEventsByEventId", tags: ["Debts"] },
 			params: EventIdParams,
+			query: t.Object({ ownerId: t.Optional(t.String({ maxLength: 36, minLength: 1 })) }),
 			response: DebtSuccessReturn,
 		},
 	);

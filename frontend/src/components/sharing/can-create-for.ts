@@ -1,6 +1,7 @@
 import type { DataShare, DataShareResourceType, DataShareRule } from "@/lib/api/data-shares";
 
-export type CreatableKind = "BUDGET" | "FINANCIAL_ACCOUNT" | "LOAN" | "RECURRENCE";
+/** `DEBT` is the owner's debt ledger: it is not a resource type, so only an "everything" rule covers it. */
+export type CreatableKind = "BUDGET" | "DEBT" | "FINANCIAL_ACCOUNT" | "LOAN" | "RECURRENCE";
 export type CreatableAccountType =
 	"CASH" | "CHECKING" | "CREDIT_CARD" | "CRYPTO" | "INVESTMENT" | "REWARDS" | "SAVINGS";
 
@@ -23,7 +24,10 @@ const accountResourceTypes: Record<CreatableAccountType, DataShareResourceType |
 	REWARDS: "REWARDS",
 	SAVINGS: "SAVINGS",
 };
-const kindResourceTypes: Record<Exclude<CreatableKind, "FINANCIAL_ACCOUNT">, DataShareResourceType> = {
+const kindResourceTypes: Record<
+	Exclude<CreatableKind, "DEBT" | "FINANCIAL_ACCOUNT">,
+	DataShareResourceType
+> = {
 	BUDGET: "BUDGETS",
 	LOAN: "LOANS",
 	RECURRENCE: "RECURRING",
@@ -32,6 +36,7 @@ const kindResourceTypes: Record<Exclude<CreatableKind, "FINANCIAL_ACCOUNT">, Dat
 type Rule = Pick<DataShareRule, "institutionId" | "permission" | "resourceType" | "scope">;
 
 function coversResourceType(rule: Rule, kind: CreatableKind, detail: CreateForDetail) {
+	if (kind === "DEBT") return false;
 	if (kind !== "FINANCIAL_ACCOUNT") return rule.resourceType === kindResourceTypes[kind];
 	if (detail.accountType) return rule.resourceType === accountResourceTypes[detail.accountType];
 	return (Object.values(accountResourceTypes) as (DataShareResourceType | null)[]).includes(
@@ -71,3 +76,10 @@ export function canCreateFor(
 ): boolean {
 	return share.rules.some(rule => ruleCovers(rule, kind, detail));
 }
+
+/** Whether the share lets the recipient see the owner's debt ledger (an "everything" rule of any permission). */
+export const canViewDebts = (share: Pick<DataShare, "rules">) =>
+	share.rules.some(rule => rule.scope === "ALL");
+
+/** Whether the share lets the recipient create and change debts in the owner's ledger. */
+export const canEditDebts = (share: Pick<DataShare, "rules">) => canCreateFor(share, "DEBT");

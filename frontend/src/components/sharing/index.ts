@@ -3,6 +3,8 @@ export {
 	type CreatableAccountType,
 	type CreatableKind,
 	canCreateFor,
+	canEditDebts,
+	canViewDebts,
 	type CreateForDetail,
 } from "./can-create-for";
 export { CreateForField } from "./CreateForField";

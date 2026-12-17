@@ -66,8 +66,9 @@ export function getDebtEventEffectLabels(
 	return labels;
 }
 
-export function getDebtEventCreatorLabel(event: DebtEvent) {
-	if (event.createdByMe) return "Criado por você";
+/** `ownerView`: the list is another account's ledger, where "me" is that owner rather than the signed-in user. */
+export function getDebtEventCreatorLabel(event: DebtEvent, ownerView = false) {
+	if (event.createdByMe && !ownerView) return "Criado por você";
 
 	const [firstName] = event.createdByName.trim().split(/\s+/);
 	return `Criado por ${firstName}`;

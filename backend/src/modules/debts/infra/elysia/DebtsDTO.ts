@@ -14,6 +14,8 @@ const EventKind = t.Union([
 
 export const DebtEventReturn = t.Object({
 	amount: t.Number(),
+	/** Whether the signed-in user may edit or delete this manual debt; absent in local guest data. */
+	canEdit: t.Optional(t.Boolean()),
 	createdByMe: t.Boolean(),
 	createdByName: t.String(),
 	createdByUserId: Id,
