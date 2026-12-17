@@ -42,6 +42,12 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { applyRecurrenceLink, type RecurrenceLinkChange } from "@/lib/recurrence-link";
 import { getUpdatedStoreName } from "@/lib/store-name";
 
+/** Fees live in `fees` (e.g. one associated from a statement charge) and only legacy rows in `feeAmount`. */
+const feesSum = (source: { fees?: FinancialFee[]; feeAmount?: number | null }) =>
+	source.fees?.length
+		? source.fees.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0)
+		: (source.feeAmount ?? 0);
+
 interface CreditPurchaseDetailsUpdate {
 	creditCardId?: string;
 	description: string;
@@ -175,7 +181,7 @@ export function EditCreditPurchaseDialog({
 		(purchase.currency ?? cardCurrency) !== cardCurrency
 			? initialBookedPrincipal(
 					purchase.totalAmount,
-					purchase.feeAmount,
+					feesSum(purchase),
 					purchase.bookingCurrency ?? cardCurrency,
 				)
 			: "",
@@ -252,7 +258,7 @@ export function EditCreditPurchaseDialog({
 					origCurrency !== cardCurrency
 						? initialBookedPrincipal(
 								original.totalAmountCents / currencyScale(bookingCurrency),
-								original.feeAmount,
+								feesSum(original),
 								bookingCurrency,
 							)
 						: "",
