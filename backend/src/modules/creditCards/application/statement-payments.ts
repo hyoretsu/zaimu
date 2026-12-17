@@ -1,12 +1,5 @@
 import { replayCreditBook } from "@zaimu/finance/credit-book";
-import {
-	currentDateKey,
-	type FinancialDate,
-	normalizeCardCalendar,
-	statementCycles,
-	type StatementInput,
-} from "@zaimu/finance/credit-card";
-import { accountCardRules } from "~/modules/accounts/application/institution-card-rules";
+import { currentDateKey, type FinancialDate, type StatementInput } from "@zaimu/finance/credit-card";
 import { db, queryRaw, queryRows, type SqlExecutor } from "~/shared/infra/sql";
 import { mutateCreditBook, readCreditBook } from "./normalized-credit-book";
 
@@ -76,63 +69,11 @@ export async function recalculateStatementPayments(transaction: SqlExecutor, car
 			.where((f, fn) => fn.in(f.creditCardId, cardIds))
 			.build(),
 	);
-	const cards = await transaction.queryRows(
-		transaction.db.sql.public.CreditCard.select(
-			"id",
-			"currency",
-			"financialAccountId",
-			"calendarHistory",
-			"statementDay",
-			"dueDay",
-			"workingDueDate",
-			"ignoreStatementsBefore",
-		)
-			.where((f, fn) => fn.in(f.id, cardIds))
-			.build(),
-	);
-	const payments = await transaction.queryRows(
-		transaction.db.sql.public.Transaction.select("paymentCreditCardId", "date", "amount", "paymentAmount")
-			.where((f, fn) => fn.in(f.paymentCreditCardId, cardIds))
-			.build(),
-	);
-	for (const card of cards) {
-		card.workingDueDate = (await accountCardRules(card.financialAccountId)).workingDueDate;
-		const cycles = statementCycles(
-			statements.filter(s => s.creditCardId === card.id),
-			normalizeCardCalendar(card),
-			payments
-				.filter(p => p.paymentCreditCardId === card.id)
-				.map(p => ({ ...p, amount: p.paymentAmount ?? p.amount })),
-			dates => ({
-				creditCardId: card.id,
-				dueDate: dates.dueDate,
-				id: `cycle-${dates.statementDate}`,
-				isPaid: false,
-				paidAmount: 0,
-				statementDate: dates.statementDate,
-				totalAmount: 0,
-			}),
-		);
-		for (const cycle of cycles.filter(s => s.id.startsWith("cycle-"))) {
-			const created = await transaction.queryFirst(
-				transaction.db.sql.public.CreditCardStatement.insert([
-					{
-						creditCardId: card.id,
-						currency: card.currency,
-						dueDate: cycle.dueDate,
-						statementDate: cycle.statementDate,
-						totalAmount: "0",
-					},
-				])
-					.returning("id")
-					.build(),
-			);
-			if (created) statements.push({ ...cycle, id: created.id });
-		}
-	}
+	// Empty cycles are projections derived from the card calendar and never stored; only the book's own
+	// statements receive payment state (see saveCreditBook).
 	const stored = new Map(statements.map(statement => [statement.id, statement]));
 	const changed = (await withStatementPayments(statements, transaction)).filter(statement => {
-		if (statement.id.startsWith("cycle-") || statement.isForecast) return false;
+		if (statement.isForecast) return false;
 		const previous = stored.get(statement.id);
 		return (
 			previous &&
