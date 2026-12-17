@@ -166,6 +166,8 @@ export const useAuthStore = create<AuthState>()(
 					isSessionUnavailable: false,
 					user: data.user as AuthUser,
 				});
+				// The new account is now the active one; refresh the device list so the previous ones stay listed.
+				await get().loadAccounts();
 				return true;
 			},
 			logout: async () => {

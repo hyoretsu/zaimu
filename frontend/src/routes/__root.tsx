@@ -146,7 +146,11 @@ function RootComponent() {
 		previousIdentity.current = identity;
 		if (!previous || previous === identity) return;
 		void queryClient.cancelQueries({ queryKey: ["identity", previous] }).then(() => {
-			queryClient.removeQueries({ queryKey: ["identity", previous] });
+			// An account still signed in on this device keeps its cache for when the user switches back.
+			const stillSignedIn = useAuthStore
+				.getState()
+				.accounts.some(account => `user:${account.user.id}` === previous);
+			if (!stillSignedIn) queryClient.removeQueries({ queryKey: ["identity", previous] });
 		});
 	}, [identity, queryClient]);
 
