@@ -83,6 +83,7 @@ export function normalizeTransaction(
 		: Math.abs(tx.amount);
 	const incomplete: string[] = [];
 	if (card && operation !== "PAYMENT") {
+		if (tx.currencyUnknown) incomplete.push("currency");
 		if (!bill?.closingDate || !bill.dueDate) incomplete.push("calendar");
 		if (!Number.isFinite(totalAmount) || totalAmount === null || totalAmount <= 0)
 			incomplete.push("total");

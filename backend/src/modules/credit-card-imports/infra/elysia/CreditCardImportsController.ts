@@ -279,7 +279,8 @@ export const CreditCardImportsController = new Elysia({ prefix: "/credit-card-im
 					!(field === "total" && body.totalAmount !== undefined) &&
 					!(field === "purchaseDate" && body.purchaseDate !== undefined) &&
 					!(field === "installments" && body.installments !== undefined) &&
-					!(field === "calendar" && body.statementDate && body.dueDate),
+					!(field === "calendar" && body.statementDate && body.dueDate) &&
+					!(field === "currency" && body.currency !== undefined),
 			);
 			if (body.statementDate && body.dueDate)
 				await executeStatement(

@@ -92,6 +92,10 @@ Teste de integração em `backend/src/modules/bank-sync/tests/` usa banco descar
 
 `bun run --cwd backend bank-sync:repair [--user-id ID] [--apply]` (`backend/src/scripts/repair-bank-sync-reconciliation.ts`): sem `--apply` apenas relata. Com `--apply`, desvincula de um lançamento de conta os registros extras da mesma conta do banco que ele absorveu (mantém o de mesmo horário e as edições do lançamento), reprocessa esses registros para que cada um gere seu lançamento e reavalia as pendências da sincronização não editadas. Usa os registros já guardados (`BankSyncRecord.snapshot`); não chama a Polp.
 
+## Compras internacionais sem moeda
+
+Alguns bancos (Inter) informam uma compra estrangeira com `amount` rotulado como BRL e o valor convertido em `brazilian_amount`, sem a moeda original. Quando o rótulo BRL contradiz um `brazilian_amount` diferente, a moeda **não é presumida**: a compra vai para a revisão com o valor cobrado na fatura (`brazilian_amount`) e o campo `currency` pendente em `metadataMissing`. Ela nunca é vinculada nem aprovada automaticamente; o usuário informa a moeda e o valor original na edição da compra, o que resolve a pendência.
+
 ## Compras de cartão já lançadas
 
 Uma compra do banco que bate com **uma única** compra do cartão (mesmo dia, mesmo parcelamento, valor dentro da tolerância de R$ 0,50 por parcela e nenhum outro registro do banco ocupando aquela parcela) é vinculada a ela na própria sincronização, mesmo que o banco dê outro nome à compra. Com duas ou mais candidatas, ou com a candidata já ocupada por outro registro, segue para revisão. Um rascunho de cartão sem edições do usuário (sem campos editados, rateio ou tags próprias) que passa a ter exatamente uma candidata é descartado e vinculado na leitura seguinte, sem esperar a revisão.

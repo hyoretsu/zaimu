@@ -218,19 +218,19 @@ export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransa
 	};
 }
 /**
- * Currency of a card amount. Some issuers (Inter) label a foreign purchase's `amount` as BRL while
- * `brazilian_amount` carries the converted value: a BRL label contradicted by a materially different
- * BRL amount means the original currency was lost. Every foreign purchase seen reports USD, so that
- * is the fallback; the cross-currency flow then converts it like any other USD purchase.
+ * Some issuers (Inter) label a foreign purchase's `amount` as BRL while `brazilian_amount` carries the
+ * converted value: a BRL label contradicted by a materially different BRL amount means the original
+ * currency was lost. It cannot be guessed, so the purchase keeps the BRL amount the bank charged and
+ * is flagged for the user to inform the original currency.
  */
-const FOREIGN_FALLBACK_CURRENCY = "USD";
-function cardCurrency(raw: Raw, value: { amount: number; currency: string | null }) {
-	const currency = value.currency ?? "BRL";
-	if (currency !== "BRL") return currency;
+function lostForeignCurrency(raw: Raw, value: { amount: number; currency: string | null }) {
+	if ((value.currency ?? "BRL") !== "BRL") return null;
 	const brazilian = money(raw.brazilian_amount);
-	const differs =
-		brazilian && Math.abs(brazilian.amount - value.amount) > Math.max(0.01, value.amount * 0.01);
-	return differs && (brazilian.currency ?? "BRL") === "BRL" ? FOREIGN_FALLBACK_CURRENCY : currency;
+	return brazilian &&
+		(brazilian.currency ?? "BRL") === "BRL" &&
+		Math.abs(brazilian.amount - value.amount) > Math.max(0.01, value.amount * 0.01)
+		? brazilian.amount
+		: null;
 }
 const CARD_PAYMENT = new Set(["PAGAMENTO_FATURA"]);
 const CARD_CHARGE = new Set(["TARIFA", "OPERACOES_CREDITO_CONTRATADAS_CARTAO"]);
@@ -253,12 +253,14 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 				: CARD_REFUND.has(type)
 					? "REFUND"
 					: null;
+	const charged = lostForeignCurrency(raw, value);
 	return {
 		accountId,
-		amount: Math.abs(value.amount) * -direction,
+		amount: Math.abs(charged ?? value.amount) * -direction,
 		billId: text(raw.bill_id),
 		category,
-		currencyCode: cardCurrency(raw, value),
+		currencyCode: value.currency ?? undefined,
+		...(charged !== null && { currencyUnknown: true }),
 		date,
 		description,
 		id,

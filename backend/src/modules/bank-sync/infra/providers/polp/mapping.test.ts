@@ -50,7 +50,7 @@ test("account pending statuses, bill payments and yield", () => {
 	expect(normalizeTransaction(mapAccountTransaction(yielded, "a")!, false).operation).toBe("YIELD");
 	expect(mapAccountTransaction(account({ type: "RENDIMENTO_APLIC_FINANCEIRA" }), "a")?.category).toBeNull();
 });
-test("card purchase labelled BRL but converted to a different BRL amount is a foreign purchase", () => {
+test("card purchase labelled BRL but converted to a different BRL amount has an unknown currency", () => {
 	const lost = mapCardTransaction(
 		card({
 			amount: { amount: "99.00", currency: "BRL" },
@@ -58,18 +58,28 @@ test("card purchase labelled BRL but converted to a different BRL amount is a fo
 		}),
 		"k",
 	)!;
-	expect(lost.currencyCode).toBe("USD");
-	expect(lost.amount).toBe(99);
-	const same = card({
-		amount: { amount: "21.05", currency: "BRL" },
-		brazilian_amount: { amount: "21.05", currency: "BRL" },
-	});
-	expect(mapCardTransaction(same, "k")?.currencyCode).toBe("BRL");
-	const labelled = card({
-		amount: { amount: "10.00", currency: "EUR" },
-		brazilian_amount: { amount: "60.85", currency: "BRL" },
-	});
-	expect(mapCardTransaction(labelled, "k")?.currencyCode).toBe("EUR");
+	expect(lost.currencyUnknown).toBe(true);
+	expect(lost.currencyCode).toBe("BRL");
+	expect(lost.amount).toBe(601.48);
+	expect(normalizeTransaction(lost, true).incomplete).toContain("currency");
+	const same = mapCardTransaction(
+		card({
+			amount: { amount: "21.05", currency: "BRL" },
+			brazilian_amount: { amount: "21.05", currency: "BRL" },
+		}),
+		"k",
+	)!;
+	expect(same.currencyUnknown).toBeUndefined();
+	expect(normalizeTransaction(same, true).incomplete).not.toContain("currency");
+	const labelled = mapCardTransaction(
+		card({
+			amount: { amount: "10.00", currency: "USD" },
+			brazilian_amount: { amount: "60.85", currency: "BRL" },
+		}),
+		"k",
+	)!;
+	expect(labelled.currencyCode).toBe("USD");
+	expect(labelled.currencyUnknown).toBeUndefined();
 });
 test("card transactions: debit is a purchase, credit a refund; types map to operations", () => {
 	const purchase = mapCardTransaction(card(), "k")!;

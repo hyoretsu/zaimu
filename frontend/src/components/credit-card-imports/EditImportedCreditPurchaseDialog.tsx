@@ -300,6 +300,13 @@ export function EditImportedCreditPurchaseDialog({
 											incompletos.
 										</p>
 									) : null}
+									{item.metadataMissing?.includes("currency") && (
+										<p className="text-sm">
+											O banco não informou a moeda original desta compra. Informe a
+											moeda da compra e o valor original; o valor cobrado na fatura já
+											está preenchido.
+										</p>
+									)}
 									{item.metadataMissing?.includes("calendar") && (
 										<FormFieldRow className="grid-cols-1 sm:grid-cols-2">
 											<DateField
