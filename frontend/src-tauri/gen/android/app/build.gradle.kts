@@ -33,10 +33,10 @@ android {
         }
     }
     compileSdk = 34
-    namespace = "com.hyolabs.zaimu"
+    namespace = "com.midazforge.zaimu"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "com.hyolabs.zaimu"
+        applicationId = "com.midazforge.zaimu"
         minSdk = 24
         targetSdk = 34
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

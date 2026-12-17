@@ -1,3 +1,3 @@
-package com.hyolabs.zaimu
+package com.midazforge.zaimu
 
 class MainActivity : TauriActivity()

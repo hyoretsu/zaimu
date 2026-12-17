@@ -3,14 +3,15 @@ import path from "node:path";
 const strict = process.argv.includes("--strict");
 const required = (name: string) => {
 	const value = process.env[name]?.trim();
-	if (!value && strict) throw new Error(`${name} é obrigatório para gerar App/Universal Links de produção.`);
+	if (!value && strict)
+		throw new Error(`${name} é obrigatório para gerar App/Universal Links de produção.`);
 	return value;
 };
 
 const webUrlValue = required("PUBLIC_WEB_URL");
 const appleTeamId = required("APPLE_TEAM_ID");
 const androidFingerprint = required("ANDROID_SHA256_CERT_FINGERPRINT");
-const bundleId = process.env.TAURI_BUNDLE_ID?.trim() || "com.hyolabs.zaimu";
+const bundleId = process.env.TAURI_BUNDLE_ID?.trim() || "com.midazforge.zaimu";
 
 if (!webUrlValue || !appleTeamId || !androidFingerprint) {
 	console.info(

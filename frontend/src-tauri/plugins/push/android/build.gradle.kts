@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.hyolabs.zaimu.push"
+    namespace = "com.midazforge.zaimu.push"
     compileSdk = 34
     defaultConfig { minSdk = 24 }
     compileOptions {

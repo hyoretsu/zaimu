@@ -1,4 +1,4 @@
-package com.hyolabs.zaimu.push
+package com.midazforge.zaimu.push
 
 import android.Manifest
 import android.app.Activity

@@ -1,4 +1,4 @@
-package com.hyolabs.zaimu.push
+package com.midazforge.zaimu.push
 
 import android.content.ContentProvider
 import android.content.ContentValues

@@ -39,7 +39,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .invoke_handler(tauri::generate_handler![register, pending, clock])
         .setup(|app, api| {
             #[cfg(target_os = "android")]
-            let handle = api.register_android_plugin("com.hyolabs.zaimu.push", "PushPlugin")?;
+            let handle = api.register_android_plugin("com.midazforge.zaimu.push", "PushPlugin")?;
             #[cfg(target_os = "ios")]
             let handle = api.register_ios_plugin(init_plugin_push)?;
             #[cfg(any(target_os = "android", target_os = "ios"))]
