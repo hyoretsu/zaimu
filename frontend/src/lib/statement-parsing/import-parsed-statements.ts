@@ -6,6 +6,7 @@ import {
 } from "../api";
 import type { ImportProgress } from "../api/import-job-progress";
 import { expectLocalEcho, onImportBatchProgress } from "../realtime";
+import { inChronologicalOrder } from "./chronological-order";
 import { parseStatementPdf } from "./parse-statement-pdf";
 import { runConcurrently, statementParseConcurrency } from "./run-concurrently";
 
@@ -13,7 +14,7 @@ export type StatementImportBatch = Awaited<ReturnType<typeof getCreditCardImport
 
 /**
  * Parses every PDF on this device in parallel, then sends all the extracted statements in a single
- * request. The server applies them in file order against one copy of the card's book, because each
+ * request, oldest statement first. The server applies them in that order against one copy of the card's book, because each
  * import reconciles against the previous ones, and reports each file on its own: a file that cannot
  * be parsed or imported does not stop the others.
  *
@@ -62,10 +63,13 @@ export async function importParsedCreditCardStatements({
 		status: "FAILED",
 		success: false,
 	});
-	const ready = files.flatMap((file, index) => {
-		const outcome = parsed[index]!;
-		return outcome.status === "fulfilled" ? [{ file, index, statement: outcome.value }] : [];
-	});
+	const ready = inChronologicalOrder(
+		files.flatMap((file, index) => {
+			const outcome = parsed[index]!;
+			return outcome.status === "fulfilled" ? [{ file, index, statement: outcome.value }] : [];
+		}),
+		({ statement }) => statement.statementDate ?? statement.dueDate,
+	);
 	let sent: StatementImportBatch["results"] = [];
 	let requestError: unknown;
 	if (ready.length) {
