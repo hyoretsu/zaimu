@@ -481,7 +481,6 @@ export function CreateRecurringDialog({
 										name="recurrence-name"
 										onValueChange={value => set("name", value)}
 										placeholder="Ex: Recebimento de dívida"
-										required
 										value={draft.name}
 									/>
 									<FormFieldRow>

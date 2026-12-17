@@ -163,13 +163,8 @@ export async function validateRecurrence(userId: string, input: RecurrenceBody, 
 	}
 	if (!["INCOME", "EXPENSE", "TRANSFER", "CARD_PURCHASE", "CARD_PAYMENT"].includes(input.movement))
 		throw new HttpException("Movimentação inválida.", 400);
-	if (
-		!input.name?.trim() ||
-		!Number.isFinite(input.amount) ||
-		input.amount <= 0 ||
-		input.amount > 9999999999.99
-	)
-		throw new HttpException("Informe descrição e valor positivo.", 400);
+	if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 9999999999.99)
+		throw new HttpException("Informe um valor positivo.", 400);
 	if (!allowMissing && recurrenceNeedsConfiguration(input))
 		throw new HttpException("Selecione contas ou cartão compatíveis.", 400);
 	const forbiddenDebt = input.movement === "TRANSFER" || input.movement === "CARD_PAYMENT";
@@ -250,7 +245,7 @@ export async function saveRecurrence(
 						).assetCode
 					: await defaultCurrency(userId);
 		next.currency = await assertSupportedCurrency(next.currency ?? linkedCurrency);
-		next.name = next.name?.trim();
+		next.name = next.name?.trim() ?? "";
 		next.installments ??= 1;
 		if (next.movement === "TRANSFER" || next.movement === "CARD_PAYMENT")
 			next.debtSplit = input.debtSplit ?? null;
@@ -455,7 +450,7 @@ export async function materializeRecurrence(
 						userId,
 						money.amount,
 						financialDate,
-						recurrence.name,
+						recurrence.name || null,
 						recurrence.storeName ?? null,
 						type,
 						recurrence.originFinancialAccountId ?? null,
@@ -486,7 +481,7 @@ export async function materializeRecurrence(
 						amount: money.amount,
 						date: financialDate,
 						debtSplit,
-						description: recurrence.name,
+						description: recurrence.name || undefined,
 						transactionId: transaction!.id,
 						type: type as "INCOME" | "EXPENSE",
 						userId,

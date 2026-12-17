@@ -26,7 +26,7 @@ export const RecurrenceBody = t.Object(
 			t.Literal("CARD_PURCHASE"),
 			t.Literal("CARD_PAYMENT"),
 		]),
-		name: t.String({ maxLength: 100, minLength: 1 }),
+		name: t.String({ maxLength: 100 }),
 		originFinancialAccountId: t.Optional(NullableId),
 		startDate: DateString,
 		storeName: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),

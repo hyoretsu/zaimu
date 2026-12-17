@@ -49,7 +49,7 @@ export function recurrenceToListItem(
 		startDate: recurrence.startDate,
 		storeName: recurrence.storeName,
 		tags: recurrence.tags,
-		title: recurrence.name,
+		title: recurrence.name || recurrence.storeName || "Sem descrição",
 		unit: recurrence.unit,
 	};
 }

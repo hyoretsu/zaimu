@@ -199,7 +199,7 @@ export async function materializeLocalRecurrences(
 						recurrence.movement === "TRANSFER" || recurrence.movement === "CARD_PAYMENT"
 							? undefined
 							: structuredClone(recurrence.debtSplit ?? undefined),
-					description: recurrence.name,
+					description: recurrence.name || undefined,
 					destinationFinancialAccountId: recurrence.destinationFinancialAccountId ?? undefined,
 					id,
 					originFinancialAccountId: recurrence.originFinancialAccountId ?? undefined,
