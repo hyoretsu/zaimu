@@ -1,5 +1,6 @@
-# Manual sync on purpose: production only changes when someone syncs after bumping the tag
-# (or tagging a release). Add `automated` here once you trust the pipeline.
+# Manual sync on purpose: production only changes when someone syncs. The manifests come from the
+# latest release tag (semver range, prereleases excluded), so a release needs no extra commit:
+# stable.yml tags vX.Y.Z and retags the images as `stable`; sync here to roll them out.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -9,7 +10,7 @@ spec:
   project: zaimu
   source:
     repoURL: https://github.com/hyoretsu/zaimu
-    targetRevision: main
+    targetRevision: "*"
     path: infra/kubernetes/overlays/prod
   destination:
     server: https://kubernetes.default.svc

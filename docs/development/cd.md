@@ -317,7 +317,12 @@ first so Cloudflare can create the tunnel CNAME.
 
 Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
 the API URL in its ConfigMap (see [API URL per environment](#api-url-per-environment)).
-Pin a tag by digest or `sha-<commit>` in the overlay when a rollout must be reproducible.
+Production follows releases without an extra commit per release: `argocd/prod.yaml` uses `targetRevision: "*"`, so Argo CD
+reads the manifests of the highest semver tag (`vX.Y.Z`), and the overlay keeps the moving `stable` image tag (`imagePullPolicy: Always`).
+To release: run `stable.yml`, then sync `zaimu-prod` (the sync also restarts nothing by itself when only the image changed:
+run `kubectl -n zaimu-prod rollout restart deploy` afterwards, or sync with a manifest change). Rollback is syncing an older tag
+with `argocd app set zaimu-prod --revision vX.Y.Z`, but the `stable` image is not versioned: pin a digest or `X.Y.Z` in the overlay
+only when an exactly reproducible rollout is required.
 
 ## Infrastructure (OpenTofu)
 
