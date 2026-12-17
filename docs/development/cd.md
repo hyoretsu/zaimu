@@ -29,7 +29,7 @@ Releasing: wait for the main pipeline (the beta run) of the commit to release, t
 complete `sha-<commit>` image set (it never passed CI) or a version whose tag already exists, without waiting
 for anything; then runs the integration and E2E tests; then
 `.github/scripts/set-version.py` sets the version in the root and frontend `package.json`, `tauri.conf.json`,
-the Tauri `Cargo.toml` and its `Cargo.lock` entry, and the release commit and `vX.Y.Z` tag are pushed to `main`
+the Tauri and push plugin `Cargo.toml` files and their `Cargo.lock` entries, and the release commit and `vX.Y.Z` tag are pushed to `main`
 atomically (fast-forward only: a `main` that moved during the tests aborts before anything is published). The
 images of the verified commit are retagged and the apps are built from the release commit. Re-run failed jobs
 to retry; a version is never overwritten. The files always hold the **upcoming** release (beta builds are
