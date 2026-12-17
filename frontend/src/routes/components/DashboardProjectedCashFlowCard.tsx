@@ -12,6 +12,7 @@ import {
 import { DashboardSkeleton } from "./DashboardSkeleton";
 
 interface DashboardProjectedCashFlowCardProps {
+	balance?: number;
 	expenses?: number;
 	currencyCode?: string;
 	income?: number;
@@ -23,7 +24,7 @@ const copy = {
 	expense: {
 		color: "#ff4d6d",
 		description: "Saídas superam entradas a partir de amanhã.",
-		resultLabel: "Gasto projetado",
+		resultLabel: "Saldo projetado",
 		tone: "danger",
 	},
 	gain: {
@@ -35,12 +36,13 @@ const copy = {
 	neutral: {
 		color: "#a3a3b4",
 		description: "Entradas e saídas se equilibram a partir de amanhã.",
-		resultLabel: "Fluxo projetado",
+		resultLabel: "Saldo projetado",
 		tone: "muted",
 	},
 } as const;
 
 export function DashboardProjectedCashFlowCard({
+	balance = 0,
 	expenses,
 	income,
 	currencyCode = "BRL",
@@ -134,7 +136,7 @@ export function DashboardProjectedCashFlowCard({
 					<span className="text-[12px]" style={{ color: dashboardColors.muted }}>
 						{text.resultLabel}
 					</span>
-					{money(Math.abs(loading ? pIn - pOut : net), dashboardColors.text)}
+					{money(loading ? pIn - pOut : balance + net, dashboardColors.text)}
 				</div>
 			</div>
 			<div className="flex flex-col gap-2">

@@ -216,6 +216,7 @@ export function DashboardPage() {
 								/>
 								{loading || projectedCashFlow ? (
 									<DashboardProjectedCashFlowCard
+										balance={endingBalance}
 										currencyCode={currencyCode}
 										expenses={projectedCashFlow?.expenses}
 										income={projectedCashFlow?.income}
