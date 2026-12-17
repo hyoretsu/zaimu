@@ -26,7 +26,6 @@ import { DashboardDateFilter } from "./DashboardDateFilter";
 import { DashboardGettingStarted } from "./DashboardGettingStarted";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardLists } from "./DashboardLists";
-import { DashboardPeriodFlowCard } from "./DashboardPeriodFlowCard";
 import { DashboardProjectedCashFlowCard } from "./DashboardProjectedCashFlowCard";
 import { DashboardQuickActions } from "./DashboardQuickActions";
 
@@ -203,16 +202,6 @@ export function DashboardPage() {
 											value: variableIncomeBalance ?? 0,
 										},
 									]}
-								/>
-								<DashboardPeriodFlowCard
-									currencyCode={currencyCode}
-									expenses={dashboard?.period?.expenses}
-									income={dashboard?.period?.income}
-									isCurrentMonth={isToday}
-									loading={loading}
-									net={dashboard?.period?.net}
-									recurringExpenses={dashboard?.period?.recurringExpenses}
-									recurringIncome={dashboard?.period?.recurringIncome}
 								/>
 								{loading || projectedCashFlow ? (
 									<DashboardProjectedCashFlowCard

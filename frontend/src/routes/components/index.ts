@@ -11,7 +11,6 @@ export * from "./DashboardForecasts";
 export * from "./DashboardGettingStarted";
 export * from "./DashboardListCard";
 export { DashboardPage } from "./DashboardPage";
-export * from "./DashboardPeriodFlowCard";
 export * from "./DashboardPrivacyToggle";
 export * from "./DashboardProjectedCashFlowCard";
 export * from "./DashboardQuickActions";
