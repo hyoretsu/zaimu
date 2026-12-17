@@ -5,6 +5,7 @@
 	],
 	"backend:integration": [
 		"backend/src/modules/auth/tests/email-otp.integration.test.ts",
+		"backend/src/modules/auth/tests/multi-session.integration.test.ts",
 		"backend/src/modules/transaction-imports/tests/import-file-leases.integration.test.ts",
 		"backend/src/modules/transaction-imports/tests/import-file-drain.integration.test.ts",
 		"backend/src/modules/transaction-imports/tests/review-item-responses.integration.test.ts",

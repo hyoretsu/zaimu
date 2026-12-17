@@ -125,20 +125,12 @@ export const useAuthStore = create<AuthState>()(
 			isRateLimited: false,
 			isSessionUnavailable: false,
 			loadAccounts: async () => {
-				const read = async () => {
-					const { data } = await authClient.multiSession.listDeviceSessions();
-					return (data ?? []).map(item => ({
-						token: item.session.token,
-						user: item.user as AuthUser,
-					}));
-				};
 				try {
-					let accounts = await read();
-					// The first call registers a session that predates multi-session; read again to see it.
-					const activeId = get().user?.id;
-					if (activeId && !accounts.some(account => account.user.id === activeId))
-						accounts = await read();
-					set({ accounts });
+					const { data } = await authClient.$fetch<
+						{ session: { token: string }; user: AuthUser }[]
+					>("/device-accounts/list", { method: "GET" });
+					if (data)
+						set({ accounts: data.map(item => ({ token: item.session.token, user: item.user })) });
 				} catch {
 					// Keep the last known list; the switcher still works for the active account.
 				}
