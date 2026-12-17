@@ -63,6 +63,10 @@ const exceptions: Exception[] = [
 		reason: "Só registra demanda de coleta (a mesma chamada que o cálculo do dashboard já faz); o progresso e as cotações chegam pelo worker, que gera a invalidação global ao concluir cada unidade.",
 	},
 	{
+		pattern: /^\/ai\//,
+		reason: "Consentimento de IA, sugestões e uso do provedor; só lê dados financeiros e o dashboard nunca lê AiUsage, AiSuggestionCache nem o consentimento.",
+	},
+	{
 		pattern: /^\/upgrades\//,
 		reason: "Registro de migração de identificadores/arquivo de provas de dívida; não alimenta o dashboard.",
 	},

@@ -1297,7 +1297,10 @@ describe("bank sync local integration", () => {
 	});
 	test("a transfer links on its own to the bank record of the same side of the account, and keeps its type", async () => {
 		await sql.executeRaw(
-			`INSERT INTO "Transaction" ("id","userId","amount","date","time","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('transfer-out','owner',20,'2026-04-10','23:56:00','TRANSFER','account','other-account'),('transfer-in','owner',30,'2026-04-11','10:00:00','TRANSFER','other-account','account')`,
+			`WITH inserted AS (INSERT INTO "FinancialAccount" ("id","userId","type") VALUES ('owner-second-account','owner','CHECKING') RETURNING "id") INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") SELECT "id",'BRL',0 FROM inserted`,
+		);
+		await sql.executeRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","time","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('transfer-out','owner',20,'2026-04-10','23:56:00','TRANSFER','account','owner-second-account'),('transfer-in','owner',30,'2026-04-11','10:00:00','TRANSFER','owner-second-account','account')`,
 		);
 		expect(
 			await processRemote(
@@ -1332,7 +1335,7 @@ describe("bank sync local integration", () => {
 		expect(types.every(row => row.type === "TRANSFER")).toBe(true);
 		// The other side of an outgoing transfer is not this account's movement.
 		await sql.executeRaw(
-			`INSERT INTO "Transaction" ("id","userId","amount","date","time","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('transfer-wrong-side','owner',40,'2026-04-12','09:00:00','TRANSFER','account','other-account')`,
+			`INSERT INTO "Transaction" ("id","userId","amount","date","time","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('transfer-wrong-side','owner',40,'2026-04-12','09:00:00','TRANSFER','account','owner-second-account')`,
 		);
 		expect(
 			await processRemote(

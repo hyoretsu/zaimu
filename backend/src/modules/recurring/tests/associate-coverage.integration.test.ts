@@ -66,13 +66,15 @@ describe("recurrence payments covering a period", () => {
 		expect(paid?.recurrenceOccurrenceDate).toBe("2026-10-05");
 	});
 
-	test("repeating the coverage is a no-op and another payment finds nothing open", async () => {
+	test("repeating the coverage is a no-op and another payment absorbs the first one", async () => {
 		const input = { coverUnit: "MONTH" as const, date: "2026-10-20", kind: "TRANSACTION" as const };
 		await associateRecurrence(owner, "cov-weekly", { ...input, recordId: "cov-paid" });
 		expect(await occurrences()).toHaveLength(4);
-		await expect(
-			associateRecurrence(owner, "cov-weekly", { ...input, recordId: "cov-other" }),
-		).rejects.toThrow("já foram processadas");
+		expect((await occurrences()).every(row => row.transactionId === "cov-paid")).toBe(true);
+		// Another record for the same period replaces the first one: its transaction is absorbed and removed.
+		await associateRecurrence(owner, "cov-weekly", { ...input, recordId: "cov-other" });
+		expect((await occurrences()).map(row => row.transactionId)).toEqual(Array(4).fill("cov-other"));
+		expect(await queryRaw(`SELECT 1 FROM "Transaction" WHERE "id"='cov-paid'`)).toHaveLength(0);
 	});
 
 	test("a reference that is not coarser than the schedule is rejected", async () => {
