@@ -5,6 +5,9 @@ terraform {
   required_providers {
     aws    = { source = "hashicorp/aws", version = "~> 5.0" }
     github = { source = "integrations/github", version = "~> 6.0" }
+
+    cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
+    local      = { source = "hashicorp/local", version = "~> 2.5" }
   }
 }
 
@@ -25,12 +28,24 @@ variable "github_repository" {
 
 variable "state_bucket" {
   type        = string
-  description = "Name of the R2 bucket that holds the OpenTofu state (created by hand)."
+  description = "Name of the R2 bucket that holds the OpenTofu state (created here)."
 }
 
-variable "r2_endpoint" {
+variable "cloudflare_account_id" {
   type        = string
-  description = "https://<ACCOUNT_ID>.r2.cloudflarestorage.com"
+  description = "Cloudflare account id; also forms the R2 endpoint."
+}
+
+variable "r2_permission_group_ids" {
+  type        = list(string)
+  description = "Cloudflare permission groups for the state token (default: Workers R2 Storage Write and Read)."
+  default     = ["bf7481a1826f439697cb59a20b22293e", "b4992e1108244f5d8bfbd5744320c2e1"]
+}
+
+variable "credentials_file" {
+  type        = string
+  description = "Where the R2 S3 credentials are also written, so they can be recovered. Must be gitignored."
+  default     = "../../../tmp/r2-credentials.env"
 }
 
 variable "stable_reviewer_ids" {
@@ -54,12 +69,56 @@ provider "github" {
   owner = var.github_owner
 }
 
+# Authenticates through CLOUDFLARE_API_TOKEN (needs R2 edit and API token create permissions).
+provider "cloudflare" {}
+
 data "aws_caller_identity" "current" {}
 
 locals {
   repo         = "${var.github_owner}/${var.github_repository}"
   environments = ["infra-plan", "infra-beta", "infra-stable"]
   account_id   = data.aws_caller_identity.current.account_id
+  r2_endpoint  = "https://${var.cloudflare_account_id}.r2.cloudflarestorage.com"
+}
+
+resource "cloudflare_r2_bucket" "state" {
+  account_id = var.cloudflare_account_id
+  name       = var.state_bucket
+}
+
+# R2 derives its S3 credentials from an API token: access key id = token id, secret = sha256(token value).
+resource "cloudflare_api_token" "state" {
+  name = "${var.name_prefix}-tofu-state"
+  policies = [{
+    effect            = "allow"
+    permission_groups = [for id in var.r2_permission_group_ids : { id = id }]
+    resources = jsonencode({
+      "com.cloudflare.api.account.${var.cloudflare_account_id}" = "*"
+    })
+  }]
+}
+
+locals {
+  r2_access_key_id     = cloudflare_api_token.state.id
+  r2_secret_access_key = sha256(cloudflare_api_token.state.value)
+}
+
+resource "github_actions_secret" "r2_access_key_id" {
+  repository      = var.github_repository
+  secret_name     = "R2_ACCESS_KEY_ID"
+  plaintext_value = local.r2_access_key_id
+}
+
+resource "github_actions_secret" "r2_secret_access_key" {
+  repository      = var.github_repository
+  secret_name     = "R2_SECRET_ACCESS_KEY"
+  plaintext_value = local.r2_secret_access_key
+}
+
+resource "local_sensitive_file" "r2_credentials" {
+  filename        = "${path.module}/${var.credentials_file}"
+  file_permission = "0600"
+  content         = "R2_ACCESS_KEY_ID=${local.r2_access_key_id}\nR2_SECRET_ACCESS_KEY=${local.r2_secret_access_key}\n"
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -164,7 +223,7 @@ locals {
   actions_variables = {
     AWS_REGION        = var.region
     INFRA_ROLE_ARN    = aws_iam_role.infra.arn
-    R2_ENDPOINT       = var.r2_endpoint
+    R2_ENDPOINT       = local.r2_endpoint
     TOFU_STATE_BUCKET = var.state_bucket
   }
 }

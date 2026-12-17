@@ -334,23 +334,25 @@ state cannot be rolled back: copy it elsewhere periodically.
 
 ### Setup
 
-1. **By hand, once:** create the R2 bucket and an R2 API token (object read/write on that bucket only); create a GitHub token that
-   administers the repository (environments, variables); have AWS credentials able to create IAM roles and OIDC providers.
+1. **By hand, once:** a Cloudflare token able to edit R2 and create API tokens (`CLOUDFLARE_API_TOKEN`), a GitHub token that
+   administers the repository (environments, variables, secrets) and AWS credentials able to create IAM roles and OIDC providers.
 2. **Bootstrap** (a person, locally, local state, never from the workflow because it creates the role the workflow assumes):
 
     ```sh
     cd infra/cloud/bootstrap
-    export GITHUB_TOKEN=... AWS_PROFILE=...
+    export CLOUDFLARE_API_TOKEN=... GITHUB_TOKEN=... AWS_PROFILE=...
     tofu init
-    tofu apply -var state_bucket=<bucket> -var r2_endpoint=https://<ACCOUNT_ID>.r2.cloudflarestorage.com \
+    tofu apply -var state_bucket=<bucket> -var cloudflare_account_id=<ACCOUNT_ID> \
       -var 'stable_reviewer_ids=[<your github user id>]'
     ```
 
-    It creates the GitHub OIDC provider and the `zaimu-infra` role (limited to `zaimu-*` SQS, Lambda, IAM, logs and alarms), the
-    environments `infra-plan`, `infra-beta`, `infra-stable` (reviewers on stable) and the variables `INFRA_ROLE_ARN`, `AWS_REGION`,
-    `R2_ENDPOINT`, `TOFU_STATE_BUCKET`. Keep `terraform.tfstate` safe (it is gitignored) and rerun the apply whenever permissions change:
-    it compares the real state with the code like any other module.
+    It creates the R2 bucket and a bucket-wide R2 API token (its S3 credentials are written to the GitHub secrets `R2_ACCESS_KEY_ID`
+    and `R2_SECRET_ACCESS_KEY`, and to the gitignored `tmp/r2-credentials.env` so you can recover them), the GitHub OIDC provider
+    and the `zaimu-infra` role (limited to `zaimu-*` SQS, Lambda, IAM, logs and alarms), the environments `infra-plan`,
+    `infra-beta`, `infra-stable` (reviewers on stable) and the variables `INFRA_ROLE_ARN`, `AWS_REGION`, `R2_ENDPOINT`,
+    `TOFU_STATE_BUCKET`. The bootstrap state (`terraform.tfstate`, gitignored) also holds those credentials: keep it safe, and rerun the
+    apply whenever permissions change (it compares the real state with the code like any other module).
 
-3. **GitHub secrets (by hand):** `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `POLP_WEBHOOK_SECRET` (the last lands in the state).
+3. **GitHub secret (by hand):** `POLP_WEBHOOK_SECRET` (it lands in the state).
 4. After the first workflow apply: register `<function_url>webhooks/polp` in the provider dashboard, set `WEBHOOK_QUEUE_URL` on the
    worker from `queue_url` and attach `consume_policy_arn` to the worker's identity.
