@@ -77,16 +77,16 @@ describe("normalized refund transactions", () => {
 		});
 		expect(refund.amountCents).toBe(30000);
 		expect(refund.cancellationEligible).toBe(true);
-		// First purchase cancels future R$ 200 and posts R$ 100 credit. Two other purchases remain R$ 200.
-		expect(
-			Number(
-				(
-					await client.query(`SELECT "totalAmount" FROM "CreditCardStatement" WHERE "id" = $1`, [
-						refund.creditStatementId,
-					])
-				).rows[0].totalAmount,
-			),
-		).toBe(200);
+		// First purchase cancels future R$ 200 and its R$ 100 credit pays the statement. The statement keeps the
+		// R$ 300 of its three charges and lists the credit as paid, so R$ 200 (the other two purchases) remain due.
+		const statement = (
+			await client.query(
+				`SELECT "totalAmount","paidAmount" FROM "CreditCardStatement" WHERE "id" = $1`,
+				[refund.creditStatementId],
+			)
+		).rows[0];
+		expect(Number(statement.totalAmount)).toBe(300);
+		expect(Number(statement.paidAmount)).toBe(100);
 		// A refund choice never becomes an institution default.
 		expect(
 			(
