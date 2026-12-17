@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuTrash2 } from "react-icons/lu";
+import { Callout } from "@/components/ui/Callout";
 import { ConfirmActionButton } from "@/components/ui/ConfirmActionButton";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useBankSyncStatus } from "@/hooks/use-bank-sync";
 import { bankSyncApi, type BankSyncProvider } from "@/lib/api";
 import { bankSyncStatusLabel, isAuthorized, isPendingAuthorization } from "@/lib/bank-sync-status";
 import { dataService } from "@/lib/dataService";
@@ -34,6 +36,7 @@ export function ConnectionsList({
 		queryFn: dataService.accounts.getAll,
 		queryKey: queryKeys.accounts.all(identity!),
 	});
+	const runErrors = useBankSyncStatus(true).data?.run?.errors ?? [];
 	const [removing, setRemoving] = useState<Set<string>>(new Set());
 	if (accounts.isPending)
 		return (
@@ -115,6 +118,13 @@ export function ConnectionsList({
 							Remover conexão
 						</ConfirmActionButton>
 					</div>
+					{runErrors
+						.filter(error => error.connectionId === connection.id && !error.remoteAccountId)
+						.map((error, i) => (
+							<Callout key={i} role="alert">
+								{error.message}
+							</Callout>
+						))}
 					{!isAuthorized(connection.status) && (
 						<ReauthorizeConnection
 							connection={connection}
@@ -135,6 +145,13 @@ export function ConnectionsList({
 								account={account}
 								connection={connection}
 								destinations={accounts.data ?? []}
+								errors={runErrors
+									.filter(
+										error =>
+											error.connectionId === connection.id &&
+											error.remoteAccountId === account.id,
+									)
+									.map(error => error.message)}
 								key={`${account.id}:${JSON.stringify(connection.bindings.find(b => b.remoteAccountId === account.id))}`}
 								onSaved={onSaved}
 							/>

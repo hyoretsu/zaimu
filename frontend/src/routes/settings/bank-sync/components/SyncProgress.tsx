@@ -74,11 +74,14 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 							</p>
 						</div>
 					)}
-					{run?.errors.map((error, i) => (
-						<p className="text-destructive text-sm" key={`${error.connectionId}:${i}`}>
-							{error.message}
-						</p>
-					))}
+					{/* Failures of a connection or account show on it, in the listing below. */}
+					{run?.errors
+						.filter(error => !error.connectionId)
+						.map((error, i) => (
+							<p className="text-destructive text-sm" key={i}>
+								{error.message}
+							</p>
+						))}
 					{!!status.data?.reviews.length && (
 						<div className="flex flex-col items-stretch gap-2">
 							{status.data.reviews.map(item => (

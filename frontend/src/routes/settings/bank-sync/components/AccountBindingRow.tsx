@@ -3,6 +3,7 @@ import { LuListChecks, LuPause, LuPlay, LuSave, LuUnplug } from "react-icons/lu"
 import { useAccountOptionLabel } from "@/components/sharing";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
+import { Callout } from "@/components/ui/Callout";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { primaryCurrency } from "@/lib/account-assets";
 import { bankSyncApi, type FinancialAccount } from "@/lib/api";
@@ -14,11 +15,14 @@ export function AccountBindingRow({
 	account,
 	connection,
 	destinations,
+	errors,
 	onSaved,
 }: {
 	account: BankSyncConnectionSummary["remoteAccounts"][number];
 	connection: BankSyncConnectionSummary;
 	destinations: FinancialAccount[];
+	/** Messages of the last search that failed for this account. */
+	errors: string[];
 	onSaved: () => Promise<void>;
 }) {
 	const accountLabel = useAccountOptionLabel();
@@ -78,6 +82,11 @@ export function AccountBindingRow({
 					- {binding?.paused ? "Pausado" : binding ? "Vinculado" : "Sem vínculo"}
 				</p>
 			</div>
+			{errors.map((message, i) => (
+				<Callout key={i} role="alert">
+					{message}
+				</Callout>
+			))}
 			<CustomSelect
 				disabled={
 					pending ||
