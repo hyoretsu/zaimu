@@ -261,7 +261,7 @@ PDF statement and invoice imports use dedicated multipart `/transaction-imports/
 `/credit-card-imports/batch` endpoints, not the JSON action queue. Each selected file
 is durably queued with its own outcome; workers bound processing concurrency and
 serialize imports per destination. Each `import-file` message wakes a drain that claims, in one
-transaction, the first unfinished file of every destination (any user or batch, up to
+transaction, the first unfinished file of every destination (of one user, any of their batches, up to
 `IMPORT_FILE_DRAIN_LIMIT`, default 8) and runs them with `IMPORT_FILE_CONCURRENCY` (default 4) in
 flight under a single cache fence; it repeats until nothing is claimable, so messages of files already
 drained are no-ops. Upload acceptance is not completion: the frontend

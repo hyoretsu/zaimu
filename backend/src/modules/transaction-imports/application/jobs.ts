@@ -120,15 +120,21 @@ const positiveInteger = (value: string | undefined, fallback: number) => {
 };
 
 /**
- * Claims, in one transaction, the first unfinished file of every destination (any user, any batch)
- * that is not blocked by an earlier file. Files of the same destination stay serialized: their
+ * Claims, in one transaction, the first unfinished file of every destination of one user (the owner of
+ * the oldest available file, any of their batches) that is not blocked by an earlier file. Users are never
+ * mixed in a round, so one user's slow file cannot hold another's cache fence or slots. Files of the same destination stay serialized: their
  * successors are claimed by the next round of the drain.
  */
 export async function claimAvailableImportFiles(token: string, limit: number, seen: string[]) {
 	return withRawTransaction(async () => {
+		const [oldest] = await queryRaw<{ userId: string }>(
+			`SELECT j."userId" FROM "ImportFileJob" j WHERE j."id"<>ALL($1::text[]) AND ${claimableJob} ORDER BY j."createdAt",j."batchId",j."ordinal" LIMIT 1`,
+			[seen],
+		);
+		if (!oldest) return [];
 		const candidates = await queryRaw<{ id: string; kind: Kind; scopeId: string }>(
-			`SELECT j."id",j."kind",j."scopeId" FROM "ImportFileJob" j WHERE j."id"<>ALL($2::text[]) AND ${claimableJob} ORDER BY j."createdAt",j."batchId",j."ordinal" LIMIT $1`,
-			[limit, seen],
+			`SELECT j."id",j."kind",j."scopeId" FROM "ImportFileJob" j WHERE j."userId"=$3 AND j."id"<>ALL($2::text[]) AND ${claimableJob} ORDER BY j."createdAt",j."batchId",j."ordinal" LIMIT $1`,
+			[limit, seen, oldest.userId],
 		);
 		if (!candidates.length) return [];
 		// Same lock as enqueue; sorted so concurrent drains never wait on each other in a cycle.
