@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LuArrowLeftRight } from "react-icons/lu";
 import { Button } from "@/components/ui/Button";
 import { DialogBody } from "@/components/ui/Dialog";
@@ -37,11 +37,14 @@ export function NewTransactionDialog({
 	account,
 	onOpenChange,
 	open,
+	transferPreset,
 }: {
 	/** Account the dialog was opened from; it is preselected and locked. */
 	account?: FinancialAccount;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
+	/** Opens straight on a transfer with these accounts and amount filled in. */
+	transferPreset?: FlowCarry;
 }) {
 	const [kind, setKind] = useState<PickerKind | null>(null);
 	const [movement, setMovement] = useState<MovementKind>("EXPENSE");
@@ -68,6 +71,14 @@ export function NewTransactionDialog({
 		setSession(current => current + 1);
 	};
 	useDialogCloseReset(open, restart);
+	useEffect(() => {
+		if (!open || !transferPreset) return;
+		carryRef.current = transferPreset;
+		setCarry(transferPreset);
+		setMovement("TRANSFER");
+		setKind("MOVEMENT");
+		setSession(current => current + 1);
+	}, [open, transferPreset]);
 	const title =
 		kind === "MOVEMENT"
 			? transactionKindInfo(movement).title

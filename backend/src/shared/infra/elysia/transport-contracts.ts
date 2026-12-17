@@ -1036,6 +1036,16 @@ export const DashboardPeriodReturn = t.Object({
 export type DashboardPeriodReturn = typeof DashboardPeriodReturn.static;
 
 export const DashboardReturn = t.Object({
+	accountShortfalls: t.Optional(
+		t.Array(
+			t.Object({
+				accountId: t.String(),
+				date: t.String(),
+				lowestBalance: t.Number(),
+				shortfall: t.Number(),
+			}),
+		),
+	),
 	accounts: t.Array(
 		t.Object({
 			...sharedOwnership,

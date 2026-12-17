@@ -12,6 +12,7 @@ export * from "./DashboardGettingStarted";
 export * from "./DashboardListCard";
 export { DashboardPage } from "./DashboardPage";
 export * from "./DashboardPrivacyToggle";
+export * from "./DashboardMonthShortfall";
 export * from "./DashboardProjectedCashFlowCard";
 export * from "./DashboardQuickActions";
 export * from "./DashboardReferenceRateNotice";

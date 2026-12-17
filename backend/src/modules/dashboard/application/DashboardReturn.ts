@@ -20,7 +20,14 @@ const ForecastReturn = t.Object({
 		t.Literal("TRANSACTION"),
 	]),
 });
+const AccountShortfallReturn = t.Object({
+	accountId: t.String(),
+	date: t.String(),
+	lowestBalance: t.Number(),
+	shortfall: t.Number(),
+});
 export const DashboardReturn = t.Object({
+	accountShortfalls: t.Array(AccountShortfallReturn),
 	accounts: t.Array(
 		t.Object({
 			access: t.Optional(DataAccess),

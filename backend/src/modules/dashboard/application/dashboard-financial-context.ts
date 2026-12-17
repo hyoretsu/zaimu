@@ -1,3 +1,4 @@
+import { accountShortfalls } from "@zaimu/finance/account-shortfall";
 import { dailyForecast, forecastBreakdown, type ForecastMovement } from "@zaimu/finance/daily-forecast";
 import {
 	type BudgetCommitment,
@@ -11,6 +12,7 @@ import {
 	recurrenceNeedsConfiguration,
 	recurrencePeriodStart,
 } from "@zaimu/finance/recurrence";
+import { endOfMonth } from "date-fns";
 import { dateKey } from "./dashboard-calculations";
 import type { DashboardCurrencyContext } from "./dashboard-currency-context";
 import type { loadDashboardData } from "./load-dashboard-data";
@@ -361,7 +363,39 @@ export function dashboardFinancialContext(
 		);
 		return breakdown;
 	};
+	const monthEndKey = dateKey(endOfMonth(today));
+	const shortfalls =
+		money && !money.forecastAvailable
+			? []
+			: accountShortfalls({
+					accounts: monetaryAccounts
+						.filter(account => account.type === "CHECKING" || account.type === "CASH")
+						.map(account => ({
+							balance:
+								money?.convert(
+									todayBalances.get(account.id) ?? 0,
+									rowsCurrency(account.id, todayKey),
+									todayKey,
+								) ??
+								todayBalances.get(account.id) ??
+								0,
+							id: account.id,
+						})),
+					fallbackAccountId: accounts.find(account => account.isPrimary && !account.isHidden)?.id,
+					movements: comparisonTransactions.map(row => ({
+						amount: row.amount,
+						date: dateKey(row.date),
+						destinationAccountId: row.destinationAccountId,
+						id: row.id,
+						originAccountId: row.originAccountId,
+						type: row.type,
+						yieldIncome: row.yieldIncome,
+					})),
+					through: monthEndKey,
+					today: todayKey,
+				});
 	return {
+		accountShortfalls: shortfalls,
 		balanceAt,
 		balanceBreakdownAt,
 		balancesAtRangeEnd,

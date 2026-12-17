@@ -1,3 +1,4 @@
+import { accountShortfalls as accountShortfallsFor } from "@zaimu/finance/account-shortfall";
 import { comparisonIntervals } from "@zaimu/finance/comparison-periods";
 import {
 	addAnticipatedBookRefund,
@@ -2851,6 +2852,35 @@ export const dataService = {
 						recurringExpenses: futureTotal("EXPENSE", true),
 						recurringIncome: futureTotal("INCOME", true),
 					};
+					const todayKey = getLocalDateKey();
+					const accountShortfalls = financialContext.consolidation.forecastAvailable
+						? accountShortfallsFor({
+								accounts: financialContext.plannerAccounts
+									.filter(account => account.type === "CHECKING" || account.type === "CASH")
+									.map(account => ({
+										balance: financialContext.money.convert(
+											account.balance ?? 0,
+											account.currency ?? "BRL",
+											todayKey,
+										),
+										id: account.id,
+									})),
+								fallbackAccountId: accounts.find(
+									account => account.isPrimary && !account.isHidden,
+								)?.id,
+								movements: financialContext.movements.map(item => ({
+									amount: item.amount,
+									date: dateKey(item.date),
+									destinationAccountId: item.destinationAccountId,
+									id: item.id,
+									originAccountId: item.originAccountId,
+									type: item.type,
+									yieldIncome: item.yieldIncome,
+								})),
+								through: dateKey(monthEnd),
+								today: todayKey,
+							})
+						: [];
 					const { endingBalance: _, ...balanceBreakdown } = financialContext.balanceAt(rangeEnd);
 					const forecastBalances = financialContext.balancesAt(rangeEnd);
 
@@ -2915,6 +2945,7 @@ export const dataService = {
 									: (transactions.find(item => item.id === row.sourceId)?.bookingCurrency ??
 										"BRL");
 					return {
+						accountShortfalls,
 						accounts: accountsAtRangeEnd
 							.filter(account =>
 								["CHECKING", "CASH", "SAVINGS", "INVESTMENT"].includes(account.type),
@@ -2975,6 +3006,7 @@ export const dataService = {
 				} catch (error) {
 					if (!(error instanceof GuestConversionUnavailable)) throw error;
 					return {
+						accountShortfalls: [],
 						accounts: accounts
 							.filter(account =>
 								["CHECKING", "CASH", "SAVINGS", "INVESTMENT"].includes(account.type),

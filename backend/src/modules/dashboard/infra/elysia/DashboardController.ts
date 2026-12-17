@@ -139,6 +139,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 						if (assetConversionError) throw assetConversionError;
 						const { cards, recurrences, loanPayments: payments } = loaded;
 						const {
+							accountShortfalls,
 							linkedTransactionDates,
 							comparisonTransactions,
 							balancesAtRangeEnd,
@@ -308,6 +309,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 							.reduce((sum, person) => sum + Math.abs(person.balance), 0);
 						return {
 							...nativeBooks,
+							accountShortfalls,
 							balanceBreakdown,
 							consolidation,
 							creditCards: cardsWithStatements,
@@ -329,6 +331,7 @@ export const DashboardController = new Elysia({ prefix: "/dashboard" })
 						settled = false;
 						return {
 							...nativeDashboardBooks(loaded, today),
+							accountShortfalls: [],
 							balanceBreakdown: null,
 							consolidation: { ...consolidation, unavailable: true },
 							currency: consolidatedCurrency,

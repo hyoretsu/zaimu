@@ -26,6 +26,7 @@ import { DashboardDateFilter } from "./DashboardDateFilter";
 import { DashboardGettingStarted } from "./DashboardGettingStarted";
 import { DashboardHeader } from "./DashboardHeader";
 import { DashboardLists } from "./DashboardLists";
+import { DashboardMonthShortfall } from "./DashboardMonthShortfall";
 import { DashboardProjectedCashFlowCard } from "./DashboardProjectedCashFlowCard";
 import { DashboardQuickActions } from "./DashboardQuickActions";
 
@@ -137,7 +138,7 @@ export function DashboardPage() {
 		>
 			<TravelCurrencyBanner />
 			<DashboardQuickActions>
-				{({ openTransaction }) => (
+				{({ openTransaction, openTransfer }) => (
 					<>
 						{!mobile && (
 							<DashboardHeader firstName={firstName} onNewTransaction={openTransaction} />
@@ -221,6 +222,14 @@ export function DashboardPage() {
 								`Consolidação em ${currencyCode} indisponível enquanto faltam cotações. Saldos nativos continuam disponíveis abaixo.`,
 							)
 						)}
+						{!loading && dashboard?.accountShortfalls?.length ? (
+							<DashboardMonthShortfall
+								accounts={dashboard.accounts}
+								currencyCode={currencyCode}
+								onTransfer={openTransfer}
+								shortfalls={dashboard.accountShortfalls}
+							/>
+						) : null}
 					</>
 				)}
 			</DashboardQuickActions>

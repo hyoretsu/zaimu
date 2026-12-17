@@ -2,10 +2,13 @@ import { useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { LuPlus } from "react-icons/lu";
 import { NewTransactionDialog } from "@/components/transactions";
+import type { FlowCarry } from "@/components/transactions/NewTransactionDialog/TransactionFlow";
 import type { PageAction } from "@/components/ui/page-action";
 
 export interface DashboardQuickActionHandlers {
 	openTransaction: () => void;
+	/** Opens the dialog on a transfer with the destination and amount already filled in. */
+	openTransfer: (preset: FlowCarry) => void;
 }
 
 /** "Nova transação" action and its dialog, which also registers card purchases. */
@@ -16,6 +19,7 @@ export function DashboardQuickActions({
 }) {
 	const pathname = useLocation().pathname;
 	const [transactionOpen, setTransactionOpen] = useState(false);
+	const [transferPreset, setTransferPreset] = useState<FlowCarry | undefined>(undefined);
 
 	useEffect(() => {
 		setTransactionOpen(false);
@@ -29,14 +33,30 @@ export function DashboardQuickActions({
 						{
 							icon: LuPlus,
 							label: "Nova transação",
-							onClick: () => setTransactionOpen(true),
+							onClick: () => {
+								setTransferPreset(undefined);
+								setTransactionOpen(true);
+							},
 							variant: "default",
 						},
 					] as PageAction[],
-					{ openTransaction: () => setTransactionOpen(true) },
+					{
+						openTransaction: () => {
+							setTransferPreset(undefined);
+							setTransactionOpen(true);
+						},
+						openTransfer: (preset: FlowCarry) => {
+							setTransferPreset(preset);
+							setTransactionOpen(true);
+						},
+					},
 				),
 			)}
-			<NewTransactionDialog onOpenChange={setTransactionOpen} open={transactionOpen} />
+			<NewTransactionDialog
+				onOpenChange={setTransactionOpen}
+				open={transactionOpen}
+				transferPreset={transferPreset}
+			/>
 		</>
 	);
 }
