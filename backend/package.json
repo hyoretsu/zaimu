@@ -27,9 +27,10 @@
 		"performance:acceptance": "bun run performance/acceptance.ts",
 		"performance:matrix": "bun run performance/matrix.ts",
 		"performance:test": "bun test performance",
-		"export": "bun scripts/export-openapi.ts"
+		"export": "bun scripts/export-openapi.ts && bun scripts/export-lambda.ts"
 	},
 	"dependencies": {
+		"@aws-sdk/client-sqs": "^3.1192.0",
 		"@better-auth/core": "1.7.1",
 		"@elysiajs/bearer": "^1.4.4",
 		"@elysiajs/cors": "^1.4.2",
@@ -37,6 +38,7 @@
 		"@elysiajs/openapi": "^1.4.15",
 		"@sinclair/typebox": "^0.34.48",
 		"@zaimu/finance": "workspace:*",
+		"@zaimu/observability": "workspace:*",
 		"@zaimu/polp-api": "workspace:*",
 		"amqplib": "^2.0.1",
 		"better-auth": "1.7.1",
@@ -49,8 +51,7 @@
 		"nodemailer": "^9.0.6",
 		"pdf-parse": "^2.4.5",
 		"sql": "workspace:*",
-		"web-push": "^3.6.7",
-		"@zaimu/observability": "workspace:*"
+		"web-push": "^3.6.7"
 	},
 	"devDependencies": {
 		"@hyoretsu/configs": "^1.2.38",

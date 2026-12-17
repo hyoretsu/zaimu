@@ -14,6 +14,8 @@ import {
 	handleReferenceRateFetchCommand,
 } from "./modules/reference-rates/application/reference-rate-jobs";
 import { handleImportFile, recoverImportFiles } from "./modules/transaction-imports/application/jobs";
+import { webhookHandlers } from "./modules/webhooks/infra/handlers";
+import { sqsWebhookQueue, WebhookQueueConsumer } from "./modules/webhooks/infra/WebhookQueueConsumer";
 import { publishScheduleMaterialization } from "./shared/application/schedule-materialization-command";
 import { handleScopedScheduleMaterialization } from "./shared/application/scoped-schedule-materialization";
 import { RabbitMqBroker } from "./shared/infra/broker";
@@ -27,11 +29,15 @@ import { OutboxPublisher } from "./shared/infra/outbox";
 const broker = new RabbitMqBroker();
 const publisher = new OutboxPublisher(broker);
 const cacheInvalidation = new CacheInvalidationConsumer(new DistributedCache(new RedisCache()));
+const webhookQueue = process.env.WEBHOOK_QUEUE_URL
+	? new WebhookQueueConsumer(sqsWebhookQueue(process.env.WEBHOOK_QUEUE_URL), webhookHandlers)
+	: null;
 const scheduleIntervalMs = Number(process.env.SCHEDULE_MATERIALIZATION_INTERVAL_MS ?? 60_000);
 let scheduleTimer: ReturnType<typeof setInterval> | undefined;
 
 const shutdown = async () => {
 	publisher.stop();
+	webhookQueue?.stop();
 	await cacheInvalidation.flush().catch(() => {});
 	if (scheduleTimer) clearInterval(scheduleTimer);
 	await broker.close();
@@ -84,5 +90,6 @@ scheduleTimer = setInterval(
 	},
 	scheduleIntervalMs,
 );
+void webhookQueue?.run();
 console.log("Zaimu worker running");
 await publisher.run();

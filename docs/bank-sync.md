@@ -18,6 +18,14 @@ O handler segue [Webhooks Assinados](https://polp.com.br/docs/webhooks/signed): 
 
 A rota pertence ao módulo genérico `backend/src/modules/webhooks`: `POST /webhooks/<origem>` escolhe o handler pelo segmento do caminho em `infra/handlers.ts`, entrega o corpo bruto, responde 404 para origem desconhecida ou não configurada e 401 quando a verificação da origem falha. A origem fica no caminho, não num header: provedores nem sempre permitem headers customizados e um header de roteamento não autentica nada. O handler da Polp fica em `bank-sync/infra/polp-webhook.ts`; um novo provedor (ex.: Pluggy) só implementa `WebhookHandler` e se registra no mapa.
 
+### Recebimento na borda (Lambda + SQS, opcional)
+
+Para que nenhum webhook se perca com a API lenta ou fora do ar, aponte o webhook da Polp para uma Lambda em vez da API. `backend/src/lambda/webhooks.ts` valida a assinatura HMAC (mesmo `POLP_WEBHOOK_SECRET`), grava `{source, body, headers, receivedAt}` no SQS e responde 200; se o `SendMessage` falhar responde 503 (a Polp reenvia) e nunca confirma uma entrega que não ficou na fila. A fonte vem do último segmento do caminho (`/webhooks/polp`), igual à API. Sem banco, sem broker.
+
+- **Bundle:** `bun run export` em `backend/` gera `out/lambda/<arquivo>/index.mjs` para cada `src/lambda/*.ts` (um arquivo = uma função exportando `handler`; `@aws-sdk/*` fica externo, o runtime Node da Lambda já traz o SDK v3). Handler: `index.handler`, runtime Node 20+, Function URL ou API Gateway HTTP API (payload v2). Env da Lambda: `WEBHOOK_QUEUE_URL`, `POLP_WEBHOOK_SECRET`. Permissão: `sqs:SendMessage` na fila.
+- **Consumo:** com `WEBHOOK_QUEUE_URL` definido no worker, `WebhookQueueConsumer` faz long polling (lotes de 10) e entrega cada mensagem ao mesmo `WebhookHandler` da rota, que reverifica a assinatura. A mensagem só é apagada após o handler concluir (ou quando nunca poderia concluir: malformada, origem desconhecida, assinatura inválida); em falha ela volta após o _visibility timeout_. Configure uma DLQ com redrive (`maxReceiveCount` ~5) e alarmes de idade da mensagem mais antiga e tamanho da DLQ. O worker precisa de credenciais AWS com `sqs:ReceiveMessage` e `sqs:DeleteMessage`.
+- A rota `POST /webhooks/polp` da API continua funcionando; use uma ou outra no cadastro da Polp.
+
 Rotação: desative e reative a assinatura no Dashboard (ou `PATCH /api/webhooks/{id}` com `signing_enabled` `false` e depois `true`) e atualize `POLP_WEBHOOK_SECRET` no backend e no worker; entregas assinadas com o secret antigo recebem 401 durante a troca.
 
 Cada consentimento é cobrado pela Polp à instância e há teto mensal por CPF/CNPJ; evite recriar conexões desnecessariamente (a API reaproveita o consentimento existente).

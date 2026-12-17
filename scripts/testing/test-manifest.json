@@ -181,6 +181,8 @@
 		"backend/src/modules/bank-sync/infra/providers/polp/mapping.test.ts",
 		"backend/src/modules/bank-sync/infra/providers/polp/polp-client.test.ts",
 		"backend/src/modules/webhooks/infra/webhooks.test.ts",
+		"backend/src/modules/webhooks/infra/WebhookQueueConsumer.test.ts",
+		"backend/src/lambda/webhooks.test.ts",
 		"backend/src/modules/financial-history/application/financial-coverage.test.ts",
 		"backend/src/modules/financial-history/application/history-collections.test.ts",
 		"backend/src/modules/financial-history/application/provider-slots.test.ts",

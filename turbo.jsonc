@@ -25,7 +25,7 @@
 			"dependsOn": ["^export"],
 			"inputs": ["$TURBO_DEFAULT$", "!out/**", "$TURBO_ROOT$/shared/**"],
 			"outputLogs": "new-only",
-			"outputs": ["out/openapi.json"],
+			"outputs": ["out/openapi.json", "out/lambda/**"],
 		},
 		"build": {
 			"dependsOn": ["^export", "generate"],

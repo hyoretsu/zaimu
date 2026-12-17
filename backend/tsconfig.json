@@ -6,6 +6,6 @@
 			"~/*": ["./src/*"]
 		}
 	},
-	"exclude": ["dist", "node_modules"],
+	"exclude": ["dist", "node_modules", "out"],
 	"extends": ["@hyoretsu/configs/ts"]
 }
