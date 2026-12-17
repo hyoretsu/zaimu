@@ -12,7 +12,14 @@ export interface AuthUser {
 	updatedAt: Date;
 }
 
+/** A signed-in account of this device that can be switched to without a new login. */
+export interface AuthAccount {
+	token: string;
+	user: AuthUser;
+}
+
 export interface AuthState {
+	accounts: AuthAccount[];
 	clearError: () => void;
 	enableGuestMode: () => void;
 	error: null | string;
@@ -24,11 +31,14 @@ export interface AuthState {
 	isLoading: boolean;
 	isRateLimited: boolean;
 	isSessionUnavailable: boolean;
+	loadAccounts: () => Promise<void>;
 	login: (email: string, password: string) => Promise<boolean>;
 	logout: () => Promise<void>;
 	/** The last sign-in was refused because the address is still unconfirmed. */
 	needsEmailVerification: boolean;
 	register: (name: string, email: string, password: string) => Promise<boolean>;
+	/** Make another signed-in account the active one. */
+	switchAccount: (token: string) => Promise<boolean>;
 	user: AuthUser | null;
 }
 
@@ -39,7 +49,8 @@ const generateGuestId = () => `guest_${crypto.randomUUID()}`;
 
 export const useAuthStore = create<AuthState>()(
 	persist(
-		set => ({
+		(set, get) => ({
+			accounts: [],
 			clearError: () => set({ error: null }),
 			enableGuestMode: () => {
 				identityVersion++;
@@ -113,6 +124,19 @@ export const useAuthStore = create<AuthState>()(
 			isLoading: false,
 			isRateLimited: false,
 			isSessionUnavailable: false,
+			loadAccounts: async () => {
+				try {
+					const { data } = await authClient.multiSession.listDeviceSessions();
+					set({
+						accounts: (data ?? []).map(item => ({
+							token: item.session.token,
+							user: item.user as AuthUser,
+						})),
+					});
+				} catch {
+					// Keep the last known list; the switcher still works for the active account.
+				}
+			},
 			login: async (email, password) => {
 				const version = ++identityVersion;
 				set({ error: null, isLoading: true, isRateLimited: false, needsEmailVerification: false });
@@ -150,9 +174,16 @@ export const useAuthStore = create<AuthState>()(
 				await import("@/lib/push-notifications")
 					.then(module => module.disablePushNotifications())
 					.catch(() => undefined);
+				const { accounts, user } = get();
+				const current = accounts.find(account => account.user.id === user?.id);
+				const others = accounts.filter(account => account !== current);
 				const version = ++identityVersion;
 				try {
-					const { error } = await authClient.signOut();
+					// With other accounts signed in, only end the active one: the server promotes the next.
+					const { error } =
+						current && others.length
+							? await authClient.multiSession.revoke({ sessionToken: current.token })
+							: await authClient.signOut();
 					if (version !== identityVersion) return;
 					if (error) {
 						set({ error: getAuthErrorMessage(error), isLoading: false });
@@ -166,7 +197,13 @@ export const useAuthStore = create<AuthState>()(
 						});
 					return;
 				}
+				if (current && others.length) {
+					set({ accounts: others, error: null });
+					await get().initialize();
+					return;
+				}
 				set({
+					accounts: [],
 					error: null,
 					isAuthenticated: false,
 					isGuestMode: false,
@@ -197,6 +234,29 @@ export const useAuthStore = create<AuthState>()(
 					return false;
 				}
 				set({ error: null, isLoading: false });
+				return true;
+			},
+			switchAccount: async token => {
+				if (get().accounts.find(account => account.token === token)?.user.id === get().user?.id)
+					return true;
+				const version = ++identityVersion;
+				set({ error: null, isLoading: true });
+				try {
+					const { error } = await authClient.multiSession.setActive({ sessionToken: token });
+					if (version !== identityVersion) return false;
+					if (error) {
+						set({ error: getAuthErrorMessage(error), isLoading: false });
+						return false;
+					}
+				} catch {
+					if (version === identityVersion)
+						set({
+							error: "Servidor indisponível. Tente novamente em instantes.",
+							isLoading: false,
+						});
+					return false;
+				}
+				await get().initialize();
 				return true;
 			},
 			user: null,

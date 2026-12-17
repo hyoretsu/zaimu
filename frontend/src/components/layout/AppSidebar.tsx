@@ -4,9 +4,9 @@ import { AiAssistantButton } from "@/components/ai/AiAssistantButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { toast } from "@/lib/toast";
 import { useAuthStore, useSidebarStore } from "@/stores";
+import { AccountSwitcher } from "./AccountSwitcher";
 import { HoverIcon } from "./HoverIcon";
 import { primaryNavigation, settingsNavigation } from "./navigation";
-import { userInitials } from "./user-display";
 
 const active = (pathname: string, to: string) => (to === "/" ? pathname === "/" : pathname.startsWith(to));
 const ease = "cubic-bezier(.22,1,.36,1)";
@@ -29,14 +29,15 @@ const squareButton = {
 export function AppSidebar() {
 	const pathname = useLocation().pathname;
 	const navigate = useNavigate();
-	const { isGuestMode, logout, user } = useAuthStore();
+	const { isGuestMode, logout } = useAuthStore();
 	const { collapsed, toggleCollapsed } = useSidebarStore();
 	const collapseLabel = collapsed ? "Expandir menu" : "Recolher menu";
 
 	const signOut = async () => {
 		await logout();
-		toast.info("Sessão encerrada.");
-		await navigate({ to: "/auth" });
+		const { isAuthenticated } = useAuthStore.getState();
+		toast.info(isAuthenticated ? "Conta encerrada." : "Sessão encerrada.");
+		if (!isAuthenticated) await navigate({ to: "/auth" });
 	};
 
 	const fade = (max: number) =>
@@ -177,92 +178,58 @@ export function AppSidebar() {
 				</nav>
 				<div
 					style={{
-						alignItems: "center",
 						background: "rgba(255,255,255,.04)",
 						border: "1px solid rgba(255,255,255,.08)",
 						borderRadius: 18,
 						display: "flex",
-						flexDirection: collapsed ? "column" : "row",
-						gap: 8,
+						flexDirection: "column",
+						gap: 10,
 						marginTop: "auto",
 						padding: 10,
 					}}
 				>
+					<AccountSwitcher collapsed={collapsed} />
 					<div
 						style={{
 							alignItems: "center",
-							background: "oklch(0.55 0.21 285)",
-							borderRadius: 12,
-							color: "#fff",
 							display: "flex",
-							flexShrink: 0,
-							fontSize: 13,
-							fontWeight: 700,
-							height: 36,
-							justifyContent: "center",
-							width: 36,
+							flexDirection: collapsed ? "column" : "row",
+							gap: 8,
+							justifyContent: "space-between",
 						}}
 					>
-						{isGuestMode ? "CV" : userInitials(user?.name)}
-					</div>
-					<div style={{ display: collapsed ? "none" : "block", flex: 1, minWidth: 0 }}>
-						<p
-							style={{
-								color: "#f4f4f8",
-								fontSize: 13,
-								fontWeight: 600,
-								margin: 0,
-								overflow: "hidden",
-								textOverflow: "ellipsis",
-								whiteSpace: "nowrap",
-							}}
-						>
-							{isGuestMode ? "Modo convidado" : user?.name}
-						</p>
-						<p
-							style={{
-								color: "#8b8b9e",
-								fontSize: 11,
-								margin: 0,
-								overflow: "hidden",
-								textOverflow: "ellipsis",
-								whiteSpace: "nowrap",
-							}}
-						>
-							{isGuestMode ? "Dados salvos neste dispositivo" : user?.email}
-						</p>
-					</div>
-					<AiAssistantButton className="z-shell-icon size-8 shrink-0 rounded-[10px] border-white/[.08] bg-transparent p-0 text-[#c4c4d2] hover:bg-white/[.06] hover:text-[#c4c4d2]" />
-					<NotificationCenter className="z-shell-icon size-8 shrink-0 rounded-[10px] border-white/[.08] bg-transparent p-0 text-[#c4c4d2] hover:bg-white/[.06] hover:text-[#c4c4d2]" />
-					<Link
-						aria-label={settingsNavigation.label}
-						className="z-shell-icon"
-						style={squareButton}
-						title={settingsNavigation.label}
-						to={settingsNavigation.to}
-					>
-						<HoverIcon kind="spin">
-							<settingsNavigation.icon size={15} />
-						</HoverIcon>
-					</Link>
-					{!isGuestMode && (
-						<button
-							aria-label="Sair"
+						<AiAssistantButton className="z-shell-icon size-8 shrink-0 rounded-[10px] border-white/[.08] bg-transparent p-0 text-[#c4c4d2] hover:bg-white/[.06] hover:text-[#c4c4d2]" />
+						<NotificationCenter className="z-shell-icon size-8 shrink-0 rounded-[10px] border-white/[.08] bg-transparent p-0 text-[#c4c4d2] hover:bg-white/[.06] hover:text-[#c4c4d2]" />
+						<Link
+							aria-label={settingsNavigation.label}
 							className="z-shell-icon"
-							onClick={signOut}
-							style={{
-								...squareButton,
-								background: "rgba(255,138,150,.08)",
-								border: "1px solid rgba(255,138,150,.22)",
-								color: "#ff9aa6",
-							}}
-							type="button"
+							style={squareButton}
+							title={settingsNavigation.label}
+							to={settingsNavigation.to}
 						>
-							<HoverIcon kind="slide">
-								<LuLogOut size={15} />
+							<HoverIcon kind="spin">
+								<settingsNavigation.icon size={15} />
 							</HoverIcon>
-						</button>
-					)}
+						</Link>
+						{!isGuestMode && (
+							<button
+								aria-label="Sair"
+								className="z-shell-icon"
+								onClick={signOut}
+								style={{
+									...squareButton,
+									background: "rgba(255,138,150,.08)",
+									border: "1px solid rgba(255,138,150,.22)",
+									color: "#ff9aa6",
+								}}
+								type="button"
+							>
+								<HoverIcon kind="slide">
+									<LuLogOut size={15} />
+								</HoverIcon>
+							</button>
+						)}
+					</div>
 				</div>
 			</div>
 		</aside>
