@@ -57,6 +57,32 @@ test("prefers the same day over adjacent dates regardless of candidate order", (
 		["item", adjacent],
 	]);
 	expect(
-		uniquePurchaseMatches(new Map([["item", [adjacent, { ...adjacent, id: "other" }]]]), () => true, sameDay),
+		uniquePurchaseMatches(
+			new Map([["item", [adjacent, { ...adjacent, id: "other" }]]]),
+			() => true,
+			sameDay,
+		),
+	).toEqual([]);
+});
+
+test("uses the closest time to pick among duplicates that both have one", () => {
+	const near = { id: "near", minutes: 100 };
+	const far = { id: "far", minutes: 900 };
+	const untimed = { id: "untimed", minutes: null as number | null };
+	const distance = (_itemId: string, candidate: { minutes: number | null }) =>
+		candidate.minutes === null ? null : Math.abs(candidate.minutes - 103);
+	expect(uniquePurchaseMatches(new Map([["item", [far, near]]]), undefined, undefined, distance)).toEqual([
+		["item", near],
+	]);
+	expect(
+		uniquePurchaseMatches(new Map([["item", [untimed, near]]]), undefined, undefined, distance),
+	).toEqual([["item", near]]);
+	expect(
+		uniquePurchaseMatches(
+			new Map([["item", [far, { ...far, id: "far2" }]]]),
+			undefined,
+			undefined,
+			distance,
+		),
 	).toEqual([]);
 });

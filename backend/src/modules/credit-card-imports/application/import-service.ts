@@ -105,6 +105,7 @@ export async function getPotentialDuplicates(
 		purchaseDate: Date | string;
 		reconciledCreditPurchaseId: null | string;
 		storeName: null | string;
+		time?: null | string;
 		totalAmount: number | string;
 	}>,
 	importId?: string,
@@ -217,6 +218,11 @@ export async function getPotentialDuplicates(
 	return result;
 }
 
+function timeMinutes(time: string | null | undefined) {
+	const match = /^(\d{1,2}):(\d{2})/u.exec(time ?? "");
+	return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
 async function reconcileUniquePurchases(userId: string, importId: string, creditCardId: string) {
 	await withRawTransaction(async () => {
 		await queryRaw(`SELECT "id" FROM "CreditCard" WHERE "id"=$1 FOR UPDATE`, [creditCardId]);
@@ -239,6 +245,14 @@ async function reconcileUniquePurchases(userId: string, importId: string, credit
 			(itemId, candidate) =>
 				dateKey(candidate.purchaseDate) ===
 				dateKey(items.find(item => item.id === itemId)!.purchaseDate),
+			(itemId, candidate) => {
+				const item = items.find(item => item.id === itemId)!;
+				const itemMinutes = timeMinutes(item.time);
+				const candidateMinutes = timeMinutes(candidate.time);
+				return itemMinutes === null || candidateMinutes === null
+					? null
+					: Math.abs(itemMinutes - candidateMinutes);
+			},
 		)) {
 			const item = items.find(item => item.id === itemId)!;
 			if (requiresPurchaseReconciliation(item)) continue;
