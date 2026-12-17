@@ -21,13 +21,17 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      # Optional: without GRAFANA_URL (repository variable or secret) the step is skipped, never failed.
+      - name: Load SOPS secrets
+        uses: ./.github/actions/sops-env
+        with:
+          channel: beta
+          age-key: ${{ secrets.SOPS_AGE_KEY_BETA }}
+      # Optional: without GRAFANA_URL (repository variable or the SOPS secret) the step is skipped, never failed.
       # GRAFANA_TOKEN is a Grafana service account token that can write dashboards.
       # GRAFANA_FOLDER_UID (variable, optional) selects the destination folder.
       - name: Sync dashboards through the Grafana API
         env:
-          GRAFANA_URL: ${{ vars.GRAFANA_URL || secrets.GRAFANA_URL }}
-          GRAFANA_TOKEN: ${{ secrets.GRAFANA_TOKEN }}
+          GRAFANA_URL: ${{ vars.GRAFANA_URL || env.GRAFANA_URL }}
           GRAFANA_FOLDER_UID: ${{ vars.GRAFANA_FOLDER_UID }}
         run: |
           set -euo pipefail

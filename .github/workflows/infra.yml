@@ -32,6 +32,13 @@ jobs:
     environment: ${{ github.event_name == 'pull_request' && 'infra-plan' || 'infra-beta' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Load SOPS secrets
+        # Fork pull requests get no secrets, so there is no key to decrypt with.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./.github/actions/sops-env
+        with:
+          channel: beta
+          age-key: ${{ secrets.SOPS_AGE_KEY_BETA }}
       - uses: oven-sh/setup-bun@v2
       - uses: opentofu/setup-opentofu@v1
         with: { tofu_version: 1.10.x }
@@ -57,14 +64,14 @@ jobs:
       - name: Plan
         working-directory: infra/cloud/envs/beta
         env:
-          TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+          TF_VAR_polp_webhook_secret: ${{ env.POLP_WEBHOOK_SECRET }}
           AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
         run: tofu plan -input=false -out=beta.tfplan
       - name: Apply
         if: github.event_name != 'pull_request'
         working-directory: infra/cloud/envs/beta
         env:
-          TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+          TF_VAR_polp_webhook_secret: ${{ env.POLP_WEBHOOK_SECRET }}
           AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
         run: tofu apply -input=false beta.tfplan
 
@@ -76,6 +83,11 @@ jobs:
     environment: infra-stable
     steps:
       - uses: actions/checkout@v4
+      - name: Load SOPS secrets
+        uses: ./.github/actions/sops-env
+        with:
+          channel: stable
+          age-key: ${{ secrets.SOPS_AGE_KEY_STABLE }}
       - uses: oven-sh/setup-bun@v2
       - uses: opentofu/setup-opentofu@v1
         with: { tofu_version: 1.10.x }
@@ -97,7 +109,7 @@ jobs:
       - name: Plan and apply
         working-directory: infra/cloud/envs/stable
         env:
-          TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+          TF_VAR_polp_webhook_secret: ${{ env.POLP_WEBHOOK_SECRET }}
           AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
         run: |
           tofu plan -input=false -out=stable.tfplan

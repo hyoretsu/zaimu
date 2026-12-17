@@ -50,6 +50,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ env.SOURCE_SHA }}
+      - name: Load SOPS secrets
+        uses: ./.github/actions/sops-env
+        with:
+          channel: ${{ inputs.channel }}
+          age-key: ${{ inputs.channel == 'stable' && secrets.SOPS_AGE_KEY_STABLE || secrets.SOPS_AGE_KEY_BETA }}
       - name: Plan platforms and version
         id: plan
         env:
@@ -65,9 +70,6 @@ jobs:
       - name: Validate Android release signing
         env:
           PUBLISH: ${{ steps.plan.outputs.publish }}
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           python - <<'PYTHON'
           import os
@@ -105,7 +107,6 @@ jobs:
     env:
       VITE_API_URL: ${{ vars.VITE_API_URL }}
       VITE_CDN_URL: ${{ vars.VITE_CDN_URL }}
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
       # Pin compiler and Bun (packageManager) for every platform.
       RUST_TOOLCHAIN: "1.95.0"
       ANDROID_TARGET_SDK: "36"
@@ -177,6 +178,11 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ matrix.variant.slug }}-${{ hashFiles('frontend/src-tauri/Cargo.lock', 'frontend/src-tauri/gen/android/**/*.gradle*', 'frontend/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ matrix.variant.slug }}-
+      - name: Load SOPS secrets
+        uses: ./.github/actions/sops-env
+        with:
+          channel: ${{ inputs.channel }}
+          age-key: ${{ inputs.channel == 'stable' && secrets.SOPS_AGE_KEY_STABLE || secrets.SOPS_AGE_KEY_BETA }}
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Build web assets and generated contracts
@@ -185,17 +191,9 @@ jobs:
           bun turbo run build --filter frontend --env-mode=loose
       - name: Build native app
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           IOS_SIGNING_ENABLED: ${{ vars.IOS_SIGNING_ENABLED }}
           APPLE_DEVELOPMENT_TEAM: ${{ vars.APPLE_DEVELOPMENT_TEAM }}
-          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
-          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
           # Optional in-app desktop updates; without the public key, builds are unchanged.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: python .github/scripts/build-native.py
       - name: Upload installers and build metadata
@@ -274,12 +272,17 @@ jobs:
           printf 'Published [beta %s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$VERSION" "$GITHUB_REPOSITORY" "$TAG" "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
       # Optional CDN mirror so installed apps can update from a private repository. Failure never undoes the
       # release: apps fall back to the GitHub manifest.
+      - name: Load SOPS secrets
+        uses: ./.github/actions/sops-env
+        with:
+          channel: ${{ inputs.channel }}
+          age-key: ${{ inputs.channel == 'stable' && secrets.SOPS_AGE_KEY_STABLE || secrets.SOPS_AGE_KEY_BETA }}
       - name: Mirror updater to CDN
         continue-on-error: true
         env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          AWS_ACCESS_KEY_ID: ${{ env.S3_ACCESS_KEY_ID }}
           AWS_DEFAULT_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.S3_SECRET_ACCESS_KEY }}
           CDN_URL: ${{ vars.VITE_CDN_URL }}
           CHANNEL: ${{ needs.plan.outputs.channel }}
           S3_BUCKET: ${{ vars.S3_BUCKET }}
@@ -320,9 +323,14 @@ jobs:
           EXPECTED_VERSION: ${{ needs.plan.outputs.version }}
           EXPECTED_VARIANT: ${{ matrix.variant.slug }}
         run: python .github/scripts/verify-play.py
+      - name: Load SOPS secrets
+        uses: ./.github/actions/sops-env
+        with:
+          channel: ${{ inputs.channel }}
+          age-key: ${{ inputs.channel == 'stable' && secrets.SOPS_AGE_KEY_STABLE || secrets.SOPS_AGE_KEY_BETA }}
       - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJsonPlainText: ${{ env.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ${{ steps.verify.outputs.identifier }}
           releaseFiles: android/store/*.aab
           track: ${{ needs.plan.outputs.track }}

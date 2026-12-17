@@ -1,0 +1,41 @@
+name: Load SOPS secrets
+description: >-
+  Decrypt .github/secrets/<channel>.enc.yaml with the channel's age key, mask every value and export the non-empty
+  ones to the environment of the following steps. Requires the repository to be checked out first. Never use it in
+  pull_request workflows (forks get no secrets).
+
+inputs:
+  channel:
+    description: beta or stable
+    required: true
+  age-key:
+    description: Private age key of the channel (secrets.SOPS_AGE_KEY_BETA or secrets.SOPS_AGE_KEY_STABLE).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install SOPS
+      shell: bash
+      env:
+        SOPS_VERSION: v3.13.3
+      run: |
+        set -euo pipefail
+        case "${RUNNER_OS}-${RUNNER_ARCH}" in
+          Linux-X64) target=linux.amd64; sha=e5bec3346a873ae91d871550f3e698c1aad962aff462a080e40f25fde17fef6b ;;
+          Linux-ARM64) target=linux.arm64; sha=53b0abacd38ef1b12a66d6c100956691b9cefce018d91f81e73ddf7438b94d77 ;;
+          macOS-X64) target=darwin.amd64; sha=42162d5cef10b74fcf80a045a70e658d7ce6e63d6ea1be6f347e44015714468d ;;
+          macOS-ARM64) target=darwin.arm64; sha=b97c0d434aab577dc40310e8d22ff9e45eef4c80638ab978daae9b4681c59286 ;;
+          *) echo "::error::SOPS is not supported on ${RUNNER_OS}-${RUNNER_ARCH}"; exit 1 ;;
+        esac
+        curl -fsSL -o "$RUNNER_TEMP/sops" "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.${target}"
+        echo "${sha}  $RUNNER_TEMP/sops" > "$RUNNER_TEMP/sops.sha256"
+        if command -v sha256sum >/dev/null; then sha256sum -c "$RUNNER_TEMP/sops.sha256"; else shasum -a 256 -c "$RUNNER_TEMP/sops.sha256"; fi
+        chmod +x "$RUNNER_TEMP/sops"
+        echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+    - name: Decrypt and export
+      shell: bash
+      env:
+        CHANNEL: ${{ inputs.channel }}
+        SOPS_AGE_KEY: ${{ inputs.age-key }}
+      run: python3 .github/scripts/sops-env.py ".github/secrets/${CHANNEL}.enc.yaml"
