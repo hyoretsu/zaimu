@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { currencyScale, roundMoney } from "@zaimu/finance/money";
+import { purchaseFeeTotal } from "@zaimu/finance/purchase-fees";
 import { type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { LuCheck, LuPencil, LuUndo2 } from "react-icons/lu";
 import {
@@ -42,11 +43,16 @@ import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { applyRecurrenceLink, type RecurrenceLinkChange } from "@/lib/recurrence-link";
 import { getUpdatedStoreName } from "@/lib/store-name";
 
-/** Fees live in `fees` (e.g. one associated from a statement charge) and only legacy rows in `feeAmount`. */
-const feesSum = (source: { fees?: FinancialFee[]; feeAmount?: number | null }) =>
-	source.fees?.length
-		? source.fees.reduce((sum, fee) => sum + (Number(fee.amount) || 0), 0)
-		: (source.feeAmount ?? 0);
+/** Fees in the card's currency, derived from the purchase's own fees and rate. */
+const bookedFees = (
+	source: {
+		currency?: string | null;
+		exchangeRate?: number | null;
+		fees?: FinancialFee[];
+		originalAmount?: number | null;
+	},
+	bookingCurrency: string,
+) => purchaseFeeTotal({ ...source, bookingCurrency });
 
 interface CreditPurchaseDetailsUpdate {
 	creditCardId?: string;
@@ -54,8 +60,6 @@ interface CreditPurchaseDetailsUpdate {
 	debtSplit?: DebtSplitInput | null;
 	currency?: string;
 	fees?: FinancialFee[];
-	feeAmount?: number;
-	feeDescription?: string;
 	installments: number;
 	storeName?: string | null;
 	purchaseDate: string;
@@ -134,8 +138,9 @@ export function EditCreditPurchaseDialog({
 		purchase.originalAmount ??
 		(original
 			? original.totalAmountCents / currencyScale(purchase.bookingCurrency ?? "BRL") -
-				(original.feeAmount ?? 0)
-			: purchase.totalAmount - (purchase.feeAmount ?? 0));
+				bookedFees({ ...original, originalAmount: null }, purchase.bookingCurrency ?? "BRL")
+			: purchase.totalAmount -
+				bookedFees({ ...purchase, originalAmount: null }, purchase.bookingCurrency ?? "BRL"));
 	const isRefinancing = Boolean(original?.refinancedFromPurchaseId ?? purchase.refinancedFromPurchaseId);
 	const hasRefinancing =
 		isRefinancing ||
@@ -162,7 +167,12 @@ export function EditCreditPurchaseDialog({
 		String(
 			purchase.parentId
 				? purchase.installmentAmount
-				: (purchase.originalAmount ?? purchase.totalAmount - (purchase.feeAmount ?? 0)),
+				: (purchase.originalAmount ??
+						purchase.totalAmount -
+							bookedFees(
+								{ ...purchase, originalAmount: null },
+								purchase.bookingCurrency ?? "BRL",
+							)),
 		),
 	);
 	const [currencyCode, setCurrencyCode] = useState(purchase.currency ?? "BRL");
@@ -181,19 +191,13 @@ export function EditCreditPurchaseDialog({
 		(purchase.currency ?? cardCurrency) !== cardCurrency
 			? initialBookedPrincipal(
 					purchase.totalAmount,
-					feesSum(purchase),
+					bookedFees(purchase, purchase.bookingCurrency ?? cardCurrency),
 					purchase.bookingCurrency ?? cardCurrency,
 				)
 			: "",
 	);
 	const targetAmountEdited = useRef(false);
-	const [fees, setFees] = useState<FinancialFee[]>(
-		purchase.fees?.length
-			? purchase.fees
-			: purchase.feeAmount
-				? [{ amount: purchase.feeAmount, name: purchase.feeDescription ?? "Taxa", type: "FIXED" }]
-				: [],
-	);
+	const [fees, setFees] = useState<FinancialFee[]>(purchase.fees ?? []);
 
 	const [count, setCount] = useDebouncedInput(String(purchase.installments), () => undefined);
 	const [date, setDate] = useState(purchase.purchaseDate.slice(0, 10));
@@ -249,7 +253,7 @@ export function EditCreditPurchaseDialog({
 					String(
 						original.originalAmount ??
 							original.totalAmountCents / currencyScale(bookingCurrency) -
-								(original.feeAmount ?? 0),
+								bookedFees({ ...original, originalAmount: null }, bookingCurrency),
 					),
 				);
 			if (!targetAmountEdited.current) {
@@ -258,7 +262,7 @@ export function EditCreditPurchaseDialog({
 					origCurrency !== cardCurrency
 						? initialBookedPrincipal(
 								original.totalAmountCents / currencyScale(bookingCurrency),
-								feesSum(original),
+								bookedFees(original, bookingCurrency),
 								bookingCurrency,
 							)
 						: "",

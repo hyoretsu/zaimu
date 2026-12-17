@@ -30,8 +30,6 @@ export const BookPurchaseDTO = t.Object({
 	description: t.String({ maxLength: 500 }),
 	exchangeRate: t.Optional(t.Nullable(t.Number())),
 	externalId: t.Nullable(t.String({ maxLength: 200 })),
-	feeAmount: t.Nullable(t.Number({ minimum: 0 })),
-	feeDescription: t.Nullable(t.String()),
 	fees: t.Optional(t.Array(FinancialFeeDTO)),
 	id: Id,
 	installmentAmountsCents: t.Array(t.Integer({ minimum: 1 }), { maxItems: 48, minItems: 1 }),

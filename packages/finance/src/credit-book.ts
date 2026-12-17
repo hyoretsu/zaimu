@@ -69,8 +69,6 @@ export interface BookPurchase extends CreditPurchase {
 	fees?: { name: string; amount: number; type: "FIXED" | "PERCENTAGE" }[];
 	userId: string;
 	time: string | null;
-	feeAmount: number | null;
-	feeDescription: string | null;
 	refinancingFeeAmount: number | null;
 	cashbackAccountId: string | null;
 	cashbackAmount: number | string | null;
@@ -985,8 +983,6 @@ export function newBookPurchase(
 		cashbackYieldReferenceRate: null,
 		debtSplitRule: null,
 		externalId: null,
-		feeAmount: null,
-		feeDescription: null,
 		recurrenceId: null,
 		recurrenceOccurrenceDate: null,
 		refinancingFeeAmount: null,

@@ -205,8 +205,6 @@ export const transportResponses = {
 				description: t.String(),
 				exchangeRate: t.Optional(t.Union([t.Null(), t.Number()])),
 				externalId: t.Union([t.Null(), t.String()]),
-				feeAmount: t.Union([t.Null(), t.Number()]),
-				feeDescription: t.Union([t.Null(), t.String()]),
 				fees: t.Optional(
 					t.Array(
 						t.Object({

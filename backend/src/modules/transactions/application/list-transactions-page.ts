@@ -64,8 +64,6 @@ interface TransactionSummaryRow {
 	counterpartOwnerId: null | string;
 	counterpartOwnerImage: null | string;
 	counterpartOwnerName: null | string;
-	feeAmount: null | number;
-	feeDescription: null | string;
 	hasRefund: boolean;
 	id: string;
 	installmentAmount: null | number;
@@ -213,7 +211,7 @@ WITH combined AS (
       THEN 'CREDIT_CARD' ELSE 'FINANCIAL_ACCOUNT' END AS "source",
     CASE WHEN t."type" = 'INCOME' THEN ${destinationName}
       ELSE ${originName} END AS "sourceName",
-    NULL::numeric AS "feeAmount", NULL::text AS "feeDescription", NULL::boolean AS "isRefund",
+    NULL::boolean AS "isRefund",
     NULL::boolean AS "hasRefund", NULL::text AS "refundOfPurchaseId", NULL::smallint AS "currentInstallment",
     NULL::smallint AS "installments", NULL::numeric AS "installmentAmount", NULL::text AS "parentId",
     NULL::text AS "statementId", 0 AS "sourceRank",
@@ -253,7 +251,7 @@ WITH combined AS (
   UNION ALL
 
   SELECT
-    purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", purchase_record."fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
+    purchase."id", abs(purchase."totalAmount")::numeric AS "amount", purchase_record."currency", purchase_record."bookingCurrency", NULL::numeric AS "destinationAmount", NULL::text AS "destinationCurrency", NULL::text AS "conversionSource", purchase_record."originalAmount", CASE WHEN jsonb_typeof(purchase_record."fees"::jsonb) = 'array' AND jsonb_array_length(purchase_record."fees"::jsonb) > 0 THEN purchase_record."fees" WHEN COALESCE(purchase_record."feeAmount", 0) > 0 THEN json_build_array(json_build_object('amount', purchase_record."feeAmount", 'name', COALESCE(NULLIF(purchase_record."feeDescription", ''), 'Taxa'), 'type', 'FIXED')) ELSE purchase_record."fees" END AS "fees", purchase_record."exchangeRate", card."currency" AS "targetCurrency", purchase."purchaseDate" AS "date",
     purchase."time"::text AS "time", purchase."description", purchase."storeName", false AS "isHidden",
     CASE WHEN purchase."isRefund" THEN 'REFUND' ELSE 'EXPENSE' END AS "type",
     purchase."createdAt", purchase."userId" AS "ownerId", ${access("purchase_record", "CreditPurchaseRecord")} AS "access",
@@ -269,7 +267,7 @@ WITH combined AS (
     statement."statementDate" AS "creditCardStatementDate", card."id" AS "creditCardId",
     ${purchaseAccountName} AS "creditCardName",
     'CREDIT_CARD' AS "source", ${purchaseAccountName} AS "sourceName",
-    purchase."feeAmount", purchase."feeDescription", purchase."isRefund",
+    purchase."isRefund",
     EXISTS (SELECT 1 FROM "CreditRefundRecord" refund WHERE refund."purchaseId" = purchase."purchaseId" AND refund."deletedAt" IS NULL) AS "hasRefund",
     purchase."refundOfPurchaseId", purchase."currentInstallment", purchase."installments",
     purchase."installmentAmount", purchase."parentId", purchase."statementId", 1 AS "sourceRank",

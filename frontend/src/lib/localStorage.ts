@@ -14,6 +14,7 @@ import { currentDateKey } from "@zaimu/finance/credit-card";
 import { resolveInstitutionCardRules } from "@zaimu/finance/institution-card-rules";
 import { currencyScale, isCryptoAsset, roundMoney, toMinorUnits } from "@zaimu/finance/money";
 import { pendingStatementPayments } from "@zaimu/finance/payment-suggestions";
+import { legacyPurchaseFees } from "@zaimu/finance/purchase-fees";
 import { recurrencePeriodStart } from "@zaimu/finance/recurrence";
 import { financialDateKey, resolveTimeZone } from "@zaimu/finance/time-zone";
 import { cardPaymentAmount } from "@zaimu/finance/transaction-money";
@@ -998,8 +999,6 @@ export function toPurchasePresentation(entry: ReturnType<typeof creditBookEntrie
 		cashbackYieldReferenceRate:
 			("cashbackYieldReferenceRate" in entry ? entry.cashbackYieldReferenceRate : null) ?? undefined,
 		creditCardId: "creditCardId" in entry ? entry.creditCardId : undefined,
-		feeAmount: ("feeAmount" in entry ? entry.feeAmount : null) ?? undefined,
-		feeDescription: ("feeDescription" in entry ? entry.feeDescription : null) ?? undefined,
 		parentId: entry.parentId ?? undefined,
 		purchaseId: entry.purchaseId ?? undefined,
 		recurrenceId: ("recurrenceId" in entry ? entry.recurrenceId : null) ?? undefined,
@@ -1358,9 +1357,15 @@ export async function readLocalCreditBook(
 	const rewardAccounts = new Map(
 		(await localAccounts.getAll(owner)).map(row => [row.data.id, primaryCurrency(row.data) ?? "BRL"]),
 	);
-	for (const purchase of book.purchases)
+	for (const purchase of book.purchases) {
 		if (purchase.cashbackAccountId)
 			purchase.cashbackCurrency ??= rewardAccounts.get(purchase.cashbackAccountId);
+		// Books saved before `fees` existed kept their one fee in `feeAmount`/`feeDescription`.
+		const legacy = purchase as { feeAmount?: number | null; feeDescription?: string | null };
+		purchase.fees = legacyPurchaseFees({ ...legacy, fees: purchase.fees });
+		delete legacy.feeAmount;
+		delete legacy.feeDescription;
+	}
 	return book;
 }
 

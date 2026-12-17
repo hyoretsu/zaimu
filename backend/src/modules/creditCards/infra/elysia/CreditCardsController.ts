@@ -24,6 +24,7 @@ import {
 import { assertImportedPurchaseEdit } from "@zaimu/finance/credit-purchase";
 import { cardRuleValues } from "@zaimu/finance/institution-card-rules";
 import { convertFixedSplitAtDate, currencyScale } from "@zaimu/finance/money";
+import { legacyPurchaseFees, purchaseFeeTotal } from "@zaimu/finance/purchase-fees";
 import { businessNow } from "@zaimu/finance/time-zone";
 import Elysia, { t } from "elysia";
 import { resolveAccountAsset } from "~/modules/accounts/application/account-assets";
@@ -165,8 +166,6 @@ const PurchaseFields = {
 	currency: t.Optional(CurrencyDTO),
 	debtSplit: t.Optional(t.Nullable(DebtSplitInputDTO)),
 	description: t.Optional(t.String({ maxLength: 500 })),
-	feeAmount: t.Optional(t.Number({ minimum: 0 })),
-	feeDescription: t.Optional(t.String({ maxLength: 100 })),
 	fees: t.Optional(t.Array(FinancialFeeDTO, { maxItems: 20 })),
 	installments: t.Optional(t.Integer({ maximum: 48, minimum: 1 })),
 	statementDate: t.Optional(t.Nullable(t.String({ format: "date" }))),
@@ -588,6 +587,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 						time: string | null;
 						externalId: string | null;
 						feeAmount: number | null;
+						feeDescription: string | null;
 						currency: string;
 						bookingCurrency: string;
 						originalAmount: number | null;
@@ -602,7 +602,7 @@ ORDER BY account."name" ASC, card."id" ASC`,
 				SELECT (SELECT i."purchaseId" FROM "CreditInstallmentRecord" i WHERE i."settledByPurchaseId"=p."id" LIMIT 1) AS "refinancedFromPurchaseId",
 COALESCE((SELECT jsonb_agg(DISTINCT i."settledByPurchaseId") FROM "CreditInstallmentRecord" i WHERE i."purchaseId"=p."id" AND i."settledByPurchaseId" IS NOT NULL), '[]'::jsonb) AS "refinancingPurchaseIds",
 p."userId" AS "ownerId", ${accessSql("p", "CreditPurchaseRecord", { actor: "$3" })} AS "access",
-p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."externalId", p."feeAmount", p."currency", p."originalAmount", p."exchangeRate", p."fees",
+p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."externalId", p."feeAmount", p."feeDescription", p."currency", p."originalAmount", p."exchangeRate", p."fees",
 				COALESCE((SELECT jsonb_agg(plan."number" ORDER BY plan."number") FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."hasImportedAmount"), '[]'::jsonb) AS "installmentImportedNumbers",
 				COALESCE((SELECT to_char(st."statementDate",'YYYY-MM-DD') FROM "CreditInstallmentRecord" i JOIN "CreditCardStatement" st ON st."id"=i."statementId" WHERE i."purchaseId"=p."id" AND i."number"=1), (SELECT to_char(plan."statementDate",'YYYY-MM-DD') FROM "CreditInstallmentPlan" plan WHERE plan."purchaseId"=p."id" AND plan."number"=1)) AS "statementDate"
 				FROM "CreditPurchaseRecord" p WHERE p."id"=$1 AND p."creditCardId"=$2 AND ${movementScopeSql(view, "p", { actor: "$3", owners: "$4" }, "CREDIT_PURCHASE")}`,
@@ -620,8 +620,7 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						),
 						exchangeRate: row.exchangeRate == null ? null : Number(row.exchangeRate),
 						externalId: row.externalId,
-						feeAmount: row.feeAmount,
-						fees: row.fees,
+						fees: legacyPurchaseFees(row),
 						id: row.id,
 						installmentImportedNumbers: row.installmentImportedNumbers,
 						originalAmount: row.originalAmount == null ? null : Number(row.originalAmount),
@@ -813,15 +812,11 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 				throw new HttpException("Conciliações de dívida só podem ser feitas pelo dono", 403);
 			const targetCurrency = await creditCardCurrency(params.id);
 			const money = await resolveFinancialMoney({
-				amount: body.totalAmount - (body.fees === undefined ? (body.feeAmount ?? 0) : 0),
+				amount: body.totalAmount,
 				currency: body.currency,
 				date: body.purchaseDate,
 				feeCurrency: targetCurrency,
-				fees:
-					body.fees ??
-					(body.feeAmount
-						? [{ amount: body.feeAmount, name: body.feeDescription ?? "Taxa", type: "FIXED" }]
-						: []),
+				fees: body.fees ?? [],
 				targetAmount: body.targetAmount ?? undefined,
 				targetCurrency,
 			});
@@ -871,7 +866,6 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 							)) ?? null,
 						description: body.description ?? "",
 						exchangeRate: money.exchangeRate,
-						feeAmount: money.feeAmount || null,
 						fees: money.fees,
 						installments: body.installments ?? 1,
 						originalAmount: money.originalAmount,
@@ -1030,33 +1024,24 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					body.targetAmount !== undefined ||
 					body.currency !== undefined ||
 					body.fees !== undefined ||
-					body.feeAmount !== undefined ||
 					body.purchaseDate !== undefined ||
 					destinationCardId !== params.id;
 				const money = moneyChanged
 					? await resolveFinancialMoney({
 							amount:
 								body.totalAmount !== undefined
-									? body.totalAmount - (body.fees === undefined ? (body.feeAmount ?? 0) : 0)
+									? body.totalAmount
 									: (p.originalAmount ??
 										p.totalAmountCents / currencyScale(book.card.currency) -
-											(p.feeAmount ?? 0)),
+											purchaseFeeTotal({
+												...p,
+												bookingCurrency: book.card.currency ?? "BRL",
+												originalAmount: null,
+											})),
 							currency: body.currency ?? p.currency,
 							date: body.purchaseDate ?? p.purchaseDate,
 							feeCurrency: targetCurrency,
-							fees:
-								body.fees ??
-								(body.feeAmount !== undefined
-									? body.feeAmount
-										? [
-												{
-													amount: body.feeAmount,
-													name: body.feeDescription ?? "Taxa",
-													type: "FIXED",
-												},
-											]
-										: []
-									: (p.fees ?? [])),
+							fees: body.fees ?? p.fees ?? [],
 							targetAmount: body.targetAmount ?? undefined,
 							targetCurrency,
 						})
@@ -1066,7 +1051,6 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 					p.originalAmount = money.originalAmount;
 					p.exchangeRate = money.exchangeRate;
 					p.fees = money.fees;
-					p.feeAmount = money.feeAmount || null;
 				}
 				if (body.installmentAmount !== undefined) {
 					const i = resolveBookInstallment(book, params.purchaseId);
@@ -1133,10 +1117,6 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 						if (error instanceof RangeError) throw new HttpException(error.message, 400);
 						throw error;
 					}
-				if (body.feeAmount !== undefined) {
-					p.feeAmount = body.feeAmount || null;
-					p.feeDescription = body.feeAmount ? (body.feeDescription ?? p.feeDescription) : null;
-				}
 				resizePurchaseCashback(p, previousTotal);
 				p.updatedAt = new Date().toISOString();
 			};

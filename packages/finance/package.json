@@ -28,6 +28,7 @@
 		"./card-forecast": "./src/card-forecast.ts",
 		"./monthly-budget": "./src/monthly-budget.ts",
 		"./money": "./src/money.ts",
+		"./purchase-fees": "./src/purchase-fees.ts",
 		"./currency-provider": "./src/currency-provider.ts",
 		"./currency-preference": "./src/currency-preference.ts",
 		"./transaction-page-dates": "./src/transaction-page-dates.ts",

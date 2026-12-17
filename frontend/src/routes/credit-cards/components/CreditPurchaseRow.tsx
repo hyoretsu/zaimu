@@ -50,10 +50,9 @@ export function CreditPurchaseRow({
 	const tags = purchase.tags;
 	const debtPersonName = formatDebtSplitBadge(purchase.debtSplit);
 	const hasRefinancing = Boolean(purchase.refinancingPurchaseIds?.length);
-	const description =
-		purchase.feeDescription === "IOF do parcelamento"
-			? (purchase.description ?? "").replace(/^FIN /u, "")
-			: (purchase.description ?? "");
+	const description = purchase.fees?.some(fee => fee.name === "IOF do parcelamento")
+		? (purchase.description ?? "").replace(/^FIN /u, "")
+		: (purchase.description ?? "");
 	const isRefinancing =
 		Boolean(purchase.refinancedFromPurchaseId) || /^Parcelamento\s*-/u.test(description);
 	const purchaseName =
@@ -234,13 +233,6 @@ export function CreditPurchaseRow({
 						storeName={purchase.storeName}
 						tags={tags}
 					/>
-				) : null
-			}
-			details={
-				purchase.feeAmount && purchase.feeDescription ? (
-					<p className="text-muted-foreground mt-1 text-xs">
-						Inclui {purchase.feeDescription}: {currency.format(purchase.feeAmount)}
-					</p>
 				) : null
 			}
 			meta={

@@ -1,5 +1,6 @@
 import type { BookPurchase, CreditBook } from "@zaimu/finance/credit-book";
 import { normalizeLegacyCreditPurchases } from "@zaimu/finance/legacy-credit-purchases";
+import { legacyPurchaseFees } from "@zaimu/finance/purchase-fees";
 import type { CreditCard, CreditCardStatement, CreditPurchase, FinancialAccount } from "../api";
 import type { LocalData } from "../localStorage";
 
@@ -166,8 +167,12 @@ export async function migrateCreditBooks(db: IDBDatabase, borrowed?: IDBTransact
 							debtSplitRule: original.debtSplit ?? null,
 							externalId:
 								(original as CreditPurchase & { externalId?: string }).externalId ?? null,
-							feeAmount: original.feeAmount ?? null,
-							feeDescription: original.feeDescription ?? null,
+							fees: legacyPurchaseFees({
+								feeAmount: (original as { feeAmount?: number | null }).feeAmount,
+								feeDescription: (original as { feeDescription?: string | null })
+									.feeDescription,
+								fees: original.fees,
+							}),
 							installmentImportedNumbers: migration.installments
 								.filter(i => i.purchaseId === p.id && i.hasImportedAmount)
 								.map(i => i.number),

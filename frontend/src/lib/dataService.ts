@@ -1601,8 +1601,6 @@ export const dataService = {
 				originalAmount?: number | null;
 				exchangeRate?: number | null;
 				fees?: import("./api").FinancialFee[];
-				feeAmount?: number;
-				feeDescription?: string;
 				storeName?: string;
 				installments?: number;
 				matchDebtEventId?: string;
@@ -1654,7 +1652,6 @@ export const dataService = {
 					money.bookingCurrency,
 					(date, from, to) => guestRate(String(date), from, to),
 				),
-				feeAmount: money.feeAmount || undefined,
 				totalAmount: fiatAmount(money.amount, money.bookingCurrency),
 			};
 			const rewards = data.isStatementCharge
@@ -1997,7 +1994,6 @@ export const dataService = {
 					: null,
 				exchangeRate: purchase.exchangeRate,
 				externalId: purchase.externalId ?? null,
-				feeAmount: purchase.feeAmount,
 				fees: purchase.fees,
 				id: purchase.id,
 				installmentImportedNumbers: purchase.installmentImportedNumbers ?? [],
@@ -2366,8 +2362,6 @@ export const dataService = {
 						originalAmount?: number | null;
 						exchangeRate?: number | null;
 						fees?: import("./api").FinancialFee[];
-						feeAmount?: number;
-						feeDescription?: string;
 						installments: number;
 						storeName?: string | null;
 						purchaseDate: string;
@@ -2494,7 +2488,6 @@ export const dataService = {
 						Object.assign(p, {
 							currency: money.currency,
 							exchangeRate: money.exchangeRate,
-							feeAmount: money.feeAmount || null,
 							fees: money.fees,
 							originalAmount: money.originalAmount,
 						});
@@ -2541,10 +2534,6 @@ export const dataService = {
 					if (data.time !== undefined) p.time = data.time;
 					if (data.tags !== undefined) p.tags = validateTags(data.tags);
 					if (data.debtSplit !== undefined) p.debtSplitRule = data.debtSplit;
-					if (data.feeAmount !== undefined) {
-						p.feeAmount = data.feeAmount || null;
-						p.feeDescription = data.feeAmount ? (data.feeDescription ?? p.feeDescription) : null;
-					}
 				}
 				resizePurchaseCashback(p, previousTotal);
 				p.updatedAt = new Date().toISOString();
@@ -4455,8 +4444,6 @@ export const dataService = {
 						data.destinationAmount == null ? undefined : String(data.destinationAmount),
 					destinationCurrency: data.destinationCurrency ?? undefined,
 					destinationFinancialAccountId: data.destinationFinancialAccountId ?? undefined,
-					feeAmount: data.feeAmount == null ? undefined : String(data.feeAmount),
-					feeDescription: data.feeDescription ?? undefined,
 					fees: data.fees?.map(fee => ({ ...fee, amount: String(fee.amount) })),
 					originFinancialAccountId: data.originFinancialAccountId ?? undefined,
 					paymentAmount: data.paymentAmount == null ? undefined : String(data.paymentAmount),
@@ -4858,8 +4845,6 @@ export const dataService = {
 					destinationAmount:
 						data.destinationAmount == null ? undefined : String(data.destinationAmount),
 					destinationCurrency: data.destinationCurrency ?? undefined,
-					feeAmount: data.feeAmount == null ? undefined : String(data.feeAmount),
-					feeDescription: data.feeDescription ?? undefined,
 					fees: data.fees?.map(fee => ({ ...fee, amount: String(fee.amount) })),
 					paymentAmount: data.paymentAmount == null ? undefined : String(data.paymentAmount),
 					type: data.type,

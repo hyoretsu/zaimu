@@ -9,7 +9,6 @@ export const CreditPurchaseEditReturn = t.Object({
 	debtSplit: t.Union([DebtSplitReturnDTO, t.Null()]),
 	exchangeRate: t.Optional(t.Nullable(t.Number())),
 	externalId: t.Union([t.String(), t.Null()]),
-	feeAmount: t.Union([t.Number(), t.Null()]),
 	fees: t.Optional(t.Array(FinancialFeeDTO)),
 	id: t.String(),
 	installmentImportedNumbers: t.Array(t.Integer()),

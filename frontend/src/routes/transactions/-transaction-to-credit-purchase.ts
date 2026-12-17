@@ -13,8 +13,6 @@ export const transactionToCreditPurchase = (transaction: Transaction): CreditPur
 		description: transaction.description ?? "",
 		exchangeRate:
 			transaction.exchangeRate == null ? transaction.exchangeRate : Number(transaction.exchangeRate),
-		feeAmount: transaction.feeAmount == null ? transaction.feeAmount : Number(transaction.feeAmount),
-		feeDescription: transaction.feeDescription,
 		fees: transaction.fees,
 		hasRefund: transaction.hasRefund,
 		id: transaction.isSynced && transaction.parentId ? transaction.parentId : transaction.id,

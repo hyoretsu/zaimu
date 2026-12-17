@@ -206,8 +206,6 @@ const loanControlledFields = [
 	"destinationCurrency",
 	"destinationFinancialAccountId",
 	"fees",
-	"feeAmount",
-	"feeDescription",
 	"originFinancialAccountId",
 	"paymentAmount",
 	"paymentCreditCardId",
