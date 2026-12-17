@@ -50,6 +50,27 @@ test("account pending statuses, bill payments and yield", () => {
 	expect(normalizeTransaction(mapAccountTransaction(yielded, "a")!, false).operation).toBe("YIELD");
 	expect(mapAccountTransaction(account({ type: "RENDIMENTO_APLIC_FINANCEIRA" }), "a")?.category).toBeNull();
 });
+test("card purchase labelled BRL but converted to a different BRL amount is a foreign purchase", () => {
+	const lost = mapCardTransaction(
+		card({
+			amount: { amount: "99.00", currency: "BRL" },
+			brazilian_amount: { amount: "601.48", currency: "BRL" },
+		}),
+		"k",
+	)!;
+	expect(lost.currencyCode).toBe("USD");
+	expect(lost.amount).toBe(99);
+	const same = card({
+		amount: { amount: "21.05", currency: "BRL" },
+		brazilian_amount: { amount: "21.05", currency: "BRL" },
+	});
+	expect(mapCardTransaction(same, "k")?.currencyCode).toBe("BRL");
+	const labelled = card({
+		amount: { amount: "10.00", currency: "EUR" },
+		brazilian_amount: { amount: "60.85", currency: "BRL" },
+	});
+	expect(mapCardTransaction(labelled, "k")?.currencyCode).toBe("EUR");
+});
 test("card transactions: debit is a purchase, credit a refund; types map to operations", () => {
 	const purchase = mapCardTransaction(card(), "k")!;
 	expect(purchase.amount).toBe(100);

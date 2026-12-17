@@ -217,6 +217,21 @@ export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransa
 		purchaseTime: transactionTime(raw),
 	};
 }
+/**
+ * Currency of a card amount. Some issuers (Inter) label a foreign purchase's `amount` as BRL while
+ * `brazilian_amount` carries the converted value: a BRL label contradicted by a materially different
+ * BRL amount means the original currency was lost. Every foreign purchase seen reports USD, so that
+ * is the fallback; the cross-currency flow then converts it like any other USD purchase.
+ */
+const FOREIGN_FALLBACK_CURRENCY = "USD";
+function cardCurrency(raw: Raw, value: { amount: number; currency: string | null }) {
+	const currency = value.currency ?? "BRL";
+	if (currency !== "BRL") return currency;
+	const brazilian = money(raw.brazilian_amount);
+	const differs =
+		brazilian && Math.abs(brazilian.amount - value.amount) > Math.max(0.01, value.amount * 0.01);
+	return differs && (brazilian.currency ?? "BRL") === "BRL" ? FOREIGN_FALLBACK_CURRENCY : currency;
+}
 const CARD_PAYMENT = new Set(["PAGAMENTO_FATURA"]);
 const CARD_CHARGE = new Set(["TARIFA", "OPERACOES_CREDITO_CONTRATADAS_CARTAO"]);
 const CARD_REFUND = new Set(["ESTORNO", "CASHBACK"]);
@@ -243,7 +258,7 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 		amount: Math.abs(value.amount) * -direction,
 		billId: text(raw.bill_id),
 		category,
-		currencyCode: value.currency ?? undefined,
+		currencyCode: cardCurrency(raw, value),
 		date,
 		description,
 		id,
