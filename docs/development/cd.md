@@ -314,3 +314,19 @@ first so Cloudflare can create the tunnel CNAME.
 Staging and prod must not share a database. The frontend is built once per commit, so staging web talks to
 the API URL in its ConfigMap (see [API URL per environment](#api-url-per-environment)).
 Pin a tag by digest or `sha-<commit>` in the overlay when a rollout must be reproducible.
+
+## Infrastructure (OpenTofu)
+
+`infra/` holds the non-Kubernetes cloud resources as OpenTofu (`modules/webhook-edge`, `envs/beta`, `envs/stable`);
+Kubernetes manifests and the Argo CD `Application`s stay in `deploy/`. `.github/workflows/infra.yml`:
+
+- **Pull request** touching `infra/` or `backend/src/lambda/`: `tofu fmt -check`, `validate` and `plan` (the bundle comes from `bun run export`). Nothing is applied.
+- **Push to `main`**: `plan` and `apply` of `envs/beta` with the saved plan.
+- **Stable**: only by `workflow_dispatch` with `stable: true`, behind the `infra-stable` environment (required reviewers). `destroy` is never run by a workflow.
+
+One-time setup (by hand): a state bucket with versioning and encryption (lock via `use_lockfile`), an OIDC role for GitHub
+limited to `sqs`, `lambda`, `iam`, `logs` and `cloudwatch` of the `zaimu-*` resources, and in GitHub the variables
+`INFRA_ROLE_ARN`, `AWS_REGION`, `TOFU_STATE_BUCKET`, the secret `POLP_WEBHOOK_SECRET` and the environments `infra-plan`,
+`infra-beta`, `infra-stable`. The Lambda secret lands in the state: keep the bucket private and encrypted. After the first
+apply, register the `function_url` output (`<url>webhooks/polp`) in the provider dashboard, set `WEBHOOK_QUEUE_URL` on the
+worker from `queue_url`, and attach `consume_policy_arn` to the worker's identity.

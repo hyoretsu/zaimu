@@ -1,0 +1,89 @@
+name: Infra
+
+# Pull requests touching infra/ or the Lambda sources: format, validate and plan (read-only). Pushes to main apply
+# beta; stable only applies after manual approval of the `infra-stable` environment. Never destroys.
+on:
+  pull_request:
+    paths: [infra/**, backend/src/lambda/**, backend/scripts/export-lambda.ts, .github/workflows/infra.yml]
+  push:
+    branches: [main]
+    paths: [infra/**, backend/src/lambda/**, backend/scripts/export-lambda.ts, .github/workflows/infra.yml]
+  workflow_dispatch:
+    inputs:
+      stable:
+        description: Also plan and apply stable (needs approval)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'pull_request' && 'infra-plan' || 'infra-beta' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: opentofu/setup-opentofu@v1
+        with: { tofu_version: 1.10.x }
+      - run: bun install --frozen-lockfile
+      - run: bun run export
+        working-directory: backend
+      - run: tofu fmt -check -recursive
+        working-directory: infra
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.INFRA_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Init
+        working-directory: infra/envs/beta
+        run: tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
+      - run: tofu validate
+        working-directory: infra/envs/beta
+      - name: Plan
+        working-directory: infra/envs/beta
+        env:
+          TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+        run: tofu plan -input=false -out=beta.tfplan
+      - name: Apply
+        if: github.event_name != 'pull_request'
+        working-directory: infra/envs/beta
+        env:
+          TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+        run: tofu apply -input=false beta.tfplan
+
+  stable:
+    if: github.event_name == 'workflow_dispatch' && inputs.stable
+    needs: beta
+    runs-on: ubuntu-latest
+    # Required reviewers on this environment are the approval gate.
+    environment: infra-stable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: opentofu/setup-opentofu@v1
+        with: { tofu_version: 1.10.x }
+      - run: bun install --frozen-lockfile
+      - run: bun run export
+        working-directory: backend
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.INFRA_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Init
+        working-directory: infra/envs/stable
+        run: tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
+      - name: Plan and apply
+        working-directory: infra/envs/stable
+        env:
+          TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+        run: |
+          tofu plan -input=false -out=stable.tfplan
+          tofu apply -input=false stable.tfplan
