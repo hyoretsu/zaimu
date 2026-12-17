@@ -1,44 +1,56 @@
 name: CD - stable
 
-# A `vX.Y.Z` tag on a commit that already went through main: the verified `sha-<commit>` images are
-# retagged `stable` + `X.Y.Z` (no rebuild), apps are rebuilt with the final version and published as an
-# immutable release, and the bundle goes to the Google Play `production` track. A failed run is retried by
-# re-running it. Promotion waits for the beta run of the same commit. Beta lives in beta.yml.
+# Manual release of `main`: `gh workflow run stable.yml -f version=X.Y.Z`. The current `main` commit must already
+# have its `sha-<commit>` images (its beta run finished), the integration and E2E tests pass, then a release
+# commit sets every recorded version to X.Y.Z and is tagged `vX.Y.Z` (both pushed to `main` together, so a
+# `main` that moved meanwhile aborts before anything is published). The verified `sha-<commit>` images are
+# retagged `stable` + `X.Y.Z` (no rebuild; the release commit only changes versions), apps are built from the
+# release commit with the final version and published as an immutable release, and the bundle goes to the
+# Google Play `production` track. A failed run is retried by re-running its failed jobs. Beta lives in beta.yml.
 on:
-  push:
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, X.Y.Z (the tag is vX.Y.Z)
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 # Never cancel a release midway.
 concurrency:
-  group: stable-${{ github.ref }}
+  group: stable
   cancel-in-progress: false
 
 jobs:
-  # Integration and E2E run only here, on every package that has them (not diffed against beta), before anything is promoted.
-  tests:
-    name: Integration and E2E tests
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/ci.yml
-    with:
-      tests: integration e2e
-      checks: false
-      full: true
-
-  promote:
-    name: Promote images to stable
-    needs: tests
+  # Fails fast, before the tests, when there is nothing releasable: no wait, the beta run must already be done.
+  verify:
+    name: Verify the commit
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 10
     permissions:
-      actions: read
       contents: read
-      packages: write
+      packages: read
+    outputs:
+      images: ${{ steps.images.outputs.images }}
     steps:
+      - name: Validate the request
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Release from main: run this workflow on the main branch."
+            exit 1
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must be X.Y.Z, got '$VERSION'."
+            exit 1
+          fi
+          if [ -n "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" "refs/tags/v$VERSION")" ]; then
+            echo "::error::v$VERSION already exists; published versions cannot be overwritten."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -52,49 +64,97 @@ jobs:
           TASKS: "{}"
           TARGET: all
         run: python .github/scripts/plan-cd.py
-      # The tag is usually pushed right after main, while the beta run is still building or retagging the
-      # `sha-<commit>` images: wait for it instead of failing on a race. Its failure surfaces in the verification below.
-      - name: Wait for the beta run of this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          deadline=$((SECONDS + 3600))
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            pending=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow beta.yml --commit "$GITHUB_SHA" --json status --jq '[.[] | select(.status != "completed")] | length')
-            [ "$pending" = "0" ] && exit 0
-            echo "Waiting for $pending beta run(s) of $GITHUB_SHA"
-            sleep 30
-          done
-          echo "::error::The beta run of $GITHUB_SHA did not finish within an hour."
-          exit 1
-      - name: Verify and promote the main images
+      - name: Require the main images of this commit
+        id: images
         env:
           MATRIX: ${{ steps.plan.outputs.matrix }}
           REPOSITORY: ghcr.io/${{ github.repository }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           images=$(jq -r --arg repo "${REPOSITORY,,}" '.[] | "\($repo)_\(.service)\(.variant.suffix)"' <<< "$MATRIX")
-          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null; }
-          # Verify everything before moving any tag: a partial promotion would mix versions.
           for image in $images; do
-            if [ -z "$(digest "$image:sha-$GITHUB_SHA")" ]; then
-              echo "::error::$image:sha-$GITHUB_SHA does not exist. Tag a commit whose main pipeline passed, then re-run this workflow."
-              exit 1
-            fi
-            existing=$(digest "$image:$version" || true)
-            if [ -n "$existing" ] && [ "$existing" != "$(digest "$image:sha-$GITHUB_SHA")" ]; then
-              echo "::error::$image:$version already points at another build; published versions cannot be overwritten."
+            if ! docker buildx imagetools inspect "$image:sha-$GITHUB_SHA" >/dev/null 2>&1; then
+              echo "::error::$image:sha-$GITHUB_SHA does not exist. Wait for the beta run of $GITHUB_SHA to finish (or fix it) and run this workflow again."
               exit 1
             fi
           done
-          for image in $images; do
-            docker buildx imagetools create --tag "$image:stable" --tag "$image:$version" "$image:sha-$GITHUB_SHA"
-            printf 'Promoted `%s@%s` to `stable` and `%s`\n' "$image" "$(digest "$image:stable")" "$version" >> "$GITHUB_STEP_SUMMARY"
+          echo "images=$(jq -cn --arg images "$images" '$images | split("\n")')" >> "$GITHUB_OUTPUT"
+
+  # Integration and E2E run only here, on every package that has them (not diffed against beta), before anything is released.
+  tests:
+    name: Integration and E2E tests
+    needs: verify
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      tests: integration e2e
+      checks: false
+      full: true
+
+  # The point of no return: the release commit and its tag reach `main` together or not at all.
+  release:
+    name: Release commit and tag
+    needs: [verify, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set the version, commit and tag
+        id: commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          python .github/scripts/set-version.py "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): v$VERSION [skip ci]"
+          git tag "v$VERSION"
+          # Fast-forward only: if main moved while the tests ran, this fails and nothing is published.
+          git push --atomic origin "HEAD:refs/heads/main" "refs/tags/v$VERSION"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  promote:
+    name: Promote images to stable
+    needs: [verify, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote the main images
+        env:
+          IMAGES: ${{ join(fromJSON(needs.verify.outputs.images), ' ') }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null; }
+          # A re-run may find images promoted already; a version pointing at another build is never overwritten.
+          for image in $IMAGES; do
+            existing=$(digest "$image:$VERSION" || true)
+            if [ -n "$existing" ] && [ "$existing" != "$(digest "$image:sha-$GITHUB_SHA")" ]; then
+              echo "::error::$image:$VERSION already points at another build; published versions cannot be overwritten."
+              exit 1
+            fi
+          done
+          for image in $IMAGES; do
+            docker buildx imagetools create --tag "$image:stable" --tag "$image:$VERSION" "$image:sha-$GITHUB_SHA"
+            printf 'Promoted `%s@%s` to `stable` and `%s`\n' "$image" "$(digest "$image:stable")" "$VERSION" >> "$GITHUB_STEP_SUMMARY"
           done
 
   apps:
     name: Stable apps
-    needs: promote
+    needs: [release, promote]
     permissions:
       contents: write
       actions: read
@@ -104,8 +164,9 @@ jobs:
       channel: stable
       platform: all
       publish: true
+      sha: ${{ needs.release.outputs.sha }}
 
-  # tauri.conf.json holds the upcoming release; once it is published, move it to the next patch so the
+  # Every recorded version holds the upcoming release; once it is published, move them to the next patch so the
   # following betas sort above it. Skipped (not failed) apps leave the version untouched for a re-run.
   bump:
     name: Bump next patch version
@@ -121,9 +182,9 @@ jobs:
       - name: Bump the committed version
         id: bump
         env:
-          RELEASED_VERSION: ${{ github.ref_name }}
+          RELEASED_VERSION: ${{ inputs.version }}
         run: |
-          RELEASED_VERSION="${RELEASED_VERSION#v}" python .github/scripts/bump-version.py
+          python .github/scripts/bump-version.py
       - name: Commit and push to main
         if: steps.bump.outputs.version != ''
         env:

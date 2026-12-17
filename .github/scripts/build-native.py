@@ -245,7 +245,7 @@ else:
             "signature": signature, "asset": payload}), encoding="utf-8")
 
 metadata = {"platform": platform, "variant": variant, "version": version, "channel": channel,
-            "identifier": config["identifier"], "commit": os.environ["GITHUB_SHA"],
+            "identifier": config["identifier"], "commit": os.environ.get("SOURCE_SHA") or os.environ["GITHUB_SHA"],
             "signed": signed, "buildNumber": build_number}
 metadata["storeSHA256"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                            for p in (output / "store").glob("*.aab")}

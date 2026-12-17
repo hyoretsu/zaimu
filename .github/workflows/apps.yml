@@ -17,9 +17,16 @@ on:
         description: Publish the release and the Google Play upload; otherwise only Actions artifacts
         type: boolean
         default: false
+      sha:
+        description: Commit to build instead of the caller's (stable.yml builds the release commit it just tagged)
+        type: string
+        default: ""
 
 permissions:
   contents: read
+
+env:
+  SOURCE_SHA: ${{ inputs.sha || github.sha }}
 
 jobs:
   plan:
@@ -41,6 +48,8 @@ jobs:
       name: ${{ steps.plan.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
       - name: Plan platforms and version
         id: plan
         env:
@@ -114,6 +123,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
       - uses: ./.github/actions/setup-bun
         with:
           install: "false"
@@ -209,6 +220,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: app-*
@@ -243,7 +256,7 @@ jobs:
           if gh release view beta >/dev/null 2>&1; then
             gh release upload beta release-assets/updater-*.json --clobber
           fi
-          printf 'Published [%s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$TAG" "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Published [%s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$TAG" "$GITHUB_REPOSITORY" "$TAG" "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
       # Beta: one rolling prerelease named `beta`, recreated for every main build.
       - name: Publish rolling beta prerelease
         if: needs.plan.outputs.channel == 'beta'
@@ -254,11 +267,11 @@ jobs:
           TITLE: ${{ needs.plan.outputs.name }} beta
         run: |
           gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease --title "$TITLE" \
-            --notes "Beta build \`$VERSION\` from $GITHUB_SHA. Not a stable release."
+          gh release create "$TAG" --target "$SOURCE_SHA" --draft --prerelease --title "$TITLE" \
+            --notes "Beta build \`$VERSION\` from $SOURCE_SHA. Not a stable release."
           gh release upload "$TAG" release-assets/*
           gh release edit "$TAG" --draft=false --prerelease --latest=false
-          printf 'Published [beta %s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$VERSION" "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Published [beta %s](https://github.com/%s/releases/tag/%s) from `%s`\n' "$VERSION" "$GITHUB_REPOSITORY" "$TAG" "$SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
       # Optional CDN mirror so installed apps can update from a private repository. Failure never undoes the
       # release: apps fall back to the GitHub manifest.
       - name: Mirror updater to CDN
@@ -295,6 +308,8 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.android) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.SOURCE_SHA }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: app-android${{ matrix.variant.suffix }}
@@ -336,4 +351,4 @@ jobs:
           VERSION: ${{ needs.plan.outputs.version }}
           CHANNEL: ${{ needs.plan.outputs.channel }}
         run: |
-          printf 'Commit: `%s`\n\nChannel: %s\n\nVersion: `%s`\n\nPlan: %s\n\nBuilds: %s\n\nPublication: %s\n\nGoogle Play: %s\n' "$GITHUB_SHA" "$CHANNEL" "$VERSION" "$PLAN" "$BUILDS" "$RELEASE" "$PLAY" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Commit: `%s`\n\nChannel: %s\n\nVersion: `%s`\n\nPlan: %s\n\nBuilds: %s\n\nPublication: %s\n\nGoogle Play: %s\n' "$SOURCE_SHA" "$CHANNEL" "$VERSION" "$PLAN" "$BUILDS" "$RELEASE" "$PLAY" >> "$GITHUB_STEP_SUMMARY"

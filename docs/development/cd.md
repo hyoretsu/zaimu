@@ -5,31 +5,35 @@
 Everything merged to `main` is **beta**; only a version tag (`vX.Y.Z`) becomes **stable**.
 Delivery is split by trigger, so each run only contains what applies to it:
 
-| Workflow     | Trigger                                                    | Does                                                                                         |
-| ------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `ci.yml`     | pull request, or called by `beta.yml`                      | checks (type-check, build, tests of the affected packages)                                   |
-| `beta.yml`   | push to `main`                                             | CI, then beta images and beta apps                                                           |
-| `stable.yml` | tag `vX.Y.Z`                                               | verifies and promotes the main images, then stable apps, then bumps the next patch on `main` |
-| `apps.yml`   | called by the two above (`channel`, `platform`, `publish`) | plan, native builds, GitHub release, updater mirror, Google Play                             |
+| Workflow     | Trigger                                                    | Does                                                                                                                                             |
+| ------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ci.yml`     | pull request, or called by `beta.yml`                      | checks (type-check, build, tests of the affected packages)                                                                                       |
+| `beta.yml`   | push to `main`                                             | CI, then beta images and beta apps                                                                                                               |
+| `stable.yml` | manual dispatch with `version` (`X.Y.Z`) on `main`         | verifies the commit's images and tests, commits and tags the release, promotes the images, then stable apps, then bumps the next patch on `main` |
+| `apps.yml`   | called by the two above (`channel`, `platform`, `publish`) | plan, native builds, GitHub release, updater mirror, Google Play                                                                                 |
 
 `beta.yml` runs CI first and publishes only if it passes (CI is called as a reusable workflow, so the checks run once per commit):
 
-| Channel | Trigger                                           | Images                                                                        | Apps                                                       | Google Play        |
-| ------- | ------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------ |
-| beta    | push to `main`, after CI                          | `beta` and `sha-<commit>`                                                     | rolling `beta` prerelease, version `X.Y.Z-beta.<run>`      | `beta` track       |
-| stable  | tag `vX.Y.Z` on a commit that went through `main` | the commit's `sha-<commit>` images retagged `stable` and `X.Y.Z` (no rebuild) | immutable `vX.Y.Z` release, rebuilt with the final version | `production` track |
+| Channel | Trigger                                                           | Images                                                                        | Apps                                                       | Google Play        |
+| ------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------ |
+| beta    | push to `main`, after CI                                          | `beta` and `sha-<commit>`                                                     | rolling `beta` prerelease, version `X.Y.Z-beta.<run>`      | `beta` track       |
+| stable  | manual dispatch on a `main` commit that went through its beta run | the commit's `sha-<commit>` images retagged `stable` and `X.Y.Z` (no rebuild) | immutable `vX.Y.Z` release, rebuilt with the final version | `production` track |
 
 There is no `latest` tag. Library packages never become container targets. No workflow
 deploys containers to a server or runs database migrations: deploys are manual for now
 (Argo CD on Kubernetes: see [Kubernetes and Argo CD](#kubernetes-and-argo-cd)) and production migrations run on the server through the `migrate` service
 in `compose.production.yaml` (see [Migrations on deploy](#migrations-on-deploy)).
 
-Releasing: bump `version` in `frontend/src-tauri/tauri.conf.json` to the version being released
-(it always holds the **upcoming** release, because beta builds are `<it>-beta.<run>` and sort
-below it), merge, wait for the main pipeline, then tag that commit `v<version>`. The tag run
-refuses commits without a complete `sha-<commit>` image set (they never passed CI on main) and
-never overwrites a version already published. Bump the version again right after releasing:
-until then beta app builds are skipped, because `X.Y.Z-beta.N` would sort below the released `X.Y.Z`.
+Releasing: wait for the main pipeline (the beta run) of the commit to release, then run
+`gh workflow run stable.yml -f version=X.Y.Z` on `main`. The run first refuses a `main` commit without a
+complete `sha-<commit>` image set (it never passed CI) or a version whose tag already exists, without waiting
+for anything; then runs the integration and E2E tests; then
+`.github/scripts/set-version.py` sets the version in the root and frontend `package.json`, `tauri.conf.json`,
+the Tauri `Cargo.toml` and its `Cargo.lock` entry, and the release commit and `vX.Y.Z` tag are pushed to `main`
+atomically (fast-forward only: a `main` that moved during the tests aborts before anything is published). The
+images of the verified commit are retagged and the apps are built from the release commit. Re-run failed jobs
+to retry; a version is never overwritten. The files always hold the **upcoming** release (beta builds are
+`<it>-beta.<run>` and sort below it), so the final `bump` job moves them to the next patch.
 
 ### API URL per environment
 
@@ -108,9 +112,9 @@ action repository's changes are pushed.
   there is no release noise. Versions are `X.Y.Z-beta.<run number>`, injected into the Tauri config
   overlay at build time; the file itself is untouched.
 - **Stable apps** build Windows (cross-compiled on Linux), Linux, macOS, Android and iOS in
-  parallel (maximum five) when a `vX.Y.Z` tag is pushed. `X.Y.Z` must equal the native version in
-  `tauri.conf.json`. Manual dispatch can build only desktop, Android or iOS and only uploads Actions
-  artifacts; publishing happens exclusively through tag pushes (re-run a failed tag run to retry).
+  parallel (maximum five) when `stable.yml` is dispatched, from the release commit it just tagged. `beta.yml` dispatch can build only
+  desktop, Android or iOS and only uploads Actions artifacts; publishing happens exclusively through `stable.yml`
+  (re-run its failed jobs to retry).
 - Both channels wait for CI (beta) or for the verified main images (stable).
 
 Each build uploads installers, metadata and optional store bundle to Actions
@@ -264,7 +268,7 @@ locally with temporary output/summary files and synthetic artifacts, without bui
 or publishing. Cross-platform signing, Xcode, Android SDK and real registry/store
 uploads require their respective runners and configured credentials.
 
-`stable.yml` ends with a `bump` job: `tauri.conf.json` holds the upcoming release, so after `vX.Y.Z` is published it commits `X.Y.(Z+1)` to `main` (`[skip ci]`, no-op if the file no longer holds the released version). Branch protection must allow `github-actions[bot]` to push to `main`; bump minor/major by hand.
+`stable.yml` pushes the release commit and tag to `main` itself and ends with a `bump` job: the recorded versions hold the upcoming release, so after `vX.Y.Z` is published it commits `X.Y.(Z+1)` to `main` (`[skip ci]`, no-op if `tauri.conf.json` no longer holds the released version). Pushes made with `GITHUB_TOKEN` do not start other workflows, so neither commit triggers a beta run. Branch protection must allow `github-actions[bot]` to push to `main`; the next minor/major is chosen by the `version` input of the next release.
 
 ## Kubernetes and Argo CD
 

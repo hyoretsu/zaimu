@@ -14,7 +14,7 @@ manifests = {}
 for item in matrix:
     artifact = Path("downloaded") / f"app-{item['platform']}{item['variant']['suffix']}"
     metadata = json.loads((artifact / "metadata.json").read_text())
-    expected = {"version": os.environ["EXPECTED_VERSION"], "commit": os.environ["GITHUB_SHA"],
+    expected = {"version": os.environ["EXPECTED_VERSION"], "commit": os.environ.get("SOURCE_SHA") or os.environ["GITHUB_SHA"],
                 "platform": item["platform"], "variant": item["variant"]["slug"]}
     if any(metadata[key] != value for key, value in expected.items()):
         raise ValueError(f"Mismatched artifact metadata: {artifact}")

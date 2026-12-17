@@ -57,8 +57,11 @@ def plan_apps(selected):
     if channel == "stable":
         # tauri.conf.json always holds the upcoming release: beta builds are `<it>-beta.<run>`, which sorts below it.
         version, tag = base, "v" + base
-        if publish and os.environ.get("GITHUB_REF") != "refs/tags/" + tag:
-            raise ValueError(f"Publishing requires the existing tag {tag}, matching the native app version")
+        if publish:
+            # The tag must already exist and point at the commit being built (stable.yml tags the release commit it builds).
+            remote = subprocess.run(["git", "ls-remote", "origin", f"refs/tags/{tag}"], capture_output=True, text=True, check=True).stdout.split()
+            if not remote or remote[0] != (os.environ.get("SOURCE_SHA") or os.environ["GITHUB_SHA"]):
+                raise ValueError(f"Publishing requires the existing tag {tag} on the built commit, matching the native app version")
     else:
         version, tag = f"{base}-beta.{os.environ['GITHUB_RUN_NUMBER']}", "beta"
     outputs.update(version=version, tag=tag, track="production" if channel == "stable" else "beta")
@@ -101,7 +104,7 @@ if __name__ == "__main__":
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         output.writelines(lines)
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-        summary.write(f"Commit: `{os.environ['GITHUB_SHA']}`\n\n")
+        summary.write(f"Commit: `{(os.environ.get('SOURCE_SHA') or os.environ['GITHUB_SHA'])}`\n\n")
         if "version" in result:
             summary.write(f"Channel: {result['channel']}, version `{result['version']}`\n\n")
         summary.write("Planned builds:\n\n")
