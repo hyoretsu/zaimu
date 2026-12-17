@@ -1,6 +1,6 @@
 \*\*Privacy Policy\*\*
 
-This privacy policy applies to the Zaimu app for mobile devices, Windows devices, and web browsers, together with any related services operated by HyoLabs (collectively, the "Application"). HyoLabs is hereby referred to as the "Service Provider".
+This privacy policy applies to the Zaimu app for mobile devices, Windows devices, and web browsers, together with any related services operated by Midaz Forge (collectively, the "Application"). Midaz Forge is hereby referred to as the "Service Provider".
 
 \*\*Information Collection and Use\*\*
 

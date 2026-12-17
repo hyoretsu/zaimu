@@ -1,6 +1,6 @@
 \*\*Terms \& Conditions\*\*
 
-These terms and conditions apply to the Zaimu app for mobile devices, Windows devices, and web browsers, together with any related services operated by HyoLabs (collectively, the "Application"). HyoLabs is hereby referred to as the "Service Provider".
+These terms and conditions apply to the Zaimu app for mobile devices, Windows devices, and web browsers, together with any related services operated by Midaz Forge (collectively, the "Application"). Midaz Forge is hereby referred to as the "Service Provider".
 
 By downloading or using the Application, you agree to these Terms and Conditions. You should read them carefully before using the Application.
 
