@@ -10,7 +10,7 @@
     "execute": [
       {
         "description": "Backfill CreditPurchaseRecord.fees from feeAmount/feeDescription",
-        "sql": "UPDATE public.\"CreditPurchaseRecord\"\nSET \"fees\" = json_build_array(json_build_object('amount', \"feeAmount\", 'name', COALESCE(NULLIF(\"feeDescription\", ''), 'Taxa'), 'type', 'FIXED'))\nWHERE COALESCE(\"feeAmount\", 0) > 0\n  AND NOT (jsonb_typeof(\"fees\"::jsonb) = 'array' AND jsonb_array_length(\"fees\"::jsonb) > 0);\n"
+        "sql": "UPDATE public.\"CreditPurchaseRecord\"\nSET \"fees\" = json_build_array(json_build_object('amount', \"feeAmount\", 'name', COALESCE(NULLIF(\"feeDescription\", ''), 'Taxa'), 'type', 'FIXED'))\nWHERE COALESCE(\"feeAmount\", 0) > 0\n  AND NOT (jsonb_typeof(\"fees\"::jsonb) = 'array' AND jsonb_array_length(\"fees\"::jsonb) > 0);\n\n-- Fire the deferred constraint triggers this UPDATE queued; Postgres refuses ALTER TABLE while any are pending.\nSET CONSTRAINTS ALL IMMEDIATE;\n"
       }
     ],
     "postcheck": [
