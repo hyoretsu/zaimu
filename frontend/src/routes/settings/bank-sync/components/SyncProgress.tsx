@@ -87,7 +87,16 @@ export function SyncProgress({ onChanged }: { onChanged: () => Promise<void> }) 
 									key={`${item.kind}:${item.name}`}
 									onClick={() => {
 										const [id] = item.importIds;
-										if (id) setReview({ id, kind: item.kind });
+										if (!id) return;
+										// One review per account limited to its bank sync batches, so discarding it
+										// drops them all and leaves uploaded statements alone.
+										setReview({
+											id:
+												item.kind === "TRANSACTION"
+													? `bank-sync:${item.financialAccountId}`
+													: id,
+											kind: item.kind,
+										});
 									}}
 									variant="outline"
 								>

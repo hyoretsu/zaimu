@@ -92,7 +92,13 @@ export const SuccessReturn = t.Object({ success: t.Boolean() });
 export const SyncStartReturn = t.Object({ runId: nullableString });
 export const SyncStatusReturn = t.Object({
 	reviews: t.Array(
-		t.Object({ count: t.Number(), importIds: t.Array(t.String()), kind: t.String(), name: t.String() }),
+		t.Object({
+			count: t.Number(),
+			financialAccountId: t.String(),
+			importIds: t.Array(t.String()),
+			kind: t.String(),
+			name: t.String(),
+		}),
 	),
 	run: t.Nullable(
 		t.Object({

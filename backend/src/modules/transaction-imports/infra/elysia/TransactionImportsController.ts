@@ -330,11 +330,18 @@ function accountDisplayName(imports: { accountName: string | null; institutionNa
 }
 
 const accountImportPrefix = "account:";
+/** Review of one account limited to its bank sync batches, as opened from the bank sync screen. */
+const bankSyncAccountImportPrefix = "bank-sync:";
 const accountIdFromImportId = (importId: string) =>
-	importId.startsWith(accountImportPrefix) ? importId.slice(accountImportPrefix.length) : null;
+	importId.startsWith(accountImportPrefix)
+		? importId.slice(accountImportPrefix.length)
+		: importId.startsWith(bankSyncAccountImportPrefix)
+			? importId.slice(bankSyncAccountImportPrefix.length)
+			: null;
+const isBankSyncOnlyReview = (importId: string) => importId.startsWith(bankSyncAccountImportPrefix);
 const reviewedAsAccount = new WeakMap<Request, string>();
 
-async function getPendingImports(userId: string, accountId: string) {
+async function getPendingImports(userId: string, accountId: string, bankSyncOnly = false) {
 	const imports = await queryRaw<{
 		accountName: string | null;
 		createdAt: Date;
@@ -354,8 +361,9 @@ async function getPendingImports(userId: string, accountId: string) {
 		 JOIN "FinancialAccount" account ON account."id" = import."financialAccountId"
 		 LEFT JOIN "FinancialInstitution" institution ON institution."id" = account."institutionId"
 		 WHERE import."userId" = $1 AND import."financialAccountId" = $2 AND import."status" = 'PENDING'
+		   AND ($3::boolean = false OR import."provider" = 'BANK_SYNC')
 		 ORDER BY import."createdAt" ASC`,
-		[userId, accountId],
+		[userId, accountId, bankSyncOnly],
 	);
 	if (!imports.length) throw new HttpException("Importação não encontrada", 404);
 	return imports;
@@ -371,7 +379,7 @@ async function forEachReviewedImport<T>(
 	const accountId = accountIdFromImportId(importId);
 	if (!accountId) return [await run(importId)];
 	const results: T[] = [];
-	const pendingImports = await getPendingImports(userId, accountId);
+	const pendingImports = await getPendingImports(userId, accountId, isBankSyncOnlyReview(importId));
 	const eligible = bulk
 		? pendingImports.filter(pending => pending.provider !== aiExtractedProvider)
 		: pendingImports;
@@ -398,7 +406,9 @@ async function getImportReturn(
 	page: { cursor?: string; limit?: number } = {},
 ) {
 	const accountId = accountIdFromImportId(importId);
-	const pendingImports = accountId ? await getPendingImports(userId, accountId) : null;
+	const pendingImports = accountId
+		? await getPendingImports(userId, accountId, isBankSyncOnlyReview(importId))
+		: null;
 	const transactionImport = pendingImports
 		? {
 				createdAt: pendingImports[0].createdAt,
@@ -620,7 +630,9 @@ async function getChangedReviewItems(
 ) {
 	const accountId = accountIdFromImportId(reviewedId);
 	const importIds = accountId
-		? (await getPendingImports(userId, accountId)).map(pending => pending.id)
+		? (await getPendingImports(userId, accountId, isBankSyncOnlyReview(reviewedId))).map(
+				pending => pending.id,
+			)
 		: [reviewedId];
 	const rows = await queryRaw<{ id: string }>(
 		`SELECT "id" FROM "TransactionImportItem"
@@ -1005,8 +1017,8 @@ export const TransactionImportsController = new Elysia({ prefix: "/transaction-i
 		},
 		{
 			detail: { operationId: "getTransactionImportsById" },
-			// Also accepts the `account:<accountId>` id of an account-wide review.
-			params: t.Object({ id: t.String({ maxLength: 44, minLength: 1 }) }),
+			// Also accepts the `account:<accountId>` id of an account-wide review or the `bank-sync:<accountId>` id of its bank sync batches only.
+			params: t.Object({ id: t.String({ maxLength: 56, minLength: 1 }) }),
 			query: t.Object({
 				cursor: t.Optional(t.String({ maxLength: 2048, minLength: 1 })),
 				limit: t.Optional(t.Number({ maximum: 100, minimum: 1 })),

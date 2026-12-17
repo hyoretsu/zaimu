@@ -86,6 +86,7 @@ export const BankSyncSyncStatusReturn = t.Object({
 	reviews: t.Array(
 		t.Object({
 			count: t.Number(),
+			financialAccountId: t.String(),
 			importIds: t.Array(t.String()),
 			kind: t.String(),
 			name: t.String(),
