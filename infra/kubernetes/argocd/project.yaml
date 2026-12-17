@@ -7,8 +7,13 @@ spec:
   description: Zaimu
   sourceRepos:
     - https://github.com/hyoretsu/zaimu
+    - https://isindir.github.io/sops-secrets-operator/
   destinations:
     - { server: https://kubernetes.default.svc, namespace: zaimu-staging }
     - { server: https://kubernetes.default.svc, namespace: zaimu-prod }
+    - { server: https://kubernetes.default.svc, namespace: sops-operator }
   clusterResourceWhitelist:
     - { group: "", kind: Namespace }
+    - { group: apiextensions.k8s.io, kind: CustomResourceDefinition }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRole }
+    - { group: rbac.authorization.k8s.io, kind: ClusterRoleBinding }

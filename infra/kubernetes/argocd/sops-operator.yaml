@@ -1,0 +1,29 @@
+# sops-secrets-operator: turns the committed SopsSecret objects (overlays/*/secret.enc.yaml) into the `zaimu-env`
+# Secret of each namespace. The age private keys come from the Secret `sops-age-keys`, created once by hand
+# (docs/development/secrets.md); it is never committed.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sops-operator
+  namespace: argocd
+spec:
+  project: zaimu
+  source:
+    repoURL: https://isindir.github.io/sops-secrets-operator/
+    chart: sops-secrets-operator
+    targetRevision: 0.30.2
+    helm:
+      releaseName: sops
+      valuesObject:
+        secretsAsFiles:
+          - name: sops-age-keys
+            mountPath: /etc/sops-age
+            secretName: sops-age-keys
+        extraEnv:
+          - { name: SOPS_AGE_KEY_FILE, value: /etc/sops-age/keys.txt }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sops-operator
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, ServerSideApply=true]

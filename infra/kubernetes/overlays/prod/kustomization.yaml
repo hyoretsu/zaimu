@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: zaimu-prod
 resources:
   - ../../base
+  - secret.enc.yaml
 configMapGenerator:
   - name: zaimu-frontend-config
     files:
