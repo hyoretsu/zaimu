@@ -339,21 +339,6 @@ export function PurchaseFlow({
 					/>
 				</div>
 			) : null}
-			{total > 0 && card ? (
-				<div
-					className="flex flex-col gap-1 rounded-[14px] border border-[oklch(0.7_0.18_285/.22)] bg-[oklch(0.55_0.21_285/.08)] px-3.5 py-3"
-					style={{ animation: "zcFade .3s ease" }}
-				>
-					<span className="text-[13px] font-bold text-[#f4f4f8]">
-						Valor original: {formatAmount(amount, currencyCode)}
-					</span>
-					{bookedTotal !== null && (isForeignCurrency || feesTotal > 0) ? (
-						<span className="text-xs text-[#a3a3b4]">
-							Valor na fatura: {formatAmount(String(bookedTotal), cardCurrency)}
-						</span>
-					) : null}
-				</div>
-			) : null}
 			{!isStatementCharge ? (
 				<RecurrenceLinkField
 					appearance="flow"
