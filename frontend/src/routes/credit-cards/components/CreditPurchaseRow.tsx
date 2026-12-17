@@ -1,4 +1,4 @@
-import { LuFastForward, LuPencil, LuRefreshCw, LuTrash2, LuUndo2 } from "react-icons/lu";
+import { LuFastForward, LuPencil, LuPercent, LuRefreshCw, LuTrash2, LuUndo2 } from "react-icons/lu";
 import { CreditPurchaseListItem } from "@/components/credit-purchases";
 import { MoneyFees, OriginalMoneyDetails } from "@/components/currency";
 import { SyncedIndicator } from "@/components/transactions/SyncedIndicator";
@@ -15,9 +15,11 @@ export function CreditPurchaseRow({
 	deleteDisabled,
 	editDisabled,
 	anticipateDisabled,
+	associateFeeDisabled = false,
 	refinanceDisabled,
 	refundDisabled,
 	onAnticipate,
+	onAssociateFee,
 	onDelete,
 	onEdit,
 	onRefinance,
@@ -26,11 +28,14 @@ export function CreditPurchaseRow({
 	readOnly = false,
 }: {
 	anticipateDisabled: boolean;
+	associateFeeDisabled?: boolean;
 	deleteDisabled: boolean;
 	editDisabled: boolean;
 	refinanceDisabled: boolean;
 	refundDisabled: boolean;
 	onAnticipate: () => void;
+	/** Present only where the purchase can become a fee of another one. */
+	onAssociateFee?: () => void;
 	onDelete: () => void | Promise<void>;
 	onEdit: () => void;
 	onRefinance: () => void;
@@ -113,6 +118,31 @@ export function CreditPurchaseRow({
 								</Button>
 							</TooltipTrigger>
 							<TooltipContent>{readOnlyTip("Antecipar parcelas")}</TooltipContent>
+						</Tooltip>
+					) : null}
+					{onAssociateFee &&
+					!purchase.isRefund &&
+					!purchase.isStatementCharge &&
+					!purchase.refinancedFromPurchaseId &&
+					!purchase.refinancingPurchaseIds?.length &&
+					purchase.installments === 1 &&
+					!purchase.isSettled &&
+					!purchase.isReimbursed &&
+					!purchase.settledByPurchaseId ? (
+						<Tooltip>
+							<TooltipTrigger asChild>
+								<Button
+									aria-label={`Associar ${purchase.description} como taxa de outra compra`}
+									className="cursor-pointer"
+									disabled={associateFeeDisabled}
+									onClick={onAssociateFee}
+									size="icon-sm"
+									variant="outline"
+								>
+									<LuPercent />
+								</Button>
+							</TooltipTrigger>
+							<TooltipContent>{readOnlyTip("Associar como taxa")}</TooltipContent>
 						</Tooltip>
 					) : null}
 					{!purchase.isRefund &&

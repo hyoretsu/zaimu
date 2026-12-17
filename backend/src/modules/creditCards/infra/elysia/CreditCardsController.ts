@@ -37,6 +37,7 @@ import {
 	resolveCreateOwner,
 } from "~/modules/auth";
 import { requireViewContext } from "~/modules/auth/view-context";
+import { associatePurchaseAsFee } from "~/modules/credit-card-imports/application/associate-purchase-as-fee";
 import { resolveCardOwner } from "~/modules/creditCards/application/card-visibility";
 import { rewardSnapshot } from "~/modules/creditCards/application/cashback-snapshot";
 import { creditLimitOverview } from "~/modules/creditCards/application/credit-limit";
@@ -1199,6 +1200,24 @@ p."id", p."bookingCurrency", p."totalAmount", p."purchaseDate", p."time", p."ext
 			return { success: true };
 		},
 		{ detail: { operationId: "deleteCreditCardsByIdPurchasesByPurchaseId" } },
+	)
+	.post(
+		"/:id/purchases/:purchaseId/associate-fee",
+		async ({ params, body, request }) => {
+			const userId = await editableCardOwner(params.id, await requireUserId(request));
+			await associatePurchaseAsFee(userId, params.id, params.purchaseId, body.targetPurchaseId, {
+				name: body.name,
+			});
+			return { success: true };
+		},
+		{
+			body: t.Object({
+				name: t.Optional(t.String({ maxLength: 100, minLength: 1 })),
+				targetPurchaseId: t.String(),
+			}),
+			detail: { operationId: "postCreditCardsByIdPurchasesByPurchaseIdAssociateFee" },
+			response: t.Object({ success: t.Boolean() }),
+		},
 	)
 	.post(
 		"/:id/purchases/:purchaseId/refinance",

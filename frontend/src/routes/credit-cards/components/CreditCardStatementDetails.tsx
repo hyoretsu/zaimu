@@ -35,6 +35,7 @@ import { formatLocalDate } from "@/lib/date";
 import { queryKeys, useCacheIdentity } from "@/lib/query-cache";
 import { showToast } from "@/stores";
 import { AnticipateCreditPurchaseDialog } from "./AnticipateCreditPurchaseDialog";
+import { AssociateCreditPurchaseFeeDialog } from "./AssociateCreditPurchaseFeeDialog";
 import { CardAdjustmentForm } from "./CardAdjustmentForm";
 import { isVisibleStatementPurchase } from "./credit-card-statement-purchases";
 import { getCreditCardStatementStatus } from "./credit-card-statement-status";
@@ -77,6 +78,7 @@ export function CreditCardStatementDetails({
 	const [editingPurchase, setEditingPurchase] = useState<CreditPurchase | null>(null);
 	const [anticipatingPurchase, setAnticipatingPurchase] = useState<CreditPurchase | null>(null);
 	const [refinancingPurchase, setRefinancingPurchase] = useState<CreditPurchase | null>(null);
+	const [associatingFee, setAssociatingFee] = useState<CreditPurchase | null>(null);
 	const [managingRefunds, setManagingRefunds] = useState<CreditPurchase | null>(null);
 	const [refundingPurchase, setRefundingPurchase] = useState<CreditPurchase | null>(null);
 	const [recoveredAction, setRecoveredAction] = useState<StatementActionRecovery | null>(null);
@@ -189,6 +191,18 @@ export function CreditCardStatementDetails({
 		onSuccess: async () => {
 			showToast("Transação excluída.", "positive");
 		},
+	});
+	const associateFee = useMutation({
+		meta: { cacheOperations: ["statement"] },
+		mutationFn: ({ purchase, targetId }: { purchase: CreditPurchase; targetId: string }) =>
+			dataService.creditCards.associatePurchaseAsFee(statement.creditCardId, purchase.id, targetId),
+		onError: error => {
+			showToast(
+				error instanceof Error ? error.message : "Não foi possível associar a taxa.",
+				"negative",
+			);
+		},
+		onSuccess: () => showToast("Taxa associada à compra.", "positive"),
 	});
 	const deletePayment = useMutation({
 		meta: { cacheOperations: ["statement"] },
@@ -505,6 +519,11 @@ export function CreditCardStatementDetails({
 												setRecoveredAction(null);
 												setAnticipatingPurchase(entry.purchase);
 											}}
+											onAssociateFee={
+												card.access === "VIEW" || statement.isForecast === true
+													? undefined
+													: () => setAssociatingFee(entry.purchase)
+											}
 											onDelete={() => deletePurchase.mutateAsync(entry.purchase.id)}
 											onEdit={() =>
 												entry.purchase.isRefund
@@ -708,6 +727,26 @@ export function CreditCardStatementDetails({
 					open
 					pending={rowPending(anticipatingPurchase)}
 					purchase={anticipatingPurchase}
+				/>
+			)}
+			{associatingFee && (
+				<AssociateCreditPurchaseFeeDialog
+					onOpenChange={open => {
+						if (!open) setAssociatingFee(null);
+					}}
+					onSubmit={targetId => associateFee.mutateAsync({ purchase: associatingFee, targetId })}
+					open
+					pending={associateFee.isPending}
+					purchase={associatingFee}
+					targets={entries.flatMap(entry =>
+						entry.kind === "payment" ||
+						entry.purchase.id === associatingFee.id ||
+						entry.purchase.isRefund ||
+						entry.purchase.isStatementCharge ||
+						entry.purchase.isSettled
+							? []
+							: [entry.purchase],
+					)}
 				/>
 			)}
 			{refinancingPurchase && (

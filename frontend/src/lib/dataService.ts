@@ -116,6 +116,7 @@ import {
 	postCreditCardsByIdPaymentSuggestionsConfirm,
 	postCreditCardsByIdPurchases,
 	postCreditCardsByIdPurchasesByPurchaseIdAnticipate,
+	postCreditCardsByIdPurchasesByPurchaseIdAssociateFee,
 	postCreditCardsByIdPurchasesByPurchaseIdRefinance,
 	postCreditCardsByIdPurchasesByPurchaseIdRefunds,
 	postCreditCardsByIdRefundReviewsByReviewIdApprove,
@@ -1788,6 +1789,18 @@ export const dataService = {
 				undefined,
 				reviewId,
 			);
+		},
+		/** Turns a purchase into a fee of another one of the same statement; only synced books keep external ids to preserve. */
+		async associatePurchaseAsFee(
+			cardId: string,
+			purchaseId: string,
+			targetPurchaseId: string,
+		): Promise<void> {
+			if (isGuestMode()) throw new Error("Indisponível no modo visitante.");
+			await postCreditCardsByIdPurchasesByPurchaseIdAssociateFee({
+				body: { targetPurchaseId },
+				path: { id: cardId, purchaseId },
+			});
 		},
 		async confirmPaymentSuggestion(
 			cardId: string,

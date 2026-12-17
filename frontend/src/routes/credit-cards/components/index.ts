@@ -1,4 +1,5 @@
 export * from "./AnticipateCreditPurchaseDialog";
+export * from "./AssociateCreditPurchaseFeeDialog";
 export * from "./CardAdjustmentsDialog";
 export * from "./CreatePurchaseDialog";
 export * from "./CreditCardManagementActions";
