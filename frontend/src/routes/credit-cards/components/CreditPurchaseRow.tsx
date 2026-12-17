@@ -122,7 +122,6 @@ export function CreditPurchaseRow({
 					) : null}
 					{onAssociateFee &&
 					!purchase.isRefund &&
-					!purchase.isStatementCharge &&
 					!purchase.refinancedFromPurchaseId &&
 					!purchase.refinancingPurchaseIds?.length &&
 					purchase.installments === 1 &&

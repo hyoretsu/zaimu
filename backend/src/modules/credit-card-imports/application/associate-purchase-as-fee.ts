@@ -15,7 +15,7 @@ import { rememberImportIdentity } from "./import-identities";
 const MAX_FEES = 20;
 
 /**
- * A purchase that already exists (e.g. an "IOF" synced by the bank) becomes a fee of another purchase of the same statement:
+ * A purchase or statement charge that already exists (e.g. an "IOF" synced by the bank) becomes a fee of another purchase of the same statement:
  * its value moves into the target's fees and the purchase disappears.
  *
  * Every identity of the removed purchase follows the target, so a later import or bank pass recognises it instead of
@@ -30,42 +30,67 @@ export async function associatePurchaseAsFee(
 	reviewed?: { name?: string },
 ) {
 	await mutateCreditBook(userId, cardId, async (book, query) => {
-		const fee = resolveBookPurchase(book, feePurchaseId);
+		const charge = book.charges.find(item => item.id === feePurchaseId);
 		const target = resolveBookPurchase(book, targetPurchaseId);
 		const entries = creditBookEntries(book);
 		const links = bookRefinancingLinks(book);
-		const feeRow = entries.find(
-			row => row.purchaseId === fee.id && !row.isRefund && !row.isStatementCharge,
-		);
+		// The source is a statement charge (e.g. an IOF line) or a single-installment purchase.
+		let source: {
+			id: string;
+			externalId: string | null;
+			description: string;
+			cents: number;
+			statementId: string | undefined;
+		};
+		let valid: boolean;
+		if (charge) {
+			source = {
+				cents: charge.amountCents,
+				description: charge.description,
+				externalId: charge.externalId,
+				id: charge.id,
+				statementId: charge.statementId,
+			};
+			valid = !charge.isSettled;
+		} else {
+			const fee = resolveBookPurchase(book, feePurchaseId);
+			const feeRow = entries.find(
+				row => row.purchaseId === fee.id && !row.isRefund && !row.isStatementCharge,
+			);
+			source = {
+				cents: fee.installmentAmountsCents[0] ?? 0,
+				description: fee.description,
+				externalId: fee.externalId,
+				id: fee.id,
+				statementId: feeRow?.statementId,
+			};
+			valid =
+				Boolean(feeRow) &&
+				!feeRow!.isSettled &&
+				fee.installmentAmountsCents.length === 1 &&
+				!(fee.fees?.length ?? 0) &&
+				!fee.debtSplitRule &&
+				(fee.currency ?? book.card.currency) === book.card.currency &&
+				!book.refunds.some(refund => refund.purchaseId === fee.id && !refund.deletedAt) &&
+				!links.get(fee.id)?.refinancedFromPurchaseId &&
+				!links.get(fee.id)?.refinancingPurchaseIds.length;
+		}
 		const targetRow = entries.find(
 			row =>
 				row.purchaseId === target.id &&
-				row.statementId === feeRow?.statementId &&
+				row.statementId === source.statementId &&
 				!row.isRefund &&
 				!row.isStatementCharge &&
 				!row.isSettled,
 		);
-		if (
-			fee.id === target.id ||
-			!feeRow ||
-			!targetRow ||
-			feeRow.isSettled ||
-			fee.installmentAmountsCents.length !== 1 ||
-			(fee.fees?.length ?? 0) > 0 ||
-			fee.debtSplitRule ||
-			(fee.currency ?? book.card.currency) !== book.card.currency ||
-			book.refunds.some(refund => refund.purchaseId === fee.id && !refund.deletedAt) ||
-			links.get(fee.id)?.refinancedFromPurchaseId ||
-			links.get(fee.id)?.refinancingPurchaseIds.length ||
-			(target.fees?.length ?? 0) >= MAX_FEES
-		)
+		if (source.id === target.id || !valid || !targetRow || (target.fees?.length ?? 0) >= MAX_FEES)
 			throw new HttpException(
 				"Selecione uma compra da mesma fatura para receber a taxa; a taxa deve ser à vista e sem estornos",
 				400,
 			);
-		const cents = fee.installmentAmountsCents[0]!;
+		const cents = source.cents;
 		const amount = cents / currencyScale(book.card.currency);
-		const name = (reviewed?.name ?? fee.description).trim().slice(0, 100);
+		const name = (reviewed?.name ?? source.description).trim().slice(0, 100);
 		if (!name || cents <= 0) throw new HttpException("Informe uma taxa válida", 400);
 		const added = moneyCents(amount, 1, book.card.currency);
 
@@ -86,13 +111,16 @@ export async function associatePurchaseAsFee(
 		// Identities first: the fee row is deleted when the book is saved, and its identities must already point at the target.
 		await query(
 			`UPDATE "CreditPurchaseImportIdentity" SET "purchaseId"=$2, "updatedAt"=CURRENT_TIMESTAMP WHERE "purchaseId"=$1`,
-			[fee.id, target.id],
+			[source.id, target.id],
 		);
-		if (fee.externalId) await rememberImportIdentity(query, fee.externalId, target.id);
+		if (source.externalId) await rememberImportIdentity(query, source.externalId, target.id);
 		await query(
 			`UPDATE "BankSyncRecord" SET "state"='DISCARDED', "localKind"=NULL, "localId"=NULL, "appliedSnapshot"=NULL, "updatedAt"=now() WHERE "userId"=$1 AND "localId"=$2 AND "state"='APPLIED'`,
-			[userId, fee.id],
+			[userId, source.id],
 		);
-		removeBookPurchase(book, fee.id);
+		if (charge) {
+			book.deletedChargeIds = [...new Set([...(book.deletedChargeIds ?? []), charge.id])];
+			book.charges = book.charges.filter(item => item.id !== charge.id);
+		} else removeBookPurchase(book, source.id);
 	});
 }
