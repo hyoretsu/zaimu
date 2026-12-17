@@ -42,7 +42,7 @@ year), so a changed file takes effect on the next page load.
 
 - **Kubernetes:** each overlay has a `config.js` turned into the `zaimu-frontend-config` ConfigMap by Kustomize
   (the name carries a content hash, so editing it rolls the frontend pods) and mounted at `/public/config.js`.
-- **Compose:** `compose.production.yaml` bind-mounts `deploy/compose/frontend-config.js`.
+- **Compose:** `compose.production.yaml` bind-mounts `infra/compose/frontend-config.js`.
 
 The same image therefore serves beta (staging backend) and stable (production backend) and stable still only retags.
 Native apps cannot read a server file: `apps.yml` keeps inlining `VITE_API_URL`/`VITE_CDN_URL` and needs a build per
@@ -268,11 +268,11 @@ uploads require their respective runners and configured credentials.
 
 ## Kubernetes and Argo CD
 
-Manifests live in `deploy/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
+Manifests live in `infra/kubernetes/` (Kustomize): `base/` holds the migrate hook, backend, worker, frontend and
 Ingress (class `traefik`); `overlays/staging` (namespace `zaimu-staging`, image tag `beta`,
 `staging.zaimu.me` / `staging-api.zaimu.me`) and `overlays/prod` (namespace `zaimu-prod`, tag `stable`,
 `zaimu.me` / `api.zaimu.me`, 2 replicas of backend and frontend) only patch tag, hosts and replicas.
-`deploy/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
+`infra/kubernetes/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
 Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migrate:deploy`, equivalent to
 the compose `migrate` service. Both environments read one Secret, `zaimu-env`, with the variables of
 `backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is never committed.
@@ -317,10 +317,10 @@ Pin a tag by digest or `sha-<commit>` in the overlay when a rollout must be repr
 
 ## Infrastructure (OpenTofu)
 
-`infra/` holds the non-Kubernetes cloud resources as OpenTofu (`modules/webhook-edge`, `envs/beta`, `envs/stable`);
-Kubernetes manifests and the Argo CD `Application`s stay in `deploy/`. `.github/workflows/infra.yml`:
+`infra/cloud/` holds the cloud resources as OpenTofu (`modules/webhook-edge`, `envs/beta`, `envs/stable`);
+Kubernetes manifests and the Argo CD `Application`s stay in `infra/kubernetes/`. `.github/workflows/infra.yml`:
 
-- **Pull request** touching `infra/` or `backend/src/lambda/`: `tofu fmt -check`, `validate` and `plan` (the bundle comes from `bun run export`). Nothing is applied.
+- **Pull request** touching `infra/cloud/` or `backend/src/lambda/`: `tofu fmt -check`, `validate` and `plan` (the bundle comes from `bun run export`). Nothing is applied.
 - **Push to `main`**: `plan` and `apply` of `envs/beta` with the saved plan.
 - **Stable**: only by `workflow_dispatch` with `stable: true`, behind the `infra-stable` environment (required reviewers). `destroy` is never run by a workflow.
 

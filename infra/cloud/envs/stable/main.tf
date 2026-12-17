@@ -16,7 +16,7 @@ variable "region" {
 
 variable "lambda_bundle" {
   type    = string
-  default = "../../../backend/out/lambda/webhooks/index.mjs"
+  default = "../../../../backend/out/lambda/webhooks/index.mjs"
 }
 
 variable "polp_webhook_secret" {

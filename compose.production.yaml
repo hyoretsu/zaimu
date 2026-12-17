@@ -35,7 +35,7 @@ services:
     image: ${FRONTEND_IMAGE:-ghcr.io/hyoretsu/zaimu_frontend:${IMAGE_TAG:-stable}}
     env_file: .env
     volumes:
-      - ./deploy/compose/frontend-config.js:/public/config.js:ro
+      - ./infra/compose/frontend-config.js:/public/config.js:ro
     networks:
       - postgres
       - proxy

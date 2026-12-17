@@ -1,15 +1,17 @@
-# Infrastructure (OpenTofu)
+# Infrastructure
 
-Cloud resources that are not Kubernetes manifests. Kubernetes and Argo CD stay in `deploy/` (the Argo CD
-`Application`s point at `deploy/overlays/*`). Delivery rules: [`docs/development/cd.md`](../docs/development/cd.md#infrastructure-opentofu).
+Everything that describes where Zaimu runs, grouped by what it provisions:
 
-- `modules/webhook-edge`: SQS queue + DLQ, Lambda (bundle from `bun run export`), Function URL, IAM, alarms.
-- `envs/beta`, `envs/stable`: one state each, calling the modules.
+- `cloud/`: cloud resources as OpenTofu (`modules/webhook-edge`, `envs/beta`, `envs/stable`).
+- `kubernetes/`: Kustomize manifests (`base/`, `overlays/`) and the Argo CD `AppProject` and `Application`s (`argocd/`).
+- `compose/`: files mounted by `compose.production.yaml`.
 
-Local, read-only check (never apply from a laptop):
+Delivery rules: [`docs/development/cd.md`](../docs/development/cd.md).
+
+Local, read-only check of the cloud code (never apply from a laptop):
 
 ```sh
 bun run export --cwd backend            # builds backend/out/lambda/webhooks/index.mjs
-cd infra/envs/beta
+cd infra/cloud/envs/beta
 tofu init -backend=false && tofu validate
 ```

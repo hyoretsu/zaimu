@@ -4,10 +4,12 @@ name: Infra
 # beta; stable only applies after manual approval of the `infra-stable` environment. Never destroys.
 on:
   pull_request:
-    paths: [infra/**, backend/src/lambda/**, backend/scripts/export-lambda.ts, .github/workflows/infra.yml]
+    paths:
+      [infra/cloud/**, backend/src/lambda/**, backend/scripts/export-lambda.ts, .github/workflows/infra.yml]
   push:
     branches: [main]
-    paths: [infra/**, backend/src/lambda/**, backend/scripts/export-lambda.ts, .github/workflows/infra.yml]
+    paths:
+      [infra/cloud/**, backend/src/lambda/**, backend/scripts/export-lambda.ts, .github/workflows/infra.yml]
   workflow_dispatch:
     inputs:
       stable:
@@ -43,18 +45,18 @@ jobs:
           role-to-assume: ${{ vars.INFRA_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Init
-        working-directory: infra/envs/beta
+        working-directory: infra/cloud/envs/beta
         run: tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
       - run: tofu validate
-        working-directory: infra/envs/beta
+        working-directory: infra/cloud/envs/beta
       - name: Plan
-        working-directory: infra/envs/beta
+        working-directory: infra/cloud/envs/beta
         env:
           TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
         run: tofu plan -input=false -out=beta.tfplan
       - name: Apply
         if: github.event_name != 'pull_request'
-        working-directory: infra/envs/beta
+        working-directory: infra/cloud/envs/beta
         env:
           TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
         run: tofu apply -input=false beta.tfplan
@@ -78,10 +80,10 @@ jobs:
           role-to-assume: ${{ vars.INFRA_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Init
-        working-directory: infra/envs/stable
+        working-directory: infra/cloud/envs/stable
         run: tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
       - name: Plan and apply
-        working-directory: infra/envs/stable
+        working-directory: infra/cloud/envs/stable
         env:
           TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
         run: |

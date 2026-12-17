@@ -1,17 +1,18 @@
+# Manual sync on purpose: production only changes when someone syncs after bumping the tag
+# (or tagging a release). Add `automated` here once you trust the pipeline.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: zaimu-staging
+  name: zaimu-prod
   namespace: argocd
 spec:
   project: zaimu
   source:
     repoURL: https://github.com/hyoretsu/zaimu
     targetRevision: main
-    path: deploy/overlays/staging
+    path: infra/kubernetes/overlays/prod
   destination:
     server: https://kubernetes.default.svc
-    namespace: zaimu-staging
+    namespace: zaimu-prod
   syncPolicy:
-    automated: { prune: true, selfHeal: true }
     syncOptions: [CreateNamespace=true]
