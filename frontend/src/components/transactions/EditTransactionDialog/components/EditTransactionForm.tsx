@@ -260,6 +260,14 @@ export function EditTransactionForm({
 			: null;
 	const canRelink = !transaction.linkedByUserId || transaction.linkedByUserId === currentUserId;
 	const lockedSide = canRelink ? null : linkedSide;
+	// Money sent to another person's account is owed back by them, so only the sending row takes a debt.
+	const sentToAnotherPerson =
+		draft.type === "TRANSFER" &&
+		Boolean(draft.originFinancialAccountId) &&
+		(linkedSide === "destination" ||
+			(Boolean(draft.destinationFinancialAccountId) &&
+				ownerKey(originAccount) !== ownerKey(destinationAccount)));
+	const debtApplies = draft.type !== "TRANSFER" || sentToAnotherPerson;
 	const partnerAccount = accountsQuery.data?.find(item => item.id === partnerId);
 	const partnerOption = {
 		label: partnerAccount
@@ -507,7 +515,7 @@ export function EditTransactionForm({
 										variant="glass"
 									/>
 								) : null}
-								{draft.type !== "TRANSFER" && !isLoanCredit ? (
+								{debtApplies && !isLoanCredit ? (
 									<div className="grid gap-3 p-3" data-slot="glass-group">
 										<CheckboxField
 											checkboxProps={{
@@ -763,8 +771,9 @@ export function EditTransactionForm({
 							) ||
 							(!primaryAccountId && !partnerId) ||
 							sidesMessage !== null ||
-							(isDebt && isCryptoAsset(draft.currency)) ||
+							(isDebt && debtApplies && isCryptoAsset(draft.currency)) ||
 							(isDebt &&
+								debtApplies &&
 								!isCryptoAsset(draft.currency) &&
 								!calculateDebtSplit(
 									Number(draft.amount) * Number(transaction.exchangeRate ?? 1),
@@ -803,7 +812,7 @@ export function EditTransactionForm({
 								debtSplit,
 								description,
 								draft: submittedDraft,
-								isDebt,
+								isDebt: isDebt && debtApplies,
 								recurrenceChange,
 								transaction,
 							});

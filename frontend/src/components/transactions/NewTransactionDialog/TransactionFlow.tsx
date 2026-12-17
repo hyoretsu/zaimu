@@ -200,7 +200,15 @@ export function TransactionFlow({
 		account && kind !== "TRANSFER" ? account.id : rawDraft.destinationFinancialAccountId;
 	const originAccount = findAccount(originAccountId);
 	const destinationAccount = findAccount(destinationAccountId);
-	const debtOwnerId = ownerKey(originAccount) || ownerKey(destinationAccount) || undefined;
+	// A transfer to another person's account is money they owe back; it belongs to the sender's ledger.
+	const sentToAnotherPerson =
+		kind === "TRANSFER" &&
+		Boolean(originAccount && destinationAccount) &&
+		ownerKey(originAccount) !== ownerKey(destinationAccount);
+	const debtOwnerId =
+		kind === "TRANSFER"
+			? ownerKey(originAccount) || undefined
+			: ownerKey(originAccount) || ownerKey(destinationAccount) || undefined;
 	// Assets, networks and fees follow the chosen accounts: derived on render, never stored.
 	const draft = useMemo(
 		() => normalizeSides(rawDraft, originAccount, destinationAccount, effectiveCurrency),
@@ -290,7 +298,7 @@ export function TransactionFlow({
 	const destinationCurrency = draft.destinationCurrency || draft.currency;
 	const needsReceived =
 		kind === "TRANSFER" && !pointsConversion.counterpart && destinationCurrency !== draft.currency;
-	const showDebt = kind !== "TRANSFER" && kind !== "YIELD";
+	const showDebt = (kind !== "TRANSFER" && kind !== "YIELD") || sentToAnotherPerson;
 	const debtBlocked = isCryptoAsset(draft.currency) || Boolean(selectedStatement);
 	const debtOn = isDebt && showDebt && !debtBlocked;
 	const showFees = kind !== "YIELD" && sides.feeAssetKind !== null;
@@ -428,7 +436,7 @@ export function TransactionFlow({
 						) ?? draft.currency),
 				currency: draft.currency,
 				date: draft.date,
-				debtSplit: isDebt && !isCryptoAsset(draft.currency) ? debtSplit : undefined,
+				debtSplit: debtOn ? debtSplit : undefined,
 				description: description.trim() || undefined,
 				...networkPayload(draft),
 				destinationAmount:
@@ -1001,7 +1009,9 @@ export function TransactionFlow({
 									? "Indisponível ao pagar uma fatura"
 									: debtBlocked
 										? "Rateios de dívidas exigem moeda fiduciária"
-										: "Dividida ou paga por outra pessoa"
+										: sentToAnotherPerson
+											? "A pessoa que recebeu passa a dever este valor"
+											: "Dividida ou paga por outra pessoa"
 							}
 							disabled={debtBlocked}
 							icon={LuHandCoins}

@@ -739,12 +739,9 @@ export const TransactionsController = new Elysia({
 							body.destinationFinancialAccountId,
 						)
 					: null;
-			if (
-				crossOwners &&
-				(body.paymentCreditCardId || body.recurrenceId || body.debtSplit || body.matchDebtEventId)
-			)
+			if (crossOwners && (body.paymentCreditCardId || body.recurrenceId || body.matchDebtEventId))
 				throw new HttpException(
-					"Transferências entre pessoas não aceitam cartão, recorrência nem rateio de dívida",
+					"Transferências entre pessoas não aceitam cartão, recorrência nem conciliação de dívida",
 					400,
 				);
 			const userId = crossOwners
@@ -996,7 +993,8 @@ export const TransactionsController = new Elysia({
 						description: body.description ?? undefined,
 						matchEventId: body.matchDebtEventId,
 						transactionId: transaction.id,
-						type: body.type ?? "EXPENSE",
+						// Money sent to another person's account is owed back by them, like an expense split.
+						type: crossOwners ? "EXPENSE" : (body.type ?? "EXPENSE"),
 						userId,
 					});
 			}
@@ -1149,11 +1147,16 @@ export const TransactionsController = new Elysia({
 						existing.paymentCreditCardId ||
 						body.paymentCreditCardId ||
 						existing.recurrenceId ||
-						body.debtSplit ||
 						body.matchDebtEventId
 					)
 						throw new HttpException(
-							"Transferências entre pessoas não aceitam cartão, recorrência nem rateio de dívida",
+							"Transferências entre pessoas não aceitam cartão, recorrência nem conciliação de dívida",
+							400,
+						);
+					// Only the sending side owns the debt: the receiver's row is plain money in.
+					if (body.debtSplit && crossOwners.originOwnerId !== userId)
+						throw new HttpException(
+							"Somente o lado que enviou a transferência pode ser vinculado a uma dívida",
 							400,
 						);
 					foreignSide =
@@ -1457,6 +1460,13 @@ export const TransactionsController = new Elysia({
 				),
 			];
 			if (changedCards.length) await refreshCardPayments(changedCards);
+			// The sending row of a transfer between two people carries a debt like an expense does.
+			const sentToAnotherPerson =
+				transaction.type === "TRANSFER" &&
+				Boolean(transaction.originFinancialAccountId) &&
+				(foreignSide
+					? foreignSide.role === "destination"
+					: Boolean(transaction.counterpartTransactionId));
 			if (!isCryptoAsset(transaction.bookingCurrency))
 				await syncTransactionDebtEvent({
 					amount: Number(transaction.amount),
@@ -1471,7 +1481,9 @@ export const TransactionsController = new Elysia({
 					description: transaction.description ?? undefined,
 					matchEventId: body.matchDebtEventId,
 					transactionId: transaction.id,
-					type: transaction.type as "EXPENSE" | "INCOME" | "TRANSFER",
+					type: sentToAnotherPerson
+						? "EXPENSE"
+						: (transaction.type as "EXPENSE" | "INCOME" | "TRANSFER"),
 					userId,
 				});
 			if (inputTags !== undefined) {
