@@ -328,9 +328,29 @@ Kubernetes manifests and the Argo CD `Application`s stay in `infra/kubernetes/`.
 - **Push to `main`**: `plan` and `apply` of `envs/beta` with the saved plan.
 - **Stable**: only by `workflow_dispatch` with `stable: true`, behind the `infra-stable` environment (required reviewers). `destroy` is never run by a workflow.
 
-One-time setup (by hand): a state bucket with versioning and encryption (lock via `use_lockfile`), an OIDC role for GitHub
-limited to `sqs`, `lambda`, `iam`, `logs` and `cloudwatch` of the `zaimu-*` resources, and in GitHub the variables
-`INFRA_ROLE_ARN`, `AWS_REGION`, `TOFU_STATE_BUCKET`, the secret `POLP_WEBHOOK_SECRET` and the environments `infra-plan`,
-`infra-beta`, `infra-stable`. The Lambda secret lands in the state: keep the bucket private and encrypted. After the first
-apply, register the `function_url` output (`<url>webhooks/polp`) in the provider dashboard, set `WEBHOOK_QUEUE_URL` on the
-worker from `queue_url`, and attach `consume_policy_arn` to the worker's identity.
+State lives in a Cloudflare R2 bucket through the `s3` backend (`use_lockfile`; R2 implements the conditional writes it needs, but the lock
+was never exercised against R2: test two concurrent applies before relying on it). R2 has no bucket versioning, so a corrupted
+state cannot be rolled back: copy it elsewhere periodically.
+
+### Setup
+
+1. **By hand, once:** create the R2 bucket and an R2 API token (object read/write on that bucket only); create a GitHub token that
+   administers the repository (environments, variables); have AWS credentials able to create IAM roles and OIDC providers.
+2. **Bootstrap** (a person, locally, local state, never from the workflow because it creates the role the workflow assumes):
+
+    ```sh
+    cd infra/cloud/bootstrap
+    export GITHUB_TOKEN=... AWS_PROFILE=...
+    tofu init
+    tofu apply -var state_bucket=<bucket> -var r2_endpoint=https://<ACCOUNT_ID>.r2.cloudflarestorage.com \
+      -var 'stable_reviewer_ids=[<your github user id>]'
+    ```
+
+    It creates the GitHub OIDC provider and the `zaimu-infra` role (limited to `zaimu-*` SQS, Lambda, IAM, logs and alarms), the
+    environments `infra-plan`, `infra-beta`, `infra-stable` (reviewers on stable) and the variables `INFRA_ROLE_ARN`, `AWS_REGION`,
+    `R2_ENDPOINT`, `TOFU_STATE_BUCKET`. Keep `terraform.tfstate` safe (it is gitignored) and rerun the apply whenever permissions change:
+    it compares the real state with the code like any other module.
+
+3. **GitHub secrets (by hand):** `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `POLP_WEBHOOK_SECRET` (the last lands in the state).
+4. After the first workflow apply: register `<function_url>webhooks/polp` in the provider dashboard, set `WEBHOOK_QUEUE_URL` on the
+   worker from `queue_url` and attach `consume_policy_arn` to the worker's identity.

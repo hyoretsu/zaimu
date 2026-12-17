@@ -3,9 +3,18 @@ terraform {
   required_providers {
     aws = { source = "hashicorp/aws", version = "~> 5.0" }
   }
-  # Bucket and lock table are created once by hand; the values come from `-backend-config` in CI.
+  # State lives in a Cloudflare R2 bucket (created by hand). Bucket, credentials and endpoint come from CI:
+  # `-backend-config=bucket=...`, `access_key`/`secret_key` and AWS_ENDPOINT_URL_S3.
   backend "s3" {
-    key = "zaimu/beta/webhook-edge.tfstate"
+    key                         = "zaimu/%s/webhook-edge.tfstate"
+    region                      = "auto"
+    use_path_style              = true
+    use_lockfile                = true
+    skip_credentials_validation = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_requesting_account_id  = true
+    skip_s3_checksum            = true
   }
 }
 

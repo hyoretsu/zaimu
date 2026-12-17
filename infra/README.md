@@ -2,7 +2,7 @@
 
 Everything that describes where Zaimu runs, grouped by what it provisions:
 
-- `cloud/`: cloud resources as OpenTofu (`modules/webhook-edge`, `envs/beta`, `envs/stable`).
+- `cloud/`: cloud resources as OpenTofu (`bootstrap/` applied by hand, `modules/webhook-edge`, `envs/beta`, `envs/stable`).
 - `kubernetes/`: Kustomize manifests (`base/`, `overlays/`) and the Argo CD `AppProject` and `Application`s (`argocd/`).
 - `compose/`: files mounted by `compose.production.yaml`.
 

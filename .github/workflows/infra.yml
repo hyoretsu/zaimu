@@ -46,19 +46,26 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
       - name: Init
         working-directory: infra/cloud/envs/beta
-        run: tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
+        env:
+          AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
+        run: >-
+          tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}"
+          -backend-config="access_key=${{ secrets.R2_ACCESS_KEY_ID }}"
+          -backend-config="secret_key=${{ secrets.R2_SECRET_ACCESS_KEY }}"
       - run: tofu validate
         working-directory: infra/cloud/envs/beta
       - name: Plan
         working-directory: infra/cloud/envs/beta
         env:
           TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+          AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
         run: tofu plan -input=false -out=beta.tfplan
       - name: Apply
         if: github.event_name != 'pull_request'
         working-directory: infra/cloud/envs/beta
         env:
           TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+          AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
         run: tofu apply -input=false beta.tfplan
 
   stable:
@@ -81,11 +88,17 @@ jobs:
           aws-region: ${{ vars.AWS_REGION }}
       - name: Init
         working-directory: infra/cloud/envs/stable
-        run: tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}" -backend-config="region=${{ vars.AWS_REGION }}" -backend-config="use_lockfile=true"
+        env:
+          AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
+        run: >-
+          tofu init -backend-config="bucket=${{ vars.TOFU_STATE_BUCKET }}"
+          -backend-config="access_key=${{ secrets.R2_ACCESS_KEY_ID }}"
+          -backend-config="secret_key=${{ secrets.R2_SECRET_ACCESS_KEY }}"
       - name: Plan and apply
         working-directory: infra/cloud/envs/stable
         env:
           TF_VAR_polp_webhook_secret: ${{ secrets.POLP_WEBHOOK_SECRET }}
+          AWS_ENDPOINT_URL_S3: ${{ vars.R2_ENDPOINT }}
         run: |
           tofu plan -input=false -out=stable.tfplan
           tofu apply -input=false stable.tfplan
