@@ -1,0 +1,28 @@
+# Recipients are age public keys. Private keys never enter the repository (see docs/development/secrets.md).
+#   personal: the maintainer's own key, a recipient of every file so any file can be edited locally.
+#   staging:  cluster operator (zaimu-staging) and the GitHub beta workflows (secret SOPS_AGE_KEY_BETA).
+#   prod:     cluster operator (zaimu-prod), the compose deploy and the GitHub stable workflows (SOPS_AGE_KEY_STABLE).
+# Add or remove a recipient here, then run `sops updatekeys <file>` on every file the rule matches.
+creation_rules:
+  - path_regex: ^infra/kubernetes/overlays/staging/secret\.enc\.yaml$
+    encrypted_suffix: Templates
+    age: >-
+      age1q33cpf8wj8l5guc76qwagpn7r828w5nd27hmw9s2t9ehzg2kzdkqxuvlvk,
+      age1cy2q0mzj5dc0exzyfcneu8ura3f3lgwg9y0j2zt0sn42xmawmexsyjhqh5
+  - path_regex: ^infra/kubernetes/overlays/prod/secret\.enc\.yaml$
+    encrypted_suffix: Templates
+    age: >-
+      age1q33cpf8wj8l5guc76qwagpn7r828w5nd27hmw9s2t9ehzg2kzdkqxuvlvk,
+      age15xv9r3kt0hm93j46klesu08mq3m0cwa9htz6z6gz6rq328c5ju7qlafy50
+  - path_regex: ^infra/compose/production\.enc\.env$
+    age: >-
+      age1q33cpf8wj8l5guc76qwagpn7r828w5nd27hmw9s2t9ehzg2kzdkqxuvlvk,
+      age15xv9r3kt0hm93j46klesu08mq3m0cwa9htz6z6gz6rq328c5ju7qlafy50
+  - path_regex: ^\.github/secrets/beta\.enc\.yaml$
+    age: >-
+      age1q33cpf8wj8l5guc76qwagpn7r828w5nd27hmw9s2t9ehzg2kzdkqxuvlvk,
+      age1cy2q0mzj5dc0exzyfcneu8ura3f3lgwg9y0j2zt0sn42xmawmexsyjhqh5
+  - path_regex: ^\.github/secrets/stable\.enc\.yaml$
+    age: >-
+      age1q33cpf8wj8l5guc76qwagpn7r828w5nd27hmw9s2t9ehzg2kzdkqxuvlvk,
+      age15xv9r3kt0hm93j46klesu08mq3m0cwa9htz6z6gz6rq328c5ju7qlafy50

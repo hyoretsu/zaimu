@@ -63,7 +63,8 @@ package's `migrate:deploy` script does, so the compose file does not depend on a
 specific migration tool. `IMAGE_TAG` selects the channel (`stable` by default, `beta` for
 main builds); `BACKEND_IMAGE` and `FRONTEND_IMAGE` override the images, so pin them by digest
 for real deploys. Deploy with
-`docker compose -f compose.production.yaml pull && docker compose -f compose.production.yaml up -d`.
+`docker compose -f compose.production.yaml pull && docker compose -f compose.production.yaml up -d`; the `.env` comes from
+`sops decrypt --output .env infra/compose/production.enc.env` ([Secrets](secrets.md#compose-production-host)).
 
 Migrations run before the new backend starts, so the previous version briefly serves
 traffic against the new schema: keep migrations backward compatible (expand, then
@@ -101,7 +102,7 @@ Set `DATABASE_URL` for the existing SQL/codegen build pipeline. Dependency insta
 uses the root `packageManager` Bun version and `--frozen-lockfile --ignore-scripts`;
 the explicit build generates contracts. Docker stages use that same Bun version.
 Rust compiler is pinned in `apps.yml`; update deliberately with Cargo.lock.
-Third-party workflow actions are pinned to commit SHAs with version comments. The first-party
+Workflow secrets (signing keys, store credentials, S3, Grafana, `DATABASE_URL`) live encrypted in `.github/secrets/` and are loaded by `.github/actions/sops-env` ([Secrets](secrets.md)). Third-party workflow actions are pinned to commit SHAs with version comments. The first-party
 `hyoretsu/gh-actions` actions used by `ci.yml` track `@main`; pin them to a commit SHA once the
 action repository's changes are pushed.
 
@@ -279,7 +280,8 @@ Ingress (class `traefik`); `overlays/staging` (namespace `zaimu-staging`, image 
 `infra/kubernetes/argocd/` has the `AppProject` and the two `Application`s (staging syncs automatically, prod manually).
 Migrations are an Argo CD `PreSync` Job (`zaimu-migrate`) running `bun run migrate:deploy`, equivalent to
 the compose `migrate` service. Both environments read one Secret, `zaimu-env`, with the variables of
-`backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is never committed.
+`backend/.env.example` (`DATABASE_URL`, `BETTER_AUTH_*`, `REDIS_URL`, `RABBITMQ_URL`, ...); it is committed only encrypted
+(`overlays/*/secret.enc.yaml`, a `SopsSecret` turned into the Secret by sops-secrets-operator): see [Secrets](secrets.md).
 
 Ingress and TLS: traffic reaches the cluster through a Cloudflare Tunnel (which terminates public TLS), then the
 host's Caddy (caddy-docker-proxy owns host ports 80/443), then k3s's bundled Traefik (Ingress class `traefik`), which

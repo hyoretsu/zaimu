@@ -59,3 +59,6 @@ next-env.d.ts
 
 # Agent scratch plans (canonical plans live in plans/)
 .claude/plans/
+
+# Decrypted SOPS output: only *.enc.* files are committed (docs/development/secrets.md)
+*.dec.*
