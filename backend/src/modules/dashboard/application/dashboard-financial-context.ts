@@ -369,7 +369,9 @@ export function dashboardFinancialContext(
 			? []
 			: accountShortfalls({
 					accounts: monetaryAccounts
-						.filter(account => account.type === "CHECKING" || account.type === "CASH")
+						.filter(account =>
+							["CASH", "CHECKING", "INVESTMENT", "SAVINGS"].includes(account.type),
+						)
 						.map(account => ({
 							balance:
 								money?.convert(

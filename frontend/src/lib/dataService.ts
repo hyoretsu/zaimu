@@ -2856,7 +2856,9 @@ export const dataService = {
 					const accountShortfalls = financialContext.consolidation.forecastAvailable
 						? accountShortfallsFor({
 								accounts: financialContext.plannerAccounts
-									.filter(account => account.type === "CHECKING" || account.type === "CASH")
+									.filter(account =>
+										["CASH", "CHECKING", "INVESTMENT", "SAVINGS"].includes(account.type),
+									)
 									.map(account => ({
 										balance: financialContext.money.convert(
 											account.balance ?? 0,
