@@ -49,6 +49,19 @@ describe("block-generated-edits", () => {
 		);
 	});
 
+	test("blocks hand edits of encrypted secrets and any decrypted file", () => {
+		expect(
+			findGenerated({ tool_input: { file_path: resolve(root, ".github/secrets/beta.enc.yaml") } })
+				?.path,
+		).toBe(".github/secrets/beta.enc.yaml");
+		expect(findGenerated({ tool_input: { file_path: resolve(root, "infra/prod.dec.env") } })?.path).toBe(
+			"infra/prod.dec.env",
+		);
+		expect(
+			findGenerated({ tool_input: { file_path: resolve(root, "docs/sops.encoding.md") } }),
+		).toBeUndefined();
+	});
+
 	test("allows regular files, lookalike names and paths outside the repository", () => {
 		expect(
 			findGenerated({ tool_input: { file_path: resolve(root, "frontend/src/lib/api/client-api.ts") } }),

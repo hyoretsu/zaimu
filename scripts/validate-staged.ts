@@ -17,6 +17,25 @@ if (
 	});
 	if (check.exitCode !== 0) process.exit(check.exitCode);
 }
+// SOPS secrets: only ciphertext may be committed (see docs/development/secrets.md).
+const secretProblems = paths.filter(Boolean).flatMap(path => {
+	if (/(^|\/)\.env(\.[^/]*)?$/.test(path) && !path.endsWith(".example"))
+		return [`${path}: plaintext env file`];
+	if (/\.dec\.[^/]+$/.test(path)) return [`${path}: decrypted secret`];
+	if (!/\.enc\.[^/]+$/.test(path)) return [];
+	const blob = Bun.spawnSync(["git", "show", `:${path}`]);
+	if (blob.exitCode !== 0) return []; // deleted
+	const text = blob.stdout.toString();
+	const sealed =
+		/^sops_mac[=:]|^sops:|"sops":/m.test(text) && /ENC\[AES256_GCM|^sops_mac=ENC\[/m.test(text);
+	return sealed ? [] : [`${path}: not a SOPS file (missing sops metadata or encrypted values)`];
+});
+if (secretProblems.length) {
+	console.error(
+		`Refusing to commit secrets in plaintext:\n${secretProblems.map(p => `  - ${p}`).join("\n")}`,
+	);
+	process.exit(1);
+}
 const observability = paths.some(path => path.startsWith("packages/observability/"));
 const sql = paths.some(path => path.startsWith("packages/sql/"));
 const finance = paths.some(path => path.startsWith("packages/finance/"));

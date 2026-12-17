@@ -2,7 +2,7 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 
 /**
  * PreToolUse hook shared by Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`).
- * Blocks edits to generated files by exiting 2 with the reason on stderr, which both agents treat as a denial.
+ * Blocks edits to generated files and to SOPS secrets (ciphertext is only written by `sops`, plaintext never) by exiting 2 with the reason on stderr, which both agents treat as a denial.
  */
 
 interface HookPayload {
@@ -21,6 +21,14 @@ const generated = [
 	{ hint: "Regenerate it with the Tauri CLI.", pattern: /^frontend\/src-tauri\/gen\// },
 	{ hint: "Regenerate it with `bun run export` in packages/sql.", pattern: /^packages\/sql\/out\// },
 	{ hint: "Regenerate it through the build (TanStack Router plugin).", pattern: /\.gen\.ts$/ },
+	{
+		hint: "Edit encrypted secrets only through `sops <file>` (docs/development/secrets.md); never write ciphertext by hand.",
+		pattern: /\.enc\.[^/]+$/,
+	},
+	{
+		hint: "Decrypted secrets are never written by agents; use `sops <file>` or `sops exec-env` (docs/development/secrets.md).",
+		pattern: /\.dec\.[^/]+$/,
+	},
 ];
 
 // Codex reports edits as an `apply_patch` envelope in `tool_input.command`.
