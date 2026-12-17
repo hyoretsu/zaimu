@@ -156,4 +156,40 @@ describe("debt event page and invitation summary", () => {
 			await client.end();
 		}
 	});
+
+	test("flags which manual debts the viewer may change through everything/edit shares", async () => {
+		const client = new Client({ connectionString: url });
+		await client.connect();
+		const flags = async (viewer: string, actor?: string) =>
+			Object.fromEntries(
+				(await getPersonEventPage(viewer, "person", undefined, 50, undefined, actor)).items.map(
+					item => [item.id, item.canEdit],
+				),
+			);
+		try {
+			// Without a share the viewer only changes the manual debts they created; Bob's e6 is read-only.
+			expect(await flags("a")).toMatchObject({ e1: false, e5: true, e6: false });
+			await client.query(
+				`INSERT INTO "user" ("id","email","name","role") VALUES ('c','c@test.invalid','Carol','USER')`,
+			);
+			await client.query(
+				`INSERT INTO "DataShare" ("id","ownerId","recipientId","status") VALUES
+				 ('bob-to-alice','b','a','ACCEPTED'),('alice-to-carol','a','c','ACCEPTED')`,
+			);
+			await client.query(
+				`INSERT INTO "DataShareRule" ("id","shareId","scope","permission") VALUES
+				 ('r1','bob-to-alice','ALL','EDIT'),('r2','alice-to-carol','ALL','VIEW')`,
+			);
+			// Bob lets Alice edit everything, so Alice may also change the debt Bob created.
+			expect(await flags("a")).toMatchObject({ e1: false, e5: true, e6: true });
+			// Carol sees Alice's ledger read-only; an editing recipient could not re-share Bob's debts either.
+			expect(await flags("a", "c")).toMatchObject({ e5: false, e6: false });
+			await client.query(`UPDATE "DataShareRule" SET "permission"='EDIT' WHERE "id"='r2'`);
+			expect(await flags("a", "c")).toMatchObject({ e1: false, e5: true, e6: false });
+		} finally {
+			await client.query(`DELETE FROM "DataShare" WHERE "id" IN ('bob-to-alice','alice-to-carol')`);
+			await client.query(`DELETE FROM "user" WHERE "id"='c'`);
+			await client.end();
+		}
+	});
 });
