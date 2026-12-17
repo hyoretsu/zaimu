@@ -103,9 +103,12 @@ export async function findCandidates(
 		)
 			continue;
 		const date = bankDate(raw.date instanceof Date ? raw.date.toISOString() : String(raw.date));
-		const amount = card
-			? Number(raw.installmentAmount)
-			: (raw.type === "EXPENSE" ? -1 : 1) * Number(raw.amount);
+		// A transfer is an outflow on its origin account and an inflow on its destination, so the side is the sign.
+		const transfer = !card && raw.type === "TRANSFER" && !raw.paymentCreditCardId;
+		const outflow =
+			raw.type === "EXPENSE" ||
+			(transfer && raw.originFinancialAccountId === binding.financialAccountId);
+		const amount = card ? Number(raw.installmentAmount) : (outflow ? -1 : 1) * Number(raw.amount);
 		const candidate: NormalizedRecord = {
 			...remote,
 			amount,
@@ -149,8 +152,9 @@ export async function findCandidates(
 				// Purchases hours apart are different purchases, not an approximation to review.
 				compatibleTimes(remote.time, candidate.time, 2 * 3600);
 		const plain = !card && (raw.type === "EXPENSE" || raw.type === "INCOME") && !raw.paymentCreditCardId;
+		// The same value, date and side on this account is the same movement, even when the entry is a transfer.
 		const sameShape =
-			plain &&
+			(plain || transfer) &&
 			remote.operation === "TRANSACTION" &&
 			date === remote.date &&
 			amount === remote.amount &&

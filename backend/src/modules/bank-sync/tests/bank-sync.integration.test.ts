@@ -1295,6 +1295,56 @@ describe("bank sync local integration", () => {
 			),
 		).toBe("imported");
 	});
+	test("a transfer links on its own to the bank record of the same side of the account, and keeps its type", async () => {
+		await sql.executeRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","time","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('transfer-out','owner',20,'2026-04-10','23:56:00','TRANSFER','account','other-account'),('transfer-in','owner',30,'2026-04-11','10:00:00','TRANSFER','other-account','account')`,
+		);
+		expect(
+			await processRemote(
+				remote("transfer-out", {
+					amount: -20,
+					date: "2026-04-10",
+					description: "Pix enviado - Fulano",
+					purchaseTime: "23:56:00",
+				}),
+			),
+		).toBe("linked");
+		expect(
+			await processRemote(
+				remote("transfer-in", {
+					amount: 30,
+					date: "2026-04-11",
+					description: "Pix recebido - Fulano",
+					purchaseTime: "10:00:00",
+				}),
+			),
+		).toBe("linked");
+		const linked = await sql.queryRaw<{ identity: string; localId: string; state: string }>(
+			`SELECT "identity","localId","state" FROM "BankSyncRecord" WHERE "identity" IN ('polp:transfer-out','polp:transfer-in') ORDER BY "identity" DESC`,
+		);
+		expect(linked).toMatchObject([
+			{ localId: "transfer-out", state: "APPLIED" },
+			{ localId: "transfer-in", state: "APPLIED" },
+		]);
+		const types = await sql.queryRaw<{ type: string }>(
+			`SELECT "type" FROM "Transaction" WHERE "id" IN ('transfer-out','transfer-in')`,
+		);
+		expect(types.every(row => row.type === "TRANSFER")).toBe(true);
+		// The other side of an outgoing transfer is not this account's movement.
+		await sql.executeRaw(
+			`INSERT INTO "Transaction" ("id","userId","amount","date","time","type","originFinancialAccountId","destinationFinancialAccountId") VALUES ('transfer-wrong-side','owner',40,'2026-04-12','09:00:00','TRANSFER','account','other-account')`,
+		);
+		expect(
+			await processRemote(
+				remote("income-wrong-side", {
+					amount: 40,
+					date: "2026-04-12",
+					description: "Pix recebido - Ciclano",
+					purchaseTime: "09:00:00",
+				}),
+			),
+		).not.toBe("linked");
+	});
 	test("a recurrence entry the bank confirms takes the bank's value and keeps its name", async () => {
 		await sql.executeRaw(
 			`INSERT INTO "Recurrence" ("id","userId","name","amount","movement","unit","interval","dayOfMonth","startDate","materializedThrough","originFinancialAccountId") VALUES ('rec-net','owner','Netflix',55.9,'EXPENSE','MONTH',1,10,'2026-04-01','2026-04-30','account');
