@@ -28,9 +28,11 @@ export const BankSyncConnectionReturn = t.Object({
 		t.Object({
 			accountNumber: t.Union([t.Null(), t.String()]),
 			branchCode: t.Union([t.Null(), t.String()]),
+			cardNetwork: t.Union([t.Null(), t.String()]),
 			currencyCode: t.String(),
 			id: t.String(),
 			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT")]),
+			lastFourDigits: t.Union([t.Null(), t.String()]),
 			name: t.String(),
 		}),
 	),

@@ -42,9 +42,11 @@ export const ConnectionReturn = t.Object({
 		t.Object({
 			accountNumber: nullableString,
 			branchCode: nullableString,
+			cardNetwork: nullableString,
 			currencyCode: t.String(),
 			id: t.String(),
 			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT"), t.Literal("INVESTMENT")]),
+			lastFourDigits: nullableString,
 			name: t.String(),
 		}),
 	),

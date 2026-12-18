@@ -49,9 +49,11 @@ function connectionView(c: ConnectionRow, bindings: Binding[]) {
 		remoteAccounts: c.remoteAccounts.map(a => ({
 			accountNumber: a.accountNumber ?? null,
 			branchCode: a.branchCode ?? null,
+			cardNetwork: a.cardNetwork ?? null,
 			currencyCode: a.currencyCode ?? "BRL",
 			id: a.id,
 			kind: a.kind,
+			lastFourDigits: a.lastFourDigits ?? null,
 			name: a.name,
 		})),
 		status: c.status,

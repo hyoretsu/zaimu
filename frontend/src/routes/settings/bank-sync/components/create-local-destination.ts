@@ -9,23 +9,19 @@ type RemoteAccount = BankSyncConnectionSummary["remoteAccounts"][number];
 const DEFAULT_STATEMENT_DAY = 10;
 const DEFAULT_DUE_DAY = 17;
 
-/** Splits the bank's card name into the name proper plus the network and last four digits it embeds. */
-function splitCardName(name: string) {
-	const tokens = name.trim().split(/\s+/);
-	const last = tokens.at(-1);
-	const lastFourDigits =
-		tokens.length > 1 && last && /^[\d*]+$/.test(last) ? cardLastFourDigits(last) : null;
-	if (lastFourDigits) tokens.pop();
-	const networkIndex = tokens.findIndex(token => {
-		const network = normalizeCardNetwork(token === "MC" ? "MASTERCARD" : token);
-		return network !== null && network !== "OTHER";
-	});
-	const cardNetwork =
-		networkIndex >= 1 || (networkIndex === 0 && tokens.length > 1)
-			? normalizeCardNetwork(tokens[networkIndex] === "MC" ? "MASTERCARD" : tokens[networkIndex])
-			: null;
-	if (cardNetwork) tokens.splice(networkIndex, 1);
-	return { cardNetwork, lastFourDigits, name: tokens.join(" ") || name };
+/** Removes from the bank's card name the network and last digits the bank reported as separate fields. */
+function cardName(account: RemoteAccount) {
+	const network = normalizeCardNetwork(account.cardNetwork);
+	const tokens = account.name.trim().split(/\s+/);
+	const kept = tokens.filter(
+		(token, index) =>
+			!(
+				account.lastFourDigits &&
+				index === tokens.length - 1 &&
+				cardLastFourDigits(token) === account.lastFourDigits
+			) && !(network && normalizeCardNetwork(token === "MC" ? "MASTERCARD" : token) === network),
+	);
+	return kept.join(" ") || account.name;
 }
 
 /** Drops the "branch-number" the bank appends to an account's name; a name that is just the bank's becomes null. */
@@ -53,7 +49,6 @@ export async function createLocalDestination(
 			? await bankSyncApi.cardCalendar(connection.id, account.id).catch(() => null)
 			: null;
 	const bank = account.kind === "BANK" || account.kind === "INVESTMENT";
-	const identity = account.kind === "CREDIT" ? splitCardName(account.name) : null;
 	const created = await dataService.accounts.create({
 		accountNumber: account.kind === "BANK" ? account.accountNumber : undefined,
 		branchCode: account.kind === "BANK" ? account.branchCode : undefined,
@@ -61,17 +56,17 @@ export async function createLocalDestination(
 		creditCard:
 			account.kind === "CREDIT"
 				? {
-						cardNetwork: identity?.cardNetwork,
+						cardNetwork: normalizeCardNetwork(account.cardNetwork),
 						creditLimit: 0,
 						dueDay: calendar?.dueDay ?? DEFAULT_DUE_DAY,
-						lastFourDigits: identity?.lastFourDigits,
+						lastFourDigits: account.lastFourDigits,
 						paymentSuggestionsEnabled: true,
 						statementDay: calendar?.statementDay ?? DEFAULT_STATEMENT_DAY,
 						workingDueDate: false,
 					}
 				: undefined,
 		institutionName: connection.bankName,
-		name: bank ? bankAccountName(account, connection.bankName) : (identity?.name ?? account.name),
+		name: bank ? bankAccountName(account, connection.bankName) : cardName(account),
 		type:
 			account.kind === "CREDIT"
 				? "CREDIT_CARD"
