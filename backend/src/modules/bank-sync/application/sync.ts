@@ -1,5 +1,4 @@
 import { assertFiatHolding } from "~/modules/accounts/application/account-assets";
-import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
 import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
@@ -13,7 +12,6 @@ import { normalizeTransaction } from "../domain/normalize";
 import type { BankSyncProvider } from "../domain/provider";
 import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
 import { bankSyncAvailable, findProvider } from "../infra/providers";
-import { applyBillTotals } from "./bill-totals";
 import type { Binding } from "./candidates";
 import { loadCardCalendar, withCardCalendar } from "./card-calendar";
 import { fillCardIdentity } from "./card-identity";
@@ -132,52 +130,6 @@ export async function enqueueScopedRun(userId: string, scope: RunScope) {
 const failureMessage = (error: unknown, fallback: string) =>
 	error instanceof HttpException ? error.message : fallback;
 
-/** Records a fixed-income position or bank balance as a balance checkpoint; the yield job drops it once the ledger already matches. */
-async function syncPosition(input: {
-	userId: string;
-	runId: string;
-	token: string;
-	provider: BankSyncProvider;
-	accountId: string;
-	remoteAccountId: string;
-	currency: string;
-	namespaces: CacheNamespace[];
-	events: RunEvents;
-}) {
-	const { userId, accountId } = input;
-	const position = await input.provider.positionBalance({ id: input.remoteAccountId });
-	if (!position || position.currencyCode !== input.currency) return;
-	const affected = await withShareRecipients([userId]);
-	const changed = await withWorkerCacheWrite(affected, input.namespaces, async () => {
-		const [current] = await queryRaw<{ id: string }>(
-			`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
-			[input.runId, input.token],
-		);
-		if (!current) throw new LockLost();
-		const params = [userId, accountId, position.currencyCode, position.amount, position.date];
-		const [previous] = await queryRaw<{ same: boolean }>(
-			`SELECT "balance"=$4::numeric AS "same" FROM "BalanceAdjustment" WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date`,
-			params,
-		);
-		const updated = await queryRaw<{ id: string }>(
-			`UPDATE "BalanceAdjustment" SET "balance"=$4::numeric, "updatedAt"=now() WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date RETURNING "id"`,
-			params,
-		);
-		if (!updated.length)
-			await executeRaw(
-				`INSERT INTO "BalanceAdjustment" ("id","userId","financialAccountId","assetCode","balance","date","createdAt","updatedAt") VALUES ($6,$1,$2,$3,$4::numeric,$5::date,now(),now())`,
-				[...params, crypto.randomUUID()],
-			);
-		await enqueueAccountYieldRecalculation(
-			accountId,
-			new Date(`${position.date}T12:00:00Z`),
-			`bank-sync-position:${input.runId}`,
-		);
-		return !previous?.same;
-	});
-	if (changed) input.events.touch("ledger", affected);
-}
-
 async function processBinding(input: {
 	userId: string;
 	runId: string;
@@ -221,31 +173,13 @@ async function processBinding(input: {
 		);
 		if (filled) events.touch("card", affected);
 	}
-	if (account.kind === "INVESTMENT") {
-		// An investment account has no transaction feed: its checkpoint is the aggregated position.
-		if (local && binding.financialAccountId) {
-			await renew();
-			await syncPosition({
-				accountId: binding.financialAccountId,
-				currency: (await assertFiatHolding(binding.financialAccountId, "BRL", userId)).assetCode,
-				events,
-				namespaces,
-				provider,
-				remoteAccountId: binding.remoteAccountId,
-				runId,
-				token,
-				userId,
-			});
-		}
-		return;
-	}
+	// An investment account has no transaction feed and the sync never adjusts its balance.
+	if (account.kind === "INVESTMENT") return;
 	let bills: RemoteBill[] = [];
-	let billsRead = false;
 	if (binding.creditCardId) {
 		try {
 			await renew();
 			bills = await provider.bills({ id: binding.remoteAccountId });
-			billsRead = true;
 		} catch (error) {
 			input.errors.push({
 				connectionId: input.connectionId,
@@ -259,13 +193,6 @@ async function processBinding(input: {
 	const country = await userCountry(userId);
 	if (binding.creditCardId) namespaces.push(`credit-cards:${binding.creditCardId}:statements`);
 	const cardCalendar = binding.creditCardId ? await loadCardCalendar(binding.creditCardId) : null;
-	// Identified bills fix their closing, due date and total at once, before any purchase is allocated or when none is pending.
-	if (binding.creditCardId && billsRead) {
-		const cardId = binding.creditCardId;
-		const affected = await withShareRecipients([userId]);
-		if (await withWorkerCacheWrite(affected, namespaces, () => applyBillTotals(userId, cardId, bills)))
-			events.touch("card", affected);
-	}
 	const card = { id: binding.remoteAccountId };
 	const entries = binding.creditCardId ? "card" : "ledger";
 	// Every card purchase belongs to a bill: read the bank's bills one by one, then only what no bill holds yet.
@@ -357,31 +284,6 @@ async function processBinding(input: {
 			)
 		)
 			events.touch("reviews", affected);
-	}
-	// After the history: the checkpoint is the provider's current balance, so partial history still ends right.
-	if (!binding.creditCardId && binding.financialAccountId && local) {
-		await renew();
-		try {
-			await syncPosition({
-				accountId: binding.financialAccountId,
-				currency: (
-					await assertFiatHolding(binding.financialAccountId, account.currencyCode ?? "BRL", userId)
-				).assetCode,
-				events,
-				namespaces,
-				provider,
-				remoteAccountId: binding.remoteAccountId,
-				runId,
-				token,
-				userId,
-			});
-		} catch (error) {
-			input.errors.push({
-				connectionId: input.connectionId,
-				message: failureMessage(error, "Não foi possível consultar o saldo"),
-				remoteAccountId: binding.remoteAccountId,
-			});
-		}
 	}
 	// A read with failures proves nothing about the history; a webhook read is open-ended and counts.
 	if (input.errors.length > errorsBefore) return;
