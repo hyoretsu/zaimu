@@ -22,7 +22,7 @@ import { executeRaw, queryRaw, withTransaction } from "~/shared/infra/sql";
 import { externalReference, type NormalizedRecord } from "../domain/normalize";
 import { type Binding, findCandidates } from "./candidates";
 import { type LocalKind, localSnapshot, sameSnapshot } from "./local-snapshot";
-import { nativeReviewMoney } from "./native-review-money";
+import { billedNativeMoney, nativeReviewMoney } from "./native-review-money";
 import type { RecordContext } from "./record-context";
 import { refreshUntouchedReview, reviewSnapshot } from "./review-snapshot";
 import { forgetExternalRecords } from "./review-tracking";
@@ -677,6 +677,9 @@ export async function processRecord(
 	const nativeCurrency = binding.creditCardId
 		? await creditCardCurrency(binding.creditCardId)
 		: await resolveImportFiatCode(binding.financialAccountId!, remote.currency, userId);
+	// The stored snapshot stays in the bank's original currency; everything below works on what the bank billed.
+	const source = remote;
+	remote = billedNativeMoney(remote, nativeCurrency) ?? remote;
 	if (record.state === "REVIEW") {
 		// Only untouched drafts follow bank corrections; user edits remain intact.
 		if (!unchangedRemote) {
@@ -711,7 +714,7 @@ export async function processRecord(
 				entity.financialAccountId === binding.financialAccountId;
 		if (unchangedRemote) return "unchanged";
 		// Only the provider's enrichment changed (e.g. the record predates it): fill the blanks, never review.
-		if (accountCompatible && sameSnapshot(enrichmentless(record.snapshot), enrichmentless(remote))) {
+		if (accountCompatible && sameSnapshot(enrichmentless(record.snapshot), enrichmentless(source))) {
 			await enrichApplied(userId, binding, remote, record.localKind, record.localId);
 			context?.touch?.("entries");
 			return "unchanged";

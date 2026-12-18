@@ -54,6 +54,9 @@ export interface RemoteTransaction {
 	currencyCode?: string;
 	/** The provider lost the purchase's original currency: `amount` is what the card was charged, in `currencyCode`. */
 	currencyUnknown?: boolean;
+	/** Foreign purchase: what the bank actually charged the card, in `billedCurrency` (absolute value). */
+	billedAmount?: number;
+	billedCurrency?: string;
 	pending?: boolean;
 	category?: RemoteCategory;
 	/** Provider's spending category (e.g. FOOD_AND_DRINK_FAST_FOOD); distinct from `category`, which drives the operation. */

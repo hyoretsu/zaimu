@@ -31,3 +31,19 @@ test("unpublished foreign conversion cannot silently reinterpret principal", asy
 		}),
 	).rejects.toThrow("Unavailable");
 });
+test("foreign purchase billed in the native currency uses the bank's value, never a rate", async () => {
+	const { billedNativeMoney } = await import("./native-review-money");
+	const remote = {
+		amount: 11.17,
+		billed: { amount: 63.54, currency: "BRL" },
+		currency: "USD",
+		totalAmount: 11.17,
+	} as NormalizedRecord;
+	expect(billedNativeMoney(remote, "BRL")).toMatchObject({
+		amount: 63.54,
+		currency: "BRL",
+		totalAmount: 63.54,
+	});
+	expect(billedNativeMoney({ ...remote, billed: undefined }, "BRL")).toBeNull();
+	expect(billedNativeMoney(remote, "EUR")).toBeNull();
+});

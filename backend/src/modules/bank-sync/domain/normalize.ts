@@ -20,6 +20,8 @@ export interface NormalizedRecord {
 	statementDate: string | null;
 	dueDate: string | null;
 	incomplete: string[];
+	/** Foreign purchase only: the bank's own charge in the card currency (same sign as `amount`). */
+	billed?: { amount: number; currency: string };
 	/** Establishment name resolved by the provider; null when it has none. */
 	storeName: string | null;
 	/** Spending tags derived from the provider's category, already in the user's language. */
@@ -96,11 +98,26 @@ export function normalizeTransaction(
 			incomplete.push("installments");
 		if (installments > 1 && !tx.purchaseDate) incomplete.push("purchaseDate");
 	}
+	const currency = (tx.currencyCode ?? "BRL").toUpperCase();
+	const billedCurrency = tx.billedCurrency?.toUpperCase();
+	const billed =
+		card &&
+		billedCurrency &&
+		billedCurrency !== currency &&
+		Number.isFinite(tx.billedAmount) &&
+		tx.billedAmount! > 0 &&
+		tx.amount !== 0
+			? {
+					amount: roundMoney(Math.abs(tx.billedAmount!) * Math.sign(tx.amount), billedCurrency),
+					currency: billedCurrency,
+				}
+			: undefined;
 	const identity = `${tx.provider.toLowerCase()}:${tx.id}`;
 	return {
 		aliases: [identity],
 		amount: roundMoney(tx.amount, tx.currencyCode ?? "BRL"),
-		currency: (tx.currencyCode ?? "BRL").toUpperCase(),
+		...(billed && { billed }),
+		currency,
 		date: bankDate(tx.purchaseDate ?? tx.date),
 		description: tx.description.trim(),
 		dueDate: bill?.dueDate ? bankDate(bill.dueDate) : null,

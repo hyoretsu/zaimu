@@ -215,3 +215,17 @@ test("bill carries the bank's total amount when informed", () => {
 	);
 	expect(mapBill(raw)?.totalAmount).toBeUndefined();
 });
+test("foreign card purchase keeps the BRL value the bank charged", () => {
+	const foreign = mapCardTransaction(
+		card({
+			amount: { amount: "11.17", currency: "USD" },
+			brazilian_amount: { amount: "63.54", currency: "BRL" },
+		}),
+		"a",
+	);
+	expect(foreign).toMatchObject({ billedAmount: 63.54, billedCurrency: "BRL", currencyCode: "USD" });
+	expect(normalizeTransaction(foreign!, true).billed).toEqual({ amount: 63.54, currency: "BRL" });
+	expect(
+		mapCardTransaction(card({ amount: { amount: "11.17", currency: "USD" } }), "a"),
+	).not.toHaveProperty("billedAmount");
+});

@@ -254,6 +254,12 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 					? "REFUND"
 					: null;
 	const charged = lostForeignCurrency(raw, value);
+	const brazilian = money(raw.brazilian_amount);
+	// A foreign purchase carries what the bank charged in BRL next to the original amount.
+	const billed =
+		value.currency && value.currency !== "BRL" && brazilian && (brazilian.currency ?? "BRL") === "BRL"
+			? brazilian.amount
+			: null;
 	return {
 		accountId,
 		amount: Math.abs(charged ?? value.amount) * -direction,
@@ -261,6 +267,7 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 		category,
 		currencyCode: value.currency ?? undefined,
 		...(charged !== null && { currencyUnknown: true }),
+		...(billed !== null && { billedAmount: Math.abs(billed), billedCurrency: "BRL" }),
 		date,
 		description,
 		id,
