@@ -161,17 +161,15 @@ export function AccountBindingRow({
 						</Button>
 					</>
 				)}
-				{!investment && (
-					<Button
-						aria-expanded={showTransactions}
-						onClick={() => setShowTransactions(shown => !shown)}
-						size="sm"
-						variant="outline"
-					>
-						<LuListChecks />
-						{showTransactions ? "Ocultar transações" : "Ver transações"}
-					</Button>
-				)}
+				<Button
+					aria-expanded={showTransactions}
+					onClick={() => setShowTransactions(shown => !shown)}
+					size="sm"
+					variant="outline"
+				>
+					<LuListChecks />
+					{showTransactions ? "Ocultar transações" : "Ver transações"}
+				</Button>
 			</ActionGroup>
 			{showTransactions && <RemoteTransactions accountId={account.id} connectionId={connection.id} />}
 		</div>

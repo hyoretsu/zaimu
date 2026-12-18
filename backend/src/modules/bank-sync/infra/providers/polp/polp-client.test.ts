@@ -324,14 +324,42 @@ describe("PolpClient webhook", () => {
 			const empty = make(async () => Response.json({ data: { balance: null } }));
 			expect(await empty.positionBalance({ id: "a" })).toBeNull();
 		});
-		test("investment accounts never request a transaction feed", async () => {
+		test("investment accounts list the movements of each title", async () => {
 			const urls: string[] = [];
 			const client = make(async url => {
 				urls.push(url);
+				if (url.endsWith("/consents/c1/bank-fixed-incomes"))
+					return Response.json({ data: [{ id: "t/1" }], meta: { next_cursor: null } });
+				if (url.includes("/bank-fixed-incomes/t%2F1/transactions"))
+					return Response.json({
+						data: [
+							{
+								credit_debit_type: "SAIDA",
+								id: "m1",
+								transaction_amount: { amount: "5", currency: "BRL" },
+								transaction_date: "2026-12-10",
+								type: "RESGATE",
+							},
+							{
+								id: "m2",
+								transaction_amount: { amount: "0.12", currency: "BRL" },
+								transaction_date: "2026-12-11",
+								transaction_type: "ENTRADA",
+								type: "JUROS",
+							},
+						],
+						meta: { next_cursor: null },
+					});
 				return Response.json({ data: [], meta: { next_cursor: null } });
 			});
-			for await (const _ of client.transactions({ id: "fixed-income:c1", kind: "INVESTMENT" })) void _;
-			expect(urls).toEqual([]);
+			const pages = [];
+			for await (const page of client.transactions({ id: "fixed-income:c1", kind: "INVESTMENT" }))
+				pages.push(...page);
+			expect(pages.map(t => [t.id, t.amount, t.description])).toEqual([
+				["m1", -5, "RESGATE"],
+				["m2", 0.12, "JUROS"],
+			]);
+			expect(urls.some(url => url.includes("/credit-fixed-incomes/"))).toBe(false);
 		});
 		test("fixed income webhooks become consent signals", () => {
 			expect(

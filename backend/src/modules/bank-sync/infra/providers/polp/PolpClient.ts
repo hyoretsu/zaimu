@@ -26,6 +26,7 @@ import {
 	mapCreditCard,
 	mapFixedIncomeAccount,
 	mapFixedIncomePosition,
+	mapFixedIncomeTransaction,
 	mapInstitution,
 	parseWebhookBody,
 	type Raw,
@@ -274,16 +275,47 @@ export class PolpClient implements BankSyncProvider {
 			updatedAt: text(consent.updated_at ?? consent.status_updated_at),
 		};
 	}
-	private async fixedIncomes(encodedConsentId: string) {
-		const rows: Raw[] = [];
+	/** Titles of a consent with the product endpoint that lists each. Unconsented or unsupported products are skipped. */
+	private async fixedIncomeTitles(encodedConsentId: string) {
+		const titles: { product: string; raw: Raw }[] = [];
 		for (const product of ["bank-fixed-incomes", "credit-fixed-incomes"])
 			try {
-				rows.push(...(await this.collect(`/consents/${encodedConsentId}/${product}`)));
+				for (const raw of await this.collect(`/consents/${encodedConsentId}/${product}`))
+					titles.push({ product, raw });
 			} catch (error) {
 				const missing = error instanceof RemoteNotFound;
 				if (!missing && !(error instanceof HttpException && error.statusCode === 422)) throw error;
 			}
-		return rows;
+		return titles;
+	}
+	private async fixedIncomes(encodedConsentId: string) {
+		return (await this.fixedIncomeTitles(encodedConsentId)).map(title => title.raw);
+	}
+	/** Movements of every title of the consent behind a fixed-income account. */
+	private async *fixedIncomeTransactions(
+		account: Pick<RemoteAccount, "id">,
+		query: URLSearchParams,
+	): AsyncGenerator<RemoteTransaction[]> {
+		const consentId = encodeURIComponent(account.id.slice(FIXED_INCOME_ACCOUNT_PREFIX.length));
+		for (const { product, raw } of await this.fixedIncomeTitles(consentId)) {
+			const titleId = text(raw.id);
+			if (!titleId) continue;
+			const base = `/${product}/${encodeURIComponent(titleId)}/transactions`;
+			try {
+				for await (const page of this.pages(`${base}${query.size ? `?${query}` : ""}`, 500)) {
+					const mapped: RemoteTransaction[] = [];
+					for (const entry of page) {
+						const transaction = mapFixedIncomeTransaction(entry, account.id, titleId);
+						if (!transaction) throw new HttpException("Transação do provedor inválida", 502);
+						mapped.push(transaction);
+					}
+					yield mapped;
+				}
+			} catch (error) {
+				// A title without a movement feed is not an error: the others still list.
+				if (!(error instanceof RemoteNotFound)) throw error;
+			}
+		}
 	}
 	async positionBalance(account: Pick<RemoteAccount, "id">): Promise<RemotePosition | null> {
 		if (!account.id.startsWith(FIXED_INCOME_ACCOUNT_PREFIX))
@@ -302,10 +334,9 @@ export class PolpClient implements BankSyncProvider {
 		account: Pick<RemoteAccount, "id" | "kind">,
 		window?: TransactionWindow | null,
 	): AsyncGenerator<RemoteTransaction[]> {
-		// Investments carry a balance only; there is no per-account transaction feed to import.
-		if (account.kind === "INVESTMENT") return;
-		const card = account.kind === "CREDIT";
 		const query = new URLSearchParams(Object.entries(window ?? {}).filter(([, value]) => value));
+		if (account.kind === "INVESTMENT") return yield* this.fixedIncomeTransactions(account, query);
+		const card = account.kind === "CREDIT";
 		const base = `/${card ? "credit-cards" : "accounts"}/${encodeURIComponent(account.id)}/transactions`;
 		for await (const page of this.pages(`${base}${query.size ? `?${query}` : ""}`, 500)) {
 			const mapped: RemoteTransaction[] = [];

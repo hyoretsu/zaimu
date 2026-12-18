@@ -196,6 +196,36 @@ export function transactionTime(raw: Raw, local = false): string | undefined {
 	return undefined;
 }
 
+/**
+ * Movement of one fixed-income title (application, yield, redemption). The sign follows the title's position:
+ * money going into it is positive. Providers label the direction either as credit/debit or entry/exit.
+ */
+export function mapFixedIncomeTransaction(
+	raw: Raw,
+	accountId: string,
+	titleId: string,
+): RemoteTransaction | null {
+	const value = money(raw.transaction_amount ?? raw.amount ?? raw.transaction_value ?? raw.gross_amount);
+	const label = text(raw.credit_debit_type ?? raw.transaction_type ?? raw.direction)?.toUpperCase();
+	const direction =
+		label === "CREDITO" || label === "ENTRADA" ? 1 : label === "DEBITO" || label === "SAIDA" ? -1 : null;
+	const date = day(raw);
+	const description = text(raw.transaction_name ?? raw.description ?? raw.type);
+	if (!value || !date || !description) return null;
+	const signed = direction === null ? value.amount : Math.abs(value.amount) * direction;
+	return {
+		accountId,
+		amount: signed,
+		category: null,
+		currencyCode: value.currency ?? undefined,
+		date,
+		description,
+		id: text(raw.id) ?? `${titleId}:${date}:${description}:${signed}`,
+		...enrichment(raw),
+		pending: false,
+		provider: "POLP",
+	};
+}
 export function mapAccountTransaction(raw: Raw, accountId: string): RemoteTransaction | null {
 	const value = money(raw.transaction_amount);
 	const direction = sign(raw.credit_debit_type);

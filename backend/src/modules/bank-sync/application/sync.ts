@@ -247,7 +247,7 @@ async function processBinding(input: {
 		);
 		if (filled) events.touch("ledger", affected);
 	}
-	// An investment account has no transaction feed and the sync never adjusts its balance.
+	// Fixed-income movements are only previewed; the sync neither imports them nor adjusts the balance.
 	if (account.kind === "INVESTMENT") return;
 	let bills: RemoteBill[] = [];
 	if (binding.creditCardId) {
