@@ -25,7 +25,7 @@ import { type LocalKind, localSnapshot, sameSnapshot } from "./local-snapshot";
 import { billedNativeMoney, nativeReviewMoney } from "./native-review-money";
 import type { RecordContext } from "./record-context";
 import { refreshUntouchedReview, reviewSnapshot } from "./review-snapshot";
-import { forgetExternalRecords } from "./review-tracking";
+import { forgetExternalRecords, refreshAppliedSnapshots } from "./review-tracking";
 import type { YieldRecalculations } from "./yield-recalculations";
 
 export interface ExternalRecord extends Record<string, unknown> {
@@ -632,6 +632,34 @@ export async function linkReconciledCardDraft(
 	return "linked";
 }
 
+/**
+ * A bank transaction whose account was deleted keeps no origin nor destination. It returns to the account the bank
+ * account is bound to, on the side its type implies. Separated financial history and card payments stay as they are.
+ */
+async function reattachOrphanTransaction(
+	id: string,
+	userId: string,
+	binding: Binding,
+	yields?: YieldRecalculations,
+) {
+	const accountId = binding.financialAccountId;
+	if (!accountId || binding.creditCardId) return false;
+	const [row] = await queryRaw<{ date: string }>(
+		`UPDATE "Transaction" t SET
+		   "destinationFinancialAccountId"=CASE WHEN t."type"='INCOME' THEN $3 ELSE t."destinationFinancialAccountId" END,
+		   "originFinancialAccountId"=CASE WHEN t."type"='EXPENSE' THEN $3 ELSE t."originFinancialAccountId" END,
+		   "updatedAt"=now()
+		 WHERE t."id"=$1 AND t."userId"=$2 AND t."originFinancialAccountId" IS NULL AND t."destinationFinancialAccountId" IS NULL
+		   AND t."type" IN ('INCOME','EXPENSE') AND t."paymentCreditCardId" IS NULL
+		   AND NOT EXISTS (SELECT 1 FROM "DetachedFinancialRecord" d WHERE d."entityType"='Transaction' AND d."entityId"=t."id")
+		 RETURNING t."date"::text AS "date"`,
+		[id, userId, accountId],
+	);
+	if (!row) return false;
+	yields?.add(accountId, new Date(`${row.date}T12:00:00Z`));
+	return true;
+}
+
 // Caller holds a user/config row lock and wraps each record plus counters in one transaction.
 export async function processRecord(
 	userId: string,
@@ -704,6 +732,14 @@ export async function processRecord(
 			await forgetExternalRecords([
 				{ id: record.id, remoteAccountId: binding.remoteAccountId, userId },
 			]);
+			return processRecord(userId, binding, remote, yields, context);
+		}
+		// An entry left without any account (its account was deleted) belongs to the binding's account again.
+		if (
+			record.localKind === "TRANSACTION" &&
+			(await reattachOrphanTransaction(record.localId, userId, binding, yields))
+		) {
+			await refreshAppliedSnapshots(userId, record.localId);
 			return processRecord(userId, binding, remote, yields, context);
 		}
 		const entity = current.entity as Record<string, unknown>;

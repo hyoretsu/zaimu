@@ -241,6 +241,37 @@ describe("bank sync local integration", () => {
 		expect(local.amount).toBe(120);
 		expect(await processRemote(remote("first", { amount: -130 }))).toBe("unchanged");
 	});
+	test("an imported entry left without any account returns to the bound account, keeping local edits", async () => {
+		expect(await processRemote(remote("orphan", { amount: -75 }))).toBe("imported");
+		const [record] = await sql.queryRaw<{ localId: string }>(
+			'SELECT "localId" FROM "BankSyncRecord" WHERE "userId"=$1 AND "identity"=$2',
+			["owner", "polp:orphan"],
+		);
+		await sql.executeRaw('UPDATE "Transaction" SET "description"=$2 WHERE "id"=$1', [
+			record.localId,
+			"Local edit",
+		]);
+		// What deleting the account does to its entries.
+		await sql.executeRaw(
+			'UPDATE "Transaction" SET "originFinancialAccountId"=NULL, "destinationFinancialAccountId"=NULL WHERE "id"=$1',
+			[record.localId],
+		);
+		expect(await processRemote(remote("orphan", { amount: -75 }))).toBe("unchanged");
+		const [local] = await sql.queryRaw<{
+			description: string;
+			origin: string | null;
+			destination: string | null;
+		}>(
+			'SELECT "description", "originFinancialAccountId" AS "origin", "destinationFinancialAccountId" AS "destination" FROM "Transaction" WHERE "id"=$1',
+			[record.localId],
+		);
+		expect(local).toEqual({ description: "Local edit", destination: null, origin: "account" });
+		const [review] = await sql.queryRaw<{ count: string }>(
+			'SELECT count(*)::text AS "count" FROM "BankSyncRecord" WHERE "userId"=$1 AND "identity"=$2 AND "state"<>\'APPLIED\'',
+			["owner", "polp:orphan"],
+		);
+		expect(review.count).toBe("0");
+	});
 	test("provider enrichment names the store and tags new entries, and only fills blanks of existing ones", async () => {
 		const enriched = (id: string, amount: number) =>
 			normalizeTransaction(
