@@ -51,6 +51,8 @@ export async function createLocalDestination(
 	const bank = account.kind === "BANK" || account.kind === "INVESTMENT";
 	const created = await dataService.accounts.create({
 		accountNumber: account.kind === "BANK" ? account.accountNumber : undefined,
+		// The binding requires the account to hold the remote currency, so it starts with an empty balance in it.
+		assets: account.kind === "CREDIT" ? undefined : [{ assetCode: account.currencyCode, balance: "0" }],
 		branchCode: account.kind === "BANK" ? account.branchCode : undefined,
 		countryCode: "BR",
 		creditCard:
