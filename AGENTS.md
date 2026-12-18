@@ -90,6 +90,8 @@ Run type-check and build for affected packages before a PR or merge. Local valid
 
 **File naming follows responsibilities.** Components, classes, use cases and DTO schemas use PascalCase: `AuthTabs.tsx`, `LoginForm.tsx`, `FormField.tsx`. Utilities, hooks and configs use kebab-case. Preserve established directory structures and their index barrels. Avoid unrelated renames.
 
+**Repeated layouts stay aligned.** Sibling items that repeat one layout (cards in a grid, rows in a list) always share the same structure: when any sibling shows an optional section (due date, sharing tag, badge, notice, footer line), every sibling reserves that section's space, empty when it has no content; when no sibling shows it, the space collapses. Never implement this with per-page height guesses, `min-h-*` or manual flags: use `AlignedGrid`/`AlignedGridItem`/`AlignedSlot` from `frontend/src/components/ui/AlignedGrid.tsx` (CSS subgrid). Every optional section is an `AlignedSlot` rendered unconditionally with a fixed slot count per item.
+
 **Producer scripts are named `export` and write to `out/`.** Any script that generates artifacts consumed by other tasks or projects (contract emission, schemas, OpenAPI, clients) is a workspace `export` script writing into that workspace's `out/`, backed by a cached Turbo `export` task with `outputs: ["out/**"]`; consumers depend on `^export`. Never invent per-tool names such as `contract:emit`, `codegen` or `emit`.
 
 ## Tests

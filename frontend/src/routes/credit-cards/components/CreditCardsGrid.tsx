@@ -1,5 +1,6 @@
 import { type ComponentProps, memo, useRef, useState } from "react";
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { AlignedGrid } from "@/components/ui/AlignedGrid";
 import { Button } from "@/components/ui/Button";
 import type { CreditCard, FinancialAccount } from "@/lib/api";
 import { CreditCardManagementActions } from "./CreditCardManagementActions";
@@ -36,7 +37,7 @@ export const CreditCardsGrid = memo(function CreditCardsGrid({
 	};
 	return (
 		<div className="flex scroll-mt-4 flex-col gap-4" ref={top}>
-			<div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+			<AlignedGrid className="md:grid-cols-2 xl:grid-cols-3">
 				{items.map(card => (
 					<CreditCardOverviewCard
 						account={accounts?.get(card.financialAccountId)}
@@ -56,7 +57,7 @@ export const CreditCardsGrid = memo(function CreditCardsGrid({
 						onViewStatements={() => onViewStatements(card.id)}
 					/>
 				))}
-			</div>
+			</AlignedGrid>
 			{pageCount > 1 ? (
 				<nav
 					aria-label="Páginas da carteira"

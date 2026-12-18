@@ -6,6 +6,7 @@ import { isForeign, OwnerBadge } from "@/components/sharing";
 import { formatAmount } from "@/components/transactions/NewTransactionDialog/amount-format";
 import { cardProductLabel } from "@/components/transactions/NewTransactionDialog/card-face";
 import { accountBrand } from "@/components/transactions/NewTransactionDialog/use-account-options";
+import { AlignedGridItem, AlignedSlot } from "@/components/ui/AlignedGrid";
 import { Button } from "@/components/ui/Button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/Tooltip";
 import { useIncomingShares } from "@/hooks/use-data-shares";
@@ -65,34 +66,46 @@ export function CreditCardOverviewCard({
 	});
 
 	return (
-		<article className="flex min-w-0 flex-col gap-3 rounded-[22px] border border-white/6 bg-white/3 p-3">
-			<CardFace
-				amount={<span style={money}>{formatAmount(String(limit.availableLimit), currencyCode)}</span>}
-				amountLabel="Disponível"
-				art={brand.cardArt}
-				bank={bank}
-				className="aspect-[1.586] w-full"
-				digits={card.lastFourDigits}
-				network={asCardNetwork(card.cardNetwork)}
-				product={product}
-				size="md"
-			/>
-			<div className="flex items-center justify-between gap-2 px-0.5">
-				<span className="flex min-w-0 flex-col gap-px">
-					<span className="truncate text-sm font-bold text-[#f4f4f8]">{title}</span>
-					<span className="text-[11px] text-[#8b8b9e]">
-						Fecha dia {card.statementDay} · vence dia {card.dueDay}
+		<AlignedGridItem className="rounded-[22px] border border-white/6 bg-white/3 p-3" slots={9}>
+			<AlignedSlot gap={false}>
+				<CardFace
+					amount={
+						<span style={money}>{formatAmount(String(limit.availableLimit), currencyCode)}</span>
+					}
+					amountLabel="Disponível"
+					art={brand.cardArt}
+					bank={bank}
+					className="aspect-[1.586] w-full"
+					digits={card.lastFourDigits}
+					network={asCardNetwork(card.cardNetwork)}
+					product={product}
+					size="md"
+				/>
+			</AlignedSlot>
+			<AlignedSlot>
+				<div className="flex items-center justify-between gap-2 px-0.5">
+					<span className="flex min-w-0 flex-col gap-px">
+						<span className="truncate text-sm font-bold text-[#f4f4f8]">{title}</span>
+						<span className="text-[11px] text-[#8b8b9e]">
+							Fecha dia {card.statementDay} · vence dia {card.dueDay}
+						</span>
 					</span>
-				</span>
-				{managementActions ? <span className={actionRow}>{managementActions}</span> : null}
-			</div>
-			{shared ? (
-				<span className="self-start">
-					<OwnerBadge access={card.access ?? "OWNER"} ownerId={card.ownerId ?? ""} />
-				</span>
-			) : null}
-			<PendingRefundReviews cardId={card.id} count={card.pendingRefundReviewCount ?? 0} />
-			<div className="mt-auto flex flex-col gap-3">
+					{managementActions ? <span className={actionRow}>{managementActions}</span> : null}
+				</div>
+			</AlignedSlot>
+			<AlignedSlot>
+				{shared ? (
+					<span className="inline-flex">
+						<OwnerBadge access={card.access ?? "OWNER"} ownerId={card.ownerId ?? ""} />
+					</span>
+				) : null}
+			</AlignedSlot>
+			<AlignedSlot>
+				{(card.pendingRefundReviewCount ?? 0) > 0 ? (
+					<PendingRefundReviews cardId={card.id} count={card.pendingRefundReviewCount ?? 0} />
+				) : null}
+			</AlignedSlot>
+			<AlignedSlot>
 				<div className="flex flex-col gap-2 px-0.5">
 					<div className="flex justify-between text-xs">
 						<span className="text-[#8b8b9e]">Limite utilizado</span>
@@ -119,6 +132,8 @@ export function CreditCardOverviewCard({
 						/>
 					</div>
 				</div>
+			</AlignedSlot>
+			<AlignedSlot>
 				<div className="grid grid-cols-2 gap-2">
 					<div className={`${statTile} border-white/6 bg-white/4`}>
 						<p className="m-0 text-[11px] text-[#8b8b9e]">
@@ -147,6 +162,8 @@ export function CreditCardOverviewCard({
 						</p>
 					</div>
 				</div>
+			</AlignedSlot>
+			<AlignedSlot>
 				{card.securityDeposit != null ? (
 					<div className={`${statTile} border-dashed border-white/10`}>
 						<p className="m-0 text-[11px] text-[#8b8b9e]">Valor em garantia do limite</p>
@@ -161,12 +178,16 @@ export function CreditCardOverviewCard({
 						</p>
 					</div>
 				) : null}
+			</AlignedSlot>
+			<AlignedSlot>
 				{statement ? (
 					<span className="flex items-center gap-[7px] px-0.5 text-xs text-[#a3a3b4]">
 						<LuCalendarClock aria-hidden="true" className="size-3.5" />
 						Vence em {formatLocalDate(statement.dueDate)}
 					</span>
 				) : null}
+			</AlignedSlot>
+			<AlignedSlot>
 				<div className="grid grid-cols-2 gap-2">
 					<Button className="text-[13px]" onClick={onViewStatements} size="lg" variant="outline">
 						<LuReceiptText aria-hidden="true" className="size-[15px]" />
@@ -195,7 +216,7 @@ export function CreditCardOverviewCard({
 						</Button>
 					)}
 				</div>
-			</div>
-		</article>
+			</AlignedSlot>
+		</AlignedGridItem>
 	);
 }
