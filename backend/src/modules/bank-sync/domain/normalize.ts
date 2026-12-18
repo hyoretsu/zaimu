@@ -81,7 +81,10 @@ export function normalizeTransaction(
 	const installmentNumber = tx.installmentNumber ?? 1;
 	const bill = tx.billId ? bills.find(b => b.id === tx.billId) : undefined;
 	const totalAmount = card
-		? (tx.totalAmount ?? (installments === 1 ? Math.abs(tx.amount) : null))
+		? (tx.totalAmount ??
+			(Number.isInteger(installments) && installments >= 1
+				? roundMoney(Math.abs(tx.amount) * installments, tx.currencyCode ?? "BRL")
+				: null))
 		: Math.abs(tx.amount);
 	const incomplete: string[] = [];
 	if (card && operation !== "PAYMENT") {

@@ -39,10 +39,10 @@ describe("bank adapters", () => {
 		expect(exactMatch({ ...a, time: "12:01:00" }, { ...a, time: "12:00:00" })).toBe(false);
 		expect(exactMatch(a, { ...a, amount: 100.01 })).toBe(false);
 	});
-	test("does not guess installment total or calendar", () => {
+	test("multiplies the installment when the bank gives no total, but never guesses the calendar", () => {
 		const result = normalizeTransaction({ ...tx, installmentNumber: 2, totalInstallments: 3 }, true);
-		expect(result.totalAmount).toBeNull();
-		expect(result.incomplete).toEqual(["calendar", "total", "purchaseDate"]);
+		expect(result.totalAmount).toBe(300);
+		expect(result.incomplete).toEqual(["calendar", "purchaseDate"]);
 	});
 	test("card purchase with a listed bill has a complete calendar", () => {
 		const result = normalizeTransaction({ ...tx, billId: "bill" }, true, [
