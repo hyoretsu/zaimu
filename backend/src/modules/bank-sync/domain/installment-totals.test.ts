@@ -66,3 +66,36 @@ describe("installment plan totals", () => {
 		expect(records.every(record => record.incomplete.length === 0)).toBe(true);
 	});
 });
+
+describe("installment streaming", () => {
+	const collect = async (pages: RemoteTransaction[][]) => {
+		const out: RemoteTransaction[][] = [];
+		async function* feed() {
+			yield* pages;
+		}
+		for await (const page of withInstallmentTotals(feed())) out.push(page);
+		return out;
+	};
+	test("a plain purchase goes out before the rest of the feed is read", async () => {
+		const plain = part(1, { id: "plain", installmentNumber: undefined, totalInstallments: undefined });
+		const out = await collect([[plain, part(1)], [part(2)], [part(3)]]);
+		expect(out[0]?.map(tx => tx.id)).toEqual(["plain"]);
+	});
+	test("a plan goes out, with its total, as soon as its last installment is read", async () => {
+		const out = await collect([
+			[part(1)],
+			[part(2)],
+			[part(3)],
+			[part(1, { id: "later", purchaseTime: "22:00:00" })],
+		]);
+		expect(out[0]?.map(tx => tx.totalAmount)).toEqual([58.11, 58.11, 58.11]);
+		expect(out[0]).toHaveLength(3);
+		expect(out[1]?.map(tx => tx.id)).toEqual(["later"]);
+		expect(out[1]?.[0]?.totalAmount).toBeUndefined();
+	});
+	test("an incomplete plan goes out last, without a total", async () => {
+		const out = await collect([[part(1)], [part(3)]]);
+		expect(out).toHaveLength(1);
+		expect(out[0]?.every(tx => tx.totalAmount === undefined)).toBe(true);
+	});
+});

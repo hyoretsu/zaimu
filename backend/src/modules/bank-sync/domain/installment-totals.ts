@@ -38,33 +38,54 @@ export function installmentPlanTotals(transactions: Iterable<RemoteTransaction>)
 	}
 	const totals = new Map<string, number>();
 	for (const parts of plans.values()) {
-		const count = parts[0]!.totalInstallments!;
-		const numbers = new Set(parts.map(part => part.installmentNumber));
 		// Two purchases at the same second would repeat a number: which installment is whose is unknowable.
-		if (parts.length !== count || numbers.size !== count) continue;
-		const total = roundMoney(
-			parts.reduce((sum, part) => sum + part.amount, 0),
-			parts[0]!.currencyCode ?? "BRL",
-		);
+		if (!isComplete(parts)) continue;
+		const total = totalOf(parts);
 		for (const part of parts) totals.set(part.id, total);
 	}
 	return totals;
 }
 
-/** Reads the whole feed, then yields the same pages with the total filled in wherever the plan is complete. */
+const isComplete = (parts: RemoteTransaction[]) => {
+	const count = parts[0]!.totalInstallments!;
+	return parts.length === count && new Set(parts.map(part => part.installmentNumber)).size === count;
+};
+const totalOf = (parts: RemoteTransaction[]) =>
+	roundMoney(
+		parts.reduce((sum, part) => sum + part.amount, 0),
+		parts[0]!.currencyCode ?? "BRL",
+	);
+
+/**
+ * Streams the feed: whatever is not an installment of a plan goes out at once, and an installment waits only until
+ * every installment of its plan has been read, then the plan goes out together with its total. Installments of a
+ * plan the feed never completes go out last, without a total.
+ */
 export async function* withInstallmentTotals(
 	pages: AsyncIterable<RemoteTransaction[]>,
 	onPage?: () => Promise<void> | void,
 ) {
-	const all: RemoteTransaction[][] = [];
+	const held = new Map<string, RemoteTransaction[]>();
 	for await (const page of pages) {
 		await onPage?.();
-		all.push(page);
+		const ready: RemoteTransaction[] = [];
+		const completed: RemoteTransaction[][] = [];
+		for (const tx of page) {
+			const key = planKey(tx);
+			if (!key) {
+				ready.push(tx);
+				continue;
+			}
+			const parts = [...(held.get(key) ?? []), tx];
+			if (isComplete(parts)) {
+				held.delete(key);
+				const total = totalOf(parts);
+				completed.push(parts.map(part => ({ ...part, totalAmount: total })));
+			} else held.set(key, parts);
+		}
+		if (ready.length) yield ready;
+		for (const plan of completed) yield plan;
 	}
-	const totals = installmentPlanTotals(all.flat());
-	for (const page of all)
-		yield page.map(tx => {
-			const total = totals.get(tx.id);
-			return total === undefined ? tx : { ...tx, totalAmount: total };
-		});
+	const rest = [...held.values()].flat();
+	if (rest.length) yield rest;
 }
