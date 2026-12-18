@@ -92,72 +92,75 @@ export function CreditCardOverviewCard({
 				</span>
 			) : null}
 			<PendingRefundReviews cardId={card.id} count={card.pendingRefundReviewCount ?? 0} />
-			<div className="flex flex-col gap-2 px-0.5">
-				<div className="flex justify-between text-xs">
-					<span className="text-[#8b8b9e]">Limite utilizado</span>
-					<strong className="text-[#f4f4f8]">{percent.toFixed(0)}%</strong>
-				</div>
-				<div
-					aria-label="Limite utilizado"
-					aria-valuemax={100}
-					aria-valuemin={0}
-					aria-valuenow={Math.round(percent)}
-					className="h-1.5 overflow-hidden rounded-full bg-white/7"
-					role="progressbar"
-				>
-					<div
-						className="h-full rounded-full"
-						style={{
-							background:
-								percent >= 75
-									? "linear-gradient(90deg,#ff8a96,#ff4d6d)"
-									: "linear-gradient(90deg,#a78bfa,#7c3aed)",
-							transition: "width .6s cubic-bezier(.22,.8,.3,1)",
-							width: `${percent}%`,
-						}}
-					/>
-				</div>
-			</div>
-			<div className="grid grid-cols-2 gap-2">
-				<div className={`${statTile} border-white/6 bg-white/4`}>
-					<p className="m-0 text-[11px] text-[#8b8b9e]">
-						{statementClosed ? "Fatura fechada" : "Fatura prevista"}
-					</p>
-					<p
-						className="m-0 mt-[3px] text-[15px] font-extrabold text-white tabular-nums"
-						style={money}
-					>
-						<PreferredMoneyAmount
-							currency={currencyCode}
-							values={[{ amount: billAmount, currency: currencyCode }]}
-						/>
-					</p>
-				</div>
-				<div className={`${statTile} border-[rgba(34,227,154,.18)] bg-[rgba(34,227,154,.07)]`}>
-					<p className="m-0 text-[11px] text-[#8fe8c4]">Disponível</p>
-					<p
-						className="m-0 mt-[3px] text-[15px] font-extrabold text-[#22e39a] tabular-nums"
-						style={money}
-					>
-						<PreferredMoneyAmount
-							currency={currencyCode}
-							values={[{ amount: limit.availableLimit, currency: currencyCode }]}
-						/>
-					</p>
-				</div>
-			</div>
-			{card.securityDeposit != null ? (
-				<div className={`${statTile} border-dashed border-white/10`}>
-					<p className="m-0 text-[11px] text-[#8b8b9e]">Valor em garantia do limite</p>
-					<p className="m-0 mt-[3px] text-sm font-bold text-[#f4f4f8] tabular-nums" style={money}>
-						<PreferredMoneyAmount
-							currency={currencyCode}
-							values={[{ amount: card.securityDeposit, currency: currencyCode }]}
-						/>
-					</p>
-				</div>
-			) : null}
 			<div className="mt-auto flex flex-col gap-3">
+				<div className="flex flex-col gap-2 px-0.5">
+					<div className="flex justify-between text-xs">
+						<span className="text-[#8b8b9e]">Limite utilizado</span>
+						<strong className="text-[#f4f4f8]">{percent.toFixed(0)}%</strong>
+					</div>
+					<div
+						aria-label="Limite utilizado"
+						aria-valuemax={100}
+						aria-valuemin={0}
+						aria-valuenow={Math.round(percent)}
+						className="h-1.5 overflow-hidden rounded-full bg-white/7"
+						role="progressbar"
+					>
+						<div
+							className="h-full rounded-full"
+							style={{
+								background:
+									percent >= 75
+										? "linear-gradient(90deg,#ff8a96,#ff4d6d)"
+										: "linear-gradient(90deg,#a78bfa,#7c3aed)",
+								transition: "width .6s cubic-bezier(.22,.8,.3,1)",
+								width: `${percent}%`,
+							}}
+						/>
+					</div>
+				</div>
+				<div className="grid grid-cols-2 gap-2">
+					<div className={`${statTile} border-white/6 bg-white/4`}>
+						<p className="m-0 text-[11px] text-[#8b8b9e]">
+							{statementClosed ? "Fatura fechada" : "Fatura prevista"}
+						</p>
+						<p
+							className="m-0 mt-[3px] text-[15px] font-extrabold text-white tabular-nums"
+							style={money}
+						>
+							<PreferredMoneyAmount
+								currency={currencyCode}
+								values={[{ amount: billAmount, currency: currencyCode }]}
+							/>
+						</p>
+					</div>
+					<div className={`${statTile} border-[rgba(34,227,154,.18)] bg-[rgba(34,227,154,.07)]`}>
+						<p className="m-0 text-[11px] text-[#8fe8c4]">Disponível</p>
+						<p
+							className="m-0 mt-[3px] text-[15px] font-extrabold text-[#22e39a] tabular-nums"
+							style={money}
+						>
+							<PreferredMoneyAmount
+								currency={currencyCode}
+								values={[{ amount: limit.availableLimit, currency: currencyCode }]}
+							/>
+						</p>
+					</div>
+				</div>
+				{card.securityDeposit != null ? (
+					<div className={`${statTile} border-dashed border-white/10`}>
+						<p className="m-0 text-[11px] text-[#8b8b9e]">Valor em garantia do limite</p>
+						<p
+							className="m-0 mt-[3px] text-sm font-bold text-[#f4f4f8] tabular-nums"
+							style={money}
+						>
+							<PreferredMoneyAmount
+								currency={currencyCode}
+								values={[{ amount: card.securityDeposit, currency: currencyCode }]}
+							/>
+						</p>
+					</div>
+				) : null}
 				{statement ? (
 					<span className="flex items-center gap-[7px] px-0.5 text-xs text-[#a3a3b4]">
 						<LuCalendarClock aria-hidden="true" className="size-3.5" />
