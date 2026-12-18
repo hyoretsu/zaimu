@@ -1,4 +1,5 @@
 import { assertFiatHolding } from "~/modules/accounts/application/account-assets";
+import { enqueueAccountYieldRecalculation } from "~/modules/reference-rates/application/reference-rate-jobs";
 import { ensureAccountCoverage } from "~/modules/yield-calendar/ensure-coverage";
 import { createEventEnvelope, type EventEnvelope } from "~/shared/application/events";
 import { HttpException } from "~/shared/errors";
@@ -9,6 +10,7 @@ import { PostgresOutbox } from "~/shared/infra/outbox";
 import { executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { incrementalWindow } from "../domain/incremental-window";
 import { normalizeTransaction } from "../domain/normalize";
+import { previousDay } from "../domain/previous-day";
 import type { BankSyncProvider } from "../domain/provider";
 import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/remote";
 import { bankSyncAvailable, findProvider } from "../infra/providers";
@@ -129,6 +131,63 @@ export async function enqueueScopedRun(userId: string, scope: RunScope) {
 }
 const failureMessage = (error: unknown, fallback: string) =>
 	error instanceof HttpException ? error.message : fallback;
+
+/**
+ * Records the bank's balance as a checkpoint at the end of the previous day: the provider only reports the current
+ * balance, so the movements already imported for the reading day are taken out of it.
+ */
+async function syncPosition(input: {
+	userId: string;
+	runId: string;
+	token: string;
+	provider: BankSyncProvider;
+	accountId: string;
+	remoteAccountId: string;
+	currency: string;
+	namespaces: CacheNamespace[];
+	events: RunEvents;
+}) {
+	const { userId, accountId } = input;
+	const position = await input.provider.positionBalance({ id: input.remoteAccountId });
+	if (!position || position.currencyCode !== input.currency) return;
+	const date = previousDay(position.date);
+	const affected = await withShareRecipients([userId]);
+	const changed = await withWorkerCacheWrite(affected, input.namespaces, async () => {
+		const [current] = await queryRaw<{ id: string }>(
+			`SELECT "id" FROM "BankSyncRun" WHERE "id"=$1 AND "workerToken"=$2 AND "status"='RUNNING' AND "lockedUntil">now() FOR UPDATE`,
+			[input.runId, input.token],
+		);
+		if (!current) throw new LockLost();
+		const [today] = await queryRaw<{ net: string }>(
+			`SELECT COALESCE(SUM(CASE WHEN "destinationFinancialAccountId"=$2 AND COALESCE("destinationCurrency","bookingCurrency")=$3 THEN COALESCE("destinationAmount","amount") ELSE 0 END)
+			 - SUM(CASE WHEN "originFinancialAccountId"=$2 AND "bookingCurrency"=$3 THEN "amount" ELSE 0 END),0)::text AS "net"
+			 FROM "Transaction" WHERE "userId"=$1 AND "date">$4::date AND ("originFinancialAccountId"=$2 OR "destinationFinancialAccountId"=$2)`,
+			[userId, accountId, position.currencyCode, date],
+		);
+		const balance = (Number(position.amount) - Number(today?.net ?? 0)).toFixed(2);
+		const params = [userId, accountId, position.currencyCode, balance, date];
+		const [previous] = await queryRaw<{ same: boolean }>(
+			`SELECT "balance"=$4::numeric AS "same" FROM "BalanceAdjustment" WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date`,
+			params,
+		);
+		const updated = await queryRaw<{ id: string }>(
+			`UPDATE "BalanceAdjustment" SET "balance"=$4::numeric, "updatedAt"=now() WHERE "userId"=$1 AND "financialAccountId"=$2 AND "assetCode"=$3 AND "networkId" IS NULL AND "date"=$5::date RETURNING "id"`,
+			params,
+		);
+		if (!updated.length)
+			await executeRaw(
+				`INSERT INTO "BalanceAdjustment" ("id","userId","financialAccountId","assetCode","balance","date","createdAt","updatedAt") VALUES ($6,$1,$2,$3,$4::numeric,$5::date,now(),now())`,
+				[...params, crypto.randomUUID()],
+			);
+		await enqueueAccountYieldRecalculation(
+			accountId,
+			new Date(`${date}T12:00:00Z`),
+			`bank-sync-position:${input.runId}`,
+		);
+		return !previous?.same;
+	});
+	if (changed) input.events.touch("ledger", affected);
+}
 
 async function processBinding(input: {
 	userId: string;
@@ -292,6 +351,31 @@ async function processBinding(input: {
 			)
 		)
 			events.touch("reviews", affected);
+	}
+	// After the history: the checkpoint is the provider's balance, so partial history still ends right.
+	if (!binding.creditCardId && binding.financialAccountId && local) {
+		await renew();
+		try {
+			await syncPosition({
+				accountId: binding.financialAccountId,
+				currency: (
+					await assertFiatHolding(binding.financialAccountId, account.currencyCode ?? "BRL", userId)
+				).assetCode,
+				events,
+				namespaces,
+				provider,
+				remoteAccountId: binding.remoteAccountId,
+				runId,
+				token,
+				userId,
+			});
+		} catch (error) {
+			input.errors.push({
+				connectionId: input.connectionId,
+				message: failureMessage(error, "Não foi possível consultar o saldo"),
+				remoteAccountId: binding.remoteAccountId,
+			});
+		}
 	}
 	// A read with failures proves nothing about the history; a webhook read is open-ended and counts.
 	if (input.errors.length > errorsBefore) return;

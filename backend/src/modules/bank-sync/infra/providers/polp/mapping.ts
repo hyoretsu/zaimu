@@ -96,17 +96,22 @@ export function mapFixedIncomePosition(rows: Raw[]): RemotePosition | null {
 		? { amount: (cents / 100).toFixed(2), currencyCode: "BRL", date: BR_DAY.format(latest) }
 		: null;
 }
-/** `available_amount` of an account payload (no overdraft, reserves or automatic investments), dated by its reading. */
+/**
+ * Balance of an account payload: available plus blocked plus the amount the bank invests automatically
+ * (e.g. Rende Fácil, which leaves `available_amount` at zero), dated by its reading.
+ */
 export function mapAccountBalance(raw: Raw): RemotePosition | null {
 	if (!isRaw(raw.balance)) return null;
-	const value = money(raw.balance.available_amount);
+	const available = money(raw.balance.available_amount);
 	const at = new Date(text(raw.balance.update_date_time ?? raw.balance.updated_at) ?? "");
-	if (!value || Number.isNaN(at.valueOf())) return null;
-	return {
-		amount: value.amount.toFixed(2),
-		currencyCode: value.currency ?? text(raw.currency)?.toUpperCase() ?? "BRL",
-		date: BR_DAY.format(at),
-	};
+	if (!available || Number.isNaN(at.valueOf())) return null;
+	const currency = available.currency ?? text(raw.currency)?.toUpperCase() ?? "BRL";
+	let cents = Math.round(available.amount * 100);
+	for (const part of [raw.balance.blocked_amount, raw.balance.automatically_invested_amount]) {
+		const value = money(part);
+		if (value && (value.currency ?? currency) === currency) cents += Math.round(value.amount * 100);
+	}
+	return { amount: (cents / 100).toFixed(2), currencyCode: currency, date: BR_DAY.format(at) };
 }
 export function mapCreditCard(raw: Raw): RemoteAccount | null {
 	const id = text(raw.id);

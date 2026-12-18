@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { normalizeTransaction } from "../../../domain/normalize";
 import {
+	mapAccountBalance,
 	mapAccountTransaction,
 	mapBill,
 	mapCardTransaction,
@@ -234,4 +235,27 @@ test("card timestamps keep the wall-clock time the provider labels with Z", () =
 	const purchase = mapCardTransaction(card({ transaction_date: "2026-12-08T17:09:45.001Z" }), "a");
 	expect(purchase?.purchaseDate).toStartWith("2026-12-08");
 	expect(purchase?.purchaseTime).toBe("17:09:45");
+});
+
+describe("mapAccountBalance", () => {
+	const balance = (extra: Record<string, unknown>) => ({
+		balance: {
+			available_amount: { amount: "0.00", currency: "BRL" },
+			update_date_time: "2026-12-18T12:48:07Z",
+			...extra,
+		},
+	});
+	test("sums available, blocked and automatically invested amounts", () => {
+		expect(
+			mapAccountBalance(
+				balance({
+					automatically_invested_amount: { amount: "1680.57", currency: "BRL" },
+					blocked_amount: { amount: "10.00", currency: "BRL" },
+				}),
+			),
+		).toEqual({ amount: "1690.57", currencyCode: "BRL", date: "2026-12-18" });
+	});
+	test("works with only the available amount", () => {
+		expect(mapAccountBalance(balance({}))?.amount).toBe("0.00");
+	});
 });

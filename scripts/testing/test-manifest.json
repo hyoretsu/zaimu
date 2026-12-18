@@ -179,6 +179,7 @@
 		"backend/src/modules/bank-sync/domain/category-tags.test.ts",
 		"backend/src/modules/bank-sync/domain/incremental-window.test.ts",
 		"backend/src/modules/bank-sync/domain/normalize.test.ts",
+		"backend/src/modules/bank-sync/domain/previous-day.test.ts",
 		"backend/src/modules/bank-sync/infra/providers/polp/mapping.test.ts",
 		"backend/src/modules/bank-sync/infra/providers/polp/polp-client.test.ts",
 		"backend/src/modules/webhooks/infra/webhooks.test.ts",
