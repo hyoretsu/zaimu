@@ -401,7 +401,7 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 	const yields = new YieldRecalculations();
 	const yieldCause = `bank-sync:${runId}`;
 	try {
-		interface ConnectionRow {
+		interface ConnectionRow extends Record<string, unknown> {
 			id: string;
 			provider: string;
 			externalId: string;
