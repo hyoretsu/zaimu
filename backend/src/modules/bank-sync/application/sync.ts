@@ -150,7 +150,6 @@ async function syncPosition(input: {
 	const { userId, accountId } = input;
 	const position = await input.provider.positionBalance({ id: input.remoteAccountId });
 	if (!position || position.currencyCode !== input.currency) return;
-	const date = previousDay(position.date);
 	const affected = await withShareRecipients([userId]);
 	const changed = await withWorkerCacheWrite(affected, input.namespaces, async () => {
 		const [current] = await queryRaw<{ id: string }>(
@@ -158,6 +157,12 @@ async function syncPosition(input: {
 			[input.runId, input.token],
 		);
 		if (!current) throw new LockLost();
+		// The checkpoint sits on the last day with a movement before the reading day (the day before when there is none).
+		const [last] = await queryRaw<{ date: string | null }>(
+			`SELECT max("date")::text AS "date" FROM "Transaction" WHERE "userId"=$1 AND "date"<$3::date AND ("originFinancialAccountId"=$2 OR "destinationFinancialAccountId"=$2)`,
+			[userId, accountId, position.date],
+		);
+		const date = last?.date ?? previousDay(position.date);
 		const [today] = await queryRaw<{ net: string }>(
 			`SELECT COALESCE(SUM(CASE WHEN "destinationFinancialAccountId"=$2 AND COALESCE("destinationCurrency","bookingCurrency")=$3 THEN COALESCE("destinationAmount","amount") ELSE 0 END)
 			 - SUM(CASE WHEN "originFinancialAccountId"=$2 AND "bookingCurrency"=$3 THEN "amount" ELSE 0 END),0)::text AS "net"
