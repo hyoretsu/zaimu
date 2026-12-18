@@ -2,6 +2,7 @@ import type { BankSyncBinding } from "./domain";
 import { deleteBankSync } from "./generated/api/clients/deleteBankSync";
 import { deleteBankSyncConnectionsById } from "./generated/api/clients/deleteBankSyncConnectionsById";
 import { getBankSync } from "./generated/api/clients/getBankSync";
+import { getBankSyncConnectionsByIdAccountsByAccountIdCardCalendar } from "./generated/api/clients/getBankSyncConnectionsByIdAccountsByAccountIdCardCalendar";
 import { getBankSyncConnectionsByIdAccountsByAccountIdTransactions } from "./generated/api/clients/getBankSyncConnectionsByIdAccountsByAccountIdTransactions";
 import { getBankSyncCountries } from "./generated/api/clients/getBankSyncCountries";
 import { getBankSyncProvidersByProviderInstitutions } from "./generated/api/clients/getBankSyncProvidersByProviderInstitutions";
@@ -26,6 +27,10 @@ export type BankSyncConnectionInput = Parameters<typeof postBankSyncConnections>
 export type BankSyncReauthorizeInput = Parameters<typeof postBankSyncConnectionsByIdReauthorize>[0]["body"];
 
 export const bankSyncApi = {
+	cardCalendar: (connectionId: string, accountId: string) =>
+		getBankSyncConnectionsByIdAccountsByAccountIdCardCalendar({
+			path: { accountId, id: connectionId },
+		}).then(result => result.data),
 	connect: (body: BankSyncConnectionInput) => postBankSyncConnections({ body }).then(result => result.data),
 	countries: () => getBankSyncCountries({}).then(result => result.data.countries),
 	disconnect: (connectionId?: string) =>

@@ -10,10 +10,11 @@ import {
 	saveBinding,
 	supportedCountries,
 } from "../application/configuration";
-import { previewRemoteTransactions } from "../application/remote-transactions";
+import { previewCardCalendar, previewRemoteTransactions } from "../application/remote-transactions";
 import { startSync, syncStatus } from "../application/sync";
 import {
 	BindingDTO,
+	CardCalendarReturn,
 	ConfigurationReturn,
 	CreateConnectionDTO,
 	CreateConnectionReturn,
@@ -74,6 +75,15 @@ export const BankSyncController = new Elysia({ prefix: "/bank-sync" })
 		{
 			detail: { operationId: "getBankSyncConnectionsByIdAccountsByAccountIdTransactions" },
 			response: RemoteTransactionsReturn,
+		},
+	)
+	.get(
+		"/connections/:id/accounts/:accountId/card-calendar",
+		async ({ request, params }) =>
+			previewCardCalendar(await requireUserId(request), params.id, params.accountId),
+		{
+			detail: { operationId: "getBankSyncConnectionsByIdAccountsByAccountIdCardCalendar" },
+			response: CardCalendarReturn,
 		},
 	)
 	.put(

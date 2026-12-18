@@ -34,3 +34,24 @@ export async function previewRemoteTransactions(
 			pending: transaction.pending ?? false,
 		}));
 }
+
+/** The day of month in a provider date (`YYYY-MM-DD`, optionally followed by a time). */
+const dayOf = (date: string | undefined) => {
+	const day = Number(date?.slice(8, 10));
+	return Number.isInteger(day) && day >= 1 && day <= 31 ? day : null;
+};
+
+/** Closing and due day of a card, read from the bank's most recent bill; null when no bill states them. */
+export async function previewCardCalendar(userId: string, connectionId: string, remoteAccountId: string) {
+	const connection = await connectionById(userId, connectionId);
+	const account = connection.remoteAccounts.find(a => a.id === remoteAccountId);
+	if (!account) throw new HttpException("Conta remota não encontrada", 404);
+	if (account.kind !== "CREDIT") return { dueDay: null, statementDay: null };
+	const bills = await getProvider(connection.provider).bills({ id: account.id });
+	for (const bill of bills.toSorted((a, b) => b.dueDate.localeCompare(a.dueDate))) {
+		const dueDay = dayOf(bill.dueDate);
+		const statementDay = dayOf(bill.closingDate);
+		if (dueDay && statementDay) return { dueDay, statementDay };
+	}
+	return { dueDay: null, statementDay: null };
+}

@@ -131,3 +131,7 @@ export const RemoteTransactionsReturn = t.Array(
 		pending: t.Boolean(),
 	}),
 );
+export const CardCalendarReturn = t.Object({
+	dueDay: t.Nullable(t.Number()),
+	statementDay: t.Nullable(t.Number()),
+});

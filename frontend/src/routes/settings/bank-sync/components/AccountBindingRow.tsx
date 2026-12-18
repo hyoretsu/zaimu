@@ -67,7 +67,7 @@ export function AccountBindingRow({
 		try {
 			let target = requested;
 			if (target === CREATE_DESTINATION) {
-				target = await createLocalDestination(account, connection.bankName);
+				target = await createLocalDestination(account, connection);
 				if (identity) await invalidateCacheOperation(queryClient, identity, "account");
 			}
 			await bankSyncApi.saveBinding(connection.id, {
