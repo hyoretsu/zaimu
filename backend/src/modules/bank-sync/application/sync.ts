@@ -17,6 +17,7 @@ import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
 import { loadCardCalendar, withCardCalendar } from "./card-calendar";
 import { fillAccountIdentity, fillCardIdentity } from "./card-identity";
+import { applyClosedBillTotals } from "./closed-bill-totals";
 import { applyRemoteConnection, lockConfiguration, userCountry } from "./configuration";
 import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
@@ -356,6 +357,17 @@ async function processBinding(input: {
 			)
 		)
 			events.touch("reviews", affected);
+	}
+	// A closed bill is final at the bank: its total is the statement total, even for purchases still in review.
+	if (binding.creditCardId && bills.length) {
+		const cardId = binding.creditCardId;
+		const affected = await withShareRecipients([userId]);
+		if (
+			await withWorkerCacheWrite(affected, namespaces, () =>
+				applyClosedBillTotals(userId, cardId, bills),
+			)
+		)
+			events.touch("card", affected);
 	}
 	// After the history: the checkpoint is the provider's balance, so partial history still ends right.
 	if (!binding.creditCardId && binding.financialAccountId && local) {

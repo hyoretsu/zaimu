@@ -11,6 +11,7 @@ const originalFetch = globalThis.fetch;
 let sql: typeof import("~/shared/infra/sql");
 let processRecord: typeof import("../application/process-record").processRecord;
 let startSync: typeof import("../application/sync").startSync;
+let applyClosedBillTotals: typeof import("../application/closed-bill-totals").applyClosedBillTotals;
 let disconnect: typeof import("../application/configuration").disconnect;
 const binding: Binding = {
 	connectionId: "connection",
@@ -113,6 +114,7 @@ describe("bank sync local integration", () => {
 		sql = await import("~/shared/infra/sql");
 		({ processRecord } = await import("../application/process-record"));
 		({ startSync } = await import("../application/sync"));
+		({ applyClosedBillTotals } = await import("../application/closed-bill-totals"));
 		({ disconnect } = await import("../application/configuration"));
 		await sql.executeRaw(
 			`INSERT INTO "Asset" ("code","kind","name","decimals") VALUES ('BRL','FIAT','Brazilian real',2),('USD','FIAT','US dollar',2),('EUR','FIAT','Euro',2) ON CONFLICT DO NOTHING`,
@@ -461,6 +463,20 @@ describe("bank sync local integration", () => {
 				cardBinding,
 			),
 		).toBe("pending");
+	});
+	test("closed bills record the bank's statement total and open ones do not", async () => {
+		await sql.executeRaw(`WITH inserted_accounts AS (INSERT INTO "FinancialAccount" ("id","userId","type") VALUES ('total-account','owner','CREDIT_CARD') RETURNING "id") INSERT INTO "FinancialAccountAsset" ("financialAccountId","assetCode","balance") VALUES ('total-account','BRL',0);
+   INSERT INTO "CreditCard" ("id","financialAccountId","creditLimit","dueDay","statementDay") VALUES ('total-card','total-account',1000,10,1);`);
+		const bills = [
+			{ closingDate: "2020-01-01", dueDate: "2020-01-10", id: "closed", totalAmount: 321.45 },
+			{ closingDate: "2999-01-01", dueDate: "2999-01-10", id: "open", totalAmount: 99 },
+		];
+		expect(await applyClosedBillTotals("owner", "total-card", bills)).toBe(true);
+		expect(await applyClosedBillTotals("owner", "total-card", bills)).toBe(false);
+		const statements = await sql.queryRaw<{ manualTotalAmount: string; statementDate: string }>(
+			`SELECT "statementDate"::text AS "statementDate","manualTotalAmount"::text AS "manualTotalAmount" FROM "CreditCardStatement" WHERE "creditCardId"='total-card'`,
+		);
+		expect(statements).toEqual([{ manualTotalAmount: "321.450000", statementDate: "2020-01-01" }]);
 	});
 	test("failed execution resumes confirmed effects without duplication", async () => {
 		const input = remote("rollback", { amount: -67, date: "2026-04-01" });

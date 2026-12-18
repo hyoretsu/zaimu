@@ -176,6 +176,7 @@
 		"backend/src/modules/bank-sync/application/configuration.test.ts",
 		"backend/src/modules/bank-sync/application/native-review-money.test.ts",
 		"backend/src/modules/bank-sync/application/run-events.test.ts",
+		"backend/src/modules/bank-sync/domain/closed-bill-totals.test.ts",
 		"backend/src/modules/bank-sync/domain/category-tags.test.ts",
 		"backend/src/modules/bank-sync/domain/incremental-window.test.ts",
 		"backend/src/modules/bank-sync/domain/normalize.test.ts",
