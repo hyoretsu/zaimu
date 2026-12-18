@@ -171,15 +171,16 @@ export function TransactionListItem({
 			<p
 				className={cn(
 					"leading-5 font-bold whitespace-nowrap tabular-nums sm:leading-[22px] sm:tracking-[-0.01em]",
-					isInstallment ? "text-sm font-semibold" : "text-[14.5px] sm:text-base",
+					"text-[14.5px] sm:text-base",
 				)}
-				style={{ color: isInstallment ? "#f8f8fb" : statementColor }}
+				style={{ color: statementColor }}
 			>
-				{isInstallment
-					? `${transaction.installments}x de ${formatCurrency(Number(transaction.installmentAmount))}`
-					: `${isCreditCardPurchase && transaction.isRefund ? (Number(transaction.amount) === 0 ? "" : "+") : isCreditCardPurchase ? "" : amountPrefix}${formatCurrency(Number(transaction.amount))}`}
+				{`${isCreditCardPurchase && transaction.isRefund ? (Number(transaction.amount) === 0 ? "" : "+") : isCreditCardPurchase ? "" : amountPrefix}${formatCurrency(Number(transaction.amount))}`}
 			</p>
 		);
+		const installmentText = isInstallment
+			? `${transaction.installments}x ${formatCurrency(Number(transaction.installmentAmount))}`
+			: null;
 		const titleText = title ?? getTransactionTitle(transaction);
 		const time = formatLocalTime(transaction.time);
 		return (
@@ -204,6 +205,7 @@ export function TransactionListItem({
 					<>
 						{amountText}
 						<div className="flex flex-col items-end text-[11px] text-[#8b8b9e] sm:text-xs [&_*]:text-[#8b8b9e]">
+							{installmentText ? <span className="tabular-nums">{installmentText}</span> : null}
 							<OriginalMoneyDetails
 								bookingCurrency={currencyCode}
 								currency={transaction.currency}
