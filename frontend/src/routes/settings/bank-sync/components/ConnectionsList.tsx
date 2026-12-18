@@ -37,6 +37,9 @@ export function ConnectionsList({
 		queryKey: queryKeys.accounts.all(identity!),
 	});
 	const runErrors = useBankSyncStatus(true).data?.run?.errors ?? [];
+	const boundDestinations = new Set(
+		connections.flatMap(c => c.bindings.map(b => b.creditCardId ?? b.financialAccountId)),
+	);
 	const [removing, setRemoving] = useState<Set<string>>(new Set());
 	if (accounts.isPending)
 		return (
@@ -143,6 +146,7 @@ export function ConnectionsList({
 						sortByLabel(connection.remoteAccounts, account => account.name).map(account => (
 							<AccountBindingRow
 								account={account}
+								boundDestinations={boundDestinations}
 								connection={connection}
 								destinations={accounts.data ?? []}
 								errors={runErrors

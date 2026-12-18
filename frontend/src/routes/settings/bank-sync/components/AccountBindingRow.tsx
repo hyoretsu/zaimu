@@ -13,12 +13,15 @@ import { RemoteTransactions } from "./RemoteTransactions";
 import type { BankSyncConnectionSummary } from "./types";
 export function AccountBindingRow({
 	account,
+	boundDestinations,
 	connection,
 	destinations,
 	errors,
 	onSaved,
 }: {
 	account: BankSyncConnectionSummary["remoteAccounts"][number];
+	/** Local accounts/cards already synced by some remote account. */
+	boundDestinations: Set<string | null>;
 	connection: BankSyncConnectionSummary;
 	destinations: FinancialAccount[];
 	/** Messages of the last search that failed for this account. */
@@ -43,7 +46,12 @@ export function AccountBindingRow({
 						(primaryCurrency(a) === account.currencyCode ||
 							a.assets?.some(asset => asset.assetCode === account.currencyCode)),
 			)
-			.map(a => ({ label: accountLabel(a), value: card ? a.creditCard!.id : a.id })),
+			.map(a => ({ label: accountLabel(a), value: card ? a.creditCard!.id : a.id }))
+			.filter(
+				option =>
+					option.value === (binding?.creditCardId ?? binding?.financialAccountId) ||
+					!boundDestinations.has(option.value),
+			),
 		option => option.label,
 	);
 	const save = async (target: string, paused = false) => {
