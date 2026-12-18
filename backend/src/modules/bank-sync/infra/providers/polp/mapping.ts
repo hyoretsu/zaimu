@@ -155,9 +155,9 @@ const OFFSET_STAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z
  * Banking day of a transaction. A timestamp with an explicit offset (usually UTC) is converted to the
  * banking timezone first: slicing its date prefix would move late-evening transactions to the next day.
  */
-const day = (raw: Raw) => {
+const day = (raw: Raw, local = false) => {
 	const value = text(raw.transaction_date ?? raw.transaction_date_time ?? raw.booking_date ?? raw.date);
-	if (!value || !OFFSET_STAMP.test(value)) return value;
+	if (!value || local || !OFFSET_STAMP.test(value)) return value;
 	const at = new Date(value);
 	return Number.isNaN(at.getTime()) ? value : BR_DAY.format(at);
 };
@@ -171,16 +171,17 @@ const BANK_ZONE = new Intl.DateTimeFormat("en-GB", {
 /**
  * Wall-clock time of a transaction, when the bank supplies one. Timestamps with an explicit offset are
  * converted to the banking timezone; offset-less ones are already local. Midnight is the technical
- * serialization of a date-only value, not a real time, so it yields null.
+ * serialization of a date-only value, not a real time, so it yields null. With `local`, the offset is
+ * ignored: card feeds label the banking wall-clock time with `Z` (verified against the merchant's receipt).
  */
-export function transactionTime(raw: Raw): string | undefined {
+export function transactionTime(raw: Raw, local = false): string | undefined {
 	for (const value of [raw.transaction_date_time, raw.transaction_date, raw.booking_date, raw.date]) {
 		const stamp = text(value);
 		const parts = stamp
 			? /^\d{4}-\d{2}-\d{2}[T ](\d{2}:\d{2}(?::\d{2})?)(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/.exec(stamp)
 			: null;
 		if (!stamp || !parts) continue;
-		const time = parts[2] ? BANK_ZONE.format(new Date(stamp)) : parts[1];
+		const time = parts[2] && !local ? BANK_ZONE.format(new Date(stamp)) : parts[1];
 		if (time.startsWith("Invalid")) continue;
 		const full = time.length === 5 ? `${time}:00` : time;
 		return full === "00:00:00" ? undefined : full;
@@ -239,7 +240,7 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 	const value = money(raw.amount);
 	const direction = sign(raw.credit_debit_type);
 	const id = text(raw.id);
-	const date = day(raw);
+	const date = day(raw, true);
 	const description = text(raw.transaction_name ?? raw.description ?? raw.type);
 	if (!value || !direction || !id || !date || !description) return null;
 	const type = text(raw.transaction_type ?? raw.type)?.toUpperCase() ?? "";
@@ -276,7 +277,7 @@ export function mapCardTransaction(raw: Raw, accountId: string): RemoteTransacti
 		installmentNumber: integer(raw.charge_identificator),
 		provider: "POLP",
 		purchaseDate: date,
-		purchaseTime: transactionTime(raw),
+		purchaseTime: transactionTime(raw, true),
 		totalInstallments: integer(raw.charge_number),
 	};
 }
