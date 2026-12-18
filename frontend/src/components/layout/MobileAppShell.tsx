@@ -6,6 +6,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { ScrollArea } from "@/components/ui/ScrollArea";
 import { useCacheIdentity } from "@/lib/query-cache";
 import { useAuthStore } from "@/stores";
+import { AccountMenu } from "./AccountMenu";
 import {
 	createMobileTabRoutes,
 	type MobileScreenPath,
@@ -94,6 +95,22 @@ const LoanComparisonPage = lazy(() =>
 		default: module.LoanComparisonPage,
 	})),
 );
+
+const mobileAvatarStyle = {
+	alignItems: "center",
+	background: "oklch(0.55 0.21 285)",
+	border: "1px solid rgba(255,255,255,.18)",
+	borderRadius: 14,
+	color: "#fff",
+	display: "flex",
+	flexShrink: 0,
+	fontSize: 14,
+	fontWeight: 700,
+	height: 44,
+	justifyContent: "center",
+	padding: 0,
+	width: 44,
+} as const;
 
 const screenByPath = {
 	"/": DashboardPage,
@@ -231,23 +248,23 @@ export function MobileAppShell() {
 											</p>
 										</div>
 										<NotificationCenter className="size-11 shrink-0 rounded-[14px] border-white/10 bg-white/5 p-0 text-[#e4e4ee] backdrop-blur-lg hover:bg-white/10 hover:text-[#e4e4ee]" />
-										<div
-											style={{
-												alignItems: "center",
-												background: "oklch(0.55 0.21 285)",
-												border: "1px solid rgba(255,255,255,.18)",
-												borderRadius: 14,
-												color: "#fff",
-												display: "flex",
-												fontSize: 14,
-												fontWeight: 700,
-												height: 44,
-												justifyContent: "center",
-												width: 44,
-											}}
-										>
-											{isGuestMode ? "CV" : userInitials(user?.name)}
-										</div>
+										{isGuestMode || !user ? (
+											<div style={mobileAvatarStyle}>CV</div>
+										) : (
+											<AccountMenu
+												align="end"
+												side="bottom"
+												trigger={
+													<button
+														aria-label="Trocar de conta"
+														style={{ ...mobileAvatarStyle, cursor: "pointer" }}
+														type="button"
+													>
+														{userInitials(user.name)}
+													</button>
+												}
+											/>
+										)}
 									</div>
 								)}
 								<Suspense fallback={<RouteLoader pathname={screenPath} />}>
