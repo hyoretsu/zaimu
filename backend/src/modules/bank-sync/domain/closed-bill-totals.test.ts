@@ -36,3 +36,8 @@ test("invalid or inverted dates are ignored", () => {
 		),
 	).toEqual([]);
 });
+
+test("a total with float noise or extra decimals is rounded to cents", () => {
+	const [result] = closedBillTotals([bill("noisy", "2026-10-29", 1234.5600000001)], "2026-12-18");
+	expect(result?.amount).toBe(1234.56);
+});

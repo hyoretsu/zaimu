@@ -363,13 +363,22 @@ async function processBinding(input: {
 	// A closed bill is final at the bank: its total is the statement total, even for purchases still in review.
 	if (binding.creditCardId && bills.length) {
 		const cardId = binding.creditCardId;
-		const affected = await withShareRecipients([userId]);
-		if (
-			await withWorkerCacheWrite(affected, namespaces, () =>
-				applyClosedBillTotals(userId, cardId, bills),
+		try {
+			const affected = await withShareRecipients([userId]);
+			if (
+				await withWorkerCacheWrite(affected, namespaces, () =>
+					applyClosedBillTotals(userId, cardId, bills),
+				)
 			)
-		)
-			events.touch("card", affected);
+				events.touch("card", affected);
+		} catch (error) {
+			if (error instanceof LockLost) throw error;
+			input.errors.push({
+				connectionId: input.connectionId,
+				message: failureMessage(error, "Não foi possível gravar o total das faturas"),
+				remoteAccountId: binding.remoteAccountId,
+			});
+		}
 	}
 	// After the history: the checkpoint is the provider's balance, so partial history still ends right.
 	if (!binding.creditCardId && binding.financialAccountId && local) {

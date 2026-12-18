@@ -16,7 +16,11 @@ export function closedBillTotals(bills: RemoteBill[], today: string): ClosedBill
 			const statementDate = bankDate(bill.closingDate);
 			const dueDate = bankDate(bill.dueDate);
 			if (statementDate > today || dueDate < statementDate) continue;
-			totals.set(statementDate, { amount: bill.totalAmount, dueDate, statementDate });
+			totals.set(statementDate, {
+				amount: Math.round(bill.totalAmount * 100) / 100,
+				dueDate,
+				statementDate,
+			});
 		} catch {}
 	}
 	return [...totals.values()];
