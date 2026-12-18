@@ -303,6 +303,7 @@ async function processConnection(
 	errors: SyncError[],
 	yields: YieldRecalculations,
 	events: RunEvents,
+	seen: Set<string>,
 ) {
 	const provider = findProvider(connection.provider);
 	if (!provider?.available())
@@ -329,6 +330,8 @@ async function processConnection(
 		scope ? [connection.id, scope.remoteAccountId] : [connection.id],
 	);
 	for (const binding of bindings) {
+		if (seen.has(binding.id)) continue;
+		seen.add(binding.id);
 		try {
 			const account = accounts.find(a => a.id === binding.remoteAccountId);
 			if (
@@ -390,36 +393,45 @@ export async function handleBankSyncSync(event: EventEnvelope) {
 	const yields = new YieldRecalculations();
 	const yieldCause = `bank-sync:${runId}`;
 	try {
-		const connections = await queryRaw<{
+		interface ConnectionRow {
 			id: string;
 			provider: string;
 			externalId: string;
 			remoteAccounts: RemoteAccount[];
-		}>(
-			scope
-				? `SELECT DISTINCT ON (c."id") c."id", c."provider", c."externalId", c."remoteAccounts" FROM "BankSyncConnection" c JOIN "BankSyncBinding" b ON b."connectionId"=c."id" WHERE c."userId"=$1 AND b."remoteAccountId"=$2 AND c."status"='AUTHORISED'`
-				: `SELECT "id", "provider", "externalId", "remoteAccounts" FROM "BankSyncConnection" WHERE "userId"=$1`,
-			scope ? [userId, scope.remoteAccountId] : [userId],
-		);
-		for (const connection of connections) {
-			try {
-				await processConnection(
-					userId,
-					runId,
-					token,
-					connection,
-					scope,
-					full,
-					errors,
-					yields,
-					events,
-				);
-			} catch (error) {
-				errors.push({
-					connectionId: connection.id,
-					message: failureMessage(error, "Falha ao processar conexão. Tente buscar novamente."),
-				});
+		}
+		const seen = new Set<string>();
+		// Bindings saved while the run is going are picked up by another pass instead of waiting for the next search.
+		for (;;) {
+			const connections = await queryRaw<ConnectionRow>(
+				scope
+					? `SELECT DISTINCT ON (c."id") c."id", c."provider", c."externalId", c."remoteAccounts" FROM "BankSyncConnection" c JOIN "BankSyncBinding" b ON b."connectionId"=c."id" WHERE c."userId"=$1 AND b."remoteAccountId"=$2 AND c."status"='AUTHORISED'`
+					: `SELECT c."id", c."provider", c."externalId", c."remoteAccounts" FROM "BankSyncConnection" c WHERE c."userId"=$1 AND ($2::boolean OR EXISTS (SELECT 1 FROM "BankSyncBinding" b WHERE b."connectionId"=c."id" AND NOT b."paused" AND b."id"::text <> ALL($3::text[])))`,
+				scope ? [userId, scope.remoteAccountId] : [userId, seen.size === 0, [...seen]],
+			);
+			if (!connections.length) break;
+			const before = seen.size;
+			for (const connection of connections) {
+				try {
+					await processConnection(
+						userId,
+						runId,
+						token,
+						connection,
+						scope,
+						full,
+						errors,
+						yields,
+						events,
+						seen,
+					);
+				} catch (error) {
+					errors.push({
+						connectionId: connection.id,
+						message: failureMessage(error, "Falha ao processar conexão. Tente buscar novamente."),
+					});
+				}
 			}
+			if (scope || seen.size === before) break;
 		}
 		await yields.flush(yieldCause);
 		await executeRaw(
