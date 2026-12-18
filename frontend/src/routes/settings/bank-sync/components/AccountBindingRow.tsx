@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { LuListChecks, LuPause, LuPlay, LuSave, LuUnplug } from "react-icons/lu";
 import { useAccountOptionLabel } from "@/components/sharing";
@@ -7,10 +8,13 @@ import { Callout } from "@/components/ui/Callout";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { primaryCurrency } from "@/lib/account-assets";
 import { bankSyncApi, type FinancialAccount } from "@/lib/api";
+import { invalidateCacheOperation, useCacheIdentity } from "@/lib/query-cache";
 import { sortByLabel } from "@/lib/sort-by-label";
 import { showToast } from "@/stores";
+import { createLocalDestination } from "./create-local-destination";
 import { RemoteTransactions } from "./RemoteTransactions";
 import type { BankSyncConnectionSummary } from "./types";
+const CREATE_DESTINATION = "create";
 export function AccountBindingRow({
 	account,
 	boundDestinations,
@@ -29,6 +33,8 @@ export function AccountBindingRow({
 	onSaved: () => Promise<void>;
 }) {
 	const accountLabel = useAccountOptionLabel();
+	const identity = useCacheIdentity();
+	const queryClient = useQueryClient();
 	const binding = connection.bindings.find(b => b.remoteAccountId === account.id);
 	const [destination, setDestination] = useState(
 		binding?.creditCardId ?? binding?.financialAccountId ?? "none",
@@ -54,9 +60,16 @@ export function AccountBindingRow({
 			),
 		option => option.label,
 	);
-	const save = async (target: string, paused = false) => {
+	const supported =
+		["BANK", "CREDIT", "INVESTMENT"].includes(account.kind) && account.currencyCode === "BRL";
+	const save = async (requested: string, paused = false) => {
 		setPending(true);
 		try {
+			let target = requested;
+			if (target === CREATE_DESTINATION) {
+				target = await createLocalDestination(account, connection.bankName);
+				if (identity) await invalidateCacheOperation(queryClient, identity, "account");
+			}
 			await bankSyncApi.saveBinding(connection.id, {
 				creditCardId: card && target !== "none" ? target : null,
 				financialAccountId: !card && target !== "none" ? target : null,
@@ -96,14 +109,22 @@ export function AccountBindingRow({
 				</Callout>
 			))}
 			<CustomSelect
-				disabled={
-					pending ||
-					!["BANK", "CREDIT", "INVESTMENT"].includes(account.kind) ||
-					account.currencyCode !== "BRL"
-				}
+				disabled={pending || !supported}
 				label="Destino local"
 				onValueChange={setDestination}
-				options={[{ label: "Não importar esta conta", special: true, value: "none" }, ...options]}
+				options={[
+					{ label: "Não importar esta conta", special: true, value: "none" },
+					{
+						label: card
+							? "Criar cartão automaticamente"
+							: investment
+								? "Criar conta de renda fixa automaticamente"
+								: "Criar conta automaticamente",
+						special: true,
+						value: CREATE_DESTINATION,
+					},
+					...options,
+				]}
 				placeholder="Selecione conta ou cartão"
 				searchable
 				value={destination}
