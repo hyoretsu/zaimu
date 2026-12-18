@@ -6,6 +6,7 @@ import { LuCheck, LuPencil } from "react-icons/lu";
 import { DebtSplitEditor } from "@/components/debts";
 import { RecurrenceLinkField } from "@/components/recurrences";
 import { ownerKey, useOwnerLabel, writableRows } from "@/components/sharing";
+import { useOwnerName } from "@/components/sharing/use-owner-name";
 import { Button } from "@/components/ui/Button";
 import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -101,6 +102,7 @@ export function EditTransactionForm({
 	const [description, setDescription] = useDebouncedInput(transaction?.description ?? "", () => undefined);
 	const [recurrenceChange, setRecurrenceChange] = useState<RecurrenceLinkChange>(undefined);
 	const ownerLabel = useOwnerLabel();
+	const sharedOwnerName = useOwnerName(transaction?.counterpartOwnerId ?? "");
 	const currentUserId = useAuthStore(state => state.user?.id);
 	// A loan's disbursement credit is controlled by the contract: only descriptive fields are editable.
 	const isLoanCredit = useLoanDisbursementIds().has(transaction?.id ?? "");
@@ -277,7 +279,7 @@ export function EditTransactionForm({
 	const partnerOption = {
 		label: partnerAccount
 			? ownerLabel(getFinancialAccountOptionLabel(partnerAccount), partnerAccount)
-			: transaction.counterpartOwnerName || "Outra pessoa",
+			: transaction.counterpartOwnerName || sharedOwnerName,
 		value: partnerId,
 	};
 	const withPartnerIfLinked = <T extends { value: string }>(options: T[]) =>
