@@ -9,6 +9,7 @@ import { withWorkerCacheWrite } from "~/shared/infra/cache/worker-cache-write";
 import { PostgresOutbox } from "~/shared/infra/outbox";
 import { executeRaw, queryRaw, withRawTransaction } from "~/shared/infra/sql";
 import { incrementalWindow } from "../domain/incremental-window";
+import { withInstallmentTotals } from "../domain/installment-totals";
 import { normalizeTransaction } from "../domain/normalize";
 import { previousDay } from "../domain/previous-day";
 import type { BankSyncProvider } from "../domain/provider";
@@ -284,7 +285,8 @@ async function processBinding(input: {
 			if (unbilled.length) yield unbilled;
 		}
 	}
-	for await (const page of feed()) {
+	// The bank omits an installment purchase's total but lists all its installments: read the card's whole feed first.
+	for await (const page of binding.creditCardId ? withInstallmentTotals(feed(), renew) : feed()) {
 		await renew();
 		for (const transaction of page)
 			if (transaction.accountId !== binding.remoteAccountId)
