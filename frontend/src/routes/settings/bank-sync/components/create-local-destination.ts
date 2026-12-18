@@ -28,6 +28,20 @@ function splitCardName(name: string) {
 	return { cardNetwork, lastFourDigits, name: tokens.join(" ") || name };
 }
 
+/** Drops the "branch-number" the bank appends to an account's name; a name that is just the bank's becomes null. */
+function bankAccountName(account: RemoteAccount, bankName: string) {
+	const { accountNumber, branchCode } = account;
+	const identification = accountNumber
+		? branchCode
+			? `${branchCode}-${accountNumber}`
+			: accountNumber
+		: null;
+	const name = identification
+		? account.name.replace(identification, "").replace(/\s+/g, " ").trim()
+		: account.name.trim();
+	return !name || name.toLowerCase() === bankName.trim().toLowerCase() ? null : name;
+}
+
 /** Creates the local account or card that mirrors a remote bank account and returns the id to bind. */
 export async function createLocalDestination(
 	account: RemoteAccount,
@@ -38,8 +52,11 @@ export async function createLocalDestination(
 		account.kind === "CREDIT"
 			? await bankSyncApi.cardCalendar(connection.id, account.id).catch(() => null)
 			: null;
+	const bank = account.kind === "BANK" || account.kind === "INVESTMENT";
 	const identity = account.kind === "CREDIT" ? splitCardName(account.name) : null;
 	const created = await dataService.accounts.create({
+		accountNumber: account.kind === "BANK" ? account.accountNumber : undefined,
+		branchCode: account.kind === "BANK" ? account.branchCode : undefined,
 		countryCode: "BR",
 		creditCard:
 			account.kind === "CREDIT"
@@ -54,7 +71,7 @@ export async function createLocalDestination(
 					}
 				: undefined,
 		institutionName: connection.bankName,
-		name: identity?.name ?? account.name,
+		name: bank ? bankAccountName(account, connection.bankName) : (identity?.name ?? account.name),
 		type:
 			account.kind === "CREDIT"
 				? "CREDIT_CARD"

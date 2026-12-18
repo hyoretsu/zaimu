@@ -795,6 +795,8 @@ namespace public {
     isDefaultCard           Boolean                      @default(false)
     institutionId           Varchar(36)?
     institutionAlias        Varchar(100)?
+    branchCode              Varchar(20)?
+    accountNumber           Varchar(34)?
     yieldReferenceType       pg.enum(ReferenceRateType)?
     yieldReferencePercentage Numeric(7, 4)?
     yieldFixedRate           Numeric(7, 4)?

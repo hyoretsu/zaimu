@@ -40,6 +40,8 @@ export const ConnectionReturn = t.Object({
 	provider: t.String(),
 	remoteAccounts: t.Array(
 		t.Object({
+			accountNumber: nullableString,
+			branchCode: nullableString,
 			currencyCode: t.String(),
 			id: t.String(),
 			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT"), t.Literal("INVESTMENT")]),

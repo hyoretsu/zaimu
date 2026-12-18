@@ -14,7 +14,7 @@ import type { RemoteAccount, RemoteBill, TransactionWindow } from "../domain/rem
 import { bankSyncAvailable, findProvider } from "../infra/providers";
 import type { Binding } from "./candidates";
 import { loadCardCalendar, withCardCalendar } from "./card-calendar";
-import { fillCardIdentity } from "./card-identity";
+import { fillAccountIdentity, fillCardIdentity } from "./card-identity";
 import { applyRemoteConnection, lockConfiguration, userCountry } from "./configuration";
 import { processRecord } from "./process-record";
 import { indexTwins, type RecordContext } from "./record-context";
@@ -172,6 +172,14 @@ async function processBinding(input: {
 			() => fillCardIdentity(creditCardId, account),
 		);
 		if (filled) events.touch("card", affected);
+	}
+	const financialAccountId = binding.financialAccountId;
+	if (local && financialAccountId && (account.branchCode || account.accountNumber)) {
+		const affected = await withShareRecipients([userId]);
+		const filled = await withWorkerCacheWrite(affected, ["accounts:list", "accounts:detail"], () =>
+			fillAccountIdentity(financialAccountId, account),
+		);
+		if (filled) events.touch("ledger", affected);
 	}
 	// An investment account has no transaction feed and the sync never adjusts its balance.
 	if (account.kind === "INVESTMENT") return;

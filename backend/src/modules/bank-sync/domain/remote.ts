@@ -21,6 +21,9 @@ export interface RemoteAccount {
 	/** Credit cards only: the card network and the last four digits the bank reports, when it does. */
 	cardNetwork?: CardNetwork | null;
 	lastFourDigits?: string | null;
+	/** Bank accounts only: the branch code and account number the bank reports, when it does. */
+	branchCode?: string | null;
+	accountNumber?: string | null;
 }
 export interface RemoteConnection {
 	externalId: string;

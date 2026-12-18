@@ -58,6 +58,8 @@ export function mapBankAccount(raw: Raw, bankName: string | null): RemoteAccount
 		id,
 		kind: "BANK",
 		name: [bankName, identification].filter(Boolean).join(" ") || "Conta bancária",
+		...(branch && { branchCode: branch }),
+		...(number && { accountNumber: number }),
 	};
 }
 const BR_DAY = new Intl.DateTimeFormat("en-CA", {

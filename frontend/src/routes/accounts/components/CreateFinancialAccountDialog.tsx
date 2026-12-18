@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth";
 import { useCurrencyStore } from "@/stores/currency";
 import { AccountYieldFields } from "./AccountYieldFields";
+import { BankIdentityFields } from "./BankIdentityFields";
 import { CardCalendarTransitionFields } from "./CardCalendarTransitionFields";
 import { CardIdentityFields } from "./CardIdentityFields";
 import { CardPayerFields } from "./CardPayerFields";
@@ -128,6 +129,8 @@ export function CreateFinancialAccountDialog({
 	const isGuestMode = useAuthStore(state => state.isGuestMode);
 	const open = controlledOpen ?? internalOpen;
 	const [institutionId, setInstitutionId] = useState<string | undefined>(initialInstitution);
+	const [branchCode, setBranchCode] = useState(account?.branchCode ?? "");
+	const [accountNumber, setAccountNumber] = useState(account?.accountNumber ?? "");
 	const [institutionAlias, setInstitutionAlias] = useState<string | null>(
 		account?.institutionAlias ?? null,
 	);
@@ -157,6 +160,7 @@ export function CreateFinancialAccountDialog({
 	);
 	const [ownerId, setOwnerId] = useState("");
 	const isCrypto = type === "CRYPTO";
+	const bankAccount = type === "CHECKING" || type === "SAVINGS";
 	// Crypto accounts have no default currency and never earn yield.
 	const earnsYield = type !== "CREDIT_CARD" && type !== "CRYPTO";
 	const [paymentAccountId, setPaymentAccountId] = useState<string | null>(
@@ -253,6 +257,8 @@ export function CreateFinancialAccountDialog({
 		setCountry(account?.countryCode ?? undefined);
 		setInstitutionId(initialInstitution());
 		setInstitutionAlias(account?.institutionAlias ?? null);
+		setBranchCode(account?.branchCode ?? "");
+		setAccountNumber(account?.accountNumber ?? "");
 		setName(account?.name ?? "");
 		nickname.reset();
 		setType(account?.type ?? (cardOnly ? "CREDIT_CARD" : (defaultType ?? "CHECKING")));
@@ -337,6 +343,8 @@ export function CreateFinancialAccountDialog({
 		try {
 			if (calendarTransition) assertCalendarPeriod(calendarTransition);
 			const data = {
+				accountNumber: bankAccount ? accountNumber.trim() || null : null,
+				branchCode: bankAccount ? branchCode.trim() || null : null,
 				countryCode: isCrypto ? undefined : countryCode,
 				creditCard:
 					type === "CREDIT_CARD"
@@ -694,6 +702,14 @@ export function CreateFinancialAccountDialog({
 									</>
 								)}
 							</div>
+						)}
+						{bankAccount && (
+							<BankIdentityFields
+								accountNumber={accountNumber}
+								branchCode={branchCode}
+								onAccountNumberChange={setAccountNumber}
+								onBranchCodeChange={setBranchCode}
+							/>
 						)}
 						{type === "CREDIT_CARD" && (
 							<CardIdentityFields

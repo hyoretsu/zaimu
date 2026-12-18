@@ -437,6 +437,8 @@ export interface FinancialAccountUpdateDraft {
 	isHidden?: boolean;
 	creditCard?: FinancialAccountDraft["creditCard"];
 	institutionName?: string;
+	branchCode?: string | null;
+	accountNumber?: string | null;
 	name?: string | null;
 	recalculateCurrentDay?: boolean;
 	rewardsAccount?: FinancialAccountDraft["rewardsAccount"];

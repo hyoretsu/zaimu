@@ -16,3 +16,19 @@ export async function fillCardIdentity(creditCardId: string, account: RemoteAcco
 	);
 	return updated.length > 0;
 }
+
+/**
+ * Fills the branch code and account number the bank reports, only where the account has none yet:
+ * values the user typed always win over the provider's. Resolves whether the account changed.
+ */
+export async function fillAccountIdentity(financialAccountId: string, account: RemoteAccount) {
+	const branchCode = account.branchCode ?? null;
+	const accountNumber = account.accountNumber ?? null;
+	if (!branchCode && !accountNumber) return false;
+	const updated = await queryRaw<{ id: string }>(
+		`UPDATE "FinancialAccount" SET "branchCode"=COALESCE("branchCode",$2::varchar), "accountNumber"=COALESCE("accountNumber",$3::varchar), "updatedAt"=now()
+   WHERE "id"=$1 AND (("branchCode" IS NULL AND $2::varchar IS NOT NULL) OR ("accountNumber" IS NULL AND $3::varchar IS NOT NULL)) RETURNING "id"`,
+		[financialAccountId, branchCode, accountNumber],
+	);
+	return updated.length > 0;
+}

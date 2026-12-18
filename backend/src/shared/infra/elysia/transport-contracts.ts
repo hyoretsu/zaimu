@@ -26,6 +26,8 @@ export const BankSyncConnectionReturn = t.Object({
 	provider: t.String(),
 	remoteAccounts: t.Array(
 		t.Object({
+			accountNumber: t.Union([t.Null(), t.String()]),
+			branchCode: t.Union([t.Null(), t.String()]),
 			currencyCode: t.String(),
 			id: t.String(),
 			kind: t.Union([t.Literal("BANK"), t.Literal("CREDIT")]),
@@ -371,10 +373,12 @@ export type RewardsAccountReturn = typeof RewardsAccountReturn.static;
 
 export const FinancialAccountReturn = t.Object({
 	...sharedOwnership,
+	accountNumber: t.Optional(t.Union([t.Null(), t.String()])),
 	assets: t.Array(
 		t.Object({ assetCode: t.String(), balance: t.String(), networkId: t.Nullable(t.String()) }),
 	),
 	balance: t.Union([t.Null(), t.Number()]),
+	branchCode: t.Optional(t.Union([t.Null(), t.String()])),
 	cardRulesProfiles: t.Optional(
 		t.Array(
 			t.Object({

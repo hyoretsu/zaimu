@@ -139,6 +139,9 @@ const CreditCardCreate = t.Object({
 	workingDueDate: t.Optional(t.Boolean()),
 });
 
+/** Branch and account numbers are stored trimmed; blank means none. */
+const bankIdentity = (value: string | null | undefined) => value?.trim() || null;
+
 async function assertPayerOwnership(accountId: string, userId: string) {
 	const [account] = await queryRaw(
 		`SELECT "id" FROM "FinancialAccount" WHERE "id"=$1 AND "userId"=$2 AND NOT "isHidden" AND "type" IN ('CHECKING','CASH','SAVINGS','INVESTMENT')`,
@@ -419,6 +422,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"type",
 							"institutionId",
 							"institutionAlias",
+							"branchCode",
+							"accountNumber",
 							"yieldCurrency",
 							"countryCode",
 							"yieldFixedRate",
@@ -727,6 +732,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 				const account = await queryFirst(
 					db.sql.public.FinancialAccount.insert([
 						{
+							accountNumber: (bankIdentity(body.accountNumber) ?? undefined) as never,
+							branchCode: (bankIdentity(body.branchCode) ?? undefined) as never,
 							institutionAlias: (institutionAlias ?? undefined) as never,
 							institutionId: institution?.id,
 							// Prisma 8 currently omits null from nullable varchar write types.
@@ -763,6 +770,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"type",
 							"institutionId",
 							"institutionAlias",
+							"branchCode",
+							"accountNumber",
 							"yieldCurrency",
 							"countryCode",
 							"yieldFixedRate",
@@ -928,7 +937,9 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			}),
 		{
 			body: t.Object({
+				accountNumber: t.Optional(t.Nullable(t.String({ maxLength: 34 }))),
 				assets: t.Optional(t.Array(HoldingDTO, { maxItems: 100 })),
+				branchCode: t.Optional(t.Nullable(t.String({ maxLength: 20 }))),
 				countryCode: t.Optional(t.String({ pattern: "^[A-Z]{2}$" })),
 				creditCard: t.Optional(CreditCardCreate),
 				currency: t.Optional(CurrencyDTO),
@@ -989,6 +1000,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						"id",
 						"institutionId",
 						"institutionAlias",
+						"branchCode",
+						"accountNumber",
 						"name",
 						"type",
 						"userId",
@@ -1139,6 +1152,12 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 						...((institutionChanged || body.institutionAlias !== undefined) && {
 							institutionAlias: institutionAlias as never,
 						}),
+						...(body.branchCode !== undefined && {
+							branchCode: bankIdentity(body.branchCode) as never,
+						}),
+						...(body.accountNumber !== undefined && {
+							accountNumber: bankIdentity(body.accountNumber) as never,
+						}),
 						// Prisma 8 currently omits null from nullable varchar write types.
 						...(body.name !== undefined && { name: name as never }),
 						...(body.isHidden !== undefined && { isHidden: body.isHidden }),
@@ -1174,6 +1193,8 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 							"type",
 							"institutionId",
 							"institutionAlias",
+							"branchCode",
+							"accountNumber",
 							"yieldCurrency",
 							"countryCode",
 							"yieldFixedRate",
@@ -1506,7 +1527,9 @@ export const AccountsController = new Elysia({ prefix: "/financial-accounts" })
 			}),
 		{
 			body: t.Object({
+				accountNumber: t.Optional(t.Nullable(t.String({ maxLength: 34 }))),
 				assets: t.Optional(t.Array(HoldingDTO, { maxItems: 100 })),
+				branchCode: t.Optional(t.Nullable(t.String({ maxLength: 20 }))),
 				countryCode: t.Optional(t.String({ pattern: "^[A-Z]{2}$" })),
 				creditCard: t.Optional(
 					t.Object({
