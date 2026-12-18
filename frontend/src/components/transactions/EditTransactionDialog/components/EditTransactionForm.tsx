@@ -261,12 +261,17 @@ export function EditTransactionForm({
 	const canRelink = !transaction.linkedByUserId || transaction.linkedByUserId === currentUserId;
 	const lockedSide = canRelink ? null : linkedSide;
 	// Money sent to another person's account is owed back by them, so only the sending row takes a debt.
+	// The account list follows the active view, so another person's account may be missing from it while the
+	// transfer still points at it: once the list has loaded, an unlisted account counts as theirs.
+	const sideOwner = (accountId: string, listed: FinancialAccount | undefined) =>
+		listed || !accountId || !accountsQuery.data ? ownerKey(listed) : `unlisted:${accountId}`;
 	const sentToAnotherPerson =
 		draft.type === "TRANSFER" &&
 		Boolean(draft.originFinancialAccountId) &&
 		(linkedSide === "destination" ||
 			(Boolean(draft.destinationFinancialAccountId) &&
-				ownerKey(originAccount) !== ownerKey(destinationAccount)));
+				sideOwner(draft.originFinancialAccountId, originAccount) !==
+					sideOwner(draft.destinationFinancialAccountId, destinationAccount)));
 	const debtApplies = draft.type !== "TRANSFER" || sentToAnotherPerson;
 	const partnerAccount = accountsQuery.data?.find(item => item.id === partnerId);
 	const partnerOption = {
