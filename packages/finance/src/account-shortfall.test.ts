@@ -4,16 +4,26 @@ import { accountShortfalls } from "./account-shortfall";
 const base = { through: "2026-12-31", today: "2026-12-17" };
 
 describe("accountShortfalls", () => {
-	it("reports the lowest point, not the month-end balance", () => {
+	it("nets later inflows: the shortfall is the month-end deficit", () => {
 		const [row] = accountShortfalls({
 			...base,
 			accounts: [{ balance: 100, id: "a" }],
 			movements: [
 				{ amount: 300, date: "2026-12-20", originAccountId: "a", type: "EXPENSE" },
-				{ amount: 250, date: "2026-12-28", destinationAccountId: "a", type: "INCOME" },
+				{ amount: 150, date: "2026-12-28", destinationAccountId: "a", type: "INCOME" },
 			],
 		});
-		expect(row).toEqual({ accountId: "a", date: "2026-12-20", lowestBalance: -200, shortfall: 200 });
+		expect(row).toEqual({ accountId: "a", date: "2026-12-20", lowestBalance: -200, shortfall: 50 });
+		expect(
+			accountShortfalls({
+				...base,
+				accounts: [{ balance: 100, id: "a" }],
+				movements: [
+					{ amount: 300, date: "2026-12-20", originAccountId: "a", type: "EXPENSE" },
+					{ amount: 250, date: "2026-12-28", destinationAccountId: "a", type: "INCOME" },
+				],
+			}),
+		).toEqual([]);
 	});
 	it("routes payer-less expenses to the fallback account and ignores past, later and yield rows", () => {
 		const rows = accountShortfalls({

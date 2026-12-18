@@ -22,7 +22,7 @@ export interface AccountShortfall {
 	date: string;
 	/** Lowest projected balance until the end of the window. */
 	lowestBalance: number;
-	/** Amount to add to the account so it never goes below zero in the window, rounded up to cents. */
+	/** Amount missing to honour everything due in the window, net of later inflows, rounded up to cents. */
 	shortfall: number;
 }
 
@@ -30,8 +30,8 @@ const rank = (type: ShortfallMovement["type"]) => (type === "INCOME" ? 0 : type 
 
 /**
  * Walks the movements dated after `today` through `through` (inclusive) per account. Movements with no
- * account (such as card payments without a payer) fall on `fallbackAccountId`. Accounts that stay at or
- * above zero are omitted.
+ * account (such as card payments without a payer) fall on `fallbackAccountId`. The shortfall is the deficit of the projected
+ * balance at the end of the window (later inflows reduce it); accounts that end at or above zero are omitted.
  */
 export function accountShortfalls(input: {
 	accounts: readonly ShortfallAccount[];
@@ -72,14 +72,15 @@ export function accountShortfalls(input: {
 	}
 	return input.accounts.flatMap(account => {
 		const low = lowest.get(account.id) ?? 0;
+		const end = balances.get(account.id) ?? 0;
 		const date = firstNegative.get(account.id);
-		return low < 0 && date
+		return end < 0 && date
 			? [
 					{
 						accountId: account.id,
 						date,
 						lowestBalance: low,
-						shortfall: Math.ceil(-low * 100 - 1e-6) / 100,
+						shortfall: Math.ceil(-end * 100 - 1e-6) / 100,
 					},
 				]
 			: [];

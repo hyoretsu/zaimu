@@ -89,7 +89,8 @@ export function DashboardMonthShortfall({
 								<strong className="tabular-nums" style={{ color: "#ff4d6d" }}>
 									{currency.format(row.shortfall)}
 								</strong>{" "}
-								- o saldo fica negativo em {formatLocalDate(row.date)}
+								para cobrir o mês - o saldo fica negativo a partir de{" "}
+								{formatLocalDate(row.date)}
 							</p>
 						</div>
 						<Button
