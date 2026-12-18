@@ -285,6 +285,26 @@ async function processBinding(input: {
 			if (unbilled.length) yield unbilled;
 		}
 	}
+	// A closed bill is final at the bank: its total is the statement total, even for purchases still in review. It does not depend on the purchases, so it is recorded before them: a failure while importing them cannot leave the statement without it.
+	if (binding.creditCardId && bills.length) {
+		const cardId = binding.creditCardId;
+		try {
+			const affected = await withShareRecipients([userId]);
+			if (
+				await withWorkerCacheWrite(affected, namespaces, () =>
+					applyClosedBillTotals(userId, cardId, bills),
+				)
+			)
+				events.touch("card", affected);
+		} catch (error) {
+			if (error instanceof LockLost) throw error;
+			input.errors.push({
+				connectionId: input.connectionId,
+				message: failureMessage(error, "Não foi possível gravar o total das faturas"),
+				remoteAccountId: binding.remoteAccountId,
+			});
+		}
+	}
 	// The bank omits an installment purchase's total but lists all its installments: read the card's whole feed first.
 	for await (const page of binding.creditCardId ? withInstallmentTotals(feed(), renew) : feed()) {
 		await renew();
@@ -359,26 +379,6 @@ async function processBinding(input: {
 			)
 		)
 			events.touch("reviews", affected);
-	}
-	// A closed bill is final at the bank: its total is the statement total, even for purchases still in review.
-	if (binding.creditCardId && bills.length) {
-		const cardId = binding.creditCardId;
-		try {
-			const affected = await withShareRecipients([userId]);
-			if (
-				await withWorkerCacheWrite(affected, namespaces, () =>
-					applyClosedBillTotals(userId, cardId, bills),
-				)
-			)
-				events.touch("card", affected);
-		} catch (error) {
-			if (error instanceof LockLost) throw error;
-			input.errors.push({
-				connectionId: input.connectionId,
-				message: failureMessage(error, "Não foi possível gravar o total das faturas"),
-				remoteAccountId: binding.remoteAccountId,
-			});
-		}
 	}
 	// After the history: the checkpoint is the provider's balance, so partial history still ends right.
 	if (!binding.creditCardId && binding.financialAccountId && local) {
