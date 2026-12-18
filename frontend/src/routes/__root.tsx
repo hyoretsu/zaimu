@@ -5,7 +5,7 @@ import { CurrencyLifecycle } from "@/components/currency/CurrencyLifecycle";
 import { DesktopUpdateBanner } from "@/components/desktop";
 import { ImportJobsHost } from "@/components/import-jobs";
 import { AppShell } from "@/components/layout";
-import { useBankSyncAutoSync } from "@/hooks/use-bank-sync";
+import { useBankSyncObserver } from "@/hooks/use-bank-sync";
 import { useFormKeys } from "@/hooks/use-form-keys";
 import { useScrollKeys } from "@/hooks/use-scroll-keys";
 import { getCurrentCacheIdentity, invalidateCacheOperation, useCacheIdentity } from "@/lib/query-cache";
@@ -19,7 +19,7 @@ import { PublicCapableRouteSkeleton } from "./components/PublicCapableRouteSkele
 import { YieldCalendarLifecycle } from "./components/YieldCalendarLifecycle";
 
 function RootComponent() {
-	useBankSyncAutoSync();
+	useBankSyncObserver();
 	useFormKeys();
 	useScrollKeys();
 	const pathname = useLocation().pathname;

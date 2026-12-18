@@ -217,7 +217,8 @@ export function applyBankSyncPush(
 	void refreshAfterBankSync(client, identity, payload.touched ?? null, getIdentity).catch(() => undefined);
 }
 
-export function useBankSyncAutoSync() {
+/** Observes runs (started manually or by webhooks) and refreshes what they changed. Never starts one. */
+export function useBankSyncObserver() {
 	const identity = useCacheIdentity();
 	const overview = useBankSyncOverview();
 	const enabled =
@@ -234,35 +235,6 @@ export function useBankSyncAutoSync() {
 		return onBankSyncEvent(event => applyBankSyncPush(client, identity, event, settledRuns.current));
 	}, [client, identity]);
 
-	useEffect(() => {
-		if (!enabled || !identity) return;
-		let active = true;
-		let searching = false;
-		const search = async () => {
-			if (searching) return;
-			searching = true;
-			try {
-				const result = await bankSyncApi.sync();
-				if (active && result.runId) observedRun.current = result.runId;
-				if (active) await client.invalidateQueries({ queryKey: bankSyncKeys.status(identity) });
-			} catch {
-				// Background sync failures stay in the bank sync screen instead of interrupting the user.
-			} finally {
-				searching = false;
-			}
-		};
-		const onVisible = () => {
-			if (document.visibilityState === "visible") void search();
-		};
-		void search();
-		window.addEventListener("focus", onVisible);
-		document.addEventListener("visibilitychange", onVisible);
-		return () => {
-			active = false;
-			window.removeEventListener("focus", onVisible);
-			document.removeEventListener("visibilitychange", onVisible);
-		};
-	}, [client, enabled, identity]);
 	useEffect(() => {
 		const run = status.data?.run;
 		if (!run || !identity) return;
