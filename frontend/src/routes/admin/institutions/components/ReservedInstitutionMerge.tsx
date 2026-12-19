@@ -39,10 +39,10 @@ export function ReservedInstitutionMerge({
 				asAlias
 					? name
 						? `${institution.name} agora é apelido de ${name}`
-						: "Instituição fundida como apelido"
+						: "Instituição mesclada como apelido"
 					: name
-						? `${institution.name} foi fundida em ${name}`
-						: "Instituição fundida",
+						? `${institution.name} foi mesclada em ${name}`
+						: "Instituição mesclada",
 				"positive",
 			);
 			onDone();
@@ -52,7 +52,7 @@ export function ReservedInstitutionMerge({
 			});
 		} catch (error) {
 			showToast(
-				error instanceof Error ? error.message : "Não foi possível fundir a instituição",
+				error instanceof Error ? error.message : "Não foi possível mesclar a instituição",
 				"negative",
 			);
 		} finally {
@@ -92,7 +92,7 @@ export function ReservedInstitutionMerge({
 			<ActionGroup>
 				<Button disabled={pending || !target} onClick={() => void merge()} type="button">
 					{pending ? <CatSpinner size={20} /> : <LuMerge />}
-					{pending ? "Processando..." : "Fundir"}
+					{pending ? "Processando..." : "Mesclar"}
 				</Button>
 			</ActionGroup>
 		</div>

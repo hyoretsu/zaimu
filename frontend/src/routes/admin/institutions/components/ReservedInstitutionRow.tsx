@@ -54,7 +54,7 @@ export function ReservedInstitutionRow({
 						variant="outline"
 					>
 						<LuMerge />
-						Fundir
+						Mesclar
 					</Button>
 					<InstitutionFormDialog
 						institution={institution}
