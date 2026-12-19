@@ -10,13 +10,16 @@ import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from
 import { showToast } from "@/stores";
 import type { AdminInstitution } from "./types";
 
-/** Folds a reserved institution into an approved one: its names become aliases (admin merges apply right away). */
+/** Folds a reserved institution into an approved one: its names become aliases unless `asAlias` is false (admin merges apply right away). */
 export function ReservedInstitutionMerge({
 	approvedInstitutions,
+	asAlias,
 	institution,
 	onDone,
 }: {
 	approvedInstitutions: AdminInstitution[];
+	/** `false` merges the records without registering the reserved names as aliases. */
+	asAlias: boolean;
 	institution: ReservedInstitution;
 	onDone: () => void;
 }) {
@@ -29,12 +32,18 @@ export function ReservedInstitutionMerge({
 		setPending(true);
 		try {
 			await postFinancialInstitutionsByIdMergeProposal({
-				body: { targetId: target },
+				body: { asAlias, targetId: target },
 				path: { id: institution.id },
 			}).then(result => result.data);
 			const name = approvedInstitutions.find(item => item.id === target)?.name;
 			showToast(
-				name ? `${institution.name} agora é apelido de ${name}` : "Instituição fundida como apelido",
+				asAlias
+					? name
+						? `${institution.name} agora é apelido de ${name}`
+						: "Instituição fundida como apelido"
+					: name
+						? `${institution.name} foi fundida em ${name}`
+						: "Instituição fundida",
 				"positive",
 			);
 			onDone();
@@ -54,8 +63,9 @@ export function ReservedInstitutionMerge({
 	return (
 		<div className="grid gap-3 rounded-xl border p-3">
 			<p className="text-muted-foreground text-sm">
-				O nome e os outros nomes de {institution.name} passam a ser apelidos da instituição escolhida,
-				que também recebe o logo e os vínculos da sincronização bancária.
+				{asAlias
+					? `O nome e os outros nomes de ${institution.name} passam a ser apelidos da instituição escolhida, que também recebe o logo e os vínculos da sincronização bancária.`
+					: `${institution.name} deixa de existir como instituição própria: a instituição escolhida recebe o logo e os vínculos da sincronização bancária, sem registrar seus nomes como apelidos.`}
 			</p>
 			<CustomSelect
 				disabled={pending}
@@ -74,7 +84,7 @@ export function ReservedInstitutionMerge({
 			<ActionGroup>
 				<Button disabled={pending || !target} onClick={() => void merge()} type="button">
 					{pending ? <CatSpinner size={20} /> : <LuMerge />}
-					{pending ? "Processando..." : "Fundir como apelido"}
+					{pending ? "Processando..." : asAlias ? "Fundir como apelido" : "Fundir"}
 				</Button>
 			</ActionGroup>
 		</div>

@@ -475,7 +475,13 @@ export async function reviewInstitutionProposal(
 			);
 		} else if (action === "APPROVE") {
 			if (institution.status === RESERVED && proposal.kind === "MERGE")
-				await mergeReservedInstitution(query, institution, payload.targetId, id);
+				await mergeReservedInstitution(
+					query,
+					institution,
+					payload.targetId,
+					id,
+					payload.asAlias !== false,
+				);
 			else if (proposal.kind === "NEW_INSTITUTION" || proposal.kind === "INSTITUTION_UPDATE") {
 				const name = normalizeFinancialInstitutionName(String(payload.name ?? institution.name));
 				// A reserved institution is published only by an explicit `incomplete: false`; until then it

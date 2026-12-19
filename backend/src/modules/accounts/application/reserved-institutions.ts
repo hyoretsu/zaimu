@@ -37,12 +37,13 @@ export function listReservedInstitutions() {
 	);
 }
 
-/** Folds a reserved institution into an approved one: its names become aliases and its provider links move. */
+/** Folds a reserved institution into an approved one: its names become aliases (unless `asAlias` is false) and its provider links move. */
 export async function mergeReservedInstitution(
 	query: RawQuery,
 	reserved: Record<string, unknown>,
 	targetId: unknown,
 	proposalId: string,
+	asAlias = true,
 ) {
 	if (typeof targetId !== "string" || !targetId || targetId === reserved.id)
 		throw new HttpException("Informe a instituição de destino", 400);
@@ -52,7 +53,13 @@ export async function mergeReservedInstitution(
 	);
 	if (!target) throw new HttpException("Instituição aprovada não encontrada", 404);
 	const aliases = normalizeInstitutionAliases(
-		[...(target.aliases ?? []), String(reserved.name), ...((reserved.aliases as string[] | null) ?? [])],
+		asAlias
+			? [
+					...(target.aliases ?? []),
+					String(reserved.name),
+					...((reserved.aliases as string[] | null) ?? []),
+				]
+			: (target.aliases ?? []),
 		target.normalizedName,
 	);
 	await query(

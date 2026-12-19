@@ -233,7 +233,7 @@ export const InstitutionsController = new Elysia({ prefix: "/financial-instituti
 		async ({ params, body, request }) =>
 			proposeInstitution(await requireUserId(request), params.id, "MERGE", body),
 		{
-			body: t.Object({ targetId: Id }),
+			body: t.Object({ asAlias: t.Optional(t.Boolean()), targetId: Id }),
 			detail: { operationId: "postFinancialInstitutionsByIdMergeProposal" },
 			params: t.Object({ id: Id }),
 			response: MutationReturn,
