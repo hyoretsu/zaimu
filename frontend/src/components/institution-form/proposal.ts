@@ -31,15 +31,25 @@ const formAccountTypes = (institution?: InstitutionFormSource) =>
 		? []
 		: offeredAccountTypes(institution).filter(type => type !== "CASH");
 
-/** Stored invoice rule: reserved institutions keep `null` until someone chooses, the others default to `false`. */
-const storedRule = (institution: InstitutionFormSource | undefined, value: boolean | null | undefined) =>
-	value ?? (isReservedInstitution(institution) ? null : false);
+/** Invoice rule shown in the form: the stored one, or the default (`false`) while none is stored. */
+const storedRule = (value: boolean | null | undefined) => value ?? false;
+
+/** A rule is sent when changed, or when a reserved institution with credit cards has none stored yet. */
+const ruleChanged = (
+	state: InstitutionFormState,
+	institution: InstitutionFormSource | undefined,
+	value: boolean | null | undefined,
+	chosen: boolean | null,
+) =>
+	chosen !== null &&
+	(chosen !== storedRule(value) ||
+		(value == null && isReservedInstitution(institution) && state.accountTypes.includes("CREDIT_CARD")));
 
 export function initialFormState(institution?: InstitutionFormSource): InstitutionFormState {
 	return {
 		accountTypes: formAccountTypes(institution),
 		aliases: (institution?.aliases ?? []).join(", "),
-		closingInclusive: storedRule(institution, institution?.creditStatementClosingInclusive),
+		closingInclusive: storedRule(institution?.creditStatementClosingInclusive),
 		countries: institution?.operatingCountryCodes ?? [],
 		currency: institution?.currency ?? "",
 		laterRefundPolicy: institution?.creditRefundLaterStatementPolicy ?? null,
@@ -47,7 +57,7 @@ export function initialFormState(institution?: InstitutionFormSource): Instituti
 		newProfiles: [],
 		policies: [],
 		profileRules: {},
-		remainderOnFirst: storedRule(institution, institution?.creditInstallmentRemainderOnFirst),
+		remainderOnFirst: storedRule(institution?.creditInstallmentRemainderOnFirst),
 		removedPolicies: [],
 		rules: institution?.creditCardRules ?? defaultCardRules,
 		sameRefundPolicy: institution?.creditRefundSameStatementPolicy ?? null,
@@ -100,16 +110,17 @@ export function buildProposalBody(
 			? []
 			: (state.accountTypes as NonNullable<InstitutionProposalBody["accountTypes"]>);
 	if (state.currency !== (institution?.currency ?? "")) body.currency = state.currency || null;
+	if (ruleChanged(state, institution, institution?.creditStatementClosingInclusive, state.closingInclusive))
+		body.creditStatementClosingInclusive = state.closingInclusive ?? undefined;
 	if (
-		state.closingInclusive !== null &&
-		state.closingInclusive !== storedRule(institution, institution?.creditStatementClosingInclusive)
+		ruleChanged(
+			state,
+			institution,
+			institution?.creditInstallmentRemainderOnFirst,
+			state.remainderOnFirst,
+		)
 	)
-		body.creditStatementClosingInclusive = state.closingInclusive;
-	if (
-		state.remainderOnFirst !== null &&
-		state.remainderOnFirst !== storedRule(institution, institution?.creditInstallmentRemainderOnFirst)
-	)
-		body.creditInstallmentRemainderOnFirst = state.remainderOnFirst;
+		body.creditInstallmentRemainderOnFirst = state.remainderOnFirst ?? undefined;
 	if (state.sameRefundPolicy !== (institution?.creditRefundSameStatementPolicy ?? null))
 		body.creditRefundSameStatementPolicy = state.sameRefundPolicy;
 	if (state.laterRefundPolicy !== (institution?.creditRefundLaterStatementPolicy ?? null))
@@ -144,11 +155,6 @@ export function buildProposalBody(
 export function reservedCompletionProblem(state: InstitutionFormState) {
 	if (!state.countries.length) return "Informe ao menos um país de operação.";
 	if (!state.accountTypes.length) return "Marque ao menos um tipo de conta oferecido pela instituição.";
-	if (
-		state.accountTypes.includes("CREDIT_CARD") &&
-		(state.closingInclusive === null || state.remainderOnFirst === null)
-	)
-		return "Escolha a data de fechamento da fatura e a divisão do resto das parcelas.";
 	return "";
 }
 
