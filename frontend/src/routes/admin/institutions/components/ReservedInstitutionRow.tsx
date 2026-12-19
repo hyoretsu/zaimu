@@ -16,7 +16,7 @@ export function ReservedInstitutionRow({
 	approvedInstitutions: AdminInstitution[];
 	institution: ReservedInstitution;
 }) {
-	const [merging, setMerging] = useState<"alias" | "plain">();
+	const [merging, setMerging] = useState(false);
 	const providerNames = institution.providerNames.filter(name => name !== institution.name);
 	return (
 		<article className="grid min-w-0 gap-3 rounded-xl border p-4">
@@ -47,24 +47,14 @@ export function ReservedInstitutionRow({
 				</div>
 				<ActionGroup>
 					<Button
-						aria-expanded={merging === "plain"}
-						onClick={() => setMerging(value => (value === "plain" ? undefined : "plain"))}
+						aria-expanded={merging}
+						onClick={() => setMerging(value => !value)}
 						size="sm"
 						type="button"
 						variant="outline"
 					>
 						<LuMerge />
 						Fundir
-					</Button>
-					<Button
-						aria-expanded={merging === "alias"}
-						onClick={() => setMerging(value => (value === "alias" ? undefined : "alias"))}
-						size="sm"
-						type="button"
-						variant="outline"
-					>
-						<LuMerge />
-						Fundir como apelido
 					</Button>
 					<InstitutionFormDialog
 						institution={institution}
@@ -80,9 +70,8 @@ export function ReservedInstitutionRow({
 			{merging && (
 				<ReservedInstitutionMerge
 					approvedInstitutions={approvedInstitutions}
-					asAlias={merging === "alias"}
 					institution={institution}
-					onDone={() => setMerging(undefined)}
+					onDone={() => setMerging(false)}
 				/>
 			)}
 		</article>

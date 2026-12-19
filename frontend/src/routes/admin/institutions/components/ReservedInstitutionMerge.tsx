@@ -3,6 +3,7 @@ import { useState } from "react";
 import { LuMerge } from "react-icons/lu";
 import { ActionGroup } from "@/components/ui/ActionGroup";
 import { Button } from "@/components/ui/Button";
+import { CheckboxField } from "@/components/ui/CheckboxField";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CatSpinner } from "@/components/ui/ZaimuLoader";
 import { postFinancialInstitutionsByIdMergeProposal, type ReservedInstitution } from "@/lib/api";
@@ -10,21 +11,19 @@ import { captureCacheMutation, invalidateMutationCache, mutationCacheMeta } from
 import { showToast } from "@/stores";
 import type { AdminInstitution } from "./types";
 
-/** Folds a reserved institution into an approved one: its names become aliases unless `asAlias` is false (admin merges apply right away). */
+/** Folds a reserved institution into an approved one: its names become aliases unless the admin unchecks the option (admin merges apply right away). */
 export function ReservedInstitutionMerge({
 	approvedInstitutions,
-	asAlias,
 	institution,
 	onDone,
 }: {
 	approvedInstitutions: AdminInstitution[];
-	/** `false` merges the records without registering the reserved names as aliases. */
-	asAlias: boolean;
 	institution: ReservedInstitution;
 	onDone: () => void;
 }) {
 	const queryClient = useQueryClient();
 	const [target, setTarget] = useState<string>();
+	const [asAlias, setAsAlias] = useState(true);
 	const [pending, setPending] = useState(false);
 	const merge = async () => {
 		if (!target) return;
@@ -81,10 +80,19 @@ export function ReservedInstitutionMerge({
 				searchable
 				value={target}
 			/>
+			<CheckboxField
+				checkboxProps={{
+					checked: asAlias,
+					disabled: pending,
+					onCheckedChange: checked => setAsAlias(checked === true),
+				}}
+			>
+				Registrar os nomes como apelidos
+			</CheckboxField>
 			<ActionGroup>
 				<Button disabled={pending || !target} onClick={() => void merge()} type="button">
 					{pending ? <CatSpinner size={20} /> : <LuMerge />}
-					{pending ? "Processando..." : asAlias ? "Fundir como apelido" : "Fundir"}
+					{pending ? "Processando..." : "Fundir"}
 				</Button>
 			</ActionGroup>
 		</div>
