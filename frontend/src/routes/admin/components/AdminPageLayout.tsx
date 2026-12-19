@@ -33,10 +33,11 @@ export function AdminPageLayout({
 		typeof PageHeader
 	>;
 	const canAccess = authenticated && !access.isPending && !access.isError && access.data?.role === "ADMIN";
+	const restricted = authenticated && !access.isPending && !access.isError && access.data?.role !== "ADMIN";
 
 	return (
 		<PageContainer className="max-w-5xl space-y-6">
-			{(!canAccess || typeof children !== "function") && <PageHeader {...header} />}
+			{!restricted && (!canAccess || typeof children !== "function") && <PageHeader {...header} />}
 			{!authenticated ? (
 				<EmptyState
 					description="Entre com uma conta administrativa para acessar."
