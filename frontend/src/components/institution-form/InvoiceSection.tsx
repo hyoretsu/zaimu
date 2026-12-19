@@ -40,7 +40,7 @@ export function InvoiceSection({
 				onValueChange={value => onChange({ closingInclusive: value === "inclusive" })}
 				options={[
 					{
-						label: "Exclusiva - compras do dia entram na próxima fatura (padrão)",
+						label: "Exclusiva - compras do dia entram na próxima fatura",
 						value: "exclusive",
 					},
 					{ label: "Inclusiva - compras do dia entram na fatura atual", value: "inclusive" },
@@ -60,7 +60,7 @@ export function InvoiceSection({
 				label="Resto da divisão das parcelas"
 				onValueChange={value => onChange({ remainderOnFirst: value === "first" })}
 				options={[
-					{ label: "Distribuído entre as parcelas (padrão)", value: "spread" },
+					{ label: "Distribuído entre as parcelas", value: "spread" },
 					{ label: "Concentrado na primeira parcela", value: "first" },
 				]}
 				placeholder="Ex: Distribuído entre as parcelas"
