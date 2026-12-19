@@ -484,29 +484,6 @@ export const InstitutionsController = new Elysia({ prefix: "/financial-instituti
 			response: t.Object({ success: t.Boolean() }),
 		},
 	)
-	.delete(
-		"/:id",
-		async ({ params, request }) => {
-			const userId = await requireUserId(request);
-			await visibleInstitution(userId, params.id);
-			await withRawTransaction(async query => {
-				await query(
-					`UPDATE "FinancialAccount" SET "institutionId"=NULL,"updatedAt"=NOW() WHERE "institutionId"=$1 AND "userId"=$2`,
-					[params.id, userId],
-				);
-				await query(
-					`DELETE FROM "UserFinancialInstitution" WHERE "institutionId"=$1 AND "userId"=$2`,
-					[params.id, userId],
-				);
-			});
-			return { success: true };
-		},
-		{
-			detail: { operationId: "deleteFinancialInstitutionsById" },
-			params: t.Object({ id: Id }),
-			response: t.Object({ success: t.Boolean() }),
-		},
-	)
 	.get(
 		"/proposals",
 		async ({ request }) =>

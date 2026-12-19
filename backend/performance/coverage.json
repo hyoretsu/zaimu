@@ -1238,14 +1238,6 @@
 		},
 		{
 			"budget": 1000,
-			"method": "DELETE",
-			"path": "/financial-institutions/:id",
-			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",
-			"result": "pending",
-			"source": "OpenAPI: deleteFinancialInstitutionsById"
-		},
-		{
-			"budget": 1000,
 			"method": "PATCH",
 			"path": "/financial-institutions/:id",
 			"reason": "shared institution catalog: global state outside the per-user fixture; review routes need an administrator",

@@ -27,7 +27,6 @@ export function FinancialInstitutionGroup({
 	onDelete,
 	onHide,
 	onUpdate,
-	onDeleteInstitution,
 	pending,
 	rewardAccounts,
 }: {
@@ -41,7 +40,6 @@ export function FinancialInstitutionGroup({
 	onHide: (account: FinancialAccount) => void;
 	onUpdate: NonNullable<Parameters<typeof CreateFinancialAccountDialog>[0]["onUpdate"]>;
 
-	onDeleteInstitution: (institution: FinancialInstitution) => Promise<unknown>;
 	pending: boolean;
 	rewardAccounts: FinancialAccount[];
 }) {
@@ -74,11 +72,7 @@ export function FinancialInstitutionGroup({
 	};
 	const institutionActions =
 		institution && !allReadOnly ? (
-			<InstitutionActions
-				institution={institution}
-				layout={mobile ? "row" : "icons"}
-				onDelete={onDeleteInstitution}
-			/>
+			<InstitutionActions institution={institution} layout={mobile ? "row" : "icons"} />
 		) : null;
 
 	return (

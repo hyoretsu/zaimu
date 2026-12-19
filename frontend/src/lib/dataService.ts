@@ -66,7 +66,6 @@ import {
 	deleteDebtsPeopleById,
 	deleteFinancialAccountsById,
 	deleteFinancialAccountYieldsById,
-	deleteFinancialInstitutionsById,
 	deleteLoansById,
 	deleteTransactionImportsById,
 	deleteTransactionsById,
@@ -3475,30 +3474,6 @@ export const dataService = {
 		},
 	},
 	financialInstitutions: {
-		async delete(id: string): Promise<void> {
-			if (isGuestMode()) {
-				if ((await localLoans.getAll()).some(row => row.data.institutionId === id))
-					throw new Error("Instituição possui empréstimos associados");
-				const accounts = await localAccounts.getAll();
-				await Promise.all(
-					accounts
-						.filter(item => item.data.institutionId === id)
-						.map(item =>
-							localAccounts.put(
-								{
-									...item.data,
-									institution: null,
-									institutionId: null,
-									updatedAt: new Date().toISOString(),
-								},
-								item.localId,
-							),
-						),
-				);
-				return;
-			}
-			await deleteFinancialInstitutionsById({ path: { id } }).then(result => result.data);
-		},
 		async getAll(): Promise<FinancialInstitution[]> {
 			const owner = getCurrentCacheIdentity();
 			if (isGuestMode()) {

@@ -116,15 +116,6 @@ export function AccountsPage() {
 		},
 	});
 
-	const deleteInstitution = useMutation({
-		meta: { cacheOperations: ["institution"] },
-		mutationFn: dataService.financialInstitutions.delete,
-		onError: error => showToast(error.message, "negative"),
-		onSuccess: async () => {
-			showToast("Instituição excluída.", "positive");
-		},
-	});
-
 	const visibleAccounts = useMemo(
 		() => accounts.data?.filter(account => account.type !== "CREDIT_CARD" && !account.isHidden) ?? [],
 		[accounts.data],
@@ -287,9 +278,6 @@ export function AccountsPage() {
 										mobile={mobile}
 										onCreate={createInList}
 										onDelete={account => deleteAccount.mutateAsync(account.id)}
-										onDeleteInstitution={institution =>
-											deleteInstitution.mutateAsync(institution.id)
-										}
 										onHide={account =>
 											setAccountHidden.mutate({ id: account.id, isHidden: true })
 										}
