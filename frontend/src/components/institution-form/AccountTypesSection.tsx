@@ -25,8 +25,8 @@ export function AccountTypesSection({
 		<FormSection summary={summary} title="Tipos de conta">
 			<p className="text-muted-foreground text-sm">
 				{selected.length
-					? "Desmarque os tipos que a instituição não oferece. Pelo menos um tipo deve permanecer."
-					: "Marque os tipos de conta que a instituição oferece."}
+					? "Desmarque os tipos que a instituição não oferece. Pelo menos um tipo é necessário para salvar."
+					: "Marque os tipos de conta que a instituição oferece. Pelo menos um tipo é necessário para salvar."}
 			</p>
 			<div className="grid gap-1 sm:grid-cols-2">
 				{INSTITUTION_ACCOUNT_TYPE_OPTIONS.map(option => {
@@ -35,7 +35,7 @@ export function AccountTypesSection({
 						<CheckboxField
 							checkboxProps={{
 								checked,
-								disabled: disabled || (checked && selected.length === 1),
+								disabled,
 								onCheckedChange: value =>
 									onChange({
 										accountTypes: value

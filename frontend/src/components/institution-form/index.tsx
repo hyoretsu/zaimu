@@ -92,6 +92,7 @@ export function InstitutionForm({
 	const validate = () => {
 		const name = state.name.trim();
 		if (!name || name.length > 100) return "Informe um nome com até 100 caracteres.";
+		if (state.accountTypes.length === 0) return "Selecione pelo menos um tipo de conta.";
 		if (reserved) {
 			const missing = reservedCompletionProblem(state);
 			if (missing) return missing;
