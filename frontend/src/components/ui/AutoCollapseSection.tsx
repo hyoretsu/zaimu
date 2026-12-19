@@ -64,7 +64,10 @@ export function AutoCollapseSection({
 	useEffect(() => () => clearTimeout(collapseTimer.current), []);
 	return (
 		<div className="grid min-w-0 gap-3 rounded-xl border p-3" onBlur={scheduleCollapse} ref={root}>
-			<div className="relative -m-3 flex min-w-0 items-center gap-2 p-3">
+			<div
+				className="-m-3 flex min-w-0 cursor-pointer items-center gap-2 p-3"
+				onClick={() => setExpanded(value => !value)}
+			>
 				<div className="min-w-0 flex-1 text-sm break-words">
 					<span className="font-medium">{title}</span>
 					{!expanded ? <span className="text-muted-foreground"> - {summary}</span> : null}
@@ -73,8 +76,11 @@ export function AutoCollapseSection({
 					aria-controls={contentId}
 					aria-expanded={expanded}
 					aria-label={expanded ? "Minimizar" : "Expandir"}
-					className="static shrink-0 cursor-pointer after:absolute after:inset-0 after:rounded-xl after:content-[''] active:not-aria-[haspopup]:translate-none"
-					onClick={() => setExpanded(value => !value)}
+					className="shrink-0 cursor-pointer"
+					onClick={event => {
+						event.stopPropagation();
+						setExpanded(value => !value);
+					}}
 					size="icon"
 					type="button"
 					variant="outline"
